@@ -1671,6 +1671,10 @@ void Bot::Logic () {
   is_using_grenade_ = false;
 
   ExecuteTasks (); // execute current task
+
+  if (game.Is (GameFlags::DayOfDefeat)) {
+    DodGrenade (); // the throw of a grenade takes the aim and the buttons before the aim is chosen
+  }
   SetAimDirection (); // choose aim direction
   UpdateLookAngles (); // and turn to chosen aim direction
   DoFireWeapons (); // fire the weapons

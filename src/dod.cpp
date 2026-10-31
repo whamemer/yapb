@@ -301,6 +301,9 @@ void Bot::SelectDodWeapon (int id) {
 }
 
 void Bot::SelectBestWeaponDod () {
+  if (dod_gren_state_ != 0) {
+    return; // the grenade is being thrown
+  }
   // called by the tasks at their start: take the weapon for the middle distance, or for the enemy when there is one
   const float distance = game.IsNullEntity (enemy_) ? 600.0f : pev->origin.distance (enemy_->v.origin);
   const int wanted = DodChooseWeapon (distance);
@@ -313,6 +316,168 @@ void Bot::SelectBestWeaponDod () {
 void Bot::SelectWeaponByIdDod (Weapon) {
   // the tasks of counter-strike ask for the knife (it runs faster there), the grenades and the bomb by their counter-strike weapons; the
   // knife gives no speed in day of defeat, the bot draws it only in the face of the enemy (FireWeaponsDod), the rest it does not have
+}
+
+void Bot::DodTrackDamage () {
+  // day of defeat sends no damage message to the player: the loss of health and the inflictor in the entvars tell the same, and the
+  // bot turns to the shooter, gets angry or afraid as the bot of counter-strike does
+  const float health = pev->health;
+
+  if (dod_health_ > 0.0f && health > 0.0f && health < dod_health_) {
+    TakeDamage (pev->dmg_inflictor, static_cast<int> (dod_health_ - health), 0, 1 << 1);
+  }
+  dod_health_ = health;
+}
+
+int Bot::DodGrenadeId () const {
+  // the grenade the bot carries and has ammo for: the hand grenade (13) or the stick grenade (14)
+  for (const int id : { 13, 14 }) {
+    if ((static_cast<uint32_t> (pev->weapons) & (1u << id)) && DodAmmoReserve (id) > 0) {
+      return id;
+    }
+  }
+  return 0;
+}
+
+bool Bot::DodGrenadeAim (const ystl::Vector &target, ystl::Vector &point) const {
+  // the throw of the server (CHandGrenade::WeaponIdle): the elevation of the throw is the angle that the view pitch is bent to, the speed
+  // is (90 + elevation) * 4 up to 600; the elevation that puts the grenade on the target by the plain flight under gravity is taken
+  const auto eyes = GetEyesPos ();
+  const float distance = (target - eyes).length2d ();
+  const float height = target.z - eyes.z;
+  const float gravity = sv_gravity.As<float> ();
+
+  float best_error = kInfiniteDistance;
+  int best_angle = -1;
+
+  for (int angle = 10; angle <= 65; ++angle) {
+    const float theta = ystl::deg2rad (static_cast<float> (angle));
+    const float speed = ystl::min ((90.0f + static_cast<float> (angle)) * 4.0f, 600.0f);
+    const float forward = speed * ystl::cosf (theta);
+
+    if (forward < 1.0f) {
+      continue;
+    }
+    const float time = distance / forward;
+    const float error = ystl::abs (speed * ystl::sinf (theta) * time - 0.5f * gravity * time * time - height);
+
+    if (error < best_error) {
+      best_error = error;
+      best_angle = angle;
+    }
+  }
+
+  // too far or too near for any throw
+  if (best_angle < 0 || best_error > 40.0f) {
+    return false;
+  }
+
+  // the view pitch that the server bends to the elevation (negative looks up)
+  const float pitch = ystl::deg2rad ((10.0f - static_cast<float> (best_angle)) * (best_angle > 10 ? 1.125f : 0.9f));
+  const auto direction = (target - eyes).normalize2d ();
+
+  point = eyes + ystl::Vector (direction.x * ystl::cosf (pitch) * 200.0f, direction.y * ystl::cosf (pitch) * 200.0f, -ystl::sinf (pitch) * 200.0f);
+  return true;
+}
+
+void Bot::DodGrenade () {
+  // the throw of a grenade: draw it, hold the button (the pin is pulled), let it go (the throw comes half a second later), put it away
+  const float now = game.Time ();
+
+  if (dod_gren_state_ != 0) {
+    // the bot died, or the throw does not come out
+    if (!IsAlive () || now > dod_gren_deadline_) {
+      dod_gren_state_ = 0;
+      dod_gren_time_ = now + 6.0f;
+      return;
+    }
+    const int held = dod_weapon_;
+    const bool in_hands = held == 13 || held == 14;
+
+    // the bot stands still and looks where the throw goes while the grenade is in the hands
+    is_using_grenade_ = true;
+    move_speed_ = 0.0f;
+    strafe_speed_ = 0.0f;
+    move_to_goal_ = false;
+
+    if (!game.IsNullEntity (enemy_)) {
+      ystl::Vector point {};
+
+      if (DodGrenadeAim (enemy_->v.origin, point)) {
+        aim_flags_ |= AimFlags::Override;
+        look_at_safe_ = point;
+      }
+    }
+
+    switch (dod_gren_state_) {
+    case 1: // drawing: wait until the game puts the grenade in the hands, then the draw takes about a second
+      if (in_hands) {
+        dod_gren_state_ = 2;
+        dod_gren_time_ = now + 1.0f;
+      }
+      break;
+
+    case 2:
+      if (now >= dod_gren_time_) {
+        dod_gren_state_ = 3;
+        dod_gren_time_ = now + 0.4f;
+      }
+      break;
+
+    case 3: // the button down pulls the pin
+      pev->button |= IN_ATTACK;
+
+      if (now >= dod_gren_time_) {
+        dod_gren_state_ = 4;
+        dod_gren_time_ = now + 1.0f; // the throw comes with the idle after the release, then the arm goes back
+      }
+      break;
+
+    case 4: // released: the grenade flies, then the bot goes back to the main weapon
+      if (now >= dod_gren_time_) {
+        dod_gren_state_ = 0;
+        dod_gren_time_ = now + 9.0f;
+        SelectBestWeaponDod ();
+      }
+      break;
+    }
+    return;
+  }
+
+  // a chance to throw: the enemy is in view, not too near (the blast hurts the thrower) and not too far (the throw does not reach)
+  if (now < dod_gren_time_ || game.IsNullEntity (enemy_) || !has_flag (states_, Sense::SeeingEnemy) || !IsAlive ()) {
+    return;
+  }
+
+  if (IsDodRocketRaised () || IsDodScoped () || IsDodMgDeployed () || reload_data_.is_reloading) {
+    return;
+  }
+  const int id = DodGrenadeId ();
+
+  if (id == 0) {
+    return;
+  }
+  const float distance = pev->origin.distance (enemy_->v.origin);
+
+  if (distance < 230.0f || distance > 420.0f) {
+    return;
+  }
+
+  // not every chance is used
+  dod_gren_time_ = now + 1.0f;
+
+  if (!rg.chance (35)) {
+    return;
+  }
+  ystl::Vector point {};
+
+  if (!DodGrenadeAim (enemy_->v.origin, point)) {
+    return;
+  }
+  SelectDodWeapon (id);
+
+  dod_gren_state_ = 1;
+  dod_gren_deadline_ = now + 6.0f;
 }
 
 void Bot::DodIdleWeapon () {
@@ -344,6 +509,10 @@ void Bot::CheckReloadDod () {
   // reload the weapon in the hands when it is low and the bot is not fighting
 
   reload_data_.check_timer.start (3.0f);
+
+  if (dod_gren_state_ != 0) {
+    return; // the grenade is being thrown
+  }
 
   const auto *info = dod::FindWeapon (dod_weapon_);
 

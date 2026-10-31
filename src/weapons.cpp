@@ -637,6 +637,7 @@ void Bot::DoFireWeapons () {
   // the bots wants to fire at something?
 
   if (game.Is (GameFlags::DayOfDefeat)) {
+    DodTrackDamage ();
     DodIdleWeapon ();
   }
 

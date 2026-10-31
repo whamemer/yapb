@@ -317,6 +317,10 @@ private:
   void SelectWeaponByIdDod (Weapon id);
   void CheckReloadDod ();
   void DodIdleWeapon ();
+  void DodTrackDamage ();
+  void DodGrenade ();
+  int DodGrenadeId () const;
+  bool DodGrenadeAim (const ystl::Vector &target, ystl::Vector &point) const;
   void SelectDodWeapon (int id);
   int DodChooseWeapon (float distance) const;
   int DodOwnedOfRole (DodRole role) const;

@@ -1613,6 +1613,9 @@ edict_t *Bot::SetCorrectGrenadeVelocity (ystl::StringRef model) {
 }
 
 void Bot::CheckGrenadesThrow () {
+  if (game.Is (GameFlags::DayOfDefeat)) {
+    return; // the bits of pev->weapons are the weapons of day of defeat, the grenades of the game are thrown by DodGrenade
+  }
   // do not check cancel if we have grenade in out hands
   const bool preventible_tasks = HasBombTask ();
   const bool is_grenade_mode = IsGrenadeWar ();

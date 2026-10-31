@@ -676,7 +676,7 @@ void MessageDispatch::Start (edict_t *ent, int32_t type) {
     // the messages of day of defeat that share a name with the counter-strike ones have formats of their own (the damage, the
     // deaths, the score), so only those that mean the same or have a handler of their own (src/dod.cpp) are handled
     const bool foreign_format = game.Is (GameFlags::DayOfDefeat) && msg != NetMsg::HLTV && msg != NetMsg::ResetHUD &&
-                                msg != NetMsg::WeaponList && msg != NetMsg::CurWeapon && msg != NetMsg::AmmoX;
+                                msg != NetMsg::WeaponList && msg != NetMsg::CurWeapon && msg != NetMsg::AmmoX && msg != NetMsg::DeathMsg;
 
     if (msg != NetMsg::None && !foreign_format) {
       // find entry by iterating (small fixed set, fast enough)

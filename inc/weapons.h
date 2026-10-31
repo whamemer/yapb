@@ -230,6 +230,10 @@ public:
   float dod_heat_ {}; // heat of the barrel of the mg42 as the server counts it: 3 a shot, 99 stops the gun
   float dod_heat_time_ {}; // time of the last change of the heat
   bool dod_overheated_ {}; // the trigger is released until the barrel has cooled down
+  int dod_gren_state_ {}; // the throw of a grenade: 0 none, 1 drawing, 2 waiting for the draw, 3 holding the button, 4 released
+  float dod_gren_time_ {}; // the next throw is allowed after it, in the states of the throw the time of the next step
+  float dod_gren_deadline_ {}; // the throw is given up after it
+  float dod_health_ {}; // health of the last think, a loss of it is the damage (the game sends no damage message)
   float dod_scope_time_ {}; // time when the scope of a sniper rifle can be toggled again
   uint32_t dod_dry_mask_ {}; // the weapons the bot saw empty with no ammo left (bit = id of the server)
 
