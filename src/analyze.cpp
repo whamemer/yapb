@@ -1359,9 +1359,11 @@ bool GraphAnalyze::RepairConnectivity () {
   int erased = 0;
 
   // linkNodes helper refuses eviction, repair must not churn good links
+  const bool dod = game.Is (GameFlags::DayOfDefeat);
+
   auto try_link = [&] (int from, int to) -> bool {
-    // no trace spent on doomed attempts
-    if (graph.IsConnected (from, to) || !HasFreeLinkSlot (from)) {
+    // no trace spent on doomed attempts; in day of defeat the exit of a pocket may evict a long link, a bot that cannot leave its spawn is worse
+    if (graph.IsConnected (from, to) || (!dod && !HasFreeLinkSlot (from))) {
       return false;
     }
 
@@ -1373,6 +1375,16 @@ bool GraphAnalyze::RepairConnectivity () {
     if (graph.IsNodeReacheable (graph[from].origin, graph[to].origin) && LinkNodes (from, to)) {
       ++relinked;
       return true;
+    }
+
+    // day of defeat: the walk of a standing player proves the way where the line from center to center is blocked (a railing, a low sill)
+    if (dod && (graph.IsWalkable (graph[from].origin, graph[to].origin) || graph.IsWalkableClimb (graph[from].origin, graph[to].origin))) {
+      graph.AddPath (from, to, graph[from].origin.distance (graph[to].origin));
+
+      if (graph.IsConnected (from, to)) {
+        ++relinked;
+        return true;
+      }
     }
 
     if (graph.IsNodeReacheableWithJump (graph[from].origin, graph[to].origin)) {

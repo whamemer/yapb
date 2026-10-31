@@ -3434,6 +3434,34 @@ void Graph::SeedBasicNodes () {
     auto_create_for_entity (NodeAddFlag::Normal, "dod_control_point");
     auto_create_for_entity (NodeAddFlag::Normal, "dod_object"); // the objects are taken by the touch, the node is on them
 
+    // the capture areas: the bots stand inside the box, and the flag of the point can be far from it (the satchels of dod_charlie are planted in a room, the flag stands on the roof);
+    // the floor under a few places of the box, the heights the box takes (the server touches it with the box of the player)
+    game.SearchEntities ("classname", "dod_capture_area", [] (edict_t *ent) {
+      const auto lo = ent->v.absmin;
+      const auto hi = ent->v.absmax;
+
+      for (const float fx : { 0.25f, 0.5f, 0.75f }) {
+        for (const float fy : { 0.25f, 0.5f, 0.75f }) {
+          const float x = lo.x + (hi.x - lo.x) * fx;
+          const float y = lo.y + (hi.y - lo.y) * fy;
+
+          Trace::Result tr {};
+          trace.Line ({ x, y, hi.z }, { x, y, lo.z - 40.0f }, TraceIgnore::Monsters, nullptr, &tr);
+
+          if (tr.fraction >= 1.0f || tr.start_solid) {
+            continue;
+          }
+          const ystl::Vector pos { x, y, tr.end_pos.z + 36.0f };
+
+          if (pos.z < lo.z - 36.0f || pos.z > hi.z + 36.0f || graph.GetNearestNoBuckets (pos, 50.0f) != kInvalidNodeIndex) {
+            continue;
+          }
+          graph.Add (NodeAddFlag::Normal, pos);
+        }
+      }
+      return EntitySearchResult::Continue;
+    });
+
     // the places of the annotation of the map: the author of the waypoints stood there, so they are walkable, and the analysis has not
     // reached many of them by itself (roofs, upper floors, ledges)
     int seeded = 0;
