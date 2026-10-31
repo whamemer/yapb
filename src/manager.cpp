@@ -2221,6 +2221,18 @@ void Bot::UpdateTeamJoin () {
   }
   const auto bot_team = game.GetRealPlayerTeam (Ent ());
 
+  // day of defeat has no menus to wait for: the server takes the team and the class as console commands
+  if (game.Is (GameFlags::DayOfDefeat)) {
+    if (bot_team == Team::Terrorist || bot_team == Team::CT) {
+      IssueCommand ("cls_random");
+      not_started_ = false;
+    }
+    else if (retry_join_++ % 10 == 0) {
+      IssueCommand ("jointeam 5"); // 5 is the automatic choice of the team with less players
+    }
+    return;
+  }
+
   // cs prior beta 7.0 uses hud-based motd, so press fire once
   if (game.Is (GameFlags::Legacy)) {
     pev->button |= IN_ATTACK;

@@ -45,7 +45,8 @@ enum class GameFlags : int32_t {
   Xash3DLegacy = ystl::bit (13), // old xash3d-branch
   ZombieMod = ystl::bit (14), // zombie mod is active
   HasStudioModels = ystl::bit (15), // game supports studio models, so we can use hitbox-based aiming
-  GoldClient = ystl::bit (16) // game is custom-built goldclient engine
+  GoldClient = ystl::bit (16), // game is custom-built goldclient engine
+  DayOfDefeat = ystl::bit (17) // day of defeat 1.3 (restored server library, xash3d)
 };
 YSTL_ENABLE_ENUM_FLAGS (GameFlags);
 

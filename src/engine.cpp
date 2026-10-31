@@ -778,7 +778,14 @@ void Game::ConstructCsBinaryName (ystl::SmallArray<ystl::String> &libs) {
     }
   }
 
-  if (ystl::plat.android) {
+  // the name is a plain pointer, it has to be a string reference to be compared as a string
+  const ystl::StringRef modname = GetRunningModName ();
+
+  if (modname == "dod") {
+    // day of defeat: the server library keeps the name of the original, "dod" with the platform suffix
+    libs.push ("dod" + suffix);
+  }
+  else if (ystl::plat.android) {
     // only "libcs" with suffix (no "mp", and must have "lib" prefix)
     libs.push ("libcs" + suffix);
   }
@@ -850,8 +857,19 @@ bool Game::LoadCsBinary () {
       }
     };
 
+    // day of defeat has no counter-strike entities to probe, the library is loaded as is
+    if (modname == "dod") {
+      game_flags_ |= GameFlags::DayOfDefeat;
+      game_lib_.load (path);
+
+      if (!lib_check (lib, path)) {
+        return false;
+      }
+      return !Is (GameFlags::Metamod);
+    }
+
     // special case, czero is always detected first, as it's has custom directory
-    if (modname == "czero") {
+    else if (modname == "czero") {
       game_flags_ |= (GameFlags::ConditionZero | GameFlags::HasBotVoice);
 
       // no fake pings on xash3d
@@ -1023,7 +1041,7 @@ bool Game::Postload () {
     }
     auto tried_libs = ystl::String::join (libs, ", ");
 
-    ystl::logger.fatal ("Failed to load game library for mod '%s'. Tried: [%s]. Supported mods: czero, cstrike, valve. Get help: %s or email %s",
+    ystl::logger.fatal ("Failed to load game library for mod '%s'. Tried: [%s]. Supported mods: czero, cstrike, valve, dod. Get help: %s or email %s",
       modname.chars (), tried_libs.chars (), product.url, product.email);
   }
 
