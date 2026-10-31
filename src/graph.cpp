@@ -198,6 +198,23 @@ bool Graph::IsWalkableSlope (const ystl::Vector &src, const ystl::Vector &dst) c
   return true;
 }
 
+bool Graph::IsWalkableClimb (const ystl::Vector &src, const ystl::Vector &dst) const {
+  // a rise the node check turns down (45 units and more) that a standing player still walks up: stairs, every step within the engine step height
+  static constexpr float kMinRise = 45.0f;
+  static constexpr float kMaxRise = 130.0f;
+
+  const float rise = dst.z - src.z;
+
+  if (rise < kMinRise || rise > kMaxRise) {
+    return false;
+  }
+
+  if (src.distance_sq (dst) > ystl::sqrf (auto_path_distance_)) {
+    return false;
+  }
+  return IsWalkable (src, dst);
+}
+
 bool Graph::IsWalkableDrop (const ystl::Vector &src, const ystl::Vector &dst) const {
   // walk-off entry speed, conservative run pace
   static constexpr float kWalkOffSpeed = 200.0f;
@@ -701,6 +718,17 @@ void Graph::Add (NodeAddFlag type, const ystl::Vector &pos) {
       // check if the new one is reachable from the node (other way)
       if (IsNodeReacheable (calc.origin, new_origin)) {
         AddPath (calc.number, index, distance);
+      }
+
+      // day of defeat: the node check turns down any rise of 45 units, so stairs steeper than that had links down only and the upper floors were pockets
+      if (analyzer.IsAnalyzing () && game.Is (GameFlags::DayOfDefeat)) {
+        if (!IsConnected (index, calc.number) && IsWalkableClimb (new_origin, calc.origin)) {
+          AddPath (index, calc.number, distance);
+        }
+
+        if (!IsConnected (calc.number, index) && IsWalkableClimb (calc.origin, new_origin)) {
+          AddPath (calc.number, index, distance);
+        }
       }
 
       // walk link over a lip still needs a hop at runtime, flag it

@@ -286,6 +286,9 @@ private:
   // true when the ascent can be walked with engine step height
   bool IsWalkableSlope (const ystl::Vector &src, const ystl::Vector &dst) const;
 
+  // true when the rise above the node limit is stairs a standing player walks up
+  bool IsWalkableClimb (const ystl::Vector &src, const ystl::Vector &dst) const;
+
   // true when the drop can be walked off without takeoff
   bool IsWalkableDrop (const ystl::Vector &src, const ystl::Vector &dst) const;
 
