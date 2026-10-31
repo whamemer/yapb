@@ -88,8 +88,9 @@ namespace dod {
 // the class by the number of the server, nullptr for the ones the bot does not take (mortars, the scoped variants)
 const DodClassEntry *FindClass (int index);
 
-// the weapon by the server id, nullptr when the id is not known
-const DodWeaponInfo *FindWeapon (int id);
+// the weapon by the server id, nullptr when the id is not known; the scoped enfield (class 23) and the scoped fg42 (class 16) are the weapons
+// 25 and 23 of the server as well, so the class of the player is needed to tell them from the plain ones
+const DodWeaponInfo *FindWeapon (int id, int playerclass = 0);
 
 // the data of the last weapon list message for the id
 DodWeaponProp &WeaponProp (int id);

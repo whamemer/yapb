@@ -10,8 +10,7 @@
 namespace bot {
 
 // the classes of the server (g_ClassInfo, g_ParaClassInfo) the bot takes: the number, the command, the cvar of the limit, the role, the faction;
-// left out: the mortars (9, 20, 26, the server does not let anybody choose them) and the classes with a scope the bot cannot use yet
-// (the scoped fg42 16, the scoped enfield 23)
+// left out: the mortars (9, 20, 26), the server does not let anybody choose them
 static constexpr DodClassEntry kDodClassTable[] = {
   { 1, "cls_garand", "mp_limitalliesgarand", DodClassRole::Rifle, DodFaction::Us },
   { 2, "cls_carbine", "mp_limitalliescarbine", DodClassRole::Rifle, DodFaction::Us },
@@ -28,12 +27,14 @@ static constexpr DodClassEntry kDodClassTable[] = {
   { 13, "cls_mp44", "mp_limitaxismp44", DodClassRole::Smg, DodFaction::Axis },
   { 14, "cls_k98s", "mp_limitaxisscopedkar", DodClassRole::Sniper, DodFaction::Axis },
   { 15, "cls_fg42", "mp_limitaxisfg42", DodClassRole::Machinegun, DodFaction::Axis },
+  { 16, "cls_fg42_s", "mp_limitaxisfg42s", DodClassRole::Sniper, DodFaction::Axis },
   { 17, "cls_mg34", "mp_limitaxismg34", DodClassRole::Machinegun, DodFaction::Axis },
   { 18, "cls_mg42", "mp_limitaxismg42", DodClassRole::Machinegun, DodFaction::Axis },
   { 19, "cls_pschreck", "mp_limitaxispschreck", DodClassRole::Rocket, DodFaction::Axis },
 
   { 21, "cls_enfield", "mp_limitbritlight", DodClassRole::Rifle, DodFaction::Brit },
   { 22, "cls_sten", "mp_limitbritassault", DodClassRole::Smg, DodFaction::Brit },
+  { 23, "cls_enfields", "mp_limitbritsniper", DodClassRole::Sniper, DodFaction::Brit },
   { 24, "cls_bren", "mp_limitbritmg", DodClassRole::Machinegun, DodFaction::Brit },
   { 25, "cls_piat", "mp_limitbritpiat", DodClassRole::Rocket, DodFaction::Brit },
 };
@@ -99,8 +100,8 @@ int Bot::DodPickClass (int exclude) const {
       return false;
     }
 
-    // the fg42 is a class of the paratroopers
-    if (entry.index == 15 && !axis_para) {
+    // the fg42, plain and scoped, is a class of the paratroopers
+    if ((entry.index == 15 || entry.index == 16) && !axis_para) {
       return false;
     }
     const int shift = allies ? (brit ? entry.index - 21 : entry.index - 1) : entry.index - 10;

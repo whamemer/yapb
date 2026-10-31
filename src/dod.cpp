@@ -48,7 +48,20 @@ static constexpr DodWeaponInfo kDodWeaponTable[] = {
 
 static DodWeaponProp dod_weapon_props[kDodMaxWeaponId + 1] {};
 
-const DodWeaponInfo *dod::FindWeapon (int id) {
+// the two variants with a scope: the same weapon ids as the plain rifles, other classnames, the scope on the secondary fire instead of the bayonet
+// or the bipod
+static constexpr DodWeaponInfo kDodScopedEnfield = { 25, "weapon_scopedenfield", DodRole::Sniper, false, 1.30f };
+static constexpr DodWeaponInfo kDodScopedFg42 = { 23, "weapon_scopedfg42", DodRole::Sniper, true, 0.0f };
+
+const DodWeaponInfo *dod::FindWeapon (int id, int playerclass) {
+  if (id == 25 && playerclass == 23) {
+    return &kDodScopedEnfield;
+  }
+
+  if (id == 23 && playerclass == 16) {
+    return &kDodScopedFg42;
+  }
+
   for (const auto &info : kDodWeaponTable) {
     if (info.id == id) {
       return &info;
@@ -151,7 +164,7 @@ void MessageDispatch::NetMsgDodCurWeapon () {
     }
     return;
   }
-  const auto *info = dod::FindWeapon (id);
+  const auto *info = dod::FindWeapon (id, bot_->pev->playerclass);
   const auto proxy = info ? dod::ProxyWeapon (info->role) : Weapon::Invalid;
 
   const int prev_clip = bot_->dod_weapon_ == id ? bot_->dod_clip_ : args_[clip].long_;
@@ -256,7 +269,7 @@ int Bot::DodOwnedOfRole (DodRole role) const {
     if (!(static_cast<uint32_t> (pev->weapons) & (1u << id))) {
       continue;
     }
-    const auto *info = dod::FindWeapon (id);
+    const auto *info = dod::FindWeapon (id, pev->playerclass);
 
     if (info && info->role == role) {
       return id;
@@ -292,7 +305,7 @@ int Bot::DodChooseWeapon (float distance) const {
 }
 
 void Bot::SelectDodWeapon (int id) {
-  const auto *info = dod::FindWeapon (id);
+  const auto *info = dod::FindWeapon (id, pev->playerclass);
 
   if (!info) {
     return;
@@ -559,7 +572,7 @@ void Bot::DodProne () {
   if (now < dod_prone_time_) {
     return;
   }
-  const auto *held = dod::FindWeapon (dod_weapon_);
+  const auto *held = dod::FindWeapon (dod_weapon_, pev->playerclass);
   const bool machinegun = held && held->role == DodRole::Machinegun;
   const bool prone = pev->iuser3 == kDodStanceProne;
   const bool deployed = IsDodMgDeployed ();
@@ -656,7 +669,7 @@ void Bot::DodIdleWeapon () {
   if (!game.IsNullEntity (enemy_) && has_flag (states_, Sense::SeeingEnemy)) {
     return;
   }
-  const auto *held = dod::FindWeapon (dod_weapon_);
+  const auto *held = dod::FindWeapon (dod_weapon_, pev->playerclass);
 
   if (!held) {
     return;
@@ -678,7 +691,7 @@ void Bot::CheckReloadDod () {
     return; // the grenade is being thrown
   }
 
-  const auto *info = dod::FindWeapon (dod_weapon_);
+  const auto *info = dod::FindWeapon (dod_weapon_, pev->playerclass);
 
   if (!info) {
     return;
@@ -739,7 +752,7 @@ void Bot::FireWeaponsDod () {
   }
   fire_hurts_friend_ = false;
 
-  const auto *held = dod::FindWeapon (dod_weapon_);
+  const auto *held = dod::FindWeapon (dod_weapon_, pev->playerclass);
   int wanted = DodChooseWeapon (distance);
 
   // in the face of the enemy the weapon in the hands deals with it when it can (a rifle with a bayonet or a butt strikes with the
