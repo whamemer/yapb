@@ -2261,16 +2261,16 @@ void Bot::UpdateTeamJoin () {
       DodJoinClass ();
     }
     else if (retry_join_++ % 10 == 0) {
-      // the side asked for by yb add_ct, yb add_t or yb_join_team: the allies are the ct side of the bot, the axis the terrorist one
+      // the side asked for by yb add_all, yb add_axi or yb_join_team: the allies are the ct side of the bot, the axis the terrorist one
       auto side = wanted_team_;
 
       if (side == CSTeam::Invalid) {
         const auto join = cv_join_team.As<ystl::StringRef> ();
 
-        if (join == "ct" || join == "allies") {
+        if (join == "all" || join == "allies") {
           side = CSTeam::CT;
         }
-        else if (join == "t" || join == "axis") {
+        else if (join == "axi" || join == "axis") {
           side = CSTeam::Terrorist;
         }
       }

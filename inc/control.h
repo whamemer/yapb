@@ -276,6 +276,15 @@ public:
       if (!HasArg (index)) {
         return CSTeam::Invalid;
       }
+      const auto side = Arg<ystl::StringRef> (index);
+
+      // the allies are the ct side of the bot, the axis the terrorist one
+      if (side == "all" || side == "allies") {
+        return CSTeam::CT;
+      }
+      else if (side == "axi" || side == "axis") {
+        return CSTeam::Terrorist;
+      }
       return static_cast<CSTeam> (args_[index].as<int> ());
     }
     else if constexpr (ystl::is_same_v<U, Team>) {

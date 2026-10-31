@@ -38,10 +38,10 @@ CommandResult Control::CmdAddBot () {
   args_.resize (max);
 
   // if team is specified, modify args to set team
-  if (Arg<ystl::StringRef> (alias).ends_with ("_ct")) {
+  if (Arg<ystl::StringRef> (alias).ends_with ("_all")) {
     args_.set (team, "2");
   }
-  else if (Arg<ystl::StringRef> (alias).ends_with ("_t")) {
+  else if (Arg<ystl::StringRef> (alias).ends_with ("_axi")) {
     args_.set (team, "1");
   }
 
@@ -63,10 +63,10 @@ CommandResult Control::CmdKickBot () {
   };
 
   // if team is specified, kick from specified tram
-  if (Arg<ystl::StringRef> (alias).ends_with ("_ct") || Arg<int> (team) == 2 || Arg<ystl::StringRef> (team) == "ct") {
+  if (Arg<ystl::StringRef> (alias).ends_with ("_all") || Arg<int> (team) == 2 || Arg<ystl::StringRef> (team) == "all") {
     bots.KickFromTeam (Team::CT);
   }
-  else if (Arg<ystl::StringRef> (alias).ends_with ("_t") || Arg<int> (team) == 1 || Arg<ystl::StringRef> (team) == "t") {
+  else if (Arg<ystl::StringRef> (alias).ends_with ("_axi") || Arg<int> (team) == 1 || Arg<ystl::StringRef> (team) == "axi") {
     bots.KickFromTeam (Team::Terrorist);
   }
   else {
@@ -86,10 +86,10 @@ CommandResult Control::CmdKickBots () {
   const auto kick_instant = Arg<ystl::StringRef> (instant) == "instant";
 
   // if team is specified, kick from specified tram
-  if (Arg<ystl::StringRef> (alias).ends_with ("_ct") || Arg<int> (team) == 2 || Arg<ystl::StringRef> (team) == "ct") {
+  if (Arg<ystl::StringRef> (alias).ends_with ("_all") || Arg<int> (team) == 2 || Arg<ystl::StringRef> (team) == "all") {
     bots.KickFromTeam (Team::CT, true);
   }
-  else if (Arg<ystl::StringRef> (alias).ends_with ("_t") || Arg<int> (team) == 1 || Arg<ystl::StringRef> (team) == "t") {
+  else if (Arg<ystl::StringRef> (alias).ends_with ("_axi") || Arg<int> (team) == 1 || Arg<ystl::StringRef> (team) == "axi") {
     bots.KickFromTeam (Team::Terrorist, true);
   }
   else {
@@ -110,10 +110,10 @@ CommandResult Control::CmdKillBots () {
   bool silent_kill = HasArg (silent) && Arg<ystl::StringRef> (silent).starts_with ("si");
 
   // if team is specified, kick from specified tram
-  if (Arg<ystl::StringRef> (alias).ends_with ("_ct") || Arg<int> (team) == 2 || Arg<ystl::StringRef> (team) == "ct") {
+  if (Arg<ystl::StringRef> (alias).ends_with ("_all") || Arg<int> (team) == 2 || Arg<ystl::StringRef> (team) == "all") {
     bots.KillAllBots (Team::CT, silent_kill);
   }
-  else if (Arg<ystl::StringRef> (alias).ends_with ("_t") || Arg<int> (team) == 1 || Arg<ystl::StringRef> (team) == "t") {
+  else if (Arg<ystl::StringRef> (alias).ends_with ("_axi") || Arg<int> (team) == 1 || Arg<ystl::StringRef> (team) == "axi") {
     bots.KillAllBots (Team::Terrorist, silent_kill);
   }
   else {
@@ -3069,17 +3069,17 @@ void Control::RegisterCommands () {
     &Control::CmdDebugTranslate);
 
   // build main commands - use emplace to construct in-place
-  cmds_.emplace ("add/addbot/add_ct/addbot_ct/add_t/addbot_t/addhs/addhs_t/addhs_ct", "add [difficulty] [personality] [team] [model] [name]",
+  cmds_.emplace ("add/addbot/add_all/addbot_all/add_axi/addbot_axi/addhs/addhs_axi/addhs_all", "add [difficulty] [personality] [team] [model] [name]",
     "Adding specific bot into the game.", &Control::CmdAddBot);
 
   cmds_.emplace (
-    "kick/kickone/kick_ct/kick_t/kickbot_ct/kickbot_t", "kick [team]", "Kicks off the random bot from the game.", &Control::CmdKickBot);
+    "kick/kickone/kick_all/kick_axi/kickbot_all/kickbot_axi", "kick [team]", "Kicks off the random bot from the game.", &Control::CmdKickBot);
 
-  cmds_.emplace ("removebots/kickbots/kickall/kickall_ct/kickall_t", "removebots [instant] [team]", "Kicks all the bots from the game.",
+  cmds_.emplace ("removebots/kickbots/kickall/kickall_all/kickall_axi", "removebots [instant] [team]", "Kicks all the bots from the game.",
     &Control::CmdKickBots);
 
   cmds_.emplace (
-    "kill/killbots/killall/kill_ct/kill_t", "kill [team] [silent]", "Kills the specified team / all the bots.", &Control::CmdKillBots);
+    "kill/killbots/killall/kill_all/kill_axi", "kill [team] [silent]", "Kills the specified team / all the bots.", &Control::CmdKillBots);
 
   cmds_.emplace ("fill/fillserver", "fill [team] [count] [difficulty] [personality]", "Fill the server (add bots) with specified parameters.",
     &Control::CmdFill);

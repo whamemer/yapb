@@ -848,10 +848,10 @@ TEST_CASE ("unit/control_botops") {
   DrainPrints (engine);
 
   // ...addbot alias legs: _ct pins the team, addhs maxes the skill...
-  RunCmd (engine, { "yb", "add_ct" });
+  RunCmd (engine, { "yb", "add_all" });
   HOST_REQUIRE (testhost::PumpBots (engine, 1));
 
-  RunCmd (engine, { "yb", "add_t" });
+  RunCmd (engine, { "yb", "add_axi" });
   HOST_REQUIRE (testhost::PumpBots (engine, 2));
 
   RunCmd (engine, { "yb", "addhs" });
@@ -877,8 +877,8 @@ TEST_CASE ("unit/control_botops") {
 
   // ...kick legs: team aliases, numeric and name teams, then the plain one...
   const size_t sc_base = engine.ServerCommands ().size ();
-  RunCmd (engine, { "yb", "kick_ct" });
-  RunCmd (engine, { "yb", "kick_t" });
+  RunCmd (engine, { "yb", "kick_all" });
+  RunCmd (engine, { "yb", "kick_axi" });
   RunCmd (engine, { "yb", "kick", "2" });
   RunCmd (engine, { "yb", "kick", "ct" });
   RunCmd (engine, { "yb", "kick", "1" });
@@ -917,12 +917,12 @@ TEST_CASE ("unit/control_botops") {
   });
 
   mark = PrintMark (engine);
-  RunCmd (engine, { "yb", "kill_ct" });
+  RunCmd (engine, { "yb", "kill_all" });
   DrainPrints (engine);
   CHECK (PrintedSince (engine, mark, "All bots died"));
 
   mark = PrintMark (engine);
-  RunCmd (engine, { "yb", "kill_t" });
+  RunCmd (engine, { "yb", "kill_axi" });
   DrainPrints (engine);
   CHECK (PrintedSince (engine, mark, "All bots died"));
 

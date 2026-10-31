@@ -591,7 +591,7 @@ inline ConVar cv_join_team {
   {
     .name = "join_team",
     .value = "any",
-    .info = "Forces all bots to join the team specified here.",
+    .info = "Forces all bots to join the team specified here: all (allies), axi (axis) or any.",
   }
 };
 
