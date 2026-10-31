@@ -700,7 +700,9 @@ void Config::LoadChatConfig () {
       chat_pos_[i] = 0;
     }
   };
-  const auto rc = ReadConfigText ("chat", "Couldn't open chat configuration.", text, true);
+  // the stock chats joke about bombs, AWP and buying, day of defeat has its own
+  const ystl::StringRef chat_file = game.Is (GameFlags::DayOfDefeat) ? "chat_dod" : "chat";
+  const auto rc = ReadConfigText (chat_file, "Couldn't open chat configuration.", text, true);
 
   if (rc == ConfigRead::Missing) {
     cv_chat.Set (0);
@@ -821,7 +823,7 @@ void Config::LoadChatConfig () {
   // build keyword index for fast lookup
   BuildKeywordIndex ();
 
-  MarkConfigApplied ("chat", text);
+  MarkConfigApplied (chat_file, text);
 }
 
 void Config::BuildKeywordIndex () {
