@@ -321,6 +321,8 @@ private:
   int DodOwnedOfRole (DodRole role) const;
   int DodAmmoReserve (int id) const;
   bool IsDodMgDeployed () const;
+  bool IsDodScoped () const;
+  bool DodCanReload (int id) const;
   bool IsDodRocketRaised () const;
   bool IsDodHipMachinegun () const;
   void DodReload ();

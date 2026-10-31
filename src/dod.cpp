@@ -61,6 +61,15 @@ DodWeaponProp &dod::WeaponProp (int id) {
   return dod_weapon_props[ystl::clamp (id, 0, kDodMaxWeaponId)];
 }
 
+void dod::CoolHeat (float &heat, float &stamp, float now) {
+  const float idle = now - stamp - 0.1f;
+
+  if (heat > 0.0f && idle > 0.0f) {
+    heat = ystl::max (0.0f, heat - 6.0f * idle);
+    stamp = now - 0.1f;
+  }
+}
+
 Weapon dod::ProxyWeapon (DodRole role) {
   switch (role) {
   case DodRole::Melee:
@@ -145,8 +154,26 @@ void MessageDispatch::NetMsgDodCurWeapon () {
   const auto *info = dod::FindWeapon (id);
   const auto proxy = info ? dod::ProxyWeapon (info->role) : Weapon::Invalid;
 
+  const int prev_clip = bot_->dod_weapon_ == id ? bot_->dod_clip_ : args_[clip].long_;
+
   bot_->dod_weapon_ = id;
   bot_->dod_clip_ = args_[clip].long_;
+
+  if (id == kDodWeaponMg42) {
+    const float now = game.Time ();
+    const int fired = prev_clip - args_[clip].long_;
+
+    dod::CoolHeat (bot_->dod_heat_, bot_->dod_heat_time_, now);
+
+    if (fired > 0 && fired <= 4) {
+      bot_->dod_heat_ += 3.0f * static_cast<float> ((fired + 1) / 2);
+      bot_->dod_heat_time_ = now;
+    }
+    else if (fired < 0) {
+      bot_->dod_heat_ = 0.0f; // the reload changes the belt and the barrel
+      bot_->dod_overheated_ = false;
+    }
+  }
 
   // a weapon that is empty with no ammo left is not worth to draw again
   if (id >= 1 && id < 32) {
@@ -175,6 +202,19 @@ bool Bot::IsDodMgDeployed () const {
   return pev->iuser3 == kDodStanceProneDeployed || ystl::fequal (pev->vuser1.x, kDodSandbagDeployed);
 }
 
+bool Bot::IsDodScoped () const {
+  // the scope of the sniper rifles sets the fov of the player to 20, without it the fov is 0
+  return pev->fov > 1.0f && pev->fov < 80.0f;
+}
+
+bool Bot::DodCanReload (int id) const {
+  // the machine guns with the bipod flags (30cal, mg34, mg42) are reloaded on the bipod only: deployed, or in a sandbag zone where it can be
+  if (id == kDodWeaponMg42 || id == kDodWeaponCal30 || id == kDodWeaponMg34) {
+    return IsDodMgDeployed () || ystl::fequal (pev->vuser1.x, kDodSandbagZone);
+  }
+  return true;
+}
+
 bool Bot::IsDodRocketRaised () const {
   // the server slows the player to 42-50 while the launcher is on the shoulder, nothing else slows a standing bot that much
   return pev->maxspeed > 2.0f && pev->maxspeed < 80.0f && !IsDodMgDeployed ();
@@ -186,10 +226,13 @@ bool Bot::IsDodHipMachinegun () const {
 }
 
 void Bot::DodReload () {
-  // a machine gun is reloaded on its bipod: when the place allows (a sandbag zone) it is deployed first, otherwise the bot reloads where it stands
-  const auto *info = dod::FindWeapon (dod_weapon_);
+  // 30cal, mg34 and mg42 are reloaded on the bipod only: in a sandbag zone it is deployed first, anywhere else there is nothing to do and the
+  // choice of the weapon takes another one; the bar, the bren and the fg42 are reloaded anywhere
+  if (!DodCanReload (dod_weapon_)) {
+    return;
+  }
 
-  if (info && info->role == DodRole::Machinegun && !IsDodMgDeployed () && ystl::fequal (pev->vuser1.x, kDodSandbagZone)) {
+  if ((dod_weapon_ == kDodWeaponMg42 || dod_weapon_ == kDodWeaponCal30 || dod_weapon_ == kDodWeaponMg34) && !IsDodMgDeployed ()) {
     dod_secondary_ = true;
     pev->button |= IN_ATTACK2;
     return;
@@ -237,7 +280,7 @@ int Bot::DodChooseWeapon (float distance) const {
     }
 
     // the clip is known only for the weapon in the hands, the others are loaded unless the bot saw them dry with no ammo left
-    const bool usable = id == dod_weapon_ ? (dod_clip_ > 0 || DodAmmoReserve (id) > 0)
+    const bool usable = id == dod_weapon_ ? (dod_clip_ > 0 || (DodAmmoReserve (id) > 0 && DodCanReload (id)))
                                           : (!(dod_dry_mask_ & (1u << id)) || DodAmmoReserve (id) > 0);
 
     if (usable) {
@@ -420,6 +463,49 @@ void Bot::FireWeaponsDod () {
 
   default:
     break;
+  }
+
+  // the sniper rifles: scope in for the far target and out for the near one (the secondary fire toggles it, the game zooms out by itself after
+  // the shot), and stand still, the spread of a moving shooter is 25 times the one of a scoped one that stands
+  if (held->role == DodRole::Sniper) {
+    const float now = game.Time ();
+    const bool far_target = distance > 600.0f;
+
+    if (IsDodScoped () != far_target) {
+      if (now >= dod_scope_time_) {
+        dod_secondary_ = true;
+        pev->button |= IN_ATTACK2;
+        dod_scope_time_ = now + 1.3f;
+      }
+      shoot_time_ = now + 0.2f;
+      return;
+    }
+
+    if (far_target && pev->velocity.length2d () > 40.0f) {
+      move_speed_ = 0.0f;
+      strafe_speed_ = 0.0f;
+      shoot_time_ = now + 0.15f;
+      return;
+    }
+  }
+
+  // the mg42 overheats: the trigger is released at 85 and pulled again at 35 (the server stops the gun at 99 and needs a released trigger)
+  if (dod_weapon_ == kDodWeaponMg42) {
+    const float now = game.Time ();
+
+    dod::CoolHeat (dod_heat_, dod_heat_time_, now);
+
+    if (dod_heat_ >= 85.0f) {
+      dod_overheated_ = true;
+    }
+    else if (dod_heat_ <= 35.0f) {
+      dod_overheated_ = false;
+    }
+
+    if (dod_overheated_) {
+      shoot_time_ = now + 0.3f;
+      return;
+    }
   }
 
   // the bayonet or the butt of the rifle in reach (64 units from the gun): when the clip is empty or the shot has just been fired, since the

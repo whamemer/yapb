@@ -12,6 +12,11 @@ namespace bot {
 
 constexpr int kDodMaxWeaponId = 40; // the highest id the server uses, the bits of pev->weapons hold the first 31
 
+// the machine guns with the bipod flags of the server: they are reloaded on the bipod, the mg42 also overheats
+constexpr int kDodWeaponMg42 = 17;
+constexpr int kDodWeaponCal30 = 18;
+constexpr int kDodWeaponMg34 = 21;
+
 // the stance of the player in the entvars of the server
 constexpr int kDodStanceProneDeployed = 2; // pev->iuser3 of a prone player with the bipod deployed
 constexpr float kDodSandbagZone = 1.0f; // pev->vuser1.x inside a sandbag zone, a machine gun can be deployed there
@@ -62,6 +67,9 @@ DodWeaponProp &WeaponProp (int id);
 
 // the counter-strike weapon the generic code of the bot takes the weapon for (zoom, shield and burst modes are avoided on purpose)
 Weapon ProxyWeapon (DodRole role);
+
+// the barrel of the mg42 cools by 6 points a second, but only after 0.1 s without a shot (every shot pushes the cooling think back)
+void CoolHeat (float &heat, float &stamp, float now);
 
 } // namespace dod
 } // namespace bot

@@ -227,6 +227,10 @@ public:
   bool dod_secondary_ {}; // the secondary fire is wanted on purpose (the strike of a rifle), it is masked out otherwise
   float dod_last_shot_ {}; // time of the last trigger pull
   float dod_rocket_time_ {}; // time when the launcher is on the shoulder and can fire
+  float dod_heat_ {}; // heat of the barrel of the mg42 as the server counts it: 3 a shot, 99 stops the gun
+  float dod_heat_time_ {}; // time of the last change of the heat
+  bool dod_overheated_ {}; // the trigger is released until the barrel has cooled down
+  float dod_scope_time_ {}; // time when the scope of a sniper rifle can be toggled again
   uint32_t dod_dry_mask_ {}; // the weapons the bot saw empty with no ammo left (bit = id of the server)
 
   // firing
