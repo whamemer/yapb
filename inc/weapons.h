@@ -257,6 +257,11 @@ public:
   int dod_flank_point_ { -1 }; // the point the flank was made for
   float dod_flank_until_ {}; // the flank is given up after it
   float dod_hurt_time_ {}; // when the bot lost health last
+  int dod_destroy_ { -1 }; // the breakable the bot shoots at, the number in dod::Destroys ()
+  float dod_destroy_pause_ {}; // the breakables are left alone until this time (no clear sight of it from the node)
+  int dod_object_ { -1 }; // the object the bot fetches or carries, the number in dod::Objects ()
+  bool dod_carry_ {}; // the bot carries the object
+  float dod_object_pause_ {}; // the object is left alone until this time (the touch did not take it)
 
   // firing
   ystl::IntervalTimer last_fired_timer_ {}; // time to last firing

@@ -328,6 +328,10 @@ private:
   void DodClassTick ();
   int DodFindGoal ();
   int DodPointGoal (const DodPoint &point, bool spread);
+  int DodGoalFor (int index, bool defend, bool spread);
+  int DodDestroyGoal (int destroy, bool spread);
+  int DodObjectGoal (int index, bool spread);
+  bool DodDestroyStep ();
   bool DodReachable (int node);
   bool DodObjectiveReached ();
   bool DodPointTaken ();

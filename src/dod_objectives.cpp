@@ -18,11 +18,57 @@ struct DodAreaDef {
   int time { 1 };
   int need[2] { 1, 1 };
   bool can[2] { true, true };
+  ystl::String group {};
+};
+
+// the entities that join a breakable to the point it gives: the breakable names a multi_manager (or the relay) in target, the manager names its targets in its keys,
+// the relay names the point in target and the side that gets it in dod_relay_team
+struct DodBreakDef {
+  edict_t *ent {};
+  ystl::String target {};
+  int flags {};
+};
+
+struct DodRelayDef {
+  edict_t *ent {};
+  ystl::String name {};
+  ystl::String target {};
+  int side {};
+};
+
+struct DodManagerDef {
+  edict_t *ent {};
+  ystl::String name {};
+  ystl::Array<ystl::String> targets {};
+};
+
+struct DodObjectDef {
+  edict_t *ent {};
+  ystl::String group {};
+  int owner {};
 };
 
 ystl::Array<DodPoint> g_points {};
 ystl::Array<DodPoint> g_pending_points {};
 ystl::Array<DodAreaDef> g_pending_areas {};
+ystl::Array<DodBreakDef> g_pending_breaks {};
+ystl::Array<DodRelayDef> g_pending_relays {};
+ystl::Array<DodManagerDef> g_pending_managers {};
+ystl::Array<DodObjectDef> g_pending_objects {};
+
+ystl::Array<DodDestroy> g_destroys {};
+ystl::Array<DodObject> g_objects {};
+
+// the nodes to shoot the breakable from, found once for the graph the map has now
+struct DodShootNodes {
+  int graph_length { -1 };
+  int count {};
+  int nodes[12] {};
+};
+ystl::Array<DodShootNodes> g_shoot_nodes {};
+
+// the entity index of the bot that fetches the object of the side that takes it, 0 for nobody
+int g_fetchers[8] {};
 
 template <typename T> T *FindDef (ystl::Array<T> &defs, edict_t *ent) {
   for (auto &def : defs) {
@@ -41,6 +87,15 @@ template <typename T> T *FindDef (ystl::Array<T> &defs, edict_t *ent) {
 // 1 allies, 2 axis: the number the server uses for the teams, the allies are the ct side of the bot
 int SideOf (Team team) {
   return team == Team::CT ? 1 : 2;
+}
+
+bool HasName (const ystl::Array<ystl::String> &names, const ystl::String &name) {
+  for (const auto &known : names) {
+    if (strcmp (known.chars (), name.chars ()) == 0) {
+      return true;
+    }
+  }
+  return false;
 }
 
 ystl::Array<DodSpot> g_spots {};
@@ -245,6 +300,9 @@ void dod::OnObjectiveKeyValue (edict_t *ent, const KeyValueData *kvd) {
     else if (key == "point_axis_model") {
       def->model[1].assign (value);
     }
+    else if (key == "point_default_owner") {
+      def->default_owner = atoi (kvd->szValue);
+    }
     else if (key == "point_allies_model_bodygroup") {
       def->body[0] = atoi (kvd->szValue);
     }
@@ -278,6 +336,60 @@ void dod::OnObjectiveKeyValue (edict_t *ent, const KeyValueData *kvd) {
     }
     else if (key == "area_axis_cancap") {
       def->can[1] = atoi (kvd->szValue) != 0;
+    }
+    else if (key == "area_object_group") {
+      def->group.assign (value);
+    }
+  }
+  else if (classname == "func_breakable") {
+    if (key == "target" || key == "spawnflags") {
+      auto *def = FindDef (g_pending_breaks, ent);
+
+      if (key == "target") {
+        def->target.assign (value);
+      }
+      else {
+        def->flags = atoi (kvd->szValue);
+      }
+    }
+  }
+  else if (classname == "dod_point_relay") {
+    auto *def = FindDef (g_pending_relays, ent);
+
+    if (key == "targetname") {
+      def->name.assign (value);
+    }
+    else if (key == "target") {
+      def->target.assign (value);
+    }
+    else if (key == "dod_relay_team") {
+      def->side = atoi (kvd->szValue);
+    }
+  }
+  else if (classname == "multi_manager") {
+    auto *def = FindDef (g_pending_managers, ent);
+
+    if (key == "targetname") {
+      def->name.assign (value);
+    }
+    else if (key != "classname" && key != "origin" && key != "spawnflags" && key != "wait" && key != "angles" && key != "model" && key != "master" && key != "style") {
+      // the keys of a manager are the names of its targets (a name used twice gets "#1" after it), the values the delays
+      const char *mark = strchr (kvd->szKeyName, '#');
+
+      ystl::String name {};
+      name.assign (kvd->szKeyName, mark ? static_cast<size_t> (mark - kvd->szKeyName) : strlen (kvd->szKeyName));
+
+      def->targets.push (name);
+    }
+  }
+  else if (classname == "dod_object") {
+    auto *def = FindDef (g_pending_objects, ent);
+
+    if (key == "object_group") {
+      def->group.assign (value);
+    }
+    else if (key == "object_owner") {
+      def->owner = atoi (kvd->szValue);
     }
   }
 }
@@ -323,6 +435,7 @@ void dod::BuildObjectives () {
       }
       point.area = area.ent;
       point.area_time = area.time;
+      point.group.assign (area.group.chars ());
 
       for (int side = 0; side < 2; ++side) {
         point.area_need[side] = ystl::max (1, area.need[side]);
@@ -333,6 +446,82 @@ void dod::BuildObjectives () {
   }
   g_pending_points.clear ();
   g_pending_areas.clear ();
+
+  // the breakables that give a point: the breakable fires a relay (maybe through a multi_manager), the relay names the point
+  g_destroys.clear ();
+
+  for (const auto &brk : g_pending_breaks) {
+    if (game.IsNullEntity (brk.ent) || brk.target.empty ()) {
+      continue;
+    }
+    ystl::Array<ystl::String> names {};
+    names.push (brk.target);
+
+    for (int step = 0; step < 3; ++step) {
+      for (const auto &manager : g_pending_managers) {
+        if (manager.name.empty () || !HasName (names, manager.name)) {
+          continue;
+        }
+
+        for (const auto &target : manager.targets) {
+          if (!HasName (names, target)) {
+            names.push (target);
+          }
+        }
+      }
+    }
+
+    for (const auto &relay : g_pending_relays) {
+      if (relay.name.empty () || relay.target.empty () || !HasName (names, relay.name)) {
+        continue;
+      }
+
+      for (int p = 0; p < g_points.size<int> (); ++p) {
+        if (g_points[p].target_name.empty () || strcmp (g_points[p].target_name.chars (), relay.target.chars ()) != 0) {
+          continue;
+        }
+        DodDestroy destroy {};
+
+        destroy.ent = brk.ent;
+        destroy.point = p;
+        destroy.side = relay.side;
+        destroy.sonic = (brk.flags & 512) != 0;
+
+        g_points[p].destroy = g_destroys.size<int> ();
+        g_destroys.push (destroy);
+      }
+    }
+  }
+
+  // the objects with a group are carried to the areas of the group
+  g_objects.clear ();
+
+  for (const auto &def : g_pending_objects) {
+    if (game.IsNullEntity (def.ent) || def.group.empty ()) {
+      continue;
+    }
+    DodObject object {};
+
+    object.ent = def.ent;
+    object.group.assign (def.group.chars ());
+    object.owner = def.owner;
+
+    g_objects.push (object);
+  }
+  g_pending_breaks.clear ();
+  g_pending_relays.clear ();
+  g_pending_managers.clear ();
+  g_pending_objects.clear ();
+
+  g_shoot_nodes.clear ();
+
+  for (size_t i = 0; i < g_destroys.size (); ++i) {
+    g_shoot_nodes.push (DodShootNodes {});
+  }
+
+  for (auto &fetcher : g_fetchers) {
+    fetcher = 0;
+  }
 
   // a point the keys did not reach is still a point to go for (the owner is not known without its models), the names are in the entvars
   game.SearchEntities ("classname", "dod_control_point", [] (edict_t *ent) {
@@ -373,6 +562,12 @@ int dod::PointOwner (const DodPoint &point) {
   if (game.IsNullEntity (point.ent)) {
     return 0;
   }
+  // a point a breakable gives away has no model to tell the owner (all the models are the same empty one): it is its default owner's until the breakable is broken
+  if (point.destroy >= 0 && point.destroy < g_destroys.size<int> ()) {
+    const auto &destroy = g_destroys[point.destroy];
+
+    return DestroyAlive (destroy) ? point.default_owner : destroy.side;
+  }
   const ystl::StringRef model = point.ent->v.model.chars ();
   const int body = point.ent->v.body;
 
@@ -396,7 +591,126 @@ int dod::PointOwner (const DodPoint &point) {
 }
 
 bool dod::PointCanCapture (const DodPoint &point, int side) {
+  // the flag of a point a breakable gives away has no size to touch
+  if (point.destroy >= 0) {
+    return false;
+  }
   return point.can_touch[side - 1] && point.area_can[side - 1];
+}
+
+const ystl::Array<DodDestroy> &dod::Destroys () {
+  return g_destroys;
+}
+
+const ystl::Array<DodObject> &dod::Objects () {
+  return g_objects;
+}
+
+bool dod::DestroyAlive (const DodDestroy &destroy) {
+  // a broken breakable is not solid and not drawn until the round starts again
+  return !game.IsNullEntity (destroy.ent) && destroy.ent->v.solid != SOLID_NOT;
+}
+
+ystl::Vector dod::DestroyCenter (const DodDestroy &destroy) {
+  return (destroy.ent->v.absmin + destroy.ent->v.absmax) * 0.5f;
+}
+
+bool dod::PointLocked (const DodPoint &point) {
+  return point.destroy >= 0 && point.destroy < g_destroys.size<int> () && !DestroyAlive (g_destroys[point.destroy]);
+}
+
+int dod::ObjectOf (const DodPoint &point) {
+  if (point.group.empty ()) {
+    return -1;
+  }
+
+  for (int i = 0; i < g_objects.size<int> (); ++i) {
+    if (strcmp (g_objects[i].group.chars (), point.group.chars ()) == 0) {
+      return i;
+    }
+  }
+  return -1;
+}
+
+bool dod::ObjectCarried (const DodObject &object) {
+  // the object is not drawn while a player carries it
+  return !game.IsNullEntity (object.ent) && (object.ent->v.effects & EF_NODRAW) != 0;
+}
+
+bool dod::NeedsLaunchers (int side) {
+  for (const auto &destroy : g_destroys) {
+    if (destroy.side == side && DestroyAlive (destroy)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+int dod::DestroyCandidates (int destroy, int *nodes, int capacity) {
+  if (destroy < 0 || destroy >= g_destroys.size<int> () || destroy >= g_shoot_nodes.size<int> ()) {
+    return 0;
+  }
+  const auto &target = g_destroys[destroy];
+  auto &cache = g_shoot_nodes[destroy];
+
+  // found once for the graph the map has now, while the breakable stands (the sight of it is traced)
+  if (cache.graph_length != graph.Length () && DestroyAlive (target)) {
+    cache.graph_length = graph.Length ();
+    cache.count = 0;
+
+    const auto center = DestroyCenter (target);
+    float costs[12] {};
+
+    for (int i = 0; i < graph.Length (); ++i) {
+      const auto &origin = graph[i].origin;
+      const float distance = origin.distance (center);
+
+      if (distance < 270.0f || distance > 800.0f) {
+        continue;
+      }
+      Trace::Result tr {};
+      trace.Line (origin + ystl::Vector (0.0f, 0.0f, 17.0f), center, TraceIgnore::Monsters, nullptr, &tr);
+
+      if (tr.hit != target.ent) {
+        continue;
+      }
+      float cost = ystl::abs (distance - 450.0f);
+
+      // the places of the annotation where the launchers stood
+      for (const auto &spot : Spots ()) {
+        if (spot.kind == DodSpotKind::Bazooka && (spot.side == 0 || spot.side == target.side) && Distance2d (spot.origin, origin) < 100.0f) {
+          cost -= 150.0f;
+          break;
+        }
+      }
+      int at = cache.count;
+
+      while (at > 0 && costs[at - 1] > cost) {
+        --at;
+      }
+
+      if (at >= 12) {
+        continue;
+      }
+
+      for (int k = ystl::min (cache.count, 11); k > at; --k) {
+        cache.nodes[k] = cache.nodes[k - 1];
+        costs[k] = costs[k - 1];
+      }
+      cache.nodes[at] = i;
+      costs[at] = cost;
+
+      if (cache.count < 12) {
+        ++cache.count;
+      }
+    }
+  }
+  const int count = ystl::min (cache.count, capacity);
+
+  for (int i = 0; i < count; ++i) {
+    nodes[i] = cache.nodes[i];
+  }
+  return count;
 }
 
 ystl::Vector dod::PointCenter (const DodPoint &point) {
@@ -569,8 +883,9 @@ void dod::UpdateGuards () {
     for (int p = 0; p < count; ++p) {
       int &slot = g_guards[side - 1][p];
 
-      if (PointOwner (g_points[p]) != side) {
-        slot = 0; // a lost point frees its guard
+      // a lost point frees its guard, and so does a point out of play (its breakable is broken, nothing is left to guard)
+      if (PointOwner (g_points[p]) != side || PointLocked (g_points[p])) {
+        slot = 0;
         continue;
       }
 
@@ -821,16 +1136,117 @@ int Bot::DodPointGoal (const DodPoint &point, bool spread) {
   return ok[spread && !game.IsNullEntity (point.area) ? rg (0, ystl::min (found, 3) - 1) : 0];
 }
 
+int Bot::DodDestroyGoal (int destroy, bool spread) {
+  // a place in sight of the breakable, 270 to 800 units from it, the bot can get to
+  int nodes[12] {};
+  const int count = dod::DestroyCandidates (destroy, nodes, 12);
+
+  int ok[12] {};
+  int found = 0;
+
+  for (int i = 0; i < count; ++i) {
+    if (DodReachable (nodes[i])) {
+      ok[found++] = nodes[i];
+    }
+  }
+
+  if (found == 0) {
+    return kInvalidNodeIndex;
+  }
+  return ok[spread ? rg (0, ystl::min (found, 3) - 1) : 0];
+}
+
+int Bot::DodObjectGoal (int index, bool spread) {
+  // the node the bot touches the object on: the closest ones to it that the bot can get to
+  const auto &objects = dod::Objects ();
+
+  if (index < 0 || index >= objects.size<int> () || game.IsNullEntity (objects[index].ent)) {
+    return kInvalidNodeIndex;
+  }
+  const auto &origin = objects[index].ent->v.origin;
+
+  int nodes[6] {};
+  float distances[6] {};
+  int count = 0;
+
+  for (int i = 0; i < graph.Length (); ++i) {
+    const float distance = graph[i].origin.distance_sq (origin);
+
+    if (distance > ystl::sqrf (200.0f)) {
+      continue;
+    }
+    int at = count;
+
+    while (at > 0 && distances[at - 1] > distance) {
+      --at;
+    }
+
+    if (at >= 6) {
+      continue;
+    }
+
+    for (int k = ystl::min (count, 5); k > at; --k) {
+      nodes[k] = nodes[k - 1];
+      distances[k] = distances[k - 1];
+    }
+    nodes[at] = i;
+    distances[at] = distance;
+
+    if (count < 6) {
+      ++count;
+    }
+  }
+
+  for (int i = 0; i < count; ++i) {
+    if (DodReachable (nodes[i])) {
+      return nodes[i];
+    }
+  }
+  (void) spread;
+
+  return kInvalidNodeIndex;
+}
+
+int Bot::DodGoalFor (int index, bool defend, bool spread) {
+  const auto &point = dod::Points ()[index];
+  const int side = SideOf (team_);
+
+  // a point a breakable gives away: the side that gets it shoots the breakable from a place in sight of it
+  if (point.destroy >= 0 && !defend) {
+    return DodDestroyGoal (point.destroy, spread);
+  }
+  const int object = dod::ObjectOf (point);
+
+  if (object >= 0) {
+    // the owner of the object guards the object, the empty area of the enemy is not worth a guard; the taker fetches the object first, then carries it to the area
+    if (defend ? dod::Objects ()[object].owner == side : !dod_carry_) {
+      return DodObjectGoal (object, spread);
+    }
+  }
+  return DodPointGoal (point, spread);
+}
+
 int Bot::DodFindGoal () {
   const auto &points = dod::Points ();
 
   dod_point_ = -1;
   dod_defend_ = false;
+  dod_destroy_ = -1;
 
   if (points.empty () || graph.Length () < 1) {
     return kInvalidNodeIndex;
   }
   const int side = SideOf (team_);
+  const auto &objects = dod::Objects ();
+
+  // the object that was carried and is on the ground again (the bot was killed or lost it) is not carried any more
+  if (dod_carry_ && (dod_object_ < 0 || dod_object_ >= objects.size<int> () || !dod::ObjectCarried (objects[dod_object_]))) {
+    dod_carry_ = false;
+  }
+
+  if (!dod_carry_) {
+    dod_object_ = -1;
+  }
 
   // the guard of a point of the team stays on it; the same bot comes back to it after it is killed
   dod::UpdateGuards ();
@@ -849,11 +1265,14 @@ int Bot::DodFindGoal () {
     if (guard_spot && DodReachable (guard_spot->node)) {
       return guard_spot->node;
     }
-    return DodPointGoal (points[guarded], true);
+    return DodGoalFor (guarded, true, true);
   }
 
   int best = -1;
   float best_score = kInfiniteDistance;
+
+  const float now = game.Time ();
+  const bool launcher = DodOwnedOfRole (DodRole::Rocket) != 0;
 
   // the first pass takes the points the team does not own, the second one (nothing left to take) defends its own
   for (int pass = 0; pass < 2 && best < 0; ++pass) {
@@ -861,12 +1280,53 @@ int Bot::DodFindGoal () {
       const auto &point = points[i];
       const bool own = dod::PointOwner (point) == side;
 
-      if (own != (pass == 1) || (pass == 0 && !dod::PointCanCapture (point, side))) {
+      // a point out of play (its breakable is broken) is not a goal for anybody
+      if (dod::PointLocked (point)) {
         continue;
       }
 
+      if (own != (pass == 1)) {
+        continue;
+      }
+
+      if (pass == 0) {
+        if (point.destroy >= 0) {
+          // only a launcher of the side that gets the point shoots the breakable
+          const auto &destroy = dod::Destroys ()[point.destroy];
+
+          if (destroy.side != side || !launcher || now < dod_destroy_pause_) {
+            continue;
+          }
+        }
+        else if (!dod::PointCanCapture (point, side)) {
+          continue;
+        }
+        const int object = dod::ObjectOf (point);
+
+        // the area of an object counts for the carrier only: one bot of the taker fetches the object, the rest go to the area once somebody carries it
+        if (object >= 0) {
+          const auto &item = objects[object];
+          const int me = game.IndexOfEntity (Ent ());
+
+          if (item.owner == side || (!dod_carry_ && !dod::ObjectCarried (item))) {
+            if (item.owner == side || now < dod_object_pause_ || !GuardClass (pev->playerclass)) {
+              continue;
+            }
+            const int fetcher = g_fetchers[ystl::min (object, 7)];
+
+            if (fetcher != 0 && fetcher != me) {
+              const auto *other = bots[game.EntityOfIndex (fetcher)];
+
+              if (other && other->team_ == team_ && other->is_alive_) {
+                continue;
+              }
+            }
+          }
+        }
+      }
+
       // a point the bot has no way to is not a goal (the planner finds no path, and the bot stands and twitches)
-      if (DodPointGoal (point, false) == kInvalidNodeIndex) {
+      if (DodGoalFor (i, own, false) == kInvalidNodeIndex) {
         continue;
       }
       // the friends who go to the point or stand in its area now (the players too, not only the bots)
@@ -908,6 +1368,20 @@ int Bot::DodFindGoal () {
   dod_point_ = best;
   dod_defend_ = dod::PointOwner (points[best]) == side;
 
+  // the breakable the bot shoots at, the object it fetches (nobody else fetches it then)
+  const bool trip = points[best].destroy >= 0 || dod::ObjectOf (points[best]) >= 0;
+
+  if (!dod_defend_) {
+    dod_destroy_ = points[best].destroy;
+
+    const int object = dod::ObjectOf (points[best]);
+
+    if (object >= 0 && !dod_carry_ && !dod::ObjectCarried (objects[object])) {
+      dod_object_ = object;
+      g_fetchers[ystl::min (object, 7)] = game.IndexOfEntity (Ent ());
+    }
+  }
+
   // a share of the bots that have just come from the spawn goes round the shortest way: the maps have many ways, and the shortest one is
   // the central one for everybody
   if (dod_flank_ == 0) {
@@ -916,7 +1390,7 @@ int Bot::DodFindGoal () {
     const auto *flank = dod::Flank (side, best);
     const auto &spawn = dod::SpawnCenter (side);
 
-    if (flank && !spawn.empty () && pev->origin.distance (spawn) < 1200.0f && pev->origin.distance (dod::PointCenter (points[best])) > 1500.0f &&
+    if (!trip && flank && !spawn.empty () && pev->origin.distance (spawn) < 1200.0f && pev->origin.distance (dod::PointCenter (points[best])) > 1500.0f &&
         rg.chance (45)) {
       dod_flank_ = 1;
       dod_via_ = flank->via;
@@ -934,7 +1408,7 @@ int Bot::DodFindGoal () {
       return dod_via_;
     }
   }
-  return DodPointGoal (points[best], true);
+  return DodGoalFor (best, dod_defend_, true);
 }
 
 void Bot::DodObjectivePriority (float &attack, float &hunt, float &pickup) {
@@ -1003,9 +1477,28 @@ bool Bot::DodObjectiveReached () {
   if (dod_point_ < 0 || DodPointTaken ()) {
     return false;
   }
+  float hold = dod_defend_ ? rg (15.0f, 30.0f) : rg (25.0f, 45.0f);
+
+  // the object is taken by the touch: the node the bot came to is on it
+  const auto &objects = dod::Objects ();
+
+  if (dod_object_ >= 0 && dod_object_ < objects.size<int> () && !dod_carry_ && !dod_defend_) {
+    const auto &object = objects[dod_object_];
+
+    if (dod::ObjectCarried (object) && pev->origin.distance (object.ent->v.origin) < 160.0f) {
+      dod_carry_ = true;
+
+      return false; // the next goal is the area
+    }
+
+    // the touch did not take it: a short wait on the place, then another bot gets its turn, and this one tries again a while later
+    g_fetchers[ystl::min (dod_object_, 7)] = 0;
+    dod_object_pause_ = game.Time () + 25.0f;
+    dod_object_ = -1;
+    hold = 3.0f;
+  }
 
   // standing in the area is the capture (the server counts the players inside), the bot holds the place and fights from it
-  const float hold = dod_defend_ ? rg (15.0f, 30.0f) : rg (25.0f, 45.0f);
 
   StartTask (TaskId::Camp, TaskPri::kCamp, kInvalidNodeIndex, game.Time () + hold, true);
 
@@ -1018,6 +1511,59 @@ bool Bot::DodObjectiveReached () {
   move_speed_ = 0.0f;
   strafe_speed_ = 0.0f;
 
+  return true;
+}
+
+bool Bot::DodDestroyStep () {
+  // the bot that came to the place to shoot a breakable from aims at the middle of it and fires (the launcher is raised and fired by FireWeaponsDod like at an enemy)
+  const auto &destroys = dod::Destroys ();
+
+  if (dod_destroy_ < 0 || dod_destroy_ >= destroys.size<int> ()) {
+    return false;
+  }
+  const auto &destroy = destroys[dod_destroy_];
+
+  if (!dod::DestroyAlive (destroy)) {
+    dod_destroy_ = -1;
+
+    return false;
+  }
+
+  // no launcher in the hands of the bot: nothing to do here
+  if (DodOwnedOfRole (DodRole::Rocket) == 0) {
+    dod_destroy_ = -1;
+    dod_destroy_pause_ = game.Time () + 30.0f;
+
+    return false;
+  }
+  const auto center = dod::DestroyCenter (destroy);
+
+  Trace::Result tr {};
+  trace.Line (GetEyesPos (), center, TraceIgnore::Monsters, Ent (), &tr);
+
+  // something stands in the way of the rocket: leave the breakable for a while, another place is chosen
+  if (tr.hit != destroy.ent) {
+    dod_destroy_ = -1;
+    dod_destroy_pause_ = game.Time () + 15.0f;
+
+    return false;
+  }
+  aim_flags_ |= AimFlags::Override;
+  look_at_safe_ = center;
+
+  move_to_goal_ = false;
+  check_terrain_ = false;
+
+  nav_timer_.start ();
+  time_camping_ = game.Time ();
+
+  move_speed_ = 0.0f;
+  strafe_speed_ = 0.0f;
+
+  if (util.ViewDot (Ent (), center) >= 0.96f) {
+    wants_to_fire_ = true;
+    shoot_time_ = game.Time ();
+  }
   return true;
 }
 

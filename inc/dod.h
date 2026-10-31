@@ -96,6 +96,24 @@ struct DodPoint {
   int area_time { 1 }; // area_time_to_cap, seconds
   int area_need[2] { 1, 1 }; // area_allies_numcap and area_axis_numcap, the players the capture needs inside the area
   bool area_can[2] { true, true }; // area_allies_cancap and area_axis_cancap
+  ystl::String group {}; // area_object_group: the capture counts only for a player who carries an object of the group
+  int default_owner {}; // point_default_owner
+  int destroy { -1 }; // the index in the destroy objectives when a breakable fires the relay of the point
+};
+
+// a breakable the team has to break to get a point: it fires a relay (through a multi_manager) that gives the point to the side of the relay (dod_relay_team)
+struct DodDestroy {
+  edict_t *ent {};
+  int point { -1 }; // the index in the points
+  int side {}; // 1 allies, 2 axis
+  bool sonic {}; // spawnflags 512: only the explosives (rockets, mortar shells) hurt it
+};
+
+// an object a player picks up and carries to a capture area of its group (the documents of dod_jagd)
+struct DodObject {
+  edict_t *ent {};
+  ystl::String group {}; // object_group
+  int owner {}; // object_owner: the team that owns it, the other one takes it
 };
 
 // the route round the shortest way from the spawn of a team to a control point: the node of it that is the farthest from the shortest way,
@@ -161,6 +179,25 @@ bool PointCanCapture (const DodPoint &point, int side);
 // the center of the capture area (the flag when the point has no area) and whether a position is inside the area
 ystl::Vector PointCenter (const DodPoint &point);
 bool InPointArea (const DodPoint &point, const ystl::Vector &position);
+
+// the breakables that give a point and the objects that are carried to the areas
+const ystl::Array<DodDestroy> &Destroys ();
+const ystl::Array<DodObject> &Objects ();
+
+// the breakable stands (not broken yet), the middle of it, whether the point is out of play (its breakable is broken: the relay has given it away for good)
+bool DestroyAlive (const DodDestroy &destroy);
+ystl::Vector DestroyCenter (const DodDestroy &destroy);
+bool PointLocked (const DodPoint &point);
+
+// the object of the group of the point (index in the objects, -1 for none) and whether somebody carries it (it is not drawn then)
+int ObjectOf (const DodPoint &point);
+bool ObjectCarried (const DodObject &object);
+
+// the side has a breakable to break on the map (the team takes launchers for it)
+bool NeedsLaunchers (int side);
+
+// the nodes to shoot the breakable from, the best first (the sight of the center, 270..800 units, the places of the annotation first)
+int DestroyCandidates (int destroy, int *nodes, int capacity);
 
 // the flank route to the point for the side (1 allies, 2 axis), nullptr when the map has no real way round; made at the first call, when the
 // graph is there

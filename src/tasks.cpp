@@ -956,6 +956,11 @@ void Bot::TaskCamp () {
     return;
   }
 
+  // day of defeat: the bot that holds the place of a breakable shoots it
+  if (game.Is (GameFlags::DayOfDefeat) && DodDestroyStep ()) {
+    return;
+  }
+
   aim_flags_ |= AimFlags::Camp;
   check_terrain_ = false;
   move_to_goal_ = false;

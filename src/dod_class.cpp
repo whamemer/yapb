@@ -154,6 +154,14 @@ int Bot::DodPickClass (int exclude) const {
     total += weights[role];
   }
 
+  // a team with a breakable to break (the tanks of dod_jagd) takes launchers: two of them at least, the others cannot hurt it
+  constexpr int kLauncherRole = static_cast<int> (DodClassRole::Rocket);
+
+  if (dod::NeedsLaunchers (allies ? 1 : 2) && in_role[kLauncherRole] < 2 && weights[kLauncherRole] > 0.0f) {
+    total += ystl::max (weights[kLauncherRole], 0.6f) - weights[kLauncherRole];
+    weights[kLauncherRole] = ystl::max (weights[kLauncherRole], 0.6f);
+  }
+
   if (total <= 0.0f) {
     return 0;
   }
