@@ -1674,6 +1674,8 @@ void Bot::Logic () {
 
   if (game.Is (GameFlags::DayOfDefeat)) {
     DodGrenade (); // the throw of a grenade takes the aim and the buttons before the aim is chosen
+    DodAvoidGrenade (); // a live grenade near the bot changes the destination
+    DodSprint (); // the speed key goes with the movement that is left
   }
   SetAimDirection (); // choose aim direction
   UpdateLookAngles (); // and turn to chosen aim direction
@@ -2616,7 +2618,7 @@ float Bot::MaxSpeed () const {
   if (limit < 10.0f) {
     return limit;
   }
-  constexpr float kWalkSpeed = 220.0f;
+  const float kWalkSpeed = dod_sprint_ ? 330.0f : 220.0f; // the speed key of the client
   float result = kWalkSpeed - 100.0f;
 
   if (IsDodMgDeployed ()) {

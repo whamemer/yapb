@@ -233,6 +233,9 @@ public:
   int dod_gren_state_ {}; // the throw of a grenade: 0 none, 1 drawing, 2 waiting for the draw, 3 holding the button, 4 released
   float dod_gren_time_ {}; // the next throw is allowed after it, in the states of the throw the time of the next step
   float dod_gren_deadline_ {}; // the throw is given up after it
+  bool dod_sprint_ {}; // the speed key is held: 330 instead of 220, at the cost of the stamina
+  float dod_flee_until_ {}; // the bot runs away from a live grenade until this time
+  ystl::Vector dod_flee_dir_ {}; // direction of the escape
   float dod_health_ {}; // health of the last think, a loss of it is the damage (the game sends no damage message)
   float dod_scope_time_ {}; // time when the scope of a sniper rifle can be toggled again
   uint32_t dod_dry_mask_ {}; // the weapons the bot saw empty with no ammo left (bit = id of the server)

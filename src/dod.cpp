@@ -480,6 +480,97 @@ void Bot::DodGrenade () {
   dod_gren_deadline_ = now + 6.0f;
 }
 
+void Bot::DodAvoidGrenade () {
+  // a live grenade near the bot: in day of defeat the fuse is 5 seconds and the grenade lies where it fell, so there is time to run; the
+  // way out is the direction with the most free space that leads away from the grenade, kept until the blast
+  const float now = game.Time ();
+
+  if (!IsAlive () || dod_gren_state_ != 0) {
+    dod_flee_until_ = 0.0f;
+    return;
+  }
+
+  if (now >= dod_flee_until_) {
+    if (!game_state.HasActiveGrenades ()) {
+      return;
+    }
+    edict_t *threat = nullptr;
+    float threat_distance = kInfiniteDistance;
+
+    for (const auto &grenade : game_state.GetActiveGrenades ()) {
+      if (grenade.kind != GrenadeKind::Explosive || (grenade.ent->v.effects & EF_NODRAW)) {
+        continue;
+      }
+      const float left = grenade.ent->v.dmgtime - now;
+      const float distance = grenade.ent->v.origin.distance (pev->origin);
+
+      // too late to run when less than 0.4 s is left, the blast reaches about 300 units
+      if (left > 0.4f && distance < 300.0f && distance < threat_distance) {
+        threat = grenade.ent;
+        threat_distance = distance;
+      }
+    }
+
+    if (!threat) {
+      return;
+    }
+    const auto away = (pev->origin - threat->v.origin).normalize2d ();
+
+    float best_score = -kInfiniteDistance;
+    ystl::Vector best_dir = away;
+
+    // twelve directions around the way straight away, the free space counts as much as the direction
+    for (int i = 0; i < 12; ++i) {
+      const float angle = ystl::deg2rad (30.0f * static_cast<float> (i));
+      const ystl::Vector dir (away.x * ystl::cosf (angle) - away.y * ystl::sinf (angle), away.x * ystl::sinf (angle) + away.y * ystl::cosf (angle), 0.0f);
+
+      Trace::Result tr {};
+      trace.Hull (pev->origin, pev->origin + dir * 320.0f, TraceIgnore::Monsters, head_hull, Ent (), &tr);
+
+      const float free_space = 320.0f * tr.fraction;
+      const float score = free_space + 160.0f * (dir | away);
+
+      if (score > best_score && free_space > 120.0f) {
+        best_score = score;
+        best_dir = dir;
+      }
+    }
+    dod_flee_dir_ = best_dir;
+    dod_flee_until_ = now + ystl::min (threat->v.dmgtime - now - 0.2f, 3.0f);
+  }
+
+  // run: the destination is ahead on the chosen way, the speed key goes with it
+  dest_origin_ = pev->origin + dod_flee_dir_ * 300.0f;
+  move_to_goal_ = true;
+  move_speed_ = MaxSpeed ();
+  pev->button &= ~IN_DUCK;
+}
+
+void Bot::DodSprint () {
+  // the speed key of the client is the run button of the server: 330 instead of 220, and 30 stamina points go every second; the bot uses it
+  // for the long ways when nobody is around (from 75 points of stamina down to 30) and to run away from a grenade
+  const float stamina = pev->fuser4;
+  const bool fleeing = game.Time () < dod_flee_until_;
+  bool want = false;
+
+  if (IsAlive () && move_to_goal_ && move_speed_ > 150.0f && !IsDucking () && !IsOnLadder () && !IsInWater () && !IsDodMgDeployed () &&
+      !IsDodScoped () && !IsDodRocketRaised () && dod_gren_state_ == 0) {
+
+    if (fleeing) {
+      want = stamina > 15.0f;
+    }
+    else if (game.IsNullEntity (enemy_) && !has_flag (states_, Sense::SeeingEnemy) && !has_flag (states_, Sense::SuspectEnemy)) {
+      want = dod_sprint_ ? stamina > 30.0f : stamina > 75.0f;
+    }
+  }
+  dod_sprint_ = want;
+
+  if (want) {
+    pev->button |= IN_RUN;
+    move_speed_ = MaxSpeed ();
+  }
+}
+
 void Bot::DodIdleWeapon () {
   // the scope of a sniper rifle and the launcher on the shoulder hold the player at the speed of 42-50 (CheckPlayerSpeed of the server),
   // so both are put away as soon as there is nobody to shoot at

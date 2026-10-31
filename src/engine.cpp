@@ -2099,7 +2099,7 @@ void GameState::UpdateActiveGrenade () {
       if (model == kFlashbangModelName) {
         kind = GrenadeKind::Flash;
       }
-      else if (model == kExplosiveModelName) {
+      else if (model == kExplosiveModelName || (game.Is (GameFlags::DayOfDefeat) && (model == "grenade.mdl" || model == "stick.mdl" || model == "mills.mdl"))) {
         kind = GrenadeKind::Explosive;
       }
       else if (model == kSmokeModelName) {
