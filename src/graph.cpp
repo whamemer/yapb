@@ -3294,6 +3294,14 @@ void Graph::SeedBasicNodes () {
 
   auto_create_for_entity (NodeAddFlag::Normal, "armoury_entity"); // weapons on the map ?
 
+  // day of defeat: the spawns of both teams and the control points, the flood needs a start in every part of the map (the spawn
+  // buildings have upper floors that the flood from the rest of the map never reaches, and the bots spawned there had no nodes at all)
+  if (game.Is (GameFlags::DayOfDefeat)) {
+    auto_create_for_entity (NodeAddFlag::Normal, "info_player_allies");
+    auto_create_for_entity (NodeAddFlag::Normal, "info_player_axis");
+    auto_create_for_entity (NodeAddFlag::Normal, "dod_control_point");
+  }
+
   auto_create_for_entity (NodeAddFlag::Rescue, "func_hostage_rescue"); // hostage rescue zone
   auto_create_for_entity (NodeAddFlag::Rescue, "info_hostage_rescue"); // hostage rescue zone (same as above)
 
