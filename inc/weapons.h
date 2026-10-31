@@ -264,6 +264,7 @@ public:
   bool dod_recover_ {}; // the object of the bot's side lies dropped, the bot goes to touch it (the game sends it home)
   int dod_spot_ { -1 }; // the spot of the annotation the bot goes to or holds (a sniper rifle, a machine gun, a launcher), the number in dod::Spots ()
   int dod_spot_last_ { -1 }; // the spot it held last, another one is chosen after the hold
+  ystl::Vector dod_watch_ {}; // the point the bot on a spot covers, it looks at it while it holds the spot
   float dod_object_pause_ {}; // the object is left alone until this time (the touch did not take it)
 
   // firing

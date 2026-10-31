@@ -1006,7 +1006,11 @@ void Bot::TaskCamp () {
   };
 
   if (next_camp_dir_timer_.elapsed ()) {
-    if (has_flag (path_flags_, NodeFlag::Camp)) {
+    // day of defeat: the bot on a spot of the annotation watches the point it covers, a little to the sides now and then; the prediction of the enemy takes over when there is one
+    if (game.Is (GameFlags::DayOfDefeat) && dod_spot_ >= 0 && !dod_watch_.empty () && last_enemy_origin_.empty ()) {
+      look_at_safe_ = dod_watch_ + ystl::Vector { rg (-80.0f, 80.0f), rg (-80.0f, 80.0f), 0.0f };
+    }
+    else if (has_flag (path_flags_, NodeFlag::Camp)) {
       ystl::Vector dest {};
 
       // switch from 1 direction to the other

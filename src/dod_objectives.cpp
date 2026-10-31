@@ -1423,6 +1423,19 @@ int Bot::DodRoleGoal () {
     if (DodReachable (spots[best[i]].node)) {
       dod_spot_ = best[i];
 
+      // the point the spot covers: the bot looks at it while it sits there
+      float closest = kInfiniteDistance;
+
+      dod_watch_.clear ();
+
+      for (const auto &point : points) {
+        const float distance = Distance2d (spots[best[i]].origin, dod::PointCenter (point));
+
+        if (!dod::PointLocked (point) && (!have_front || dod::PointOwner (point) != side) && distance < closest) {
+          closest = distance;
+          dod_watch_ = dod::PointCenter (point);
+        }
+      }
       return spots[best[i]].node;
     }
   }
@@ -1437,6 +1450,7 @@ int Bot::DodFindGoal () {
   dod_destroy_ = -1;
   dod_recover_ = false;
   dod_spot_ = -1;
+  dod_watch_.clear ();
 
   if (points.empty () || graph.Length () < 1) {
     return kInvalidNodeIndex;
