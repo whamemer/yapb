@@ -280,6 +280,40 @@ CommandResult Control::CmdDodPoints () {
   return CommandResult::Handled;
 }
 
+CommandResult Control::CmdDodBot () {
+  enum args {
+    alias = 1,
+    name
+  };
+  const auto wanted = Arg<ystl::StringRef> (name);
+  const auto host = game.GetLocalEntity ();
+
+  Bot *found = nullptr;
+  float best = kInfiniteDistance;
+
+  // the bot with the name (a part of it is enough), else the one closest to the player
+  for (auto &bot : bots) {
+    if (!wanted.empty ()) {
+      if (strstr (bot.pev->netname.chars (), wanted.chars ()) != nullptr) {
+        found = &bot;
+        break;
+      }
+    }
+    else if (!game.IsNullEntity (host) && bot.pev->origin.distance (host->v.origin) < best) {
+      best = bot.pev->origin.distance (host->v.origin);
+      found = &bot;
+    }
+  }
+
+  if (!found) {
+    Msg ("No such bot: name part '%s', or no player to measure the distance from.", wanted.chars ());
+    return CommandResult::Handled;
+  }
+  botdebug.Dump (found);
+
+  return CommandResult::Handled;
+}
+
 CommandResult Control::CmdDodSpots () {
   const auto &spots = dod::Spots ();
 
@@ -3205,6 +3239,8 @@ void Control::RegisterCommands () {
 
   cmds_.emplace ("dodpoints", "dodpoints [no arguments]", "Day of Defeat: lists the control points of the map with the owners and the nodes near them.",
     &Control::CmdDodPoints);
+  cmds_.emplace ("dodbot", "dodbot [name]", "Day of Defeat: prints the state of a bot (the one with the name in its own, else the closest to you): the task, the aim, the senses, the firing and the goals.",
+    &Control::CmdDodBot);
   cmds_.emplace ("graphmenu/wpmenu/wptmenu", "graphmenu [noarguments]", "Opens and displays bots graph editor.", &Control::CmdNodeMenu);
   cmds_.emplace ("list/listbots", "list [noarguments]", "Lists the bots currently playing on server.", &Control::CmdList);
 

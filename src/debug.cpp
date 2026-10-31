@@ -302,4 +302,32 @@ void DebugPanel::Update (Bot *bot) {
   Set (DebugChannel::Navigation, 2, "Dest: %.0f %.0f %.0f", bot->dest_origin_.x, bot->dest_origin_.y, bot->dest_origin_.z);
 }
 
+void DebugPanel::Dump (Bot *bot) {
+  if (!bot) {
+    return;
+  }
+  const auto &pev = bot->pev;
+  const auto eyes = bot->GetEyesPos ();
+
+  ctrl.Msg ("Bot %s: %s, class %d, health %.0f, %s, weapon %d (clip %d%s).", pev->netname.chars (), bot->team_ == Team::CT ? "allies" : "axis", pev->playerclass, pev->health,
+    bot->is_alive_ ? "alive" : "dead", bot->dod_weapon_, bot->dod_clip_, bot->reload_data_.is_reloading ? ", reloading" : "");
+  ctrl.Msg ("   task %s, node %d, goal %d, previous goal %d, destination %.0f %.0f %.0f, stuck %s.", bot->TaskName (bot->GetTaskId ()).chars (), bot->current_node_index_,
+    bot->chosen_goal_index_, bot->prev_goal_index_, bot->dest_origin_.x, bot->dest_origin_.y, bot->dest_origin_.z, bot->IsStuckState () ? "yes" : "no");
+  ctrl.Msg ("   at %.0f %.0f %.0f, speed %.0f, commanded move %.0f strafe %.0f, keys %s.", pev->origin.x, pev->origin.y, pev->origin.z, pev->velocity.length2d (), bot->move_speed_,
+    bot->strafe_speed_, KeysName (pev->button).chars ());
+  ctrl.Msg ("   view yaw %.0f pitch %.0f, wanted yaw %.0f pitch %.0f, aim flags %s, looks at %.0f %.0f %.0f (%.0f units from the eyes), safe %.0f %.0f %.0f.", pev->v_angle.y, pev->v_angle.x,
+    bot->ideal_angles_.y, bot->ideal_angles_.x, AimFlagsName (bot->aim_flags_).chars (), bot->look_at_.x, bot->look_at_.y, bot->look_at_.z, bot->look_at_.distance (eyes),
+    bot->look_at_safe_.x, bot->look_at_safe_.y, bot->look_at_safe_.z);
+  ctrl.Msg ("   senses %s, enemy %s (%.0f units), last enemy %s, heard %s.", SenseName (bot->states_).chars (),
+    game.IsNullEntity (bot->enemy_) ? "none" : bot->enemy_->v.netname.chars (), game.IsNullEntity (bot->enemy_) ? 0.0f : bot->enemy_->v.origin.distance (pev->origin),
+    game.IsNullEntity (bot->last_enemy_) ? "none" : bot->last_enemy_->v.netname.chars (), game.IsNullEntity (bot->heard_enemy_) ? "none" : bot->heard_enemy_->v.netname.chars ());
+  ctrl.Msg ("   firing: wants %s, shoot time in %.1f s, shooting at a dead enemy %s, friend in the line %s, grenade %s.", bot->wants_to_fire_ ? "yes" : "no",
+    bot->shoot_time_ - game.Time (), bot->shoot_at_dead_timer_.elapsed () ? "no" : "yes", bot->fire_hurts_friend_ ? "yes" : "no", bot->is_using_grenade_ ? "yes" : "no");
+
+  if (game.Is (GameFlags::DayOfDefeat)) {
+    ctrl.Msg ("   day of defeat: point %d%s%s, flank %d, breakable %d, object %d%s%s, own class asked %d.", bot->dod_point_, bot->dod_defend_ ? " (guards)" : "", bot->dod_dash_ ? " (dash)" : "",
+      bot->dod_flank_, bot->dod_destroy_, bot->dod_object_, bot->dod_carry_ ? " (carries)" : "", bot->dod_recover_ ? " (sends it home)" : "", bot->dod_class_);
+  }
+}
+
 } // namespace bot

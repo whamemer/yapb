@@ -99,6 +99,9 @@ public:
   // print the whole panel set for a given bot's live state
   void Update (Bot *bot);
 
+  // the state of a bot as text lines in the console (the task, the aim, the senses, the enemy, the firing, the goal, the objectives of day of defeat), to paste into a report
+  void Dump (Bot *bot);
+
 private:
   // human-readable name for a noise flag combination
   static ystl::StringRef NoiseName (Noise noise);

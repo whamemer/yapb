@@ -142,6 +142,7 @@ private:
   CommandResult CmdFun ();
   CommandResult CmdVersion ();
   CommandResult CmdDodPoints ();
+  CommandResult CmdDodBot ();
   CommandResult CmdDodSpots ();
   CommandResult CmdNodeMenu ();
   CommandResult CmdMenu ();
