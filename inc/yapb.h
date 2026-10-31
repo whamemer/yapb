@@ -321,6 +321,7 @@ private:
   void DodGrenade ();
   void DodAvoidGrenade ();
   void DodSprint ();
+  void DodProne ();
   int DodGrenadeId () const;
   bool DodGrenadeAim (const ystl::Vector &target, ystl::Vector &point) const;
   void SelectDodWeapon (int id);

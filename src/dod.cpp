@@ -208,9 +208,10 @@ bool Bot::IsDodScoped () const {
 }
 
 bool Bot::DodCanReload (int id) const {
-  // the machine guns with the bipod flags (30cal, mg34, mg42) are reloaded on the bipod only: deployed, or in a sandbag zone where it can be
+  // the machine guns with the bipod flags (30cal, mg34, mg42) are reloaded on the bipod only: deployed, in a sandbag zone where it can be, or
+  // anywhere the bot can lie down (DodProne does it)
   if (id == kDodWeaponMg42 || id == kDodWeaponCal30 || id == kDodWeaponMg34) {
-    return IsDodMgDeployed () || ystl::fequal (pev->vuser1.x, kDodSandbagZone);
+    return IsDodMgDeployed () || ystl::fequal (pev->vuser1.x, kDodSandbagZone) || pev->iuser3 == 0 || pev->iuser3 == kDodStanceProne;
   }
   return true;
 }
@@ -280,7 +281,7 @@ int Bot::DodChooseWeapon (float distance) const {
     }
 
     // the clip is known only for the weapon in the hands, the others are loaded unless the bot saw them dry with no ammo left
-    const bool usable = id == dod_weapon_ ? (dod_clip_ > 0 || (DodAmmoReserve (id) > 0 && DodCanReload (id)))
+    const bool usable = id == dod_weapon_ ? (dod_clip_ > 0 || (DodAmmoReserve (id) > 0 && DodCanReload (id) && distance >= 450.0f))
                                           : (!(dod_dry_mask_ & (1u << id)) || DodAmmoReserve (id) > 0);
 
     if (usable) {
@@ -544,6 +545,67 @@ void Bot::DodAvoidGrenade () {
   move_to_goal_ = true;
   move_speed_ = MaxSpeed ();
   pev->button &= ~IN_DUCK;
+}
+
+void Bot::DodProne () {
+  // the machine guns are fired from the bipod (the spread of the shots drops and the 30cal, mg34 and mg42 are reloaded only there): the bot lies
+  // down for an enemy that is far enough, sets the bipod up with the secondary fire, and when the fight is over, or the enemy is near, packs it
+  // up and gets up; the server lets the stance change once a second and not while the fire button is held
+  if (!IsAlive ()) {
+    return;
+  }
+  const float now = game.Time ();
+
+  if (now < dod_prone_time_) {
+    return;
+  }
+  const auto *held = dod::FindWeapon (dod_weapon_);
+  const bool machinegun = held && held->role == DodRole::Machinegun;
+  const bool prone = pev->iuser3 == kDodStanceProne;
+  const bool deployed = IsDodMgDeployed ();
+  const bool in_zone = ystl::fequal (pev->vuser1.x, kDodSandbagZone);
+  const bool has_enemy = !game.IsNullEntity (enemy_) && has_flag (states_, Sense::SeeingEnemy);
+  const float distance = has_enemy ? pev->origin.distance (enemy_->v.origin) : 0.0f;
+
+  // an empty 30cal, mg34 or mg42 with ammo left is reloaded on the bipod only
+  const bool bipod_gun = dod_weapon_ == kDodWeaponMg42 || dod_weapon_ == kDodWeaponCal30 || dod_weapon_ == kDodWeaponMg34;
+  const bool dry_here = bipod_gun && dod_clip_ <= 0 && DodAmmoReserve (dod_weapon_) > 0;
+
+  if (deployed && dry_here) {
+    pev->button |= IN_RELOAD;
+    dod_prone_time_ = now + 1.0f;
+    return;
+  }
+
+  if (machinegun && ((has_enemy && distance > 450.0f) || (dry_here && (!has_enemy || distance > 450.0f))) && dod_gren_state_ == 0 && !IsOnLadder () &&
+      !IsInWater ()) {
+    if (pev->iuser3 == 0 && !deployed && !in_zone) {
+      if (!IsDucking ()) {
+        IssueCommand ("sprone");
+        dod_prone_time_ = now + 1.2f;
+      }
+    }
+    else if (!deployed && (prone || in_zone)) {
+      dod_secondary_ = true;
+      pev->button |= IN_ATTACK2;
+      dod_prone_time_ = now + 1.2f;
+    }
+    return;
+  }
+
+  // the fight is over (nobody in view for 3 s), the enemy is near or the weapon is no machine gun any more: pack up and get up
+  const bool calm = !has_enemy && now - dod_last_shot_ > 3.0f;
+  const bool near_enemy = has_enemy && distance < 250.0f;
+
+  if (deployed && (calm || near_enemy || !machinegun)) {
+    dod_secondary_ = true;
+    pev->button |= IN_ATTACK2;
+    dod_prone_time_ = now + 1.2f;
+  }
+  else if (prone && !deployed && (calm || near_enemy || !machinegun)) {
+    IssueCommand ("sprone");
+    dod_prone_time_ = now + 1.2f;
+  }
 }
 
 void Bot::DodSprint () {

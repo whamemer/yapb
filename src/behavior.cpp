@@ -1675,6 +1675,7 @@ void Bot::Logic () {
   if (game.Is (GameFlags::DayOfDefeat)) {
     DodGrenade (); // the throw of a grenade takes the aim and the buttons before the aim is chosen
     DodAvoidGrenade (); // a live grenade near the bot changes the destination
+    DodProne (); // the machine gunners lie down for a far enemy and set the bipod up
     DodSprint (); // the speed key goes with the movement that is left
   }
   SetAimDirection (); // choose aim direction
