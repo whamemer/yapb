@@ -3321,8 +3321,11 @@ bool Graph::CheckNodes (bool teleport_player, bool only_paths) {
   ystl::Array<bool> forward {}, backward {};
   ComputeReachability (forward, backward);
 
+  // day of defeat: a node the players leave and do not return to (the spawn of a team) or can only come to is fine, a node with no way to the main part and from it is not
+  const bool dod = game.Is (GameFlags::DayOfDefeat);
+
   for (const auto &path : paths_) {
-    if (!forward[path.number]) {
+    if (!forward[path.number] && !(dod && backward[path.number])) {
       if (show_errors) {
         Msg ("Path broken from node 0 to node %d.", path.number);
       }
@@ -3333,7 +3336,7 @@ bool Graph::CheckNodes (bool teleport_player, bool only_paths) {
   }
 
   for (const auto &path : paths_) {
-    if (!backward[path.number]) {
+    if (!backward[path.number] && !(dod && forward[path.number])) {
       if (show_errors) {
         teleport (path);
 

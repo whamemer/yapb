@@ -1337,10 +1337,11 @@ bool GraphAnalyze::RepairConnectivity () {
     ystl::Array<int> drop {};
 
     for (int x = 0; x < n; ++x) {
-      if (!graph.Exists (x) || forward[x]) {
+      // day of defeat: the spawn of a team is a pocket the players walk out of and do not come back to, the nodes that lead out of it stay
+      if (!graph.Exists (x) || forward[x] || (game.Is (GameFlags::DayOfDefeat) && backward[x])) {
         continue;
       }
-      drop.push (x); // backward-only nodes are legitimate one-way features
+      drop.push (x);
     }
 
     if (drop.empty ()) {
@@ -1392,7 +1393,7 @@ bool GraphAnalyze::RepairConnectivity () {
       return false;
     }
 
-    if (!forward[x]) {
+    if (!forward[x] && !(game.Is (GameFlags::DayOfDefeat) && backward[x])) {
       return false; // erase fixpoint guarantees none, safety net
     }
   }
@@ -1401,7 +1402,7 @@ bool GraphAnalyze::RepairConnectivity () {
   int one_way = 0;
 
   for (int x = 0; x < m; ++x) {
-    if (graph.Exists (x) && !backward[x]) {
+    if (graph.Exists (x) && (!backward[x] || !forward[x])) {
       ++one_way;
     }
   }
@@ -1476,11 +1477,11 @@ bool GraphAnalyze::Repair () {
   }
 
   if (sane) {
-    ystl::Array<bool> forward {};
-    graph.ComputeForwardReachability (forward);
+    ystl::Array<bool> forward {}, backward {};
+    graph.ComputeReachability (forward, backward);
 
     for (int i = 0; sane && i < nodes_after && i < static_cast<int> (forward.size ()); ++i) {
-      if (graph.Exists (i) && !forward[i]) {
+      if (graph.Exists (i) && !forward[i] && !(game.Is (GameFlags::DayOfDefeat) && backward[i])) {
         sane = false;
       }
     }
