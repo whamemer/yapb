@@ -188,6 +188,9 @@ const ystl::Vector &SpawnCenter (int side);
 
 // the nodes of the graph inside the area and the node the bots go to for the point
 int NodesInArea (const DodPoint &point);
+
+// the nodes a bot can go to for the point, the nearest to the middle of the capture area first; the nearest to the flag when the area has none
+int PointCandidates (const DodPoint &point, int *nodes, int capacity);
 int PointNode (const DodPoint &point, bool spread = false);
 
 // the barrel of the mg42 cools by 6 points a second, but only after 0.1 s without a shot (every shot pushes the cooling think back)

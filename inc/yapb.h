@@ -327,6 +327,8 @@ private:
   void DodJoinClass ();
   void DodClassTick ();
   int DodFindGoal ();
+  int DodPointGoal (const DodPoint &point, bool spread);
+  bool DodReachable (int node);
   bool DodObjectiveReached ();
   bool DodPointTaken ();
   void DodObjectivePriority (float &attack, float &hunt, float &pickup);

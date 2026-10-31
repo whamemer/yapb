@@ -667,6 +667,59 @@ const DodFlank *dod::Flank (int side, int point) {
   return at < g_flanks.size () && g_flanks[at].via >= 0 ? &g_flanks[at] : nullptr;
 }
 
+int dod::PointCandidates (const DodPoint &point, int *nodes, int capacity) {
+  const auto center = PointCenter (point);
+
+  float distances[16] {};
+  int count = 0;
+
+  auto add = [&] (int node, float distance) {
+    for (int k = 0; k < count; ++k) {
+      if (nodes[k] == node) {
+        return;
+      }
+    }
+    int at = count;
+
+    while (at > 0 && distances[at - 1] > distance) {
+      --at;
+    }
+
+    if (at >= capacity) {
+      return;
+    }
+
+    for (int k = ystl::min (count, capacity - 1); k > at; --k) {
+      nodes[k] = nodes[k - 1];
+      distances[k] = distances[k - 1];
+    }
+    nodes[at] = node;
+    distances[at] = distance;
+
+    if (count < capacity) {
+      ++count;
+    }
+  };
+
+  // the nodes inside the capture area
+  for (int i = 0; i < graph.Length (); ++i) {
+    if (InPointArea (point, graph[i].origin)) {
+      add (i, graph[i].origin.distance_sq (center));
+    }
+  }
+
+  // the flag itself is the place to go when the area has no node (or none the bot can reach is found among the first ones)
+  const auto &flag = point.ent->v.origin;
+
+  for (int i = 0; i < graph.Length () && count < capacity; ++i) {
+    if (graph[i].origin.distance_sq (flag) < ystl::sqrf (200.0f) && !InPointArea (point, graph[i].origin)) {
+      nodes[count++] = i;
+    }
+  }
+
+  return count;
+}
+
 int dod::PointNode (const DodPoint &point, bool spread) {
   const auto center = PointCenter (point);
 
@@ -715,6 +768,38 @@ int dod::PointNode (const DodPoint &point, bool spread) {
   return graph.GetNearestNoBuckets (point.ent->v.origin);
 }
 
+bool Bot::DodReachable (int node) {
+  if (!graph.Exists (node)) {
+    return false;
+  }
+  const int from = graph.Exists (current_node_index_) ? current_node_index_ : FindNearestNode ();
+
+  // no node of its own to start from: nothing can be said, let the bot try
+  if (!graph.Exists (from)) {
+    return true;
+  }
+  return planner.PreciseDistance (from, node) < static_cast<float> (kInfiniteDistanceLong) * 0.5f;
+}
+
+int Bot::DodPointGoal (const DodPoint &point, bool spread) {
+  int nodes[8] {};
+  const int count = dod::PointCandidates (point, nodes, 8);
+
+  int ok[8] {};
+  int found = 0;
+
+  for (int i = 0; i < count; ++i) {
+    if (DodReachable (nodes[i])) {
+      ok[found++] = nodes[i];
+    }
+  }
+
+  if (found == 0) {
+    return kInvalidNodeIndex;
+  }
+  return ok[spread ? rg (0, ystl::min (found, 3) - 1) : 0];
+}
+
 int Bot::DodFindGoal () {
   const auto &points = dod::Points ();
 
@@ -737,7 +822,13 @@ int Bot::DodFindGoal () {
     dod_flank_ = 2;
     dod_via_ = -1;
 
-    return dod::GuardNode (points[guarded], side);
+    // the guard spot of the annotation when the bot can get to it, else the point itself
+    const auto *guard_spot = dod::FindGuardSpot (side, points[guarded]);
+
+    if (guard_spot && DodReachable (guard_spot->node)) {
+      return guard_spot->node;
+    }
+    return DodPointGoal (points[guarded], true);
   }
 
   int best = -1;
@@ -750,6 +841,11 @@ int Bot::DodFindGoal () {
       const bool own = dod::PointOwner (point) == side;
 
       if (own != (pass == 1) || (pass == 0 && !dod::PointCanCapture (point, side))) {
+        continue;
+      }
+
+      // a point the bot has no way to is not a goal (the planner finds no path, and the bot stands and twitches)
+      if (DodPointGoal (point, false) == kInvalidNodeIndex) {
         continue;
       }
       // the friends who go to the point or stand in its area now (the players too, not only the bots)
@@ -817,7 +913,7 @@ int Bot::DodFindGoal () {
       return dod_via_;
     }
   }
-  return dod::PointNode (points[best], true);
+  return DodPointGoal (points[best], true);
 }
 
 void Bot::DodObjectivePriority (float &attack, float &hunt, float &pickup) {
