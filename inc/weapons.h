@@ -226,6 +226,8 @@ public:
   int dod_clip_ {};
   bool dod_secondary_ {}; // the secondary fire is wanted on purpose (the strike of a rifle), it is masked out otherwise
   float dod_last_shot_ {}; // time of the last trigger pull
+  float dod_rocket_time_ {}; // time when the launcher is on the shoulder and can fire
+  uint32_t dod_dry_mask_ {}; // the weapons the bot saw empty with no ammo left (bit = id of the server)
 
   // firing
   ystl::IntervalTimer last_fired_timer_ {}; // time to last firing

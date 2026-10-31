@@ -2600,14 +2600,30 @@ bool Bot::IsEnemyDefusingBomb (const ystl::Vector &bomb_origin) const {
 }
 
 float Bot::MaxSpeed () const {
-  // the keys of the day of defeat client send 220 for the move (330 with the speed key), while the speed of the class (600 at
-  // full stamina) is only the limit: a bot that moves at the limit runs like a sprinter all the time
-  constexpr auto kDodMoveSpeed = 220.0f;
-
-  if (game.Is (GameFlags::DayOfDefeat) && pev->maxspeed > kDodMoveSpeed) {
-    return kDodMoveSpeed;
+  if (!game.Is (GameFlags::DayOfDefeat)) {
+    return pev->maxspeed;
   }
-  return pev->maxspeed;
+
+  // the server gives only the limit (600 at full stamina, 1 while frozen, 50 with the launcher up); the client of the game sends the walk
+  // of 220 less 100 plus the stamina, so the less stamina the slower; a machine gun fired from the hip on the move cuts it down to nothing,
+  // a deployed one holds the player still (DoDGetSpeed of the client)
+  const float limit = pev->maxspeed;
+
+  if (limit < 10.0f) {
+    return limit;
+  }
+  constexpr float kWalkSpeed = 220.0f;
+  float result = kWalkSpeed - 100.0f;
+
+  if (IsDodMgDeployed ()) {
+    result = -99.0f;
+  }
+  else if (IsDodHipMachinegun () && dod_clip_ > 0 && (old_buttons_ & IN_ATTACK) && pev->velocity.length2d () > 20.0f) {
+    result = limit > 50.0f ? -50.0f : limit - 100.0f;
+  }
+  const float stamina = ystl::min (pev->fuser4, 100.0f);
+
+  return ystl::clamp (result + stamina, 0.0f, limit);
 }
 
 float Bot::GetShiftSpeed () {

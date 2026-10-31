@@ -148,6 +148,19 @@ void MessageDispatch::NetMsgDodCurWeapon () {
   bot_->dod_weapon_ = id;
   bot_->dod_clip_ = args_[clip].long_;
 
+  // a weapon that is empty with no ammo left is not worth to draw again
+  if (id >= 1 && id < 32) {
+    const auto &weapon_prop = dod::WeaponProp (id);
+    const int reserve = (weapon_prop.known && weapon_prop.ammo1 >= 0 && weapon_prop.ammo1 < MAX_AMMO_SLOTS) ? bot_->ammo_[weapon_prop.ammo1] : 0;
+
+    if (args_[clip].long_ == 0 && reserve <= 0) {
+      bot_->dod_dry_mask_ |= (1u << id);
+    }
+    else if (args_[clip].long_ > 0) {
+      bot_->dod_dry_mask_ &= ~(1u << id);
+    }
+  }
+
   // the generic code of the bot knows the kind of the weapon in the hands by the counter-strike weapon of the same kind
   bot_->current_weapon_ = proxy;
   bot_->weapon_type_ = proxy != Weapon::Invalid ? conf.GetWeaponType (proxy) : WeaponType::None;
@@ -155,6 +168,33 @@ void MessageDispatch::NetMsgDodCurWeapon () {
   if (proxy != Weapon::Invalid) {
     bot_->ammo_in_clip_[ystl::to_underlying (proxy)] = args_[clip].long_;
   }
+}
+
+bool Bot::IsDodMgDeployed () const {
+  // prone on the bipod or on a sandbag
+  return pev->iuser3 == kDodStanceProneDeployed || ystl::fequal (pev->vuser1.x, kDodSandbagDeployed);
+}
+
+bool Bot::IsDodRocketRaised () const {
+  // the server slows the player to 42-50 while the launcher is on the shoulder, nothing else slows a standing bot that much
+  return pev->maxspeed > 2.0f && pev->maxspeed < 80.0f && !IsDodMgDeployed ();
+}
+
+bool Bot::IsDodHipMachinegun () const {
+  // the machine guns the client slows down when fired from the hip (mg42, 30cal, mg34)
+  return dod_weapon_ == 17 || dod_weapon_ == 18 || dod_weapon_ == 21;
+}
+
+void Bot::DodReload () {
+  // a machine gun is reloaded on its bipod: when the place allows (a sandbag zone) it is deployed first, otherwise the bot reloads where it stands
+  const auto *info = dod::FindWeapon (dod_weapon_);
+
+  if (info && info->role == DodRole::Machinegun && !IsDodMgDeployed () && ystl::fequal (pev->vuser1.x, kDodSandbagZone)) {
+    dod_secondary_ = true;
+    pev->button |= IN_ATTACK2;
+    return;
+  }
+  pev->button |= IN_RELOAD;
 }
 
 int Bot::DodAmmoReserve (int id) const {
@@ -183,21 +223,22 @@ int Bot::DodOwnedOfRole (DodRole role) const {
 
 int Bot::DodChooseWeapon (float distance) const {
   // the weapon for the distance: the roles in the order the bot prefers them there, the first one with ammo wins
-  static constexpr DodRole kClose[] = { DodRole::Smg, DodRole::Machinegun, DodRole::Rifle, DodRole::Pistol, DodRole::Sniper };
-  static constexpr DodRole kMiddle[] = { DodRole::Rifle, DodRole::Smg, DodRole::Machinegun, DodRole::Sniper, DodRole::Pistol };
-  static constexpr DodRole kFar[] = { DodRole::Sniper, DodRole::Rifle, DodRole::Machinegun, DodRole::Smg, DodRole::Pistol };
+  static constexpr DodRole kClose[] = { DodRole::Smg, DodRole::Machinegun, DodRole::Rifle, DodRole::Pistol, DodRole::Sniper, DodRole::Rocket };
+  static constexpr DodRole kMiddle[] = { DodRole::Rocket, DodRole::Rifle, DodRole::Smg, DodRole::Machinegun, DodRole::Sniper, DodRole::Pistol };
+  static constexpr DodRole kFar[] = { DodRole::Rocket, DodRole::Sniper, DodRole::Rifle, DodRole::Machinegun, DodRole::Smg, DodRole::Pistol };
 
   const DodRole *order = distance < 250.0f ? kClose : (distance < 900.0f ? kMiddle : kFar);
 
-  for (int i = 0; i < 5; ++i) {
+  for (int i = 0; i < 6; ++i) {
     const int id = DodOwnedOfRole (order[i]);
 
     if (id == 0) {
       continue;
     }
 
-    // the clip is known only for the weapon in the hands, the others are taken for loaded
-    const bool usable = id == dod_weapon_ ? (dod_clip_ > 0 || DodAmmoReserve (id) > 0) : true;
+    // the clip is known only for the weapon in the hands, the others are loaded unless the bot saw them dry with no ammo left
+    const bool usable = id == dod_weapon_ ? (dod_clip_ > 0 || DodAmmoReserve (id) > 0)
+                                          : (!(dod_dry_mask_ & (1u << id)) || DodAmmoReserve (id) > 0);
 
     if (usable) {
       return id;
@@ -226,15 +267,9 @@ void Bot::SelectBestWeaponDod () {
   }
 }
 
-void Bot::SelectWeaponByIdDod (Weapon id) {
-  // the tasks of counter-strike ask for the knife, the grenades and the bomb by their counter-strike weapons
-  if (id == Weapon::Knife) {
-    const int melee = DodOwnedOfRole (DodRole::Melee);
-
-    if (melee != 0 && melee != dod_weapon_) {
-      SelectDodWeapon (melee);
-    }
-  }
+void Bot::SelectWeaponByIdDod (Weapon) {
+  // the tasks of counter-strike ask for the knife (it runs faster there), the grenades and the bomb by their counter-strike weapons; the
+  // knife gives no speed in day of defeat, the bot draws it only in the face of the enemy (FireWeaponsDod), the rest it does not have
 }
 
 void Bot::CheckReloadDod () {
@@ -244,7 +279,36 @@ void Bot::CheckReloadDod () {
 
   const auto *info = dod::FindWeapon (dod_weapon_);
 
-  if (!info || info->role == DodRole::Melee || info->role == DodRole::Grenade || info->role == DodRole::Rocket || info->role == DodRole::Other) {
+  if (!info) {
+    return;
+  }
+  const bool fighting = !game.IsNullEntity (enemy_) && has_flag (states_, Sense::SeeingEnemy);
+
+  if (!fighting) {
+    // a launcher on the shoulder holds the bot at the speed of 50, it is put down when there is nobody to shoot at
+    if (info->role == DodRole::Rocket && IsDodRocketRaised ()) {
+      dod_secondary_ = true;
+      pev->button |= IN_ATTACK2;
+      return;
+    }
+
+    // after a fight in the face (the knife) the bot goes back to the weapon it carries for the middle distance
+    if (info->role == DodRole::Melee || info->role == DodRole::Grenade || info->role == DodRole::Other) {
+      const int wanted = DodChooseWeapon (600.0f);
+
+      if (wanted != 0 && wanted != dod_weapon_ && !last_weapon_switch_timer_.less_than (1.2f)) {
+        SelectDodWeapon (wanted);
+      }
+      return;
+    }
+  }
+
+  if (info->role == DodRole::Melee || info->role == DodRole::Grenade || info->role == DodRole::Other) {
+    return;
+  }
+
+  // a launcher is reloaded only when it is down
+  if (info->role == DodRole::Rocket && IsDodRocketRaised ()) {
     return;
   }
 
@@ -255,7 +319,7 @@ void Bot::CheckReloadDod () {
   const int max_clip = dod::WeaponProp (dod_weapon_).max_clip;
 
   if (dod_clip_ <= 0 || (max_clip > 0 && dod_clip_ < max_clip / 3)) {
-    pev->button |= IN_RELOAD;
+    DodReload ();
   }
 }
 
@@ -307,7 +371,44 @@ void Bot::FireWeaponsDod () {
     shoot_time_ = game.Time () + held->fire_delay;
     return;
 
-  case DodRole::Rocket:
+  case DodRole::Rocket: {
+    // a launcher fires only from the shoulder (the secondary fire raises and lowers it) and is reloaded only down
+    const float now = game.Time ();
+    const bool raised = IsDodRocketRaised ();
+
+    if (dod_clip_ <= 0) {
+      if (raised) {
+        dod_secondary_ = true;
+        pev->button |= IN_ATTACK2;
+        shoot_time_ = now + 1.0f;
+      }
+      else {
+        pev->button |= IN_RELOAD;
+        shoot_time_ = now + 1.5f;
+      }
+      return;
+    }
+
+    if (!raised) {
+      if (now >= dod_rocket_time_) {
+        dod_secondary_ = true;
+        pev->button |= IN_ATTACK2;
+        dod_rocket_time_ = now + 2.0f; // the raise takes about as long
+      }
+      shoot_time_ = now + 0.3f;
+      return;
+    }
+
+    if (now < dod_rocket_time_) {
+      shoot_time_ = now + 0.2f;
+      return;
+    }
+    pev->button |= IN_ATTACK;
+    shoot_time_ = now + held->fire_delay + rg (0.0f, 0.5f);
+    dod_last_shot_ = now;
+    return;
+  }
+
   case DodRole::Grenade:
   case DodRole::Other:
     // not handled yet: the bot holds something it cannot use, take a gun
@@ -332,7 +433,7 @@ void Bot::FireWeaponsDod () {
 
   // an empty clip: the reload, then the trigger again
   if (dod_clip_ <= 0) {
-    pev->button |= IN_RELOAD;
+    DodReload ();
     shoot_time_ = game.Time () + 1.0f;
     return;
   }

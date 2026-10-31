@@ -12,6 +12,11 @@ namespace bot {
 
 constexpr int kDodMaxWeaponId = 40; // the highest id the server uses, the bits of pev->weapons hold the first 31
 
+// the stance of the player in the entvars of the server
+constexpr int kDodStanceProneDeployed = 2; // pev->iuser3 of a prone player with the bipod deployed
+constexpr float kDodSandbagZone = 1.0f; // pev->vuser1.x inside a sandbag zone, a machine gun can be deployed there
+constexpr float kDodSandbagDeployed = 2.0f; // pev->vuser1.x with the weapon on the sandbag
+
 // what the weapon is for, the bot picks the weapon by the role and the distance
 enum class DodRole : int32_t {
   None,

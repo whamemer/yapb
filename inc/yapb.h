@@ -320,6 +320,10 @@ private:
   int DodChooseWeapon (float distance) const;
   int DodOwnedOfRole (DodRole role) const;
   int DodAmmoReserve (int id) const;
+  bool IsDodMgDeployed () const;
+  bool IsDodRocketRaised () const;
+  bool IsDodHipMachinegun () const;
+  void DodReload ();
 
   // avoid incoming grenades by moving away
   void AvoidGrenades ();
