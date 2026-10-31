@@ -864,6 +864,12 @@ void Bot::TryHeadTowardRadioMessage () {
 void Bot::PushRadioChat (RadioChat message) {
   // this function inserts the radio/voice message into the message queue
 
+  // the radio menus of counter-strike are the voice commands of the menu of the game in day of defeat, and menuselect there picks a class or
+  // a team as well: the bots keep silent until the voice commands of the game are known to them
+  if (game.Is (GameFlags::DayOfDefeat)) {
+    return;
+  }
+
   // common early-exit conditions
   if (is_creature_ || num_friends_left_ == 0) {
     return;
