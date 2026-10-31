@@ -37,7 +37,8 @@ enum class NetMsg : int32_t {
   ScoreAttrib = 24,
   SayText = 25,
   ResetHUD = 26,
-  ScreenShake = 27
+  ScreenShake = 27,
+  GameRules = 28
 };
 YSTL_ENABLE_ENUM_HASH (NetMsg);
 
@@ -158,6 +159,8 @@ private:
   // day of defeat formats of the messages that share the name with the counter-strike ones (src/dod.cpp)
   void NetMsgDodWeaponList ();
   void NetMsgDodCurWeapon ();
+  void NetMsgDodTextMsg ();
+  void NetMsgGameRules ();
 
 private:
   Bot *PickBot (int32_t index);

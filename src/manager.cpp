@@ -1471,6 +1471,14 @@ Bot::Bot (edict_t *bot, Difficulty difficulty, Personality personality, Team tea
   // initialize all the variables for this bot
   not_started_ = true; // hasn't joined game yet
   hud_initialized_ = false;
+  dod_class_chosen_ = false;
+  dod_class_refused_ = false;
+  dod_class_ = 0;
+  dod_class_tries_ = 0;
+  dod_deaths_row_ = 0;
+  dod_tilt_limit_ = rg (3, 4);
+  dod_allies_code_ = 0;
+  dod_axis_code_ = 0;
   force_radio_ = false;
 
   index_ = client_index - 1;
@@ -2250,8 +2258,7 @@ void Bot::UpdateTeamJoin () {
     }
 
     if (bot_team == Team::Terrorist || bot_team == Team::CT) {
-      IssueCommand ("cls_random");
-      not_started_ = false;
+      DodJoinClass ();
     }
     else if (retry_join_++ % 10 == 0) {
       IssueCommand ("jointeam 5"); // 5 is the automatic choice of the team with less players

@@ -58,7 +58,35 @@ struct DodWeaponProp {
   int max_clip {};
 };
 
+// the roles of the classes: the composition of the team is made from them
+enum class DodClassRole : int32_t {
+  Rifle,
+  Smg,
+  Machinegun,
+  Sniper,
+  Rocket,
+  Count
+};
+
+enum class DodFaction : int32_t {
+  Us,
+  Brit,
+  Axis
+};
+
+// a class the bot can take: the number of the server, the command, the cvar of its limit, the role and the faction
+struct DodClassEntry {
+  int index {};
+  const char *command {};
+  const char *limit_cvar {};
+  DodClassRole role {};
+  DodFaction faction {};
+};
+
 namespace dod {
+
+// the class by the number of the server, nullptr for the ones the bot does not take (mortars, the scoped variants)
+const DodClassEntry *FindClass (int index);
 
 // the weapon by the server id, nullptr when the id is not known
 const DodWeaponInfo *FindWeapon (int id);

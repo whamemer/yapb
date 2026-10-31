@@ -1412,6 +1412,11 @@ void Bot::Update () {
     pev->maxspeed = sv_maxspeed.Value ();
   }
 
+  // day of defeat: a dead bot that has gone through enough deaths in a row asks for another class
+  if (game.Is (GameFlags::DayOfDefeat) && !not_started_ && !is_alive_) {
+    DodClassTick ();
+  }
+
   // if the bot hasn't selected stuff to start the game yet, go do that
   if (not_started_) {
     UpdateTeamJoin (); // select team & class

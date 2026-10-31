@@ -322,6 +322,10 @@ private:
   void DodAvoidGrenade ();
   void DodSprint ();
   void DodProne ();
+  int DodPickClass (int exclude) const;
+  void DodSetClass (int index);
+  void DodJoinClass ();
+  void DodClassTick ();
   int DodGrenadeId () const;
   bool DodGrenadeAim (const ystl::Vector &target, ystl::Vector &point) const;
   void SelectDodWeapon (int id);

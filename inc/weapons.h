@@ -237,6 +237,15 @@ public:
   float dod_flee_until_ {}; // the bot runs away from a live grenade until this time
   ystl::Vector dod_flee_dir_ {}; // direction of the escape
   float dod_prone_time_ {}; // the prone and the bipod change no faster than once in 1.2 s (the server holds the prone for a second)
+  int dod_allies_code_ {}; // the GameRules message: 1 paratroopers, 2 infinite lives, 4 british
+  int dod_axis_code_ {}; // 1 paratroopers, 2 infinite lives, 4 clan warmup
+  int dod_class_ {}; // the class the bot asked for last
+  float dod_class_time_ {}; // when it asked
+  bool dod_class_chosen_ {}; // the class of the join is asked for
+  bool dod_class_refused_ {}; // the server said the class is full
+  int dod_class_tries_ {}; // the asks since the last spawn
+  int dod_deaths_row_ {}; // the deaths in a row without a kill (the tilt)
+  int dod_tilt_limit_ {3}; // the deaths in a row after which the bot changes its class
   float dod_health_ {}; // health of the last think, a loss of it is the damage (the game sends no damage message)
   float dod_scope_time_ {}; // time when the scope of a sniper rifle can be toggled again
   uint32_t dod_dry_mask_ {}; // the weapons the bot saw empty with no ammo left (bit = id of the server)

@@ -342,6 +342,21 @@ void MessageDispatch::NetMsgDeathMsg () {
     return;
   }
 
+  // the tilt of the bots of day of defeat: the deaths in a row without a kill make a bot change its class
+  if (game.Is (GameFlags::DayOfDefeat)) {
+    if (args_[victim].long_ > 0) {
+      if (auto *dead_bot = bots[game.EntityOfIndex (args_[victim].long_)]) {
+        ++dead_bot->dod_deaths_row_;
+      }
+    }
+
+    if (args_[killer].long_ > 0 && args_[killer].long_ != args_[victim].long_) {
+      if (auto *killer_bot = bots[game.EntityOfIndex (args_[killer].long_)]) {
+        killer_bot->dod_deaths_row_ = 0;
+      }
+    }
+  }
+
   auto killer_entity = game.EntityOfIndex (args_[killer].long_);
   auto victim_entity = game.EntityOfIndex (args_[victim].long_);
 
@@ -580,6 +595,7 @@ MessageDispatch::MessageDispatch () {
   register_entry ("ScoreInfo", NetMsg::ScoreInfo, &MessageDispatch::NetMsgScoreInfo);
   register_entry ("ScoreAttrib", NetMsg::ScoreAttrib, &MessageDispatch::NetMsgScoreAttrib);
   register_entry ("ResetHUD", NetMsg::ResetHUD, &MessageDispatch::NetMsgResetHud);
+  register_entry ("GameRules", NetMsg::GameRules, &MessageDispatch::NetMsgGameRules); // day of defeat only
 
   // we're need next messages ids but we're won't handle them, so they will be removed from wanted list as soon as they get engine ids
   register_entry ("BotVoice", NetMsg::BotVoice, nullptr);
@@ -676,7 +692,8 @@ void MessageDispatch::Start (edict_t *ent, int32_t type) {
     // the messages of day of defeat that share a name with the counter-strike ones have formats of their own (the damage, the
     // deaths, the score), so only those that mean the same or have a handler of their own (src/dod.cpp) are handled
     const bool foreign_format = game.Is (GameFlags::DayOfDefeat) && msg != NetMsg::HLTV && msg != NetMsg::ResetHUD &&
-                                msg != NetMsg::WeaponList && msg != NetMsg::CurWeapon && msg != NetMsg::AmmoX && msg != NetMsg::DeathMsg;
+                                msg != NetMsg::WeaponList && msg != NetMsg::CurWeapon && msg != NetMsg::AmmoX && msg != NetMsg::DeathMsg &&
+                                msg != NetMsg::TextMsg && msg != NetMsg::GameRules;
 
     if (msg != NetMsg::None && !foreign_format) {
       // find entry by iterating (small fixed set, fast enough)
@@ -719,6 +736,9 @@ void MessageDispatch::Stop () {
       }
       else if (game.Is (GameFlags::DayOfDefeat) && current_ == NetMsg::CurWeapon) {
         NetMsgDodCurWeapon ();
+      }
+      else if (game.Is (GameFlags::DayOfDefeat) && current_ == NetMsg::TextMsg) {
+        NetMsgDodTextMsg ();
       }
       else {
         (this->*item.second.handler) ();
