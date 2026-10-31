@@ -1860,6 +1860,7 @@ void Bot::NewRound () {
   dod_destroy_pause_ = 0.0f;
   dod_object_ = -1;
   dod_carry_ = false;
+  dod_recover_ = false;
   dod_object_pause_ = 0.0f;
   loosed_bomb_node_index_ = kInvalidNodeIndex;
   planted_bomb_node_index_ = kInvalidNodeIndex;

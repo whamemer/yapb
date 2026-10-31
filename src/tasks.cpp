@@ -436,8 +436,8 @@ void Bot::TaskNormal () {
       return;
     }
 
-    // spray logo sometimes if allowed to do so
-    if (!has_flag (states_, Sense::SeeingEnemy | Sense::SuspectEnemy) && see_enemy_timer_.greater_than (5.0f) &&
+    // spray logo sometimes if allowed to do so; never in day of defeat, the bot stands still for it and dies as a target
+    if (!game.Is (GameFlags::DayOfDefeat) && !has_flag (states_, Sense::SeeingEnemy | Sense::SuspectEnemy) && see_enemy_timer_.greater_than (5.0f) &&
         reload_data_.state == Reload::None && logo_spray_timer_.elapsed () && rg (1, 100) < cv_spraypaints.As<int> () &&
         pev->groundentity == game.GetStartEntity () && move_speed_ >= GetShiftSpeed () && game.IsNullEntity (pickup_item_)) {
 
@@ -956,8 +956,8 @@ void Bot::TaskCamp () {
     return;
   }
 
-  // day of defeat: the bot that holds the place of a breakable shoots it
-  if (game.Is (GameFlags::DayOfDefeat) && DodDestroyStep ()) {
+  // day of defeat: the bot that holds the place of an object walks onto it, the one that holds the place of a breakable shoots it
+  if (game.Is (GameFlags::DayOfDefeat) && (DodObjectStep () || DodDestroyStep ())) {
     return;
   }
 

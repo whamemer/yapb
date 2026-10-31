@@ -114,6 +114,7 @@ struct DodObject {
   edict_t *ent {};
   ystl::String group {}; // object_group
   int owner {}; // object_owner: the team that owns it, the other one takes it
+  ystl::Vector home {}; // where the map puts it (the origin key): an object that lies elsewhere is dropped, and the touch of its owner sends it home
 };
 
 // the route round the shortest way from the spawn of a team to a control point: the node of it that is the farthest from the shortest way,
@@ -192,6 +193,13 @@ bool PointLocked (const DodPoint &point);
 // the object of the group of the point (index in the objects, -1 for none) and whether somebody carries it (it is not drawn then)
 int ObjectOf (const DodPoint &point);
 bool ObjectCarried (const DodObject &object);
+
+// the object lies away from its place and nobody carries it
+bool ObjectDropped (const DodObject &object);
+
+// who took the objects: made from the moment the object stops being drawn (the closest living player of the side that takes it), the entity index of the carrier, 0 for nobody
+void UpdateObjects ();
+int ObjectCarrier (int object);
 
 // the side has a breakable to break on the map (the team takes launchers for it)
 bool NeedsLaunchers (int side);

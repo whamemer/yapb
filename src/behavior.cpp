@@ -1541,7 +1541,8 @@ void Bot::CheckSpawnConditions () {
 
   // switch to knife if time to do this
   if (check_knife_switch_ && buying_finished_ && spawn_timer_.greater_than (rg (5.0f, 7.5f))) {
-    if (rg (1, 100) < cv_spraypaints.As<int> () && pev->groundentity == game.GetStartEntity ()) {
+    // no logos in day of defeat: the bot stands still for them and dies as a target
+    if (!game.Is (GameFlags::DayOfDefeat) && rg (1, 100) < cv_spraypaints.As<int> () && pev->groundentity == game.GetStartEntity ()) {
       StartTask (TaskId::Spraypaint, TaskPri::kSpraypaint, kInvalidNodeIndex, game.Time () + 1.0f, false);
     }
 

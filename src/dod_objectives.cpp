@@ -46,7 +46,14 @@ struct DodObjectDef {
   edict_t *ent {};
   ystl::String group {};
   int owner {};
+  ystl::Vector home {};
 };
+
+constexpr int kMaxObjects = 32;
+
+float g_objects_time = 0.0f;
+bool g_object_carried[kMaxObjects] {}; // the object was not drawn at the last look
+int g_object_carrier[kMaxObjects] {}; // the entity index of the player who took it, 0 for nobody
 
 ystl::Array<DodPoint> g_points {};
 ystl::Array<DodPoint> g_pending_points {};
@@ -388,6 +395,13 @@ void dod::OnObjectiveKeyValue (edict_t *ent, const KeyValueData *kvd) {
     else if (key == "object_owner") {
       def->owner = atoi (kvd->szValue);
     }
+    else if (key == "origin") {
+      float x = 0.0f, y = 0.0f, z = 0.0f;
+
+      if (sscanf (kvd->szValue, "%f %f %f", &x, &y, &z) == 3) {
+        def->home = { x, y, z };
+      }
+    }
   }
 }
 
@@ -502,9 +516,16 @@ void dod::BuildObjectives () {
     object.ent = def.ent;
     object.group.assign (def.group.chars ());
     object.owner = def.owner;
+    object.home = def.home;
 
     g_objects.push (object);
   }
+
+  for (int i = 0; i < kMaxObjects; ++i) {
+    g_object_carried[i] = false;
+    g_object_carrier[i] = 0;
+  }
+  g_objects_time = 0.0f;
   g_pending_breaks.clear ();
   g_pending_relays.clear ();
   g_pending_managers.clear ();
@@ -628,6 +649,57 @@ int dod::ObjectOf (const DodPoint &point) {
 bool dod::ObjectCarried (const DodObject &object) {
   // the object is not drawn while a player carries it
   return !game.IsNullEntity (object.ent) && (object.ent->v.effects & EF_NODRAW) != 0;
+}
+
+bool dod::ObjectDropped (const DodObject &object) {
+  if (game.IsNullEntity (object.ent) || ObjectCarried (object) || object.home.empty ()) {
+    return false;
+  }
+  const auto &origin = object.ent->v.origin;
+
+  // the map gives the height before the object falls to the floor, so a floor under the place is not a drop
+  return Distance2d (origin, object.home) > 48.0f || ystl::abs (origin.z - object.home.z) > 120.0f;
+}
+
+void dod::UpdateObjects () {
+  const float now = game.Time ();
+
+  if (now < g_objects_time) {
+    return;
+  }
+  g_objects_time = now + 0.1f;
+
+  for (int k = 0; k < ystl::min (g_objects.size<int> (), kMaxObjects); ++k) {
+    const auto &object = g_objects[k];
+    const bool carried = ObjectCarried (object);
+
+    // the object has just stopped being drawn: a player has touched it, the closest living one of the side that takes it
+    if (carried && !g_object_carried[k]) {
+      float best = ystl::sqrf (200.0f);
+
+      g_object_carrier[k] = 0;
+
+      for (const auto &client : clients) {
+        if (!client.IsUsed () || !game.IsAliveEntity (client.ent) || SideOf (client.team2) == object.owner) {
+          continue;
+        }
+        const float distance = client.ent->v.origin.distance_sq (object.ent->v.origin);
+
+        if (distance < best) {
+          best = distance;
+          g_object_carrier[k] = game.IndexOfEntity (client.ent);
+        }
+      }
+    }
+    else if (!carried) {
+      g_object_carrier[k] = 0;
+    }
+    g_object_carried[k] = carried;
+  }
+}
+
+int dod::ObjectCarrier (int object) {
+  return object >= 0 && object < kMaxObjects ? g_object_carrier[object] : 0;
 }
 
 bool dod::NeedsLaunchers (int side) {
@@ -1241,6 +1313,7 @@ int Bot::DodFindGoal () {
   dod_point_ = -1;
   dod_defend_ = false;
   dod_destroy_ = -1;
+  dod_recover_ = false;
 
   if (points.empty () || graph.Length () < 1) {
     return kInvalidNodeIndex;
@@ -1255,6 +1328,39 @@ int Bot::DodFindGoal () {
 
   if (!dod_carry_) {
     dod_object_ = -1;
+  }
+
+  // an object of the side that lies away from its place (the carrier of the enemy was killed with it, or dropped it): the closest bot of an ordinary class touches it,
+  // and the game sends it home
+  if (!dod_carry_ && GuardClass (pev->playerclass) && game.Time () >= dod_object_pause_) {
+    for (int k = 0; k < objects.size<int> (); ++k) {
+      const auto &item = objects[k];
+
+      if (item.owner != side || !dod::ObjectDropped (item)) {
+        continue;
+      }
+      const float mine = pev->origin.distance (item.ent->v.origin);
+      bool nearest = true;
+
+      for (const auto &other : bots) {
+        if (&other != this && other.is_alive_ && other.team_ == team_ && GuardClass (other.pev->playerclass) && other.pev->origin.distance (item.ent->v.origin) < mine) {
+          nearest = false;
+          break;
+        }
+      }
+
+      if (!nearest) {
+        continue;
+      }
+      const int node = DodObjectGoal (k, false);
+
+      if (node != kInvalidNodeIndex) {
+        dod_object_ = k;
+        dod_recover_ = true;
+
+        return node;
+      }
+    }
   }
 
   // the guard of a point of the team stays on it; the same bot comes back to it after it is killed
@@ -1517,40 +1623,130 @@ bool Bot::DodObjectiveReached () {
     return false;
   }
 
+  const auto &objects = dod::Objects ();
+
+  auto hold_here = [&] (float seconds) {
+    StartTask (TaskId::Camp, TaskPri::kCamp, kInvalidNodeIndex, game.Time () + seconds, true);
+
+    camp_buttons_ = 0;
+    aim_flags_ |= AimFlags::Camp;
+    camp_direction_ = 0;
+    move_to_goal_ = false;
+    check_terrain_ = false;
+
+    move_speed_ = 0.0f;
+    strafe_speed_ = 0.0f;
+
+    return true;
+  };
+
+  // the dropped object of the side: the bot walks onto it (DodObjectStep) and the touch sends it home
+  if (dod_recover_) {
+    if (dod_object_ >= 0 && dod_object_ < objects.size<int> () && dod::ObjectDropped (objects[dod_object_])) {
+      return hold_here (6.0f);
+    }
+    dod_recover_ = false;
+    dod_object_ = -1;
+
+    return false;
+  }
+
   if (dod_point_ < 0 || DodPointTaken ()) {
     return false;
   }
-  float hold = dod_defend_ ? rg (15.0f, 30.0f) : rg (25.0f, 45.0f);
 
-  // the object is taken by the touch: the node the bot came to is on it
-  const auto &objects = dod::Objects ();
-
+  // the object is taken by the touch of its place (it has no size): the bot walks onto it and waits there; when the touch does not take it, another bot gets its turn
+  // and this one tries again a while later
   if (dod_object_ >= 0 && dod_object_ < objects.size<int> () && !dod_carry_ && !dod_defend_) {
-    const auto &object = objects[dod_object_];
+    dod_object_pause_ = game.Time () + 6.0f + 15.0f;
 
-    if (dod::ObjectCarried (object) && pev->origin.distance (object.ent->v.origin) < 160.0f) {
-      dod_carry_ = true;
-
-      return false; // the next goal is the area
-    }
-
-    // the touch did not take it: a short wait on the place, then another bot gets its turn, and this one tries again a while later
-    dod_object_pause_ = game.Time () + 25.0f;
-    dod_object_ = -1;
-    hold = 3.0f;
+    return hold_here (6.0f);
   }
 
   // standing in the area is the capture (the server counts the players inside), the bot holds the place and fights from it
+  return hold_here (dod_defend_ ? rg (15.0f, 30.0f) : rg (25.0f, 45.0f));
+}
 
-  StartTask (TaskId::Camp, TaskPri::kCamp, kInvalidNodeIndex, game.Time () + hold, true);
+void Bot::DodTrackObjects () {
+  // the object that stops being drawn is in the hands of the player who touched it (UpdateObjects finds him): the bot that took it, even one by chance on the way or from
+  // the hands of a player who dropped it, carries it to the area of its group, and the bot that lost it (killed, dropped) chooses the goal again
+  const auto &objects = dod::Objects ();
 
-  camp_buttons_ = 0;
-  aim_flags_ |= AimFlags::Camp;
-  camp_direction_ = 0;
+  if (objects.empty () || !is_alive_) {
+    return;
+  }
+  dod::UpdateObjects ();
+
+  const int me = game.IndexOfEntity (Ent ());
+  int held = -1;
+
+  for (int k = 0; k < objects.size<int> (); ++k) {
+    if (dod::ObjectCarrier (k) == me) {
+      held = k;
+      break;
+    }
+  }
+
+  if (held >= 0 && !dod_carry_) {
+    dod_carry_ = true;
+    dod_object_ = held;
+    dod_recover_ = false;
+  }
+  else if (held < 0 && dod_carry_) {
+    dod_carry_ = false;
+    dod_object_ = -1;
+  }
+  else {
+    return;
+  }
+
+  // the goal chosen before is dropped: the hold at the object ends, the way to another goal starts over
+  if (GetTaskId () == TaskId::Camp) {
+    CompleteTask ();
+  }
+  else if (GetTaskId () == TaskId::Normal) {
+    ClearSearchNodes ();
+
+    Task ()->data = kInvalidNodeIndex;
+    prev_goal_index_ = kInvalidNodeIndex;
+  }
+}
+
+bool Bot::DodObjectStep () {
+  // an object has no size, the player takes it with the box he stands in (16 units round the center): the last steps from the node go straight to its place
+  const auto &objects = dod::Objects ();
+
+  if (dod_carry_ || dod_object_ < 0 || dod_object_ >= objects.size<int> ()) {
+    return false;
+  }
+  const auto &object = objects[dod_object_];
+
+  if (game.IsNullEntity (object.ent) || dod::ObjectCarried (object)) {
+    return false;
+  }
+
+  // the dropped object of the side is home again
+  if (dod_recover_ && !dod::ObjectDropped (object)) {
+    dod_recover_ = false;
+    dod_object_ = -1;
+
+    CompleteTask ();
+    return true;
+  }
+  const float flat = pev->origin.distance2d (object.ent->v.origin);
+
+  if (flat < 8.0f || flat > 200.0f) {
+    return false; // on it (the touch takes it) or too far from the node for a straight walk: the hold goes on
+  }
+  dest_origin_ = object.ent->v.origin;
+
+  aim_flags_ |= AimFlags::Nav;
   move_to_goal_ = false;
   check_terrain_ = false;
 
-  move_speed_ = 0.0f;
+  nav_timer_.start ();
+
+  move_speed_ = GetShiftSpeed ();
   strafe_speed_ = 0.0f;
 
   return true;

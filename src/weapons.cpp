@@ -638,6 +638,7 @@ void Bot::DoFireWeapons () {
 
   if (game.Is (GameFlags::DayOfDefeat)) {
     DodTrackDamage ();
+    DodTrackObjects ();
     DodIdleWeapon ();
   }
 

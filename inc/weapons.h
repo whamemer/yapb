@@ -261,6 +261,7 @@ public:
   float dod_destroy_pause_ {}; // the breakables are left alone until this time (no clear sight of it from the node)
   int dod_object_ { -1 }; // the object the bot fetches or carries, the number in dod::Objects ()
   bool dod_carry_ {}; // the bot carries the object
+  bool dod_recover_ {}; // the object of the bot's side lies dropped, the bot goes to touch it (the game sends it home)
   float dod_object_pause_ {}; // the object is left alone until this time (the touch did not take it)
 
   // firing
