@@ -1376,7 +1376,9 @@ void Game::PrintBotVersion () const {
     bot_runtime_flags.push ("None");
   }
 
-  ctrl.Msg ("\n%s v%s successfully loaded for game: Counter-Strike %s.\n\tFlags: %s.\n", product.name, product.version, game_version_str,
+  const char *game_name = Is (GameFlags::DayOfDefeat) ? "Day of Defeat" : "Counter-Strike";
+
+  ctrl.Msg ("\n%s v%s successfully loaded for game: %s %s.\n\tFlags: %s.\n", product.name, product.version, game_name, game_version_str,
     ystl::String::join (bot_runtime_flags, ", "));
 }
 

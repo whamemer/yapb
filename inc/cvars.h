@@ -1398,6 +1398,8 @@ inline ConVar mp_c4timer {
     .name = "mp_c4timer",
     .value = nullptr,
     .type = Var::GameRef,
+    .reg_missing = true, // no bomb in day of defeat
+    .reg_val = "45",
   }
 };
 
@@ -1434,6 +1436,8 @@ inline ConVar mp_limitteams {
     .name = "mp_limitteams",
     .value = nullptr,
     .type = Var::GameRef,
+    .reg_missing = true,
+    .reg_val = "2",
   }
 };
 
@@ -1442,6 +1446,8 @@ inline ConVar mp_autoteambalance {
     .name = "mp_autoteambalance",
     .value = nullptr,
     .type = Var::GameRef,
+    .reg_missing = true,
+    .reg_val = "1",
   }
 };
 
@@ -1450,6 +1456,8 @@ inline ConVar mp_roundtime {
     .name = "mp_roundtime",
     .value = nullptr,
     .type = Var::GameRef,
+    .reg_missing = true, // the rounds of day of defeat end by the map, not by a timer cvar
+    .reg_val = "5",
   }
 };
 
