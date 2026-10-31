@@ -90,6 +90,7 @@ struct DodPoint {
   ystl::String name {}; // point_name
   ystl::String target_name {}; // targetname, the capture area names it in target
   ystl::String model[2] {}; // point_allies_model and point_axis_model, the flag shows its owner by the model
+  int body[2] {}; // point_allies_model_bodygroup and point_axis_model_bodygroup, a map can use one model for all the owners (dod_caen) and tell them by the body
   bool can_touch[2] { true, true }; // point_can_allies_touch and point_can_axis_touch
   edict_t *area {}; // the dod_capture_area of the point
   int area_time { 1 }; // area_time_to_cap, seconds

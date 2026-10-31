@@ -245,6 +245,12 @@ void dod::OnObjectiveKeyValue (edict_t *ent, const KeyValueData *kvd) {
     else if (key == "point_axis_model") {
       def->model[1].assign (value);
     }
+    else if (key == "point_allies_model_bodygroup") {
+      def->body[0] = atoi (kvd->szValue);
+    }
+    else if (key == "point_axis_model_bodygroup") {
+      def->body[1] = atoi (kvd->szValue);
+    }
     else if (key == "point_can_allies_touch") {
       def->can_touch[0] = atoi (kvd->szValue) != 0;
     }
@@ -368,13 +374,23 @@ int dod::PointOwner (const DodPoint &point) {
     return 0;
   }
   const ystl::StringRef model = point.ent->v.model.chars ();
+  const int body = point.ent->v.body;
 
-  // the flag shows the owner by its model
-  if (!point.model[0].empty () && model == point.model[0].chars ()) {
-    return 1;
+  // the flag shows the owner by its model and by the bodygroup of it (the server sets both)
+  for (int side = 0; side < 2; ++side) {
+    if (!point.model[side].empty () && model == point.model[side].chars () && body == point.body[side]) {
+      return side + 1;
+    }
   }
-  else if (!point.model[1].empty () && model == point.model[1].chars ()) {
-    return 2;
+
+  // the models of the owners differ: the model alone tells the owner, whatever the body is
+  if (strcmp (point.model[0].chars (), point.model[1].chars ()) != 0) {
+    if (!point.model[0].empty () && model == point.model[0].chars ()) {
+      return 1;
+    }
+    else if (!point.model[1].empty () && model == point.model[1].chars ()) {
+      return 2;
+    }
   }
   return 0;
 }
@@ -708,12 +724,15 @@ int dod::PointCandidates (const DodPoint &point, int *nodes, int capacity) {
     }
   }
 
-  // the flag itself is the place to go when the area has no node (or none the bot can reach is found among the first ones)
+  // the flag itself is the place to go when the area has no node (or none the bot can reach is found among the first ones); a point without an area is taken by the touch of the flag,
+  // so the closest nodes come first, after the nodes of the area (the penalty puts them behind any node inside)
   const auto &flag = point.ent->v.origin;
 
-  for (int i = 0; i < graph.Length () && count < capacity; ++i) {
-    if (graph[i].origin.distance_sq (flag) < ystl::sqrf (200.0f) && !InPointArea (point, graph[i].origin)) {
-      nodes[count++] = i;
+  for (int i = 0; i < graph.Length (); ++i) {
+    const float distance = graph[i].origin.distance_sq (flag);
+
+    if (distance < ystl::sqrf (200.0f) && !InPointArea (point, graph[i].origin)) {
+      add (i, distance + ystl::sqrf (1000.0f));
     }
   }
 
@@ -797,7 +816,9 @@ int Bot::DodPointGoal (const DodPoint &point, bool spread) {
   if (found == 0) {
     return kInvalidNodeIndex;
   }
-  return ok[spread ? rg (0, ystl::min (found, 3) - 1) : 0];
+
+  // the nodes of an area are alike, the touch of a flag needs the closest one
+  return ok[spread && !game.IsNullEntity (point.area) ? rg (0, ystl::min (found, 3) - 1) : 0];
 }
 
 int Bot::DodFindGoal () {
