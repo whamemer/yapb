@@ -315,6 +315,31 @@ void Bot::SelectWeaponByIdDod (Weapon) {
   // knife gives no speed in day of defeat, the bot draws it only in the face of the enemy (FireWeaponsDod), the rest it does not have
 }
 
+void Bot::DodIdleWeapon () {
+  // the scope of a sniper rifle and the launcher on the shoulder hold the player at the speed of 42-50 (CheckPlayerSpeed of the server),
+  // so both are put away as soon as there is nobody to shoot at
+  const float now = game.Time ();
+
+  if (now < dod_scope_time_ || now - dod_last_shot_ < 2.0f) {
+    return;
+  }
+
+  if (!game.IsNullEntity (enemy_) && has_flag (states_, Sense::SeeingEnemy)) {
+    return;
+  }
+  const auto *held = dod::FindWeapon (dod_weapon_);
+
+  if (!held) {
+    return;
+  }
+
+  if ((held->role == DodRole::Sniper && IsDodScoped ()) || (held->role == DodRole::Rocket && IsDodRocketRaised ())) {
+    dod_secondary_ = true;
+    pev->button |= IN_ATTACK2;
+    dod_scope_time_ = now + 1.5f;
+  }
+}
+
 void Bot::CheckReloadDod () {
   // reload the weapon in the hands when it is low and the bot is not fighting
 

@@ -316,6 +316,7 @@ private:
   void SelectBestWeaponDod ();
   void SelectWeaponByIdDod (Weapon id);
   void CheckReloadDod ();
+  void DodIdleWeapon ();
   void SelectDodWeapon (int id);
   int DodChooseWeapon (float distance) const;
   int DodOwnedOfRole (DodRole role) const;
