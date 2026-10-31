@@ -70,7 +70,15 @@ int Bot::DodPickClass (int exclude) const {
     if (!client.IsUsed () || client.ent == Ent ()) {
       continue;
     }
-    const int played = client.ent->v.playerclass;
+    int played = client.ent->v.playerclass;
+
+    // a bot that has asked for a class but has not spawned yet counts with the class it asked for: several bots added at once all see the
+    // same empty team otherwise and pick independently
+    if (const auto *other = bots[client.ent]) {
+      if (other->dod_class_ > 0) {
+        played = other->dod_class_;
+      }
+    }
 
     if (played < 1 || played > 27) {
       continue;
@@ -173,7 +181,15 @@ int Bot::DodPickClass (int exclude) const {
       candidates[count++] = entry.index;
     }
   }
-  return count > 0 ? candidates[rg (0, count - 1)] : 0;
+  const int picked = count > 0 ? candidates[rg (0, count - 1)] : 0;
+
+  static constexpr const char *kRoleNames[] = { "rifle", "smg", "machinegun", "sniper", "rocket" };
+
+  ctrl.Msg ("Bot %s takes %s (%s) for the %s: the team has %d rifles, %d smg, %d machine guns, %d snipers, %d launchers.", pev->netname.chars (),
+    picked ? dod::FindClass (picked)->command : "nothing", kRoleNames[chosen_role],
+    allies ? (brit ? "british" : "americans") : "axis", in_role[0], in_role[1], in_role[2], in_role[3], in_role[4]);
+
+  return picked;
 }
 
 void Bot::DodSetClass (int index) {
