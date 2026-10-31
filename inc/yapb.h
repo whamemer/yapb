@@ -328,7 +328,7 @@ private:
   void DodClassTick ();
   int DodFindGoal ();
   int DodPointGoal (const DodPoint &point, bool spread);
-  int DodGoalFor (int index, bool defend, bool spread);
+  int DodGoalFor (int index, bool defend, bool spread, int fetch = -1);
   int DodDestroyGoal (int destroy, bool spread);
   int DodObjectGoal (int index, bool spread);
   bool DodDestroyStep ();

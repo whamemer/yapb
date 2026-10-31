@@ -67,9 +67,6 @@ struct DodShootNodes {
 };
 ystl::Array<DodShootNodes> g_shoot_nodes {};
 
-// the entity index of the bot that fetches the object of the side that takes it, 0 for nobody
-int g_fetchers[8] {};
-
 template <typename T> T *FindDef (ystl::Array<T> &defs, edict_t *ent) {
   for (auto &def : defs) {
     if (def.ent == ent) {
@@ -517,10 +514,6 @@ void dod::BuildObjectives () {
 
   for (size_t i = 0; i < g_destroys.size (); ++i) {
     g_shoot_nodes.push (DodShootNodes {});
-  }
-
-  for (auto &fetcher : g_fetchers) {
-    fetcher = 0;
   }
 
   // a point the keys did not reach is still a point to go for (the owner is not known without its models), the names are in the entvars
@@ -1207,20 +1200,36 @@ int Bot::DodObjectGoal (int index, bool spread) {
   return kInvalidNodeIndex;
 }
 
-int Bot::DodGoalFor (int index, bool defend, bool spread) {
+int Bot::DodGoalFor (int index, bool defend, bool spread, int fetch) {
   const auto &point = dod::Points ()[index];
   const int side = SideOf (team_);
+  const auto &objects = dod::Objects ();
 
   // a point a breakable gives away: the side that gets it shoots the breakable from a place in sight of it
   if (point.destroy >= 0 && !defend) {
     return DodDestroyGoal (point.destroy, spread);
   }
-  const int object = dod::ObjectOf (point);
 
-  if (object >= 0) {
-    // the owner of the object guards the object, the empty area of the enemy is not worth a guard; the taker fetches the object first, then carries it to the area
-    if (defend ? dod::Objects ()[object].owner == side : !dod_carry_) {
-      return DodObjectGoal (object, spread);
+  if (!point.group.empty ()) {
+    if (defend) {
+      // the owner of a single object (the documents) guards the object, the empty area of the enemy is not worth a guard; the satchels, many of them, are guarded at the areas
+      int count = 0;
+      int only = -1;
+
+      for (int k = 0; k < objects.size<int> (); ++k) {
+        if (strcmp (objects[k].group.chars (), point.group.chars ()) == 0) {
+          ++count;
+          only = k;
+        }
+      }
+
+      if (count == 1 && objects[only].owner == side) {
+        return DodObjectGoal (only, spread);
+      }
+    }
+    else if (!dod_carry_ && fetch >= 0) {
+      // the taker fetches the object first, then carries it to the area
+      return DodObjectGoal (fetch, spread);
     }
   }
   return DodPointGoal (point, spread);
@@ -1274,6 +1283,35 @@ int Bot::DodFindGoal () {
   const float now = game.Time ();
   const bool launcher = DodOwnedOfRole (DodRole::Rocket) != 0;
 
+  // the nearest object of the group of the point the side may take that nobody carries and no friend goes for
+  auto fetch_target = [&] (const DodPoint &point) -> int {
+    int found = -1;
+    float best_distance = kInfiniteDistance;
+
+    for (int k = 0; k < objects.size<int> (); ++k) {
+      const auto &item = objects[k];
+
+      if (item.owner == side || game.IsNullEntity (item.ent) || strcmp (item.group.chars (), point.group.chars ()) != 0 || dod::ObjectCarried (item)) {
+        continue;
+      }
+      bool taken = false;
+
+      for (const auto &other : bots) {
+        if (&other != this && other.is_alive_ && other.team_ == team_ && other.dod_object_ == k) {
+          taken = true;
+          break;
+        }
+      }
+      const float distance = pev->origin.distance (item.ent->v.origin);
+
+      if (!taken && distance < best_distance) {
+        best_distance = distance;
+        found = k;
+      }
+    }
+    return found;
+  };
+
   // the first pass takes the points the team does not own, the second one (nothing left to take) defends its own
   for (int pass = 0; pass < 2 && best < 0; ++pass) {
     for (int i = 0; i < points.size<int> (); ++i) {
@@ -1288,6 +1326,7 @@ int Bot::DodFindGoal () {
       if (own != (pass == 1)) {
         continue;
       }
+      int fetch = -1;
 
       if (pass == 0) {
         if (point.destroy >= 0) {
@@ -1301,32 +1340,39 @@ int Bot::DodFindGoal () {
         else if (!dod::PointCanCapture (point, side)) {
           continue;
         }
-        const int object = dod::ObjectOf (point);
 
-        // the area of an object counts for the carrier only: one bot of the taker fetches the object, the rest go to the area once somebody carries it
-        if (object >= 0) {
-          const auto &item = objects[object];
-          const int me = game.IndexOfEntity (Ent ());
-
-          if (item.owner == side || (!dod_carry_ && !dod::ObjectCarried (item))) {
-            if (item.owner == side || now < dod_object_pause_ || !GuardClass (pev->playerclass)) {
+        // the area of an object group counts for the carrier only: the bot that carries goes to the areas of the group of its object, the others fetch an object
+        // (one bot for an area, one of the ordinary classes)
+        if (!point.group.empty ()) {
+          if (dod_carry_) {
+            if (dod_object_ < 0 || dod_object_ >= objects.size<int> () || strcmp (objects[dod_object_].group.chars (), point.group.chars ()) != 0) {
               continue;
             }
-            const int fetcher = g_fetchers[ystl::min (object, 7)];
+          }
+          else {
+            fetch = fetch_target (point);
 
-            if (fetcher != 0 && fetcher != me) {
-              const auto *other = bots[game.EntityOfIndex (fetcher)];
+            if (fetch < 0 || now < dod_object_pause_ || !GuardClass (pev->playerclass)) {
+              continue;
+            }
+            bool busy = false;
 
-              if (other && other->team_ == team_ && other->is_alive_) {
-                continue;
+            for (const auto &other : bots) {
+              if (&other != this && other.is_alive_ && other.team_ == team_ && other.dod_point_ == i && (other.dod_carry_ || other.dod_object_ >= 0)) {
+                busy = true;
+                break;
               }
+            }
+
+            if (busy) {
+              continue;
             }
           }
         }
       }
 
       // a point the bot has no way to is not a goal (the planner finds no path, and the bot stands and twitches)
-      if (DodGoalFor (i, own, false) == kInvalidNodeIndex) {
+      if (DodGoalFor (i, own, false, fetch) == kInvalidNodeIndex) {
         continue;
       }
       // the friends who go to the point or stand in its area now (the players too, not only the bots)
@@ -1369,16 +1415,13 @@ int Bot::DodFindGoal () {
   dod_defend_ = dod::PointOwner (points[best]) == side;
 
   // the breakable the bot shoots at, the object it fetches (nobody else fetches it then)
-  const bool trip = points[best].destroy >= 0 || dod::ObjectOf (points[best]) >= 0;
+  const bool trip = points[best].destroy >= 0 || !points[best].group.empty ();
 
   if (!dod_defend_) {
     dod_destroy_ = points[best].destroy;
 
-    const int object = dod::ObjectOf (points[best]);
-
-    if (object >= 0 && !dod_carry_ && !dod::ObjectCarried (objects[object])) {
-      dod_object_ = object;
-      g_fetchers[ystl::min (object, 7)] = game.IndexOfEntity (Ent ());
+    if (!points[best].group.empty () && !dod_carry_) {
+      dod_object_ = fetch_target (points[best]);
     }
   }
 
@@ -1408,7 +1451,7 @@ int Bot::DodFindGoal () {
       return dod_via_;
     }
   }
-  return DodGoalFor (best, dod_defend_, true);
+  return DodGoalFor (best, dod_defend_, true, dod_object_);
 }
 
 void Bot::DodObjectivePriority (float &attack, float &hunt, float &pickup) {
@@ -1492,7 +1535,6 @@ bool Bot::DodObjectiveReached () {
     }
 
     // the touch did not take it: a short wait on the place, then another bot gets its turn, and this one tries again a while later
-    g_fetchers[ystl::min (dod_object_, 7)] = 0;
     dod_object_pause_ = game.Time () + 25.0f;
     dod_object_ = -1;
     hold = 3.0f;
