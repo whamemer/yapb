@@ -366,9 +366,13 @@ void TickManager::RunCommand (Bot *bot) {
   const auto input_impulse = static_cast<uint8_t> (bot->pev->impulse);
 
   // the secondary fire of the weapons of day of defeat (the deploy of the bazooka and the machine guns, the scope) is not known to the bot
-  // yet, the secondary fire of counter-strike (the zoom, the knife stab, the silencer) deployed the bazooka in the hands of the bot
+  // yet, the secondary fire of counter-strike (the zoom, the knife stab, the silencer) deployed the bazooka in the hands of the bot; only
+  // the strike of a rifle with the bayonet or the butt is sent, on purpose, once
   if (game.Is (GameFlags::DayOfDefeat)) {
-    input_buttons &= static_cast<uint16_t> (~IN_ATTACK2);
+    if (!bot->dod_secondary_) {
+      input_buttons &= static_cast<uint16_t> (~IN_ATTACK2);
+    }
+    bot->dod_secondary_ = false;
   }
 
   engfuncs.pfnRunPlayerMove (bot->Ent (), input_angles (), bot->move_speed_, bot->strafe_speed_, 0.0f, input_buttons, input_impulse, msec_val);

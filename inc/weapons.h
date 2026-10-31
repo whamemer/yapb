@@ -224,6 +224,8 @@ public:
   // day of defeat: the weapon in the hands by the id of the server and the ammo in its clip (255 when it shows no clip)
   int dod_weapon_ {};
   int dod_clip_ {};
+  bool dod_secondary_ {}; // the secondary fire is wanted on purpose (the strike of a rifle), it is masked out otherwise
+  float dod_last_shot_ {}; // time of the last trigger pull
 
   // firing
   ystl::IntervalTimer last_fired_timer_ {}; // time to last firing

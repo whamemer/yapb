@@ -15,12 +15,12 @@ static constexpr DodWeaponInfo kDodWeaponTable[] = {
   { 2, "weapon_gerknife", DodRole::Melee, false, 0.45f },
   { 3, "weapon_colt", DodRole::Pistol, false, 0.30f },
   { 4, "weapon_luger", DodRole::Pistol, false, 0.30f },
-  { 5, "weapon_garand", DodRole::Rifle, false, 0.28f },
+  { 5, "weapon_garand", DodRole::Rifle, false, 0.28f, true, 1.1f },
   { 6, "weapon_scopedkar", DodRole::Sniper, false, 1.30f },
   { 7, "weapon_thompson", DodRole::Smg, true, 0.0f },
   { 8, "weapon_mp44", DodRole::Smg, true, 0.0f },
   { 9, "weapon_spring", DodRole::Sniper, false, 1.30f },
-  { 10, "weapon_kar", DodRole::Rifle, false, 1.30f },
+  { 10, "weapon_kar", DodRole::Rifle, false, 1.30f, true, 0.8f },
   { 11, "weapon_bar", DodRole::Machinegun, true, 0.0f },
   { 12, "weapon_mp40", DodRole::Smg, true, 0.0f },
   { 13, "weapon_handgrenade", DodRole::Grenade, false, 1.0f },
@@ -34,8 +34,8 @@ static constexpr DodWeaponInfo kDodWeaponTable[] = {
   { 21, "weapon_mg34", DodRole::Machinegun, true, 0.0f },
   { 22, "weapon_greasegun", DodRole::Smg, true, 0.0f },
   { 23, "weapon_fg42", DodRole::Machinegun, true, 0.0f },
-  { 24, "weapon_k43", DodRole::Rifle, false, 0.28f },
-  { 25, "weapon_enfield", DodRole::Rifle, false, 1.30f },
+  { 24, "weapon_k43", DodRole::Rifle, false, 0.28f, true, 1.1f },
+  { 25, "weapon_enfield", DodRole::Rifle, false, 1.30f, true, 1.1f },
   { 26, "weapon_sten", DodRole::Smg, true, 0.0f },
   { 27, "weapon_bren", DodRole::Machinegun, true, 0.0f },
   { 28, "weapon_webley", DodRole::Pistol, false, 0.35f },
@@ -274,11 +274,17 @@ void Bot::FireWeaponsDod () {
   }
   fire_hurts_friend_ = false;
 
+  const auto *held = dod::FindWeapon (dod_weapon_);
   int wanted = DodChooseWeapon (distance);
 
-  // in the face of the enemy the knife is the fastest
+  // in the face of the enemy the weapon in the hands deals with it when it can (a rifle with a bayonet or a butt strikes with the
+  // secondary fire, an automatic weapon with rounds in the clip shoots), the knife is drawn only for the weapons that cannot
   if (distance < 70.0f && DodOwnedOfRole (DodRole::Melee) != 0) {
-    wanted = DodOwnedOfRole (DodRole::Melee);
+    const bool deals_with_it = held && (held->melee_secondary || (held->automatic && dod_clip_ > 0));
+
+    if (!deals_with_it) {
+      wanted = DodOwnedOfRole (DodRole::Melee);
+    }
   }
 
   if (wanted != 0 && wanted != dod_weapon_) {
@@ -288,7 +294,6 @@ void Bot::FireWeaponsDod () {
     shoot_time_ = game.Time () + 0.3f;
     return;
   }
-  const auto *held = dod::FindWeapon (dod_weapon_);
 
   if (!held) {
     return;
@@ -316,6 +321,15 @@ void Bot::FireWeaponsDod () {
     break;
   }
 
+  // the bayonet or the butt of the rifle in reach (64 units from the gun): when the clip is empty or the shot has just been fired, since the
+  // strike is quicker than the next round of a bolt or the reload under the face of the enemy
+  if (held->melee_secondary && distance < 60.0f && (dod_clip_ <= 0 || game.Time () - dod_last_shot_ < 1.0f)) {
+    dod_secondary_ = true;
+    pev->button |= IN_ATTACK2;
+    shoot_time_ = game.Time () + held->melee_delay;
+    return;
+  }
+
   // an empty clip: the reload, then the trigger again
   if (dod_clip_ <= 0) {
     pev->button |= IN_RELOAD;
@@ -326,10 +340,12 @@ void Bot::FireWeaponsDod () {
   if (held->automatic) {
     pev->button |= IN_ATTACK;
     shoot_time_ = game.Time ();
+    dod_last_shot_ = game.Time ();
   }
   else if ((old_buttons_ & IN_ATTACK) == 0) {
     pev->button |= IN_ATTACK;
     shoot_time_ = game.Time () + held->fire_delay + rg (0.0f, 0.15f);
+    dod_last_shot_ = game.Time ();
   }
 }
 

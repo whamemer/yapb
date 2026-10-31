@@ -32,6 +32,8 @@ struct DodWeaponInfo {
   DodRole role {};
   bool automatic {}; // the fire button is held down
   float fire_delay {}; // seconds between two shots of a weapon that is not automatic
+  bool melee_secondary {}; // the secondary fire strikes with the bayonet or the butt (reach 64 units), the knife is not needed
+  float melee_delay {}; // seconds before the weapon can be used again after the strike
 };
 
 // what the weapon list message tells about the weapon
