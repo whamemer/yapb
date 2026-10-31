@@ -241,6 +241,18 @@ CommandResult Control::CmdDodPoints () {
       graph.Exists (node) ? graph[node].origin.distance (center) : -1.0f);
     Msg ("   flag model now '%s', the models of the owners: allies '%s', axis '%s'.", point.ent->v.model.chars (), point.model[0].chars (),
       point.model[1].chars ());
+
+    for (int side = 1; side <= 2; ++side) {
+      const auto *flank = graph.Length () > 0 ? dod::Flank (side, i) : nullptr;
+
+      if (flank) {
+        Msg ("   %s flank: through node %d, the way is %.0f%% of the shortest one and %.0f units away from it on the average.", side == 1 ? "allies" : "axis",
+          flank->via, flank->ratio * 100.0f, flank->spread);
+      }
+      else {
+        Msg ("   %s flank: none.", side == 1 ? "allies" : "axis");
+      }
+    }
   }
   return CommandResult::Handled;
 }

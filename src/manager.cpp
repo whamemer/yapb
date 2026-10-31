@@ -1853,6 +1853,9 @@ void Bot::NewRound () {
   chosen_goal_index_ = kInvalidNodeIndex;
   dod_point_ = -1;
   dod_defend_ = false;
+  dod_flank_ = 0;
+  dod_via_ = -1;
+  dod_flank_point_ = -1;
   loosed_bomb_node_index_ = kInvalidNodeIndex;
   planted_bomb_node_index_ = kInvalidNodeIndex;
 
@@ -2166,12 +2169,6 @@ void Bot::ResetPathSearchType () {
   case Personality::Careful:
     path_type_ = morale ? FindPathType::Optimal : FindPathType::Safe;
     break;
-  }
-
-  // day of defeat: the maps have many ways round, and the shortest one is the central one for everybody; a share of the bots takes the
-  // routes with random weights instead (the diversity planner), so they come from the sides too
-  if (game.Is (GameFlags::DayOfDefeat) && rg.chance (40)) {
-    path_type_ = FindPathType::Diversity;
   }
 
   // if debug goal - set the fastest

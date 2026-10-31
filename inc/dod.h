@@ -97,6 +97,14 @@ struct DodPoint {
   bool area_can[2] { true, true }; // area_allies_cancap and area_axis_cancap
 };
 
+// the route round the shortest way from the spawn of a team to a control point: the node of it that is the farthest from the shortest way,
+// how much longer the route is and how far its nodes are from the shortest way on the average
+struct DodFlank {
+  int via { -1 };
+  float ratio {};
+  float spread {};
+};
+
 namespace dod {
 
 // the class by the number of the server, nullptr for the ones the bot does not take (mortars, the scoped variants)
@@ -126,6 +134,13 @@ bool PointCanCapture (const DodPoint &point, int side);
 // the center of the capture area (the flag when the point has no area) and whether a position is inside the area
 ystl::Vector PointCenter (const DodPoint &point);
 bool InPointArea (const DodPoint &point, const ystl::Vector &position);
+
+// the flank route to the point for the side (1 allies, 2 axis), nullptr when the map has no real way round; made at the first call, when the
+// graph is there
+const DodFlank *Flank (int side, int point);
+
+// the middle of the spawns of the side (the allies are 1)
+const ystl::Vector &SpawnCenter (int side);
 
 // the nodes of the graph inside the area and the node the bots go to for the point
 int NodesInArea (const DodPoint &point);

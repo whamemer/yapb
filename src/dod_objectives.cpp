@@ -43,6 +43,165 @@ int SideOf (Team team) {
   return team == Team::CT ? 1 : 2;
 }
 
+ystl::Vector g_spawns[2] {};
+ystl::Array<DodFlank> g_flanks {};
+bool g_flanks_ready = false;
+
+struct DodSearchItem {
+  float cost {};
+  int node {};
+
+  DodSearchItem () = default;
+  DodSearchItem (float cost, int node) : cost (cost), node (node) {}
+
+  bool operator< (const DodSearchItem &rhs) const {
+    return cost < rhs.cost;
+  }
+};
+
+// the cheapest way over the links of the graph, the cost of entering a node can be raised by the zone (the nodes the way avoids)
+bool ShortestWay (int from, int to, const ystl::Array<float> *zone, ystl::Array<int> &way) {
+  const int count = graph.Length ();
+
+  ystl::Array<float> cost {};
+  ystl::Array<int> prev {};
+
+  for (int i = 0; i < count; ++i) {
+    cost.push (kInfiniteDistance);
+    prev.push (-1);
+  }
+  ystl::BinaryHeap<DodSearchItem> open {};
+
+  cost[from] = 0.0f;
+  open.emplace (0.0f, from);
+
+  while (!open.empty ()) {
+    const auto item = open.pop ();
+
+    if (item.node == to) {
+      break;
+    }
+
+    if (item.cost > cost[item.node]) {
+      continue;
+    }
+
+    for (const auto &link : graph[item.node].links) {
+      if (link.index < 0 || link.index >= count) {
+        continue;
+      }
+      const float total = item.cost + static_cast<float> (link.distance) * (zone ? (*zone)[link.index] : 1.0f);
+
+      if (total < cost[link.index]) {
+        cost[link.index] = total;
+        prev[link.index] = item.node;
+        open.emplace (total, link.index);
+      }
+    }
+  }
+
+  if (from != to && prev[to] < 0) {
+    return false;
+  }
+  ystl::Array<int> reversed {};
+
+  for (int node = to; node >= 0; node = prev[node]) {
+    reversed.push (node);
+
+    if (node == from) {
+      break;
+    }
+  }
+  way.clear ();
+
+  for (int i = reversed.size<int> () - 1; i >= 0; --i) {
+    way.push (reversed[i]);
+  }
+  return true;
+}
+
+float WayLength (const ystl::Array<int> &way) {
+  float length = 0.0f;
+
+  for (size_t i = 1; i < way.size (); ++i) {
+    length += graph[way[i - 1]].origin.distance (graph[way[i]].origin);
+  }
+  return length;
+}
+
+float Distance2d (const ystl::Vector &a, const ystl::Vector &b) {
+  return ystl::sqrtf (ystl::sqrf (a.x - b.x) + ystl::sqrf (a.y - b.y));
+}
+
+// the flank route to a point: the shortest way from the spawn, then the same search with every node round that way costing four times
+// as much, so the second way has to be another corridor (raising the links of the first way only moves it a row of nodes aside, the graph
+// is as dense as a grid)
+void MakeFlank (int side, int point, DodFlank &flank) {
+  flank = {};
+
+  if (g_spawns[side - 1].empty ()) {
+    return;
+  }
+  const int from = graph.GetNearestNoBuckets (g_spawns[side - 1]);
+  const int to = dod::PointNode (g_points[point]);
+
+  if (!graph.Exists (from) || !graph.Exists (to)) {
+    return;
+  }
+  ystl::Array<int> shortest {};
+  ystl::Array<int> other {};
+
+  if (!ShortestWay (from, to, nullptr, shortest) || shortest.size () < 8) {
+    return;
+  }
+  constexpr float kRadius = 450.0f;
+
+  ystl::Array<float> zone {};
+
+  for (int node = 0; node < graph.Length (); ++node) {
+    float cost = 1.0f;
+
+    for (const auto &onway : shortest) {
+      if (Distance2d (graph[node].origin, graph[onway].origin) < kRadius) {
+        cost = 4.0f;
+        break;
+      }
+    }
+    zone.push (cost);
+  }
+
+  if (!ShortestWay (from, to, &zone, other)) {
+    return;
+  }
+  const float ratio = WayLength (other) / ystl::max (1.0f, WayLength (shortest));
+
+  float sum = 0.0f;
+  float farthest = 0.0f;
+  int via = -1;
+
+  for (const auto &node : other) {
+    float nearest = kInfiniteDistance;
+
+    for (const auto &onway : shortest) {
+      nearest = ystl::min (nearest, Distance2d (graph[node].origin, graph[onway].origin));
+    }
+    sum += nearest;
+
+    if (nearest > farthest) {
+      farthest = nearest;
+      via = node;
+    }
+  }
+  const float spread = sum / static_cast<float> (other.size ());
+
+  // a real way round: not much longer than the shortest one, and away from it, not a row of nodes aside
+  if (ratio >= 1.05f && ratio <= 1.7f && spread >= 180.0f) {
+    flank.via = via;
+    flank.ratio = ratio;
+    flank.spread = spread;
+  }
+}
+
 } // namespace
 
 void dod::OnObjectiveKeyValue (edict_t *ent, const KeyValueData *kvd) {
@@ -104,6 +263,22 @@ void dod::OnObjectiveKeyValue (edict_t *ent, const KeyValueData *kvd) {
 
 void dod::BuildObjectives () {
   g_points.clear ();
+  g_flanks.clear ();
+  g_flanks_ready = false;
+
+  // the middle of the spawns of each side
+  for (int side = 1; side <= 2; ++side) {
+    ystl::Vector sum {};
+    int count = 0;
+
+    game.SearchEntities ("classname", side == 1 ? "info_player_allies" : "info_player_axis", [&] (edict_t *ent) {
+      sum = sum + ent->v.origin;
+      ++count;
+
+      return EntitySearchResult::Continue;
+    });
+    g_spawns[side - 1] = count > 0 ? sum * (1.0f / static_cast<float> (count)) : ystl::Vector {};
+  }
 
   for (const auto &def : g_pending_points) {
     if (!game.IsNullEntity (def.ent)) {
@@ -213,6 +388,33 @@ int dod::NodesInArea (const DodPoint &point) {
     }
   }
   return count;
+}
+
+const ystl::Vector &dod::SpawnCenter (int side) {
+  return g_spawns[side - 1];
+}
+
+const DodFlank *dod::Flank (int side, int point) {
+  // the graph is loaded after the points are built, so the routes are made when the first bot asks
+  if (!g_flanks_ready) {
+    if (graph.Length () < 1) {
+      return nullptr;
+    }
+    g_flanks.clear ();
+
+    for (int s = 1; s <= 2; ++s) {
+      for (int p = 0; p < g_points.size<int> (); ++p) {
+        DodFlank flank {};
+
+        MakeFlank (s, p, flank);
+        g_flanks.push (flank);
+      }
+    }
+    g_flanks_ready = true;
+  }
+  const size_t at = static_cast<size_t> ((side - 1) * g_points.size<int> () + point);
+
+  return at < g_flanks.size () && g_flanks[at].via >= 0 ? &g_flanks[at] : nullptr;
 }
 
 int dod::PointNode (const DodPoint &point, bool spread) {
@@ -325,6 +527,32 @@ int Bot::DodFindGoal () {
   dod_point_ = best;
   dod_defend_ = dod::PointOwner (points[best]) == side;
 
+  // a share of the bots that have just come from the spawn goes round the shortest way: the maps have many ways, and the shortest one is
+  // the central one for everybody
+  if (dod_flank_ == 0) {
+    dod_flank_ = 2;
+
+    const auto *flank = dod::Flank (side, best);
+    const auto &spawn = dod::SpawnCenter (side);
+
+    if (flank && !spawn.empty () && pev->origin.distance (spawn) < 1200.0f && pev->origin.distance (dod::PointCenter (points[best])) > 1500.0f &&
+        rg.chance (45)) {
+      dod_flank_ = 1;
+      dod_via_ = flank->via;
+      dod_flank_point_ = best;
+      dod_flank_until_ = game.Time () + 90.0f;
+    }
+  }
+
+  if (dod_flank_ == 1) {
+    if (dod_flank_point_ != best || game.Time () > dod_flank_until_ || !graph.Exists (dod_via_)) {
+      dod_flank_ = 2;
+      dod_via_ = -1;
+    }
+    else {
+      return dod_via_;
+    }
+  }
   return dod::PointNode (points[best], true);
 }
 
@@ -383,6 +611,14 @@ bool Bot::DodPointTaken () {
 }
 
 bool Bot::DodObjectiveReached () {
+  // the node of the flank route is reached: from here the bot goes to the point
+  if (dod_flank_ == 1) {
+    dod_flank_ = 2;
+    dod_via_ = -1;
+
+    return false;
+  }
+
   if (dod_point_ < 0 || DodPointTaken ()) {
     return false;
   }

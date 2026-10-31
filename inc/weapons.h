@@ -252,6 +252,10 @@ public:
   int dod_point_ { -1 }; // the control point the bot goes to or holds, the number in dod::Points ()
   bool dod_defend_ {}; // the point is the team's own, the bot guards it instead of taking it
   bool dod_dash_ {}; // the bot runs to the point past the enemies that are far and have not hurt it
+  int dod_flank_ {}; // the way round to the point: 0 not decided yet, 1 on the way to dod_via_, 2 straight (decided or done)
+  int dod_via_ { -1 }; // the node of the flank route the bot goes through
+  int dod_flank_point_ { -1 }; // the point the flank was made for
+  float dod_flank_until_ {}; // the flank is given up after it
   float dod_hurt_time_ {}; // when the bot lost health last
 
   // firing
