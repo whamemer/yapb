@@ -3247,6 +3247,31 @@ void Graph::SeedBasicNodes () {
     auto_create_for_entity (NodeAddFlag::Normal, "info_player_allies");
     auto_create_for_entity (NodeAddFlag::Normal, "info_player_axis");
     auto_create_for_entity (NodeAddFlag::Normal, "dod_control_point");
+
+    // the places of the annotation of the map: the author of the waypoints stood there, so they are walkable, and the analysis has not
+    // reached many of them by itself (roofs, upper floors, ledges)
+    int seeded = 0;
+
+    for (const auto &spot : dod::RawSpots ()) {
+      Trace::Result tr {};
+      trace.Line (spot.origin + ystl::Vector (0.0f, 0.0f, 8.0f), spot.origin - ystl::Vector (0.0f, 0.0f, 96.0f), TraceIgnore::Monsters, nullptr, &tr);
+
+      ystl::Vector pos = spot.origin;
+
+      if (tr.fraction < 1.0f) {
+        pos = tr.end_pos;
+        pos.z += 36.0f;
+      }
+
+      if (graph.GetNearestNoBuckets (pos, 50.0f) == kInvalidNodeIndex) {
+        graph.Add (NodeAddFlag::Normal, pos);
+        ++seeded;
+      }
+    }
+
+    if (!dod::RawSpots ().empty ()) {
+      ctrl.Msg ("Analysis seeds from the annotation of the map: %d spots, %d new nodes.", dod::RawSpots ().size<int> (), seeded);
+    }
   }
 
   // first of all, if map contains ladder points, create it

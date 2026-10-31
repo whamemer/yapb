@@ -44,7 +44,7 @@ int SideOf (Team team) {
 }
 
 ystl::Array<DodSpot> g_spots {};
-bool g_spots_bound = false;
+int g_spots_nodes = -1; // the number of the nodes of the graph the spots were bound to
 
 constexpr int kMaxGuardPoints = 32;
 
@@ -415,7 +415,7 @@ int dod::NodesInArea (const DodPoint &point) {
 
 void dod::LoadSpots () {
   g_spots.clear ();
-  g_spots_bound = false;
+  g_spots_nodes = -1;
 
   ystl::MemFile file {};
   const auto config_dir = ystl::strings.join_path (bstor.GetRunningPathVfs (), folders.config);
@@ -469,10 +469,18 @@ void dod::LoadSpots () {
   }
 }
 
+const ystl::Array<DodSpot> &dod::RawSpots () {
+  return g_spots;
+}
+
 const ystl::Array<DodSpot> &dod::Spots () {
-  // the graph is loaded after the level starts, so the spots are bound to its nodes when the first bot asks
-  if (!g_spots_bound && graph.Length () > 0) {
+  // the graph is loaded after the level starts, so the spots are bound to its nodes when the first bot asks, and again when the graph
+  // changes (the analysis of the map makes a new one)
+  if (graph.Length () > 0 && g_spots_nodes != graph.Length ()) {
     for (auto &spot : g_spots) {
+      spot.node = -1;
+      spot.gap = 0.0f;
+
       const int node = graph.GetNearestNoBuckets (spot.origin);
 
       if (!graph.Exists (node)) {
@@ -485,7 +493,7 @@ const ystl::Array<DodSpot> &dod::Spots () {
         spot.gap = gap;
       }
     }
-    g_spots_bound = true;
+    g_spots_nodes = graph.Length ();
   }
   return g_spots;
 }

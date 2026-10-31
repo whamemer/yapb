@@ -168,6 +168,9 @@ const DodFlank *Flank (int side, int point);
 void LoadSpots ();
 const ystl::Array<DodSpot> &Spots ();
 
+// the spots as they were read, no binding to the graph (the analysis of the map takes its seeds from them while the graph is made)
+const ystl::Array<DodSpot> &RawSpots ();
+
 // the guard spot of the annotation closest to the point for the side, nullptr when there is none near
 const DodSpot *FindGuardSpot (int side, const DodPoint &point);
 
