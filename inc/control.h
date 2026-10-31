@@ -157,6 +157,7 @@ private:
   CommandResult CmdNodeSave ();
   CommandResult CmdNodeLoad ();
   CommandResult CmdNodeErase ();
+  CommandResult CmdNodeBatch ();
   CommandResult CmdNodeRefresh ();
   CommandResult CmdNodeExport ();
   CommandResult CmdNodeImport ();

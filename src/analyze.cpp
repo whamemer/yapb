@@ -220,6 +220,70 @@ void GraphAnalyze::Start () {
   }
 }
 
+void GraphAnalyze::BatchStart (const ystl::Array<ystl::String> &maps, bool force) {
+  if (maps.empty () || is_analyzing_) {
+    return;
+  }
+  batch_maps_.clear ();
+  batch_maps_.extend (maps);
+
+  batch_at_ = 0;
+  batch_force_ = force;
+  batch_done_ = batch_skipped_ = 0;
+
+  ctrl.Msg ("Batch analysis of %d maps%s, %s first.", batch_maps_.size<int> (), force ? " (the graphs that exist are made again)" : " (the maps that have a graph are skipped)",
+    batch_maps_[0].chars ());
+
+  game.ServerCommand ("changelevel %s", batch_maps_[0].chars ());
+}
+
+void GraphAnalyze::BatchOnLevel () {
+  if (!IsBatch ()) {
+    return;
+  }
+
+  // the level is not the one of the list: somebody changed it, the batch is left
+  if (batch_at_ >= batch_maps_.size () || strcmp (ystl::String (game.GetMapName ()).lowercase ().chars (), batch_maps_[batch_at_].chars ()) != 0) {
+    ctrl.Msg ("Batch analysis stopped: the level is not %s any more (%d analyzed, %d skipped).", batch_at_ < batch_maps_.size () ? batch_maps_[batch_at_].chars () : "the next one",
+      batch_done_, batch_skipped_);
+    batch_maps_.clear ();
+
+    return;
+  }
+
+  // the graph made before is erased, the level initialization does not find it and the analysis starts
+  if (batch_force_) {
+    bstor.UnlinkFromDisk (false, true);
+  }
+}
+
+void GraphAnalyze::BatchAfterLevel () {
+  // the graph is there and nothing is being analyzed: this map is done
+  if (IsBatch () && !is_analyzing_) {
+    ++batch_skipped_;
+
+    ctrl.Msg ("Batch analysis: %s has a graph already, skipped.", batch_maps_[batch_at_].chars ());
+    BatchNext ();
+  }
+}
+
+void GraphAnalyze::BatchNext () {
+  if (!IsBatch ()) {
+    return;
+  }
+  ++batch_at_;
+
+  if (batch_at_ >= batch_maps_.size ()) {
+    ctrl.Msg ("Batch analysis finished: %d analyzed, %d skipped.", batch_done_, batch_skipped_);
+    batch_maps_.clear ();
+
+    return;
+  }
+  ctrl.Msg ("Batch analysis: map %d of %d, %s next.", static_cast<int> (batch_at_ + 1), batch_maps_.size<int> (), batch_maps_[batch_at_].chars ());
+
+  game.ServerCommand ("changelevel %s", batch_maps_[batch_at_].chars ());
+}
+
 bool GraphAnalyze::SliceLeft () const {
   return slice_.elapsed_ms () < static_cast<double> (cv_graph_analyze_slice_ms.As<float> ());
 }
@@ -583,6 +647,12 @@ void GraphAnalyze::RunFinishSlice () {
       }
     }
     finish_stage_ = FinishStage::Idle;
+
+    // the batch goes on to the next map
+    if (IsBatch ()) {
+      ++batch_done_;
+      BatchNext ();
+    }
     break;
   }
 

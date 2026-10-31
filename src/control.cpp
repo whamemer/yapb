@@ -549,8 +549,8 @@ CommandResult Control::CmdNode () {
     cmd
   };
 
-  static constexpr ystl::FixedArray<ystl::StringRef, 12> allowed_on_hlds { "acquire_editor", "upload", "save", "load", "help", "erase",
-    "erase_training", "fileinfo", "check", "import", "export", "stats" };
+  static constexpr ystl::FixedArray<ystl::StringRef, 13> allowed_on_hlds { "acquire_editor", "upload", "save", "load", "help", "erase",
+    "erase_training", "fileinfo", "check", "import", "export", "stats", "batch" };
 
   auto is_allowed_on_hlds = [] (ystl::StringRef str) -> bool {
     return !!ystl::find (allowed_on_hlds, str);
@@ -840,6 +840,58 @@ CommandResult Control::CmdNodeErase () {
   else {
     Msg ("Please, append \"iamsure\" as parameter to get graph erased from the disk.");
   }
+  return CommandResult::Handled;
+}
+
+CommandResult Control::CmdNodeBatch () {
+  enum args {
+    graph_cmd = 1,
+    cmd,
+    first
+  };
+
+  if (analyzer.IsAnalyzing () || analyzer.IsBatch ()) {
+    Msg ("A map analysis or a batch is going on already.");
+
+    return CommandResult::Handled;
+  }
+
+  // the maps of the game (the test map is not among them)
+  static constexpr const char *kMaps[] = { "dod_anzio", "dod_avalanche", "dod_caen", "dod_charlie", "dod_chemille", "dod_donner", "dod_escape", "dod_falaise", "dod_flash", "dod_flugplatz",
+    "dod_forest", "dod_glider", "dod_jagd", "dod_kalt", "dod_kraftstoff", "dod_merderet", "dod_northbound", "dod_saints", "dod_sturm", "dod_switch", "dod_vicenza", "dod_zalec" };
+
+  ystl::Array<ystl::String> maps {};
+  bool force = false;
+
+  for (size_t i = first; HasArg (i); ++i) {
+    const auto word = Arg<ystl::StringRef> (i);
+
+    if (word == "force") {
+      force = true;
+    }
+    else if (word == "all") {
+      for (const auto *name : kMaps) {
+        maps.push (ystl::String (name));
+      }
+    }
+    else if (word != "dod_test") {
+      const auto name = ystl::String (word.chars ()).lowercase ();
+
+      if (!engfuncs.pfnIsMapValid (const_cast<char *> (name.chars ()))) {
+        Msg ("There is no map %s, left out of the batch.", name.chars ());
+        continue;
+      }
+      maps.push (name);
+    }
+  }
+
+  if (maps.empty ()) {
+    Msg ("Usage: graph batch [all|map ...] [force]. The maps are analyzed one after another, the ones that have a graph are skipped unless force is given.");
+
+    return CommandResult::Handled;
+  }
+  analyzer.BatchStart (maps, force);
+
   return CommandResult::Handled;
 }
 
@@ -3143,6 +3195,8 @@ void Control::RegisterCommands () {
   graph_subcommands.emplace ("upload", "upload", "Uploads created graph to graph database.", &Control::CmdNodeUpload);
   graph_subcommands.emplace ("stats", "stats [noarguments]", "Shows the stats about node types on the map.", &Control::CmdNodeShowStats);
   graph_subcommands.emplace ("fileinfo", "fileinfo [noarguments]", "Shows basic information about graph file.", &Control::CmdNodeFileInfo);
+  graph_subcommands.emplace ("batch", "batch [all|map ...] [force]",
+    "Analyzes the maps one after another, no player needed; the maps that have a graph are skipped unless force is given.", &Control::CmdNodeBatch);
   graph_subcommands.emplace (
     "export", "export [noarguments]", "Exports the graph into a text file (conf format), for version control.", &Control::CmdNodeExport);
   graph_subcommands.emplace (

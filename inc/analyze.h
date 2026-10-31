@@ -124,6 +124,12 @@ private:
   int camps_marked_ {}; // camp spots placed this run
   ystl::Array<bool> camp_forward_ {}, camp_backward_ {}; // frozen health for camp sweep
 
+  // the batch: the maps analyzed one after another (the analysis starts by itself when a map has no graph, and needs no player)
+  ystl::Array<ystl::String> batch_maps_ {};
+  size_t batch_at_ {}; // the map of the list the server is on
+  bool batch_force_ {}; // the graphs that exist are erased and made again
+  int batch_done_ {}, batch_skipped_ {};
+
   bool basics_created_ {}; // basics nodes were created?
   bool is_crouch_ {}; // is node to be created as crouch ?
   bool is_analyzing_ {}; // we're in analyzing ?
@@ -145,6 +151,17 @@ public:
 
   // standalone self-repair: merge duplicates, clear dead links, relink islands, refresh radius
   bool Repair ();
+
+  // the batch: starts with a change of the level to the first map, the level initialization asks BatchOnLevel before the graph is loaded and BatchAfterLevel after it,
+  // the end of the analysis of a map moves on to the next one
+  void BatchStart (const ystl::Array<ystl::String> &maps, bool force);
+  void BatchOnLevel ();
+  void BatchAfterLevel ();
+  void BatchNext ();
+
+  bool IsBatch () const {
+    return !batch_maps_.empty ();
+  }
 
 private:
   // real-time budget remaining in this frame

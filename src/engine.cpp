@@ -75,8 +75,13 @@ void Game::LevelInitialize (edict_t *entities, int max) {
   // load map-specific config
   conf.LoadMapSpecificConfig ();
 
+  // the batch analysis: the graph of the map is erased when it has to be made again, and the batch goes on when the map needs no analysis
+  analyzer.BatchOnLevel ();
+
   // do level initialization stuff here
   graph.LoadGraphData ();
+
+  analyzer.BatchAfterLevel ();
 
   // initialize quota management
   bots.InitQuota ();
