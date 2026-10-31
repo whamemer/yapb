@@ -129,7 +129,7 @@ bool InPointArea (const DodPoint &point, const ystl::Vector &position);
 
 // the nodes of the graph inside the area and the node the bots go to for the point
 int NodesInArea (const DodPoint &point);
-int PointNode (const DodPoint &point);
+int PointNode (const DodPoint &point, bool spread = false);
 
 // the barrel of the mg42 cools by 6 points a second, but only after 0.1 s without a shot (every shot pushes the cooling think back)
 void CoolHeat (float &heat, float &stamp, float now);

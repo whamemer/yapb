@@ -215,13 +215,16 @@ int dod::NodesInArea (const DodPoint &point) {
   return count;
 }
 
-int dod::PointNode (const DodPoint &point) {
+int dod::PointNode (const DodPoint &point, bool spread) {
   const auto center = PointCenter (point);
 
-  int best = kInvalidNodeIndex;
-  float best_distance = kInfiniteDistance;
+  // the nodes inside the capture area, the closest to its center first, only the four closest are kept
+  constexpr int kKeep = 4;
 
-  // a node inside the capture area, closest to its center
+  int nodes[kKeep] {};
+  float distances[kKeep] {};
+  int count = 0;
+
   for (int i = 0; i < graph.Length (); ++i) {
     const auto &origin = graph[i].origin;
 
@@ -229,15 +232,35 @@ int dod::PointNode (const DodPoint &point) {
       continue;
     }
     const float distance = origin.distance_sq (center);
+    int at = count;
 
-    if (distance < best_distance) {
-      best_distance = distance;
-      best = i;
+    while (at > 0 && distances[at - 1] > distance) {
+      --at;
+    }
+
+    if (at >= kKeep) {
+      continue;
+    }
+
+    for (int k = ystl::min (count, kKeep - 1); k > at; --k) {
+      nodes[k] = nodes[k - 1];
+      distances[k] = distances[k - 1];
+    }
+    nodes[at] = i;
+    distances[at] = distance;
+
+    if (count < kKeep) {
+      ++count;
     }
   }
 
+  // the bots that come together stand on different nodes of the area instead of pushing each other on one
+  if (count > 0) {
+    return nodes[spread ? ystl::rg (0, count - 1) : 0];
+  }
+
   // the area has no node: the closest to the flag, the bot will stand beside the area
-  return best != kInvalidNodeIndex ? best : graph.GetNearestNoBuckets (point.ent->v.origin);
+  return graph.GetNearestNoBuckets (point.ent->v.origin);
 }
 
 int Bot::DodFindGoal () {
@@ -263,7 +286,9 @@ int Bot::DodFindGoal () {
       if (own != (pass == 1) || (pass == 0 && !dod::PointCanCapture (point, side))) {
         continue;
       }
+      // the friends who go to the point or stand in its area now (the players too, not only the bots)
       int crowd = 0;
+      int inside = 0;
 
       for (const auto &other : bots) {
         if (&other != this && other.is_alive_ && other.team_ == team_ && other.dod_point_ == i) {
@@ -271,9 +296,21 @@ int Bot::DodFindGoal () {
         }
       }
 
-      // the players the capture needs go for free, the rest are pushed to the other points
-      const float crowded = static_cast<float> (ystl::max (0, crowd - point.area_need[side - 1])) * 900.0f;
-      const float score = pev->origin.distance (dod::PointCenter (point)) + crowded + rg (0.0f, 350.0f);
+      for (const auto &client : clients) {
+        if (client.IsTeammate (team_, Ent ()) && dod::InPointArea (point, client.origin)) {
+          ++inside;
+        }
+      }
+      const int present = ystl::max (crowd, inside);
+      const int need = point.area_need[side - 1];
+
+      // the players the capture needs go for free, the rest are pushed to the other points; a point that needs several players and has
+      // a friend waiting for them pulls the bot as the partner (alone at such a point nothing is captured)
+      float score = pev->origin.distance (dod::PointCenter (point)) + static_cast<float> (ystl::max (0, present - need)) * 900.0f + rg (0.0f, 350.0f);
+
+      if (!own && need > 1 && present > 0 && present < need) {
+        score -= 900.0f;
+      }
 
       if (score < best_score) {
         best_score = score;
@@ -288,7 +325,7 @@ int Bot::DodFindGoal () {
   dod_point_ = best;
   dod_defend_ = dod::PointOwner (points[best]) == side;
 
-  return dod::PointNode (points[best]);
+  return dod::PointNode (points[best], true);
 }
 
 void Bot::DodObjectivePriority (float &attack, float &hunt, float &pickup) {
