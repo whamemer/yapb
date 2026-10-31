@@ -333,6 +333,7 @@ public:
   bool IsNodeReacheableEx (const ystl::Vector &src, const ystl::Vector &destination, const float max_height) const;
   bool IsNodeReacheable (const ystl::Vector &src, const ystl::Vector &destination) const;
   bool IsNodeReacheableWithJump (const ystl::Vector &src, const ystl::Vector &destination) const;
+  bool IsWalkable (const ystl::Vector &src, const ystl::Vector &destination) const;
   bool CheckNodes (bool teleport_player, bool only_paths = false);
 
   // the node the reachability is counted from: node 0, in day of defeat a node of the largest strongly connected component

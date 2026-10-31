@@ -194,6 +194,7 @@ private:
 
   // connectivity repair: relink islands, erase leftovers (true when graph passes sanity)
   bool RepairConnectivity ();
+  void BridgeAuthorRoutes ();
 
   // per-class sanity failure counts, mirrors checkNodes verdict
   void LogSanityBreakdown ();

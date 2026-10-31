@@ -2575,6 +2575,67 @@ bool Graph::IsNodeReacheableWithJump (const ystl::Vector &src, const ystl::Vecto
   return true;
 }
 
+bool Graph::IsWalkable (const ystl::Vector &src, const ystl::Vector &destination) const {
+  // a standing player walks the straight way like the movement code does: strides of 8 units, a step of up to 18 units up when the way is blocked, and a drop to the floor after each
+  // stride; unlike the check of the nodes it follows the ramps and the stairs (the line of sight from the center to the center is not needed)
+  constexpr float kStride = 8.0f;
+  constexpr float kStep = 18.0f;
+
+  const float length = ystl::Vector (destination.x - src.x, destination.y - src.y, 0.0f).length2d ();
+
+  Trace::Result tr {};
+  ystl::Vector pos = src;
+
+  if (length >= 1.0f) {
+    const ystl::Vector direction = ystl::Vector (destination.x - src.x, destination.y - src.y, 0.0f) * (1.0f / length);
+    const int strides = ystl::max (1, static_cast<int> (length / kStride));
+
+    for (int i = 1; i <= strides; ++i) {
+      const ystl::Vector next = src + direction * (length * static_cast<float> (i) / static_cast<float> (strides));
+      bool moved = false;
+
+      for (const float up : { 0.0f, kStep }) {
+        ystl::Vector from = pos, to = next;
+
+        from.z = pos.z + up;
+        to.z = pos.z + up;
+
+        // the way up has to be free
+        if (up > 0.0f) {
+          trace.Hull (pos, from, TraceIgnore::Monsters, head_hull, nullptr, &tr);
+
+          if (!ystl::fequal (tr.fraction, 1.0f)) {
+            continue;
+          }
+        }
+        trace.Hull (from, to, TraceIgnore::Monsters, head_hull, nullptr, &tr);
+
+        if (!ystl::fequal (tr.fraction, 1.0f)) {
+          continue;
+        }
+        ystl::Vector down = to;
+        down.z -= up + kStep;
+
+        trace.Hull (to, down, TraceIgnore::Monsters, head_hull, nullptr, &tr);
+
+        // no floor within the step: the edge of a drop
+        if (tr.fraction >= 1.0f) {
+          continue;
+        }
+        pos = tr.end_pos;
+        moved = true;
+
+        break;
+      }
+
+      if (!moved) {
+        return false;
+      }
+    }
+  }
+  return ystl::abs (pos.z - destination.z) <= 24.0f;
+}
+
 void Graph::Frame () {
   // this function executes frame of graph operation code
 

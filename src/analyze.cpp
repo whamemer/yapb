@@ -1023,6 +1023,101 @@ void GraphAnalyze::LogSanityBreakdown () {
   report ("cannot reach 0", bwd_bad, bwd_bad_at);
 }
 
+void GraphAnalyze::BridgeAuthorRoutes () {
+  // day of defeat: the places the author of the annotation of the map walked are walkable, and the analysis has not joined all of them with the rest of the map; the pieces of the
+  // graph those places belong to are joined here when a player can walk (or jump up) from one place to the other
+  if (!game.Is (GameFlags::DayOfDefeat)) {
+    return;
+  }
+  const int n = graph.Length ();
+
+  if (n < kMaxNodeLinks) {
+    return;
+  }
+  ystl::Array<int> seeds {};
+  ystl::Array<bool> taken {};
+
+  for (int i = 0; i < n; ++i) {
+    taken.push (false);
+  }
+
+  for (const auto &spot : dod::Spots ()) {
+    if (spot.node >= 0 && spot.node < n && !taken[static_cast<size_t> (spot.node)]) {
+      taken[static_cast<size_t> (spot.node)] = true;
+      seeds.push (spot.node);
+    }
+  }
+
+  // the pieces of the graph, a link in any direction joins two nodes
+  ystl::Array<int> piece {};
+
+  for (int i = 0; i < n; ++i) {
+    piece.push (i);
+  }
+
+  auto find = [&] (int x) {
+    while (piece[static_cast<size_t> (x)] != x) {
+      piece[static_cast<size_t> (x)] = piece[static_cast<size_t> (piece[static_cast<size_t> (x)])];
+      x = piece[static_cast<size_t> (x)];
+    }
+    return x;
+  };
+
+  for (int i = 0; i < n; ++i) {
+    for (const auto &link : graph[i].links) {
+      if (graph.Exists (link.index)) {
+        piece[static_cast<size_t> (find (i))] = find (link.index);
+      }
+    }
+  }
+  int walked = 0, jumped = 0;
+
+  for (size_t a = 0; a < seeds.size (); ++a) {
+    for (size_t b = a + 1; b < seeds.size (); ++b) {
+      const int first = seeds[a], second = seeds[b];
+
+      if (find (first) == find (second)) {
+        continue;
+      }
+      const auto &o1 = graph[first].origin;
+      const auto &o2 = graph[second].origin;
+      const float distance = o1.distance (o2);
+
+      if (distance > 260.0f || ystl::abs (o1.z - o2.z) > 110.0f || !HasFreeLinkSlot (first) || !HasFreeLinkSlot (second)) {
+        continue;
+      }
+
+      if (graph.IsWalkable (o1, o2) && graph.IsWalkable (o2, o1)) {
+        graph.AddPath (first, second, distance);
+        graph.AddPath (second, first, distance);
+
+        piece[static_cast<size_t> (find (first))] = find (second);
+        ++walked;
+
+        continue;
+      }
+      const int low = o1.z <= o2.z ? first : second;
+      const int high = low == first ? second : first;
+
+      // a jump up, and the way back down
+      if (graph.IsNodeReacheableWithJump (graph[low].origin, graph[high].origin)) {
+        graph.AddPath (low, high, distance);
+        graph.FlagJumpLink (low, high);
+
+        if (graph.IsNodeReacheable (graph[high].origin, graph[low].origin)) {
+          graph.AddPath (high, low, distance);
+        }
+        piece[static_cast<size_t> (find (first))] = find (second);
+        ++jumped;
+      }
+    }
+  }
+
+  if (walked > 0 || jumped > 0) {
+    ctrl.Msg ("Annotation bridges: %d pieces of the graph joined by a walk, %d by a jump.", walked, jumped);
+  }
+}
+
 bool GraphAnalyze::RepairConnectivity () {
   constexpr float kRepairRadius = 250.0f; // same gate as reachability traces use by default
   constexpr int kMaxCandidates = 8; // nearest healthy nodes tried per island node
@@ -1046,6 +1141,9 @@ bool GraphAnalyze::RepairConnectivity () {
     }
   };
   SilenceGuard silence {};
+
+  // the places of the author of the annotation join the separate pieces first
+  BridgeAuthorRoutes ();
 
   ystl::Array<bool> forward {}, backward {};
   graph.ComputeReachability (forward, backward);
