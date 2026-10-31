@@ -1474,7 +1474,8 @@ void Bot::LogicDuringFreezetime () {
     return;
   }
 
-  if (rg.chance (15) && jump_time_ < game.Time ()) {
+  // day of defeat: the bots stand at the start of a round instead of hopping about
+  if (!game.Is (GameFlags::DayOfDefeat) && rg.chance (15) && jump_time_ < game.Time ()) {
     pev->button |= IN_JUMP;
     jump_time_ = game.Time () + rg (1.0f, 3.0f);
   }

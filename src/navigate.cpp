@@ -1689,6 +1689,17 @@ bool Bot::UpdateNavigation () {
             pev->velocity.z = 0.0f;
           }
         }
+        // day of defeat has no long jump: the takeoff speed is what a player can run at (the sprint), the velocity of the link or of the
+        // solved arc would carry the bot farther than the game lets anybody jump
+        if (game.Is (GameFlags::DayOfDefeat)) {
+          constexpr float kDodTakeoffLimit = 330.0f;
+          const float takeoff = pev->velocity.length2d ();
+
+          if (takeoff > kDodTakeoffLimit) {
+            pev->velocity.x *= kDodTakeoffLimit / takeoff;
+            pev->velocity.y *= kDodTakeoffLimit / takeoff;
+          }
+        }
         pev->button |= IN_JUMP;
 
         jump_finished_ = true;
