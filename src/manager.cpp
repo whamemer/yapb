@@ -1455,6 +1455,7 @@ Bot::Bot (edict_t *bot, Difficulty difficulty, Personality personality, Team tea
 
   // initialize all the variables for this bot
   not_started_ = true; // hasn't joined game yet
+  hud_initialized_ = false;
   force_radio_ = false;
 
   index_ = client_index - 1;
@@ -2223,6 +2224,12 @@ void Bot::UpdateTeamJoin () {
 
   // day of defeat has no menus to wait for: the server takes the team and the class as console commands
   if (game.Is (GameFlags::DayOfDefeat)) {
+    // the game announces the new player to everybody with the spectator team when it initializes his hud, which happens in the first
+    // frame after the connection; a team chosen before that is overwritten on every client, and the bot stays a spectator for them
+    if (!hud_initialized_) {
+      return;
+    }
+
     if (bot_team == Team::Terrorist || bot_team == Team::CT) {
       IssueCommand ("cls_random");
       not_started_ = false;

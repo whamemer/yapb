@@ -1006,6 +1006,7 @@ public:
   bool is_alive_ {}; // has the player been killed or has he just respawned
 
   bool not_started_ {}; // team/class not chosen yet
+  bool hud_initialized_ {}; // the game has sent the reset of the hud, so it has announced the new player to everybody
   bool in_bomb_zone_ {}; // bot in the bomb zone or not
   bool in_buy_zone_ {}; // bot currently in buy zone
   bool in_escape_zone_ {}; // bot currently in escape zone

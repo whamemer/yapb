@@ -541,6 +541,7 @@ void MessageDispatch::NetMsgFlashBat () {
 
 void MessageDispatch::NetMsgResetHud () {
   if (bot_) {
+    bot_->hud_initialized_ = true;
     bot_->Spawned ();
   }
   game_state.SetResetHud (true);
