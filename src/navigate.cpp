@@ -36,6 +36,15 @@ bool Bot::ShouldRushEndgameTime () const {
 }
 
 int Bot::FindBestGoal () {
+  // day of defeat: the goal is a control point of the map, the stock goals are about bombs and hostages
+  if (game.Is (GameFlags::DayOfDefeat)) {
+    const int node = DodFindGoal ();
+
+    if (graph.Exists (node)) {
+      return chosen_goal_index_ = node;
+    }
+  }
+
   if (game.Is (GameFlags::ZombieMod) && is_creature_) {
     const auto &[ts, cts] = bots.CountTeamPlayers ();
 

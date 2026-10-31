@@ -249,6 +249,8 @@ public:
   float dod_health_ {}; // health of the last think, a loss of it is the damage (the game sends no damage message)
   float dod_scope_time_ {}; // time when the scope of a sniper rifle can be toggled again
   uint32_t dod_dry_mask_ {}; // the weapons the bot saw empty with no ammo left (bit = id of the server)
+  int dod_point_ { -1 }; // the control point the bot goes to or holds, the number in dod::Points ()
+  bool dod_defend_ {}; // the point is the team's own, the bot guards it instead of taking it
 
   // firing
   ystl::IntervalTimer last_fired_timer_ {}; // time to last firing

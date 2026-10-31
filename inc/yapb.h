@@ -326,6 +326,9 @@ private:
   void DodSetClass (int index);
   void DodJoinClass ();
   void DodClassTick ();
+  int DodFindGoal ();
+  bool DodObjectiveReached ();
+  bool DodPointTaken ();
   int DodGrenadeId () const;
   bool DodGrenadeAim (const ystl::Vector &target, ystl::Vector &point) const;
   void SelectDodWeapon (int id);

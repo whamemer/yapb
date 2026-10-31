@@ -83,6 +83,20 @@ struct DodClassEntry {
   DodFaction faction {};
 };
 
+// a control point of the map with the capture area that belongs to it; the keys come from the entity data while the map loads
+struct DodPoint {
+  edict_t *ent {};
+  int index {}; // point_index, counted from 1
+  ystl::String name {}; // point_name
+  ystl::String target_name {}; // targetname, the capture area names it in target
+  ystl::String model[2] {}; // point_allies_model and point_axis_model, the flag shows its owner by the model
+  bool can_touch[2] { true, true }; // point_can_allies_touch and point_can_axis_touch
+  edict_t *area {}; // the dod_capture_area of the point
+  int area_time { 1 }; // area_time_to_cap, seconds
+  int area_need[2] { 1, 1 }; // area_allies_numcap and area_axis_numcap, the players the capture needs inside the area
+  bool area_can[2] { true, true }; // area_allies_cancap and area_axis_cancap
+};
+
 namespace dod {
 
 // the class by the number of the server, nullptr for the ones the bot does not take (mortars, the scoped variants)
@@ -97,6 +111,25 @@ DodWeaponProp &WeaponProp (int id);
 
 // the counter-strike weapon the generic code of the bot takes the weapon for (zoom, shield and burst modes are avoided on purpose)
 Weapon ProxyWeapon (DodRole role);
+
+// the keys of the entity data of the map (every key of every entity while it loads), the points are collected from them
+void OnObjectiveKeyValue (edict_t *ent, const KeyValueData *kvd);
+
+// the points of the map are made when the entities exist (the level initialization)
+void BuildObjectives ();
+const ystl::Array<DodPoint> &Points ();
+
+// who owns the point now: 0 nobody, 1 allies, 2 axis
+int PointOwner (const DodPoint &point);
+bool PointCanCapture (const DodPoint &point, int side);
+
+// the center of the capture area (the flag when the point has no area) and whether a position is inside the area
+ystl::Vector PointCenter (const DodPoint &point);
+bool InPointArea (const DodPoint &point, const ystl::Vector &position);
+
+// the nodes of the graph inside the area and the node the bots go to for the point
+int NodesInArea (const DodPoint &point);
+int PointNode (const DodPoint &point);
 
 // the barrel of the mg42 cools by 6 points a second, but only after 0.1 s without a shot (every shot pushes the cooling think back)
 void CoolHeat (float &heat, float &stamp, float now);

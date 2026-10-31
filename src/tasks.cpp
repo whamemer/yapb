@@ -426,6 +426,11 @@ void Bot::TaskNormal () {
     CompleteTask ();
     prev_goal_index_ = kInvalidNodeIndex;
 
+    // day of defeat: the bot stands in the capture area of the point it came to
+    if (game.Is (GameFlags::DayOfDefeat) && DodObjectiveReached ()) {
+      return;
+    }
+
     // spray logo sometimes if allowed to do so
     if (!has_flag (states_, Sense::SeeingEnemy | Sense::SuspectEnemy) && see_enemy_timer_.greater_than (5.0f) &&
         reload_data_.state == Reload::None && logo_spray_timer_.elapsed () && rg (1, 100) < cv_spraypaints.As<int> () &&
@@ -936,6 +941,12 @@ void Bot::TaskBlind () {
 
 void Bot::TaskCamp () {
   if (!cv_camping_allowed || IsKnifeMode ()) {
+    CompleteTask ();
+    return;
+  }
+
+  // day of defeat: the point is taken, the hold is over
+  if (game.Is (GameFlags::DayOfDefeat) && DodPointTaken ()) {
     CompleteTask ();
     return;
   }

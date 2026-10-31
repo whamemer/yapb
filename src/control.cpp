@@ -221,6 +221,28 @@ CommandResult Control::CmdVersion () {
   return CommandResult::Handled;
 }
 
+CommandResult Control::CmdDodPoints () {
+  const auto &points = dod::Points ();
+
+  if (points.empty ()) {
+    Msg ("The map has no control points.");
+    return CommandResult::Handled;
+  }
+  static constexpr const char *kOwners[] = { "nobody", "allies", "axis" };
+
+  for (int i = 0; i < points.size<int> (); ++i) {
+    const auto &point = points[i];
+    const auto center = dod::PointCenter (point);
+    const int node = graph.Length () > 0 ? dod::PointNode (point) : kInvalidNodeIndex;
+
+    Msg ("%d. %s (point %d): owner %s, flag %.0f %.0f %.0f, area %s, needs %d allies and %d axis, %d seconds, %d nodes inside the area, goal node %d (%.0f units from the center).",
+      i + 1, point.name.chars (), point.index, kOwners[dod::PointOwner (point)], point.ent->v.origin.x, point.ent->v.origin.y, point.ent->v.origin.z,
+      point.area ? "found" : "missing", point.area_need[0], point.area_need[1], point.area_time, graph.Length () > 0 ? dod::NodesInArea (point) : 0, node,
+      graph.Exists (node) ? graph[node].origin.distance (center) : -1.0f);
+  }
+  return CommandResult::Handled;
+}
+
 CommandResult Control::CmdNodeMenu () {
   enum args {
     alias = 1
@@ -3094,6 +3116,9 @@ void Control::RegisterCommands () {
 
   cmds_.emplace ("menu/botmenu", "menu [cmd]", "Opens the main bot menu, or command menu if specified.", &Control::CmdMenu);
   cmds_.emplace ("version/ver/about", "version [no arguments]", "Displays version information about bot build.", &Control::CmdVersion);
+
+  cmds_.emplace ("dodpoints", "dodpoints [no arguments]", "Day of Defeat: lists the control points of the map with the owners and the nodes near them.",
+    &Control::CmdDodPoints);
   cmds_.emplace ("graphmenu/wpmenu/wptmenu", "graphmenu [noarguments]", "Opens and displays bots graph editor.", &Control::CmdNodeMenu);
   cmds_.emplace ("list/listbots", "list [noarguments]", "Lists the bots currently playing on server.", &Control::CmdList);
 

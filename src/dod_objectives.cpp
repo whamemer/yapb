@@ -1,0 +1,332 @@
+//
+// YaPB, started from PODBot by Count Floyd
+// Maintained by YaPB Team <yapb@jeefo.net>
+//
+// SPDX-License-Identifier: Unlicense
+//
+
+#include <yapb.h>
+
+namespace bot {
+
+namespace {
+
+// the keys of a capture area while the map loads
+struct DodAreaDef {
+  edict_t *ent {};
+  ystl::String target {};
+  int time { 1 };
+  int need[2] { 1, 1 };
+  bool can[2] { true, true };
+};
+
+ystl::Array<DodPoint> g_points {};
+ystl::Array<DodPoint> g_pending_points {};
+ystl::Array<DodAreaDef> g_pending_areas {};
+
+template <typename T> T *FindDef (ystl::Array<T> &defs, edict_t *ent) {
+  for (auto &def : defs) {
+    if (def.ent == ent) {
+      return &def;
+    }
+  }
+  defs.push (T {});
+
+  auto &def = defs[defs.size () - 1];
+  def.ent = ent;
+
+  return &def;
+}
+
+// 1 allies, 2 axis: the number the server uses for the teams, the allies are the ct side of the bot
+int SideOf (Team team) {
+  return team == Team::CT ? 1 : 2;
+}
+
+} // namespace
+
+void dod::OnObjectiveKeyValue (edict_t *ent, const KeyValueData *kvd) {
+  if (!ent || !kvd || !kvd->szKeyName || !kvd->szValue) {
+    return;
+  }
+  const ystl::StringRef classname = kvd->szClassName ? kvd->szClassName : ent->v.classname.chars ();
+  const ystl::StringRef key = kvd->szKeyName;
+  const ystl::StringRef value = kvd->szValue;
+
+  if (classname == "dod_control_point") {
+    auto *def = FindDef (g_pending_points, ent);
+
+    if (key == "point_index") {
+      def->index = atoi (kvd->szValue);
+    }
+    else if (key == "point_name") {
+      def->name.assign (value);
+    }
+    else if (key == "targetname") {
+      def->target_name.assign (value);
+    }
+    else if (key == "point_allies_model") {
+      def->model[0].assign (value);
+    }
+    else if (key == "point_axis_model") {
+      def->model[1].assign (value);
+    }
+    else if (key == "point_can_allies_touch") {
+      def->can_touch[0] = atoi (kvd->szValue) != 0;
+    }
+    else if (key == "point_can_axis_touch") {
+      def->can_touch[1] = atoi (kvd->szValue) != 0;
+    }
+  }
+  else if (classname == "dod_capture_area") {
+    auto *def = FindDef (g_pending_areas, ent);
+
+    if (key == "target") {
+      def->target.assign (value);
+    }
+    else if (key == "area_time_to_cap") {
+      def->time = atoi (kvd->szValue);
+    }
+    else if (key == "area_allies_numcap") {
+      def->need[0] = atoi (kvd->szValue);
+    }
+    else if (key == "area_axis_numcap") {
+      def->need[1] = atoi (kvd->szValue);
+    }
+    else if (key == "area_allies_cancap") {
+      def->can[0] = atoi (kvd->szValue) != 0;
+    }
+    else if (key == "area_axis_cancap") {
+      def->can[1] = atoi (kvd->szValue) != 0;
+    }
+  }
+}
+
+void dod::BuildObjectives () {
+  g_points.clear ();
+
+  for (const auto &def : g_pending_points) {
+    if (!game.IsNullEntity (def.ent)) {
+      g_points.push (def);
+    }
+  }
+
+  // the area names its point in target
+  for (auto &point : g_points) {
+    for (const auto &area : g_pending_areas) {
+      if (game.IsNullEntity (area.ent) || area.target.empty () || strcmp (area.target.chars (), point.target_name.chars ()) != 0) {
+        continue;
+      }
+      point.area = area.ent;
+      point.area_time = area.time;
+
+      for (int side = 0; side < 2; ++side) {
+        point.area_need[side] = ystl::max (1, area.need[side]);
+        point.area_can[side] = area.can[side];
+      }
+      break;
+    }
+  }
+  g_pending_points.clear ();
+  g_pending_areas.clear ();
+
+  // a point the keys did not reach is still a point to go for (the owner is not known without its models), the names are in the entvars
+  game.SearchEntities ("classname", "dod_control_point", [] (edict_t *ent) {
+    for (const auto &point : g_points) {
+      if (point.ent == ent) {
+        return EntitySearchResult::Continue;
+      }
+    }
+    DodPoint point {};
+
+    point.ent = ent;
+    point.target_name.assign (ystl::StringRef (ent->v.targetname.chars ()));
+    g_points.push (point);
+
+    return EntitySearchResult::Continue;
+  });
+
+  for (auto &point : g_points) {
+    if (!game.IsNullEntity (point.area)) {
+      continue;
+    }
+    game.SearchEntities ("classname", "dod_capture_area", [&point] (edict_t *ent) {
+      if (strcmp (ent->v.target.chars (), point.target_name.chars ()) != 0) {
+        return EntitySearchResult::Continue;
+      }
+      point.area = ent;
+
+      return EntitySearchResult::Break;
+    });
+  }
+}
+
+const ystl::Array<DodPoint> &dod::Points () {
+  return g_points;
+}
+
+int dod::PointOwner (const DodPoint &point) {
+  if (game.IsNullEntity (point.ent)) {
+    return 0;
+  }
+  const ystl::StringRef model = point.ent->v.model.chars ();
+
+  // the flag shows the owner by its model
+  if (!point.model[0].empty () && model == point.model[0].chars ()) {
+    return 1;
+  }
+  else if (!point.model[1].empty () && model == point.model[1].chars ()) {
+    return 2;
+  }
+  return 0;
+}
+
+bool dod::PointCanCapture (const DodPoint &point, int side) {
+  return point.can_touch[side - 1] && point.area_can[side - 1];
+}
+
+ystl::Vector dod::PointCenter (const DodPoint &point) {
+  if (!game.IsNullEntity (point.area)) {
+    return (point.area->v.absmin + point.area->v.absmax) * 0.5f;
+  }
+  return point.ent->v.origin;
+}
+
+bool dod::InPointArea (const DodPoint &point, const ystl::Vector &position) {
+  if (game.IsNullEntity (point.area)) {
+    return false;
+  }
+  const auto &lo = point.area->v.absmin;
+  const auto &hi = point.area->v.absmax;
+
+  // the server touches the area with the box of the player, 16 units around the origin and 36 up and down
+  return position.x >= lo.x - 12.0f && position.x <= hi.x + 12.0f && position.y >= lo.y - 12.0f && position.y <= hi.y + 12.0f &&
+    position.z >= lo.z - 36.0f && position.z <= hi.z + 36.0f;
+}
+
+int dod::NodesInArea (const DodPoint &point) {
+  int count = 0;
+
+  for (int i = 0; i < graph.Length (); ++i) {
+    if (InPointArea (point, graph[i].origin)) {
+      ++count;
+    }
+  }
+  return count;
+}
+
+int dod::PointNode (const DodPoint &point) {
+  const auto center = PointCenter (point);
+
+  int best = kInvalidNodeIndex;
+  float best_distance = kInfiniteDistance;
+
+  // a node inside the capture area, closest to its center
+  for (int i = 0; i < graph.Length (); ++i) {
+    const auto &origin = graph[i].origin;
+
+    if (!InPointArea (point, origin)) {
+      continue;
+    }
+    const float distance = origin.distance_sq (center);
+
+    if (distance < best_distance) {
+      best_distance = distance;
+      best = i;
+    }
+  }
+
+  // the area has no node: the closest to the flag, the bot will stand beside the area
+  return best != kInvalidNodeIndex ? best : graph.GetNearestNoBuckets (point.ent->v.origin);
+}
+
+int Bot::DodFindGoal () {
+  const auto &points = dod::Points ();
+
+  dod_point_ = -1;
+  dod_defend_ = false;
+
+  if (points.empty () || graph.Length () < 1) {
+    return kInvalidNodeIndex;
+  }
+  const int side = SideOf (team_);
+
+  int best = -1;
+  float best_score = kInfiniteDistance;
+
+  // the first pass takes the points the team does not own, the second one (nothing left to take) defends its own
+  for (int pass = 0; pass < 2 && best < 0; ++pass) {
+    for (int i = 0; i < points.size<int> (); ++i) {
+      const auto &point = points[i];
+      const bool own = dod::PointOwner (point) == side;
+
+      if (own != (pass == 1) || (pass == 0 && !dod::PointCanCapture (point, side))) {
+        continue;
+      }
+      int crowd = 0;
+
+      for (const auto &other : bots) {
+        if (&other != this && other.is_alive_ && other.team_ == team_ && other.dod_point_ == i) {
+          ++crowd;
+        }
+      }
+
+      // the players the capture needs go for free, the rest are pushed to the other points
+      const float crowded = static_cast<float> (ystl::max (0, crowd - point.area_need[side - 1])) * 900.0f;
+      const float score = pev->origin.distance (dod::PointCenter (point)) + crowded + rg (0.0f, 350.0f);
+
+      if (score < best_score) {
+        best_score = score;
+        best = i;
+      }
+    }
+  }
+
+  if (best < 0) {
+    return kInvalidNodeIndex;
+  }
+  dod_point_ = best;
+  dod_defend_ = dod::PointOwner (points[best]) == side;
+
+  return dod::PointNode (points[best]);
+}
+
+bool Bot::DodPointTaken () {
+  const auto &points = dod::Points ();
+
+  if (dod_point_ < 0 || dod_point_ >= points.size<int> ()) {
+    dod_point_ = -1;
+    return false;
+  }
+
+  // the hold of a point that was not the team's ends with the capture, the defense of an own point ends with the time
+  if (!dod_defend_ && dod::PointOwner (points[dod_point_]) == SideOf (team_)) {
+    dod_point_ = -1;
+    return true;
+  }
+  return false;
+}
+
+bool Bot::DodObjectiveReached () {
+  if (dod_point_ < 0 || DodPointTaken ()) {
+    return false;
+  }
+
+  // standing in the area is the capture (the server counts the players inside), the bot holds the place and fights from it
+  const float hold = dod_defend_ ? rg (15.0f, 30.0f) : rg (25.0f, 45.0f);
+
+  StartTask (TaskId::Camp, TaskPri::kCamp, kInvalidNodeIndex, game.Time () + hold, true);
+
+  camp_buttons_ = 0;
+  aim_flags_ |= AimFlags::Camp;
+  camp_direction_ = 0;
+  move_to_goal_ = false;
+  check_terrain_ = false;
+
+  move_speed_ = 0.0f;
+  strafe_speed_ = 0.0f;
+
+  return true;
+}
+
+} // namespace bot

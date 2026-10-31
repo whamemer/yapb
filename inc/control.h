@@ -141,6 +141,7 @@ private:
   CommandResult CmdWeaponMode ();
   CommandResult CmdFun ();
   CommandResult CmdVersion ();
+  CommandResult CmdDodPoints ();
   CommandResult CmdNodeMenu ();
   CommandResult CmdMenu ();
   CommandResult CmdList ();

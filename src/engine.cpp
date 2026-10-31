@@ -69,6 +69,9 @@ void Game::LevelInitialize (edict_t *entities, int max) {
   // ensure the server admin is confident about features he's using
   EnsureHealthyGameEnvironment ();
 
+  // day of defeat: the control points of the map and their capture areas
+  dod::BuildObjectives ();
+
   // load map-specific config
   conf.LoadMapSpecificConfig ();
 

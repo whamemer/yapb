@@ -418,6 +418,7 @@ YSTL_EXPORT int GetEntityAPI (gamefuncs_t *table, int interface_version) {
     // pointer is requested is pentKeyvalue, the pointer to the keyvalue data structure pkvd
 
     bot::breakables.OnKeyValue (ent, kvd);
+    bot::dod::OnObjectiveKeyValue (ent, kvd);
 
     if (bot::game.Is (bot::GameFlags::Metamod)) {
       RETURN_META (MRES_IGNORED);

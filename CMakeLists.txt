@@ -95,6 +95,7 @@ set(SRC
   "src/debug.cpp"
   "src/dod.cpp"
   "src/dod_class.cpp"
+  "src/dod_objectives.cpp"
   "src/engine.cpp"
   "src/fakeping.cpp"
   "src/funmode.cpp"

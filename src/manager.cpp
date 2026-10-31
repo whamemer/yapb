@@ -1851,6 +1851,8 @@ void Bot::NewRound () {
   current_node_index_ = kInvalidNodeIndex;
   prev_goal_index_ = kInvalidNodeIndex;
   chosen_goal_index_ = kInvalidNodeIndex;
+  dod_point_ = -1;
+  dod_defend_ = false;
   loosed_bomb_node_index_ = kInvalidNodeIndex;
   planted_bomb_node_index_ = kInvalidNodeIndex;
 
