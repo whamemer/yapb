@@ -254,6 +254,29 @@ CommandResult Control::CmdDodPoints () {
       }
     }
   }
+
+  // the breakables that give a point and the objects that are carried to the areas
+  const auto &destroys = dod::Destroys ();
+
+  for (int k = 0; k < destroys.size<int> (); ++k) {
+    int places[12] {};
+
+    Msg ("Breakable of %s: %s, the point goes to %s, %s, %d places in sight to shoot it from.", points[destroys[k].point].name.chars (),
+      dod::DestroyAlive (destroys[k]) ? "stands" : "broken", destroys[k].side == 1 ? "allies" : "axis", destroys[k].sonic ? "only explosives hurt it" : "any damage",
+      graph.Length () > 0 ? dod::DestroyCandidates (k, places, 12) : 0);
+  }
+  const auto &objects = dod::Objects ();
+
+  for (int k = 0; k < objects.size<int> (); ++k) {
+    const auto &object = objects[k];
+
+    if (game.IsNullEntity (object.ent)) {
+      continue;
+    }
+    Msg ("Object %d of the group '%s': owned by %s, %s, now %.0f %.0f %.0f (home %.0f %.0f %.0f), carrier entity %d.", k, object.group.chars (), object.owner == 1 ? "allies" : "axis",
+      dod::ObjectCarried (object) ? "carried" : (dod::ObjectDropped (object) ? "dropped" : "at home"), object.ent->v.origin.x, object.ent->v.origin.y, object.ent->v.origin.z,
+      object.home.x, object.home.y, object.home.z, dod::ObjectCarrier (k));
+  }
   return CommandResult::Handled;
 }
 
