@@ -2261,7 +2261,25 @@ void Bot::UpdateTeamJoin () {
       DodJoinClass ();
     }
     else if (retry_join_++ % 10 == 0) {
-      IssueCommand ("jointeam 5"); // 5 is the automatic choice of the team with less players
+      // the side asked for by yb add_ct, yb add_t or yb_join_team: the allies are the ct side of the bot, the axis the terrorist one
+      auto side = wanted_team_;
+
+      if (side == CSTeam::Invalid) {
+        const auto join = cv_join_team.As<ystl::StringRef> ();
+
+        if (join == "ct" || join == "allies") {
+          side = CSTeam::CT;
+        }
+        else if (join == "t" || join == "axis") {
+          side = CSTeam::Terrorist;
+        }
+      }
+
+      // the server may refuse the side, then the bot takes the team with less players
+      if (retry_join_ > 30) {
+        side = CSTeam::Invalid;
+      }
+      IssueCommand ("jointeam %d", side == CSTeam::CT ? 1 : (side == CSTeam::Terrorist ? 2 : 5)); // 5 is the automatic choice of the team with less players
     }
     return;
   }
