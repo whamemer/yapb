@@ -2576,61 +2576,55 @@ bool Graph::IsNodeReacheableWithJump (const ystl::Vector &src, const ystl::Vecto
 }
 
 bool Graph::IsWalkable (const ystl::Vector &src, const ystl::Vector &destination) const {
-  // a standing player walks the straight way like the movement code does: strides of 8 units, a step of up to 18 units up when the way is blocked, and a drop to the floor after each
-  // stride; unlike the check of the nodes it follows the ramps and the stairs (the line of sight from the center to the center is not needed)
+  // a standing player walks the straight way like the movement code does: strides of 8 units, a step of up to 18 units up when the way is blocked, and a drop of up to a step to the floor
+  // after each stride; unlike the check of the nodes it follows the ramps and the stairs (no line of sight from the center to the center is needed)
   constexpr float kStride = 8.0f;
   constexpr float kStep = 18.0f;
 
-  const float length = ystl::Vector (destination.x - src.x, destination.y - src.y, 0.0f).length2d ();
+  const float dx = destination.x - src.x;
+  const float dy = destination.y - src.y;
+  const float length = ystl::sqrtf (dx * dx + dy * dy);
 
   Trace::Result tr {};
   ystl::Vector pos = src;
 
-  if (length >= 1.0f) {
-    const ystl::Vector direction = ystl::Vector (destination.x - src.x, destination.y - src.y, 0.0f) * (1.0f / length);
-    const int strides = ystl::max (1, static_cast<int> (length / kStride));
+  const int strides = ystl::max (1, static_cast<int> (length / kStride));
 
-    for (int i = 1; i <= strides; ++i) {
-      const ystl::Vector next = src + direction * (length * static_cast<float> (i) / static_cast<float> (strides));
-      bool moved = false;
+  for (int i = 1; length >= 1.0f && i <= strides; ++i) {
+    const float t = static_cast<float> (i) / static_cast<float> (strides);
+    const float nx = src.x + dx * t;
+    const float ny = src.y + dy * t;
 
-      for (const float up : { 0.0f, kStep }) {
-        ystl::Vector from = pos, to = next;
+    bool moved = false;
 
-        from.z = pos.z + up;
-        to.z = pos.z + up;
+    for (const float up : { 0.0f, kStep }) {
+      const ystl::Vector from { pos.x, pos.y, pos.z + up };
+      const ystl::Vector to { nx, ny, pos.z + up };
 
-        // the way up has to be free
-        if (up > 0.0f) {
-          trace.Hull (pos, from, TraceIgnore::Monsters, head_hull, nullptr, &tr);
-
-          if (!ystl::fequal (tr.fraction, 1.0f)) {
-            continue;
-          }
-        }
-        trace.Hull (from, to, TraceIgnore::Monsters, head_hull, nullptr, &tr);
+      // the way up has to be free
+      if (up > 0.0f) {
+        trace.Hull (pos, from, TraceIgnore::Monsters, human_hull, nullptr, &tr);
 
         if (!ystl::fequal (tr.fraction, 1.0f)) {
           continue;
         }
-        ystl::Vector down = to;
-        down.z -= up + kStep;
-
-        trace.Hull (to, down, TraceIgnore::Monsters, head_hull, nullptr, &tr);
-
-        // no floor within the step: the edge of a drop
-        if (tr.fraction >= 1.0f) {
-          continue;
-        }
-        pos = tr.end_pos;
-        moved = true;
-
-        break;
       }
+      trace.Hull (from, to, TraceIgnore::Monsters, human_hull, nullptr, &tr);
 
-      if (!moved) {
-        return false;
+      if (!ystl::fequal (tr.fraction, 1.0f)) {
+        continue;
       }
+      const ystl::Vector down { nx, ny, to.z - kStep };
+
+      trace.Hull (to, down, TraceIgnore::Monsters, human_hull, nullptr, &tr);
+      pos = { nx, ny, tr.fraction < 1.0f ? tr.end_pos.z : down.z };
+
+      moved = true;
+      break;
+    }
+
+    if (!moved) {
+      return false;
     }
   }
   return ystl::abs (pos.z - destination.z) <= 24.0f;

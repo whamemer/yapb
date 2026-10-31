@@ -1070,52 +1070,146 @@ void GraphAnalyze::BridgeAuthorRoutes () {
       }
     }
   }
-  int walked = 0, jumped = 0;
 
-  for (size_t a = 0; a < seeds.size (); ++a) {
-    for (size_t b = a + 1; b < seeds.size (); ++b) {
-      const int first = seeds[a], second = seeds[b];
+  // a node of the dense grid has all its slots busy: the longest walking link goes, the neighbours around keep it connected
+  auto make_slot = [&] (int index) {
+    if (HasFreeLinkSlot (index)) {
+      return true;
+    }
+    auto &path = graph[index];
 
-      if (find (first) == find (second)) {
+    int worst = -1, worst_distance = -1;
+
+    for (int k = 0; k < kMaxNodeLinks; ++k) {
+      const auto &link = path.links[k];
+
+      if (link.index == kInvalidNodeIndex || has_flag (link.flags, PathFlag::Jump)) {
         continue;
       }
-      const auto &o1 = graph[first].origin;
-      const auto &o2 = graph[second].origin;
-      const float distance = o1.distance (o2);
 
-      if (distance > 260.0f || ystl::abs (o1.z - o2.z) > 110.0f || !HasFreeLinkSlot (first) || !HasFreeLinkSlot (second)) {
+      if (link.distance > worst_distance) {
+        worst_distance = link.distance;
+        worst = k;
+      }
+    }
+
+    if (worst < 0) {
+      return false;
+    }
+    path.links[worst].index = kInvalidNodeIndex;
+    path.links[worst].distance = 0;
+    path.links[worst].flags = 0;
+    path.links[worst].velocity.clear ();
+
+    return true;
+  };
+  int pieces = 0;
+
+  for (int i = 0; i < n; ++i) {
+    pieces += find (i) == i;
+  }
+  // the biggest piece is the rest of the map, the places in the other pieces look for a way to it
+  ystl::Array<int> sizes {};
+
+  for (int i = 0; i < n; ++i) {
+    sizes.push (0);
+  }
+  int biggest = 0;
+
+  for (int i = 0; i < n; ++i) {
+    const int root_index = find (i);
+
+    if (++sizes[static_cast<size_t> (root_index)] > sizes[static_cast<size_t> (biggest)]) {
+      biggest = root_index;
+    }
+  }
+  int examined = 0, walked = 0, jumped = 0, failed = 0;
+
+  constexpr int kPartners = 12; // the nearest nodes of other pieces tried for a place
+
+  for (const int seed : seeds) {
+    if (find (seed) == find (biggest)) {
+      continue;
+    }
+
+    struct Partner {
+      float distance;
+      int node;
+    } partners[kPartners] {};
+    int count = 0;
+
+    const auto o1 = graph[seed].origin;
+
+    for (int m = 0; m < n; ++m) {
+      if (find (m) == find (seed)) {
+        continue;
+      }
+      const float distance = o1.distance (graph[m].origin);
+
+      if (distance > 260.0f || ystl::abs (o1.z - graph[m].origin.z) > 110.0f) {
+        continue;
+      }
+      int at = count;
+
+      while (at > 0 && partners[at - 1].distance > distance) {
+        --at;
+      }
+
+      if (at >= kPartners) {
         continue;
       }
 
-      if (graph.IsWalkable (o1, o2) && graph.IsWalkable (o2, o1)) {
-        graph.AddPath (first, second, distance);
-        graph.AddPath (second, first, distance);
+      for (int k = ystl::min (count, kPartners - 1); k > at; --k) {
+        partners[k] = partners[k - 1];
+      }
+      partners[at] = { distance, m };
 
-        piece[static_cast<size_t> (find (first))] = find (second);
+      if (count < kPartners) {
+        ++count;
+      }
+    }
+
+    for (int p = 0; p < count; ++p) {
+      const int other = partners[p].node;
+
+      if (find (seed) == find (other)) {
+        continue;
+      }
+      const auto o2 = graph[other].origin;
+      const float distance = partners[p].distance;
+
+      ++examined;
+
+      if (graph.IsWalkable (o1, o2) && graph.IsWalkable (o2, o1) && make_slot (seed) && make_slot (other)) {
+        graph.AddPath (seed, other, distance);
+        graph.AddPath (other, seed, distance);
+
+        piece[static_cast<size_t> (find (seed))] = find (other);
         ++walked;
 
-        continue;
+        break;
       }
-      const int low = o1.z <= o2.z ? first : second;
-      const int high = low == first ? second : first;
+      const int low = o1.z <= o2.z ? seed : other;
+      const int high = low == seed ? other : seed;
 
       // a jump up, and the way back down
-      if (graph.IsNodeReacheableWithJump (graph[low].origin, graph[high].origin)) {
+      if (graph.IsNodeReacheableWithJump (graph[low].origin, graph[high].origin) && make_slot (low)) {
         graph.AddPath (low, high, distance);
         graph.FlagJumpLink (low, high);
 
-        if (graph.IsNodeReacheable (graph[high].origin, graph[low].origin)) {
+        if (graph.IsNodeReacheable (graph[high].origin, graph[low].origin) && make_slot (high)) {
           graph.AddPath (high, low, distance);
         }
-        piece[static_cast<size_t> (find (first))] = find (second);
+        piece[static_cast<size_t> (find (seed))] = find (other);
         ++jumped;
+
+        break;
       }
+      ++failed;
     }
   }
-
-  if (walked > 0 || jumped > 0) {
-    ctrl.Msg ("Annotation bridges: %d pieces of the graph joined by a walk, %d by a jump.", walked, jumped);
-  }
+  ctrl.Msg ("Annotation bridges: %d places of the annotation in %d pieces of the graph, %d pairs of different pieces within reach, %d joined by a walk, %d by a jump, %d could not be joined.",
+    seeds.size<int> (), pieces, examined, walked, jumped, failed);
 }
 
 bool GraphAnalyze::RepairConnectivity () {
