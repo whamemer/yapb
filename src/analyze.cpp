@@ -354,6 +354,13 @@ void GraphAnalyze::Update () {
     for (const auto &direction : directions) {
       Flood (pos, pos + direction, range);
     }
+
+    // the stairs inside the buildings are blocked by the step ahead and by the ceiling above, the flood does not see them
+    if (game.Is (GameFlags::DayOfDefeat)) {
+      for (int k = 0; k < 8; ++k) {
+        FloodClimb (i, pos + directions[k], range);
+      }
+    }
   }
 
   // full scan without progress means the flood settled
@@ -1667,6 +1674,28 @@ void GraphAnalyze::Flood (const ystl::Vector &pos, const ystl::Vector &next, flo
       graph.Add (NodeAddFlag::Normal, is_crouch_ ? ystl::Vector { next_pos.x, next_pos.y, next_pos.z - 9.0f } : next_pos);
     }
   }
+}
+
+void GraphAnalyze::FloodClimb (int from, const ystl::Vector &next, float range) {
+  const ystl::Vector origin = graph[from].origin;
+  ystl::Vector end {};
+
+  // only a climb is interesting here, the level ground and the drops are the work of the flood above
+  if (!graph.WalkTowards (origin, next, end) || end.z - origin.z < 24.0f) {
+    return;
+  }
+  range *= 0.75f;
+
+  // the end of the walk is the center of the standing hull, the nodes of the flood stand a little higher
+  const ystl::Vector next_pos { end.x, end.y, end.z + 1.0f };
+
+  if (graph.Exists (graph.GetForAnalyzer (next_pos, range)) || graph.Exists (graph.GetNearestNoBuckets (next_pos, range))) {
+    return;
+  }
+  graph.Add (NodeAddFlag::Normal, next_pos);
+
+  // the node check turns down the links of a rise, the walk is proven
+  LinkNodes (from, graph.GetNearestNoBuckets (next_pos, 8.0f));
 }
 
 void GraphAnalyze::MarkGoals () {

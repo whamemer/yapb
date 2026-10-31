@@ -286,9 +286,6 @@ private:
   // true when the ascent can be walked with engine step height
   bool IsWalkableSlope (const ystl::Vector &src, const ystl::Vector &dst) const;
 
-  // true when the rise above the node limit is stairs a standing player walks up
-  bool IsWalkableClimb (const ystl::Vector &src, const ystl::Vector &dst) const;
-
   // true when the drop can be walked off without takeoff
   bool IsWalkableDrop (const ystl::Vector &src, const ystl::Vector &dst) const;
 
@@ -337,6 +334,12 @@ public:
   bool IsNodeReacheable (const ystl::Vector &src, const ystl::Vector &destination) const;
   bool IsNodeReacheableWithJump (const ystl::Vector &src, const ystl::Vector &destination) const;
   bool IsWalkable (const ystl::Vector &src, const ystl::Vector &destination) const;
+
+  // a standing player walks from the source toward the point (the height of the point does not matter): true when every stride is free, the end is where the walk stops
+  bool WalkTowards (const ystl::Vector &src, const ystl::Vector &toward, ystl::Vector &end) const;
+
+  // true when the rise above the node limit is stairs a standing player walks up
+  bool IsWalkableClimb (const ystl::Vector &src, const ystl::Vector &dst) const;
   bool CheckNodes (bool teleport_player, bool only_paths = false);
 
   // the node the reachability is counted from: node 0, in day of defeat a node of the largest strongly connected component

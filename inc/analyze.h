@@ -155,6 +155,9 @@ private:
   // flood with nodes
   void Flood (const ystl::Vector &pos, const ystl::Vector &next, float range);
 
+  // day of defeat: flood up the stairs of the buildings (a walk of a standing player), the flood above goes up through the open air only
+  void FloodClimb (int from, const ystl::Vector &next, float range);
+
   // mark nodes as goals
   void MarkGoals ();
 

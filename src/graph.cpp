@@ -2604,6 +2604,12 @@ bool Graph::IsNodeReacheableWithJump (const ystl::Vector &src, const ystl::Vecto
 }
 
 bool Graph::IsWalkable (const ystl::Vector &src, const ystl::Vector &destination) const {
+  ystl::Vector end {};
+
+  return WalkTowards (src, destination, end) && ystl::abs (end.z - destination.z) <= 24.0f;
+}
+
+bool Graph::WalkTowards (const ystl::Vector &src, const ystl::Vector &destination, ystl::Vector &end) const {
   // a standing player walks the straight way like the movement code does: strides of 8 units, a step of up to 18 units up when the way is blocked, and a drop of up to a step to the floor
   // after each stride; unlike the check of the nodes it follows the ramps and the stairs (no line of sight from the center to the center is needed)
   constexpr float kStride = 8.0f;
@@ -2615,6 +2621,8 @@ bool Graph::IsWalkable (const ystl::Vector &src, const ystl::Vector &destination
 
   Trace::Result tr {};
   ystl::Vector pos = src;
+
+  end = src;
 
   const int strides = ystl::max (1, static_cast<int> (length / kStride));
 
@@ -2654,8 +2662,9 @@ bool Graph::IsWalkable (const ystl::Vector &src, const ystl::Vector &destination
     if (!moved) {
       return false;
     }
+    end = pos;
   }
-  return ystl::abs (pos.z - destination.z) <= 24.0f;
+  return true;
 }
 
 void Graph::Frame () {
@@ -3423,6 +3432,7 @@ void Graph::SeedBasicNodes () {
     auto_create_for_entity (NodeAddFlag::Normal, "info_player_allies");
     auto_create_for_entity (NodeAddFlag::Normal, "info_player_axis");
     auto_create_for_entity (NodeAddFlag::Normal, "dod_control_point");
+    auto_create_for_entity (NodeAddFlag::Normal, "dod_object"); // the objects are taken by the touch, the node is on them
 
     // the places of the annotation of the map: the author of the waypoints stood there, so they are walkable, and the analysis has not
     // reached many of them by itself (roofs, upper floors, ledges)
