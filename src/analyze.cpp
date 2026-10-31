@@ -382,6 +382,9 @@ void GraphAnalyze::Suspend () {
   opt_pass_ = 0;
   camp_cursor_ = 0;
   camps_marked_ = 0;
+  verify_cursor_ = 0;
+  verify_removed_ = 0;
+  verify_backup_.clear ();
   quiet_timer_.invalidate ();
   camp_forward_.clear ();
   camp_backward_.clear ();
@@ -469,9 +472,48 @@ void GraphAnalyze::RunFinishSlice () {
       ctrl.Debug ("[analyze] clear phase broke connectivity, reverted.");
     }
     LogGraphStats ("post-clear");
-    EnterCamps ();
+
+    // day of defeat: every link is checked for a standing player before the camps are marked
+    if (game.Is (GameFlags::DayOfDefeat)) {
+      verify_cursor_ = 0;
+      verify_removed_ = 0;
+      verify_before_ = CountConnected ();
+
+      verify_backup_.clear ();
+      verify_backup_.extend (graph.paths_);
+
+      finish_stage_ = FinishStage::Verify;
+    }
+    else {
+      EnterCamps ();
+    }
     break;
   }
+
+  case FinishStage::Verify:
+    while (SliceLeft ()) {
+      if (verify_cursor_ >= graph.Length ()) {
+        const int connected = CountConnected ();
+
+        // the check must not break the graph: the links that cut corners go, the rest has to stay as connected as it was
+        if (connected + ystl::max (5, verify_before_ / 50) < verify_before_) {
+          graph.paths_.clear ();
+          graph.paths_.extend (verify_backup_);
+
+          ctrl.Msg ("Link check: %d links that a player cannot walk were found, but taking them out leaves %d nodes connected of %d, the graph is kept as it was.",
+            verify_removed_, connected, verify_before_);
+        }
+        else {
+          ctrl.Msg ("Link check: %d links that a player can neither walk nor jump were taken out (%d nodes connected of %d).", verify_removed_, connected, verify_before_);
+        }
+        verify_backup_.clear ();
+        EnterCamps ();
+
+        break;
+      }
+      VerifyNodeLinks (verify_cursor_++);
+    }
+    break;
 
   case FinishStage::Camps:
     if (MarkCampsSlice ()) {
@@ -1210,6 +1252,59 @@ void GraphAnalyze::BridgeAuthorRoutes () {
   }
   ctrl.Msg ("Annotation bridges: %d places of the annotation in %d pieces of the graph, %d pairs of different pieces within reach, %d joined by a walk, %d by a jump, %d could not be joined.",
     seeds.size<int> (), pieces, examined, walked, jumped, failed);
+}
+
+int GraphAnalyze::CountConnected () const {
+  // the nodes that are reachable from the main part or lead out to it, the isolated ones are not counted
+  ystl::Array<bool> forward {}, backward {};
+  graph.ComputeReachability (forward, backward);
+
+  int count = 0;
+
+  for (int i = 0; i < graph.Length (); ++i) {
+    count += graph.Exists (i) && (forward[static_cast<size_t> (i)] || backward[static_cast<size_t> (i)]);
+  }
+  return count;
+}
+
+void GraphAnalyze::VerifyNodeLinks (int index) {
+  if (!graph.Exists (index)) {
+    return;
+  }
+  auto &path = graph[index];
+
+  // ladders, lifts, buttons and the nodes of the double jump are not walked
+  constexpr auto kSpecial = NodeFlag::Ladder | NodeFlag::Lift | NodeFlag::Button | NodeFlag::DoubleJump;
+
+  if (has_flag (path.flags, kSpecial)) {
+    return;
+  }
+
+  for (auto &link : path.links) {
+    if (link.index == kInvalidNodeIndex || !graph.Exists (link.index) || has_flag (link.flags, PathFlag::Jump) || has_flag (graph[link.index].flags, kSpecial)) {
+      continue;
+    }
+    const auto from = path.origin;
+    const auto to = graph[link.index].origin;
+
+    // a door in the way is opened by the bot
+    Trace::Result tr {};
+    trace.Line (from, to, TraceIgnore::Monsters, nullptr, &tr);
+
+    if (game.IsDoorEntity (tr.hit)) {
+      continue;
+    }
+
+    if (graph.IsWalkable (from, to) || graph.IsNodeReacheableWithJump (from, to)) {
+      continue;
+    }
+    link.index = kInvalidNodeIndex;
+    link.distance = 0;
+    link.flags = 0;
+    link.velocity.clear ();
+
+    ++verify_removed_;
+  }
 }
 
 bool GraphAnalyze::RepairConnectivity () {

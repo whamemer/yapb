@@ -99,6 +99,7 @@ public:
     Idle,
     Optimize,
     Clear,
+    Verify,
     Camps,
     Finalize
   };
@@ -115,6 +116,10 @@ private:
   FinishStage finish_stage_ { FinishStage::Idle }; // staged finish position
   int opt_pass_ {}; // optimizer iterations done
   int camp_cursor_ {}; // camp sweep resume position
+  int verify_cursor_ {}; // link check resume position
+  int verify_removed_ {}; // links the check took out
+  int verify_before_ {}; // nodes that were connected before the check
+  ystl::Array<Path> verify_backup_ {}; // the graph before the check, put back when the check breaks it
   int camps_marked_ {}; // camp spots placed this run
   ystl::Array<bool> camp_forward_ {}, camp_backward_ {}; // frozen health for camp sweep
 
@@ -195,6 +200,8 @@ private:
   // connectivity repair: relink islands, erase leftovers (true when graph passes sanity)
   bool RepairConnectivity ();
   void BridgeAuthorRoutes ();
+  void VerifyNodeLinks (int index);
+  int CountConnected () const;
 
   // per-class sanity failure counts, mirrors checkNodes verdict
   void LogSanityBreakdown ();
