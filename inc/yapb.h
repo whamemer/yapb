@@ -789,6 +789,9 @@ private:
   // get movement speed reduction factor
   float GetShiftSpeed ();
 
+  // the top speed of the bot move commands: the max speed of the player, but not above what the client of the game sends
+  float MaxSpeed () const;
+
   // check if bot can run with heavy weight operations
   bool CanRunHeavyWeight ();
 

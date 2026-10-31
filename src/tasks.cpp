@@ -358,7 +358,7 @@ void Bot::TaskNormal () {
     const auto distance_to_debug_origin_sq = debug_origin.distance_sq (pev->origin);
 
     if (!IsDucking () && distance_to_debug_origin_sq < ystl::sqrf (172.0f)) {
-      move_speed_ = pev->maxspeed * 0.4f;
+      move_speed_ = MaxSpeed () * 0.4f;
     }
 
     // stop the bot if precisely reached debug goal
@@ -385,7 +385,7 @@ void Bot::TaskNormal () {
       prev_goal_index_ = kInvalidNodeIndex;
       Task ()->data = kInvalidNodeIndex;
     }
-    min_speed_ = pev->maxspeed;
+    min_speed_ = MaxSpeed ();
   }
 
   // bots rushing with knife, when have no enemy (thanks for idea to nicebot project)
@@ -596,7 +596,7 @@ void Bot::TaskNormal () {
     }
   }
   else {
-    if (!ShouldRushEndgameTime () && !IsDucking () && !UsesKnife () && !ystl::fequal (min_speed_, pev->maxspeed) && min_speed_ > 1.0f) {
+    if (!ShouldRushEndgameTime () && !IsDucking () && !UsesKnife () && !ystl::fequal (min_speed_, MaxSpeed ()) && min_speed_ > 1.0f) {
       move_speed_ = min_speed_;
     }
   }
@@ -864,8 +864,8 @@ void Bot::TaskPause () {
     // go mad!
     move_speed_ = -ystl::abs ((view_distance_ - 500.0f) * 0.5f);
 
-    if (move_speed_ < -pev->maxspeed) {
-      move_speed_ = -pev->maxspeed;
+    if (move_speed_ < -MaxSpeed ()) {
+      move_speed_ = -MaxSpeed ();
     }
     look_at_safe_ = GetEyesPos () + pev->v_angle.forward () * 500.0f;
 
@@ -1316,7 +1316,7 @@ void Bot::TaskDefuseBomb () {
   // keep terrain checks until the defuse actually starts
   check_terrain_ = !has_progress_bar_;
 
-  move_speed_ = pev->maxspeed;
+  move_speed_ = MaxSpeed ();
   strafe_speed_ = 0.0f;
 
   // bot is reloading and we close enough to start defusing
@@ -1449,7 +1449,7 @@ void Bot::TaskFollowUser () {
     }
   }
 
-  if (!ystl::fzero (target_entity_->v.maxspeed) && target_entity_->v.maxspeed < pev->maxspeed) {
+  if (!ystl::fzero (target_entity_->v.maxspeed) && target_entity_->v.maxspeed < MaxSpeed ()) {
     move_speed_ = target_entity_->v.maxspeed;
 
     ResetCollision ();
@@ -1715,7 +1715,7 @@ void Bot::TaskThrowSmoke () {
 void Bot::TaskDoubleJump () {
   if (!game.IsAliveEntity (double_jump_entity_) || has_flag (aim_flags_, AimFlags::Enemy) ||
       (travel_start_index_ != kInvalidNodeIndex &&
-        Task ()->time + (graph.CalculateTravelTime (pev->maxspeed, graph[travel_start_index_].origin, double_jump_origin_) + 11.0f) <
+        Task ()->time + (graph.CalculateTravelTime (MaxSpeed (), graph[travel_start_index_].origin, double_jump_origin_) + 11.0f) <
           game.Time ())) {
     ResetDoubleJump ();
     return;

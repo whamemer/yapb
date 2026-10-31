@@ -1071,14 +1071,14 @@ void Bot::AttackMovement () {
       StartTask (TaskId::SeekCover, TaskPri::kSeekCover, kInvalidNodeIndex, 0.0f, true);
 
       if (!CheckWallOnBehind ()) {
-        move_speed_ = -pev->maxspeed;
+        move_speed_ = -MaxSpeed ();
       }
     }
     else if (approach < 50) {
       move_speed_ = 0.0f;
     }
     else {
-      move_speed_ = pev->maxspeed;
+      move_speed_ = MaxSpeed ();
     }
   }
   const bool is_full_view = all_flags (enemy_parts_, Visibility::Head | Visibility::Body);
@@ -1141,7 +1141,7 @@ void Bot::AttackMovement () {
   }
 
   if (distance_sq < ystl::sqrf (96.0f) && !UsesKnife ()) {
-    move_speed_ = -pev->maxspeed;
+    move_speed_ = -MaxSpeed ();
   }
 
   // knife/creature: always strafe when close to dodge, keep running forward when far
@@ -1191,14 +1191,14 @@ void Bot::AttackMovement () {
 
     if (dodge_strafe_dir_ == Dodge::Left) {
       if (!wall_on_left) {
-        strafe_speed_ = -pev->maxspeed;
+        strafe_speed_ = -MaxSpeed ();
       }
       else if (!wall_on_right) {
         swap_dodge_direction ();
 
         strafe_set_timer_.start (strafe_update_delay ());
         commit_strafe ();
-        strafe_speed_ = pev->maxspeed;
+        strafe_speed_ = MaxSpeed ();
       }
       else {
         strafe_speed_ = 0.0f;
@@ -1208,14 +1208,14 @@ void Bot::AttackMovement () {
     }
     else {
       if (!wall_on_right) {
-        strafe_speed_ = pev->maxspeed;
+        strafe_speed_ = MaxSpeed ();
       }
       else if (!wall_on_left) {
         swap_dodge_direction ();
 
         strafe_set_timer_.start (strafe_update_delay ());
         commit_strafe ();
-        strafe_speed_ = -pev->maxspeed;
+        strafe_speed_ = -MaxSpeed ();
       }
       else {
         strafe_speed_ = 0.0f;
@@ -1259,7 +1259,7 @@ void Bot::AttackMovement () {
     // a knife/creature bot that settled into stay at point-blank range just
     // stands still next to the enemy, keep closing the gap instead
     if ((UsesKnife () || is_creature_) && distance_sq < ystl::sqrf (128.0f)) {
-      move_speed_ = pev->maxspeed;
+      move_speed_ = MaxSpeed ();
       strafe_speed_ = 0.0f;
     }
     else {
@@ -1286,7 +1286,7 @@ void Bot::AttackMovement () {
   }
 
   if (reload_data_.is_reloading) {
-    move_speed_ = -pev->maxspeed;
+    move_speed_ = -MaxSpeed ();
 
     // only force unduck if we're not behind cover, ducking while reloading behind cover is beneficial
     if (is_enemy_cone) {

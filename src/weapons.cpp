@@ -1729,7 +1729,7 @@ bool Bot::HandleTerroristBombPickup (const ystl::Vector &origin) {
 
     const float bomb_timer = mp_c4timer.As<float> ();
     const float time_mid_blowup = game_state.GetTimeBombPlanted () + (bomb_timer * 0.5f + bomb_timer * 0.25f) -
-                                  graph.CalculateTravelTime (pev->maxspeed, pev->origin, path.origin);
+                                  graph.CalculateTravelTime (MaxSpeed (), pev->origin, path.origin);
 
     if (time_mid_blowup > game.Time ()) {
       ClearTask (TaskId::MoveTo);
@@ -1802,7 +1802,7 @@ bool Bot::HandleCtBombPickup (const ystl::Vector &origin) {
     const auto &path = graph[index];
 
     const float time_to_explode =
-      game_state.GetTimeBombPlanted () + mp_c4timer.As<float> () - graph.CalculateTravelTime (pev->maxspeed, pev->origin, path.origin);
+      game_state.GetTimeBombPlanted () + mp_c4timer.As<float> () - graph.CalculateTravelTime (MaxSpeed (), pev->origin, path.origin);
 
     ClearTask (TaskId::MoveTo);
     StartTask (TaskId::Camp, TaskPri::kCamp, kInvalidNodeIndex, time_to_explode, true);

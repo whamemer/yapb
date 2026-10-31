@@ -1405,7 +1405,7 @@ void Bot::Update () {
   bot_movement_ = false;
 
   // for some unknown reason some bots have speed of 1.0 after respawn on csdm
-  if (game.Is (GameFlags::CSDM) && ystl::fequal (pev->maxspeed, 1.0f) && tid == TaskId::Normal) {
+  if (game.Is (GameFlags::CSDM) && ystl::fequal (MaxSpeed (), 1.0f) && tid == TaskId::Normal) {
     static ConVarRef sv_maxspeed ("sv_maxspeed");
 
     // reset max speed to max value, thus allowing bot movement
@@ -1440,7 +1440,7 @@ void Bot::Update () {
       vote_map_ = 0;
     }
   }
-  else if (IsMoveAllowed () && buying_finished_ && !(pev->maxspeed < 10.0f && !HasBombTask ()) && !cv_freeze_bots && !graph.HasChanged ()) {
+  else if (IsMoveAllowed () && buying_finished_ && !(MaxSpeed () < 10.0f && !HasBombTask ()) && !cv_freeze_bots && !graph.HasChanged ()) {
 
     bot_movement_ = true;
   }
@@ -1449,7 +1449,7 @@ void Bot::Update () {
   if (!is_stale_ && bot_movement_) {
     Logic (); // execute main code
   }
-  else if (pev->maxspeed < 10.0f) {
+  else if (MaxSpeed () < 10.0f) {
     LogicDuringFreezetime ();
   }
   else if (!bot_movement_) {
@@ -1621,7 +1621,7 @@ void Bot::Logic () {
   if (!blind_timer_.elapsed ()) {
     max_view_distance_ = 4096.0f;
   }
-  move_speed_ = pev->maxspeed;
+  move_speed_ = MaxSpeed ();
 
   if (prev_timer_.elapsed ()) {
     // yanked by an outside teleport (portal guns, admin mods): no legit
@@ -1734,13 +1734,13 @@ void Bot::Logic () {
     ystl::Vector right {}, forward {};
     pev->v_angle.angle_vectors (&forward, &right, nullptr);
 
-    const ystl::Vector front = forward * -pev->maxspeed * 0.2f;
-    const ystl::Vector side = right * pev->maxspeed * static_cast<float> (need_avoid_grenade_) * 0.2f;
+    const ystl::Vector front = forward * -MaxSpeed () * 0.2f;
+    const ystl::Vector side = right * MaxSpeed () * static_cast<float> (need_avoid_grenade_) * 0.2f;
     const ystl::Vector spot = pev->origin + front + side + pev->velocity * frame_interval_;
 
     if (!IsDeadlyMove (spot)) {
-      move_speed_ = -pev->maxspeed;
-      strafe_speed_ = pev->maxspeed * static_cast<float> (need_avoid_grenade_);
+      move_speed_ = -MaxSpeed ();
+      strafe_speed_ = MaxSpeed () * static_cast<float> (need_avoid_grenade_);
     }
   }
 
@@ -2086,25 +2086,25 @@ void Bot::TakeBlind (int alpha) {
     return;
   }
   blind_node_index_ = FindCoverNode (900.0f);
-  blind_move_speed_ = -pev->maxspeed;
+  blind_move_speed_ = -MaxSpeed ();
   blind_side_move_speed_ = 0.0f;
 
   if (rg.chance (50)) {
-    blind_side_move_speed_ = pev->maxspeed;
+    blind_side_move_speed_ = MaxSpeed ();
   }
   else {
-    blind_side_move_speed_ = -pev->maxspeed;
+    blind_side_move_speed_ = -MaxSpeed ();
   }
 
   if (health_value_ < 85.0f) {
-    blind_move_speed_ = -pev->maxspeed;
+    blind_move_speed_ = -MaxSpeed ();
   }
   else if (personality_ == Personality::Careful) {
     blind_move_speed_ = 0.0f;
     blind_button_ = IN_DUCK;
   }
   else {
-    blind_move_speed_ = pev->maxspeed;
+    blind_move_speed_ = MaxSpeed ();
   }
 }
 
@@ -2303,7 +2303,7 @@ bool Bot::IsOutOfBombTimer () {
   }
 
   // add reach time to left time
-  const float reach_time = graph.CalculateTravelTime (pev->maxspeed, path_origin_, bomb_origin);
+  const float reach_time = graph.CalculateTravelTime (MaxSpeed (), path_origin_, bomb_origin);
 
   // for counter-terrorist check alos is we have time to reach position plus average defuse time
   if ((time_left < reach_time + 8.0f && !has_defuser_ && !has_teammates_with_defuser_kit) || (time_left < reach_time + 4.0f && has_defuser_)) {
@@ -2599,15 +2599,26 @@ bool Bot::IsEnemyDefusingBomb (const ystl::Vector &bomb_origin) const {
   return false;
 }
 
+float Bot::MaxSpeed () const {
+  // the keys of the day of defeat client send 220 for the move (330 with the speed key), while the speed of the class (600 at
+  // full stamina) is only the limit: a bot that moves at the limit runs like a sprinter all the time
+  constexpr auto kDodMoveSpeed = 220.0f;
+
+  if (game.Is (GameFlags::DayOfDefeat) && pev->maxspeed > kDodMoveSpeed) {
+    return kDodMoveSpeed;
+  }
+  return pev->maxspeed;
+}
+
 float Bot::GetShiftSpeed () {
   if (GetTaskId () == TaskId::SeekCover || has_flag (aim_flags_, AimFlags::Enemy) || IsDucking () ||
       ((pev->button | pev->oldbuttons) & IN_DUCK) || has_flag (current_travel_flags_, PathFlag::Jump) ||
       has_flag (path_flags_, NodeFlag::Ladder) || IsOnLadder () || IsInWater () || IsKnifeMode () || IsStuckState () || num_enemies_left_ <= 0 ||
       !lost_reachable_node_timer_.elapsed ()) {
 
-    return pev->maxspeed;
+    return MaxSpeed ();
   }
-  return pev->maxspeed * 0.4f;
+  return MaxSpeed () * 0.4f;
 }
 
 void Bot::RefreshCreatureStatus (char *infobuffer) {

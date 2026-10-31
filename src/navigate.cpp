@@ -293,7 +293,7 @@ int Bot::FindBestGoalWhenBombAction () {
 
       const float bomb_timer = mp_c4timer.As<float> ();
       const float time_mid_blowup = game_state.GetTimeBombPlanted () + (bomb_timer * 0.5f + bomb_timer * 0.25f) -
-                                    graph.CalculateTravelTime (pev->maxspeed, pev->origin, path.origin);
+                                    graph.CalculateTravelTime (MaxSpeed (), pev->origin, path.origin);
 
       if (time_mid_blowup > game.Time ()) {
         ClearTask (TaskId::MoveTo); // remove any move tasks
@@ -751,7 +751,7 @@ void Bot::DoPlayerAvoidance (const ystl::Vector &) {
   ystl::Vector right {}, forward {};
   move_angles_.angle_vectors (&forward, &right, nullptr);
 
-  ystl::Vector predict = pev->origin + forward * pev->maxspeed * interval;
+  ystl::Vector predict = pev->origin + forward * MaxSpeed () * interval;
   predict += right * strafe_speed_ * interval;
   predict += pev->velocity * interval;
 
@@ -829,9 +829,9 @@ void Bot::DoPlayerAvoidance (const ystl::Vector &) {
 
     auto clear_side = [&] () -> float {
       if (blocked_right) {
-        return blocked_left ? 0.0f : -pev->maxspeed;
+        return blocked_left ? 0.0f : -MaxSpeed ();
       }
-      return pev->maxspeed;
+      return MaxSpeed ();
     };
 
     if (in_narrow) {
@@ -846,7 +846,7 @@ void Bot::DoPlayerAvoidance (const ystl::Vector &) {
       if (hindrance_ahead) {
         if (head_on && distance_sq <= ystl::sqrf (avoid_distance_near)) {
           // opposite directions in a one-lane choke: back out instead of stalling
-          move_speed_ = -pev->maxspeed;
+          move_speed_ = -MaxSpeed ();
           avoid_commit_timer_.start (0.35f + static_cast<float> (Entindex () % 4) * 0.05f);
         }
         else if (distance_sq <= ystl::sqrf (queue_distance)) {
@@ -866,7 +866,7 @@ void Bot::DoPlayerAvoidance (const ystl::Vector &) {
 
           // dead-zone to prevent direction flipping when hindrance is nearly straight ahead
           if (ystl::abs (dot_right) > 0.1f) {
-            float desired = dot_right > 0.0f ? pev->maxspeed : -pev->maxspeed;
+            float desired = dot_right > 0.0f ? MaxSpeed () : -MaxSpeed ();
 
             // do not commit into a nearby wall, take the clear side instead
             if ((desired > 0.0f && blocked_right) || (desired < 0.0f && blocked_left)) {
@@ -889,7 +889,7 @@ void Bot::DoPlayerAvoidance (const ystl::Vector &) {
       // only back off if hindrance is approaching us (closing distance), not just moving
       if (!dir.empty () && distance_sq < ystl::sqrf (96.0f) && next_frame_distance_sq < distance_sq) {
         if ((dir | forward.normalize2d ()) < 0.0f) {
-          move_speed_ = -pev->maxspeed;
+          move_speed_ = -MaxSpeed ();
         }
       }
     }
@@ -1254,11 +1254,11 @@ void Bot::ExecuteCollisionResponse () {
     break;
 
   case CollisionState::StrafeLeft:
-    strafe_speed_ = -pev->maxspeed;
+    strafe_speed_ = -MaxSpeed ();
     break;
 
   case CollisionState::StrafeRight:
-    strafe_speed_ = pev->maxspeed;
+    strafe_speed_ = MaxSpeed ();
     break;
 
   default:
@@ -1311,10 +1311,10 @@ void Bot::CheckTerrain (const ystl::Vector &dir_normal) {
         pev->button |= IN_DUCK;
       }
       else if (state == CollisionState::StrafeLeft) {
-        strafe_speed_ = -pev->maxspeed;
+        strafe_speed_ = -MaxSpeed ();
       }
       else if (state == CollisionState::StrafeRight) {
-        strafe_speed_ = pev->maxspeed;
+        strafe_speed_ = MaxSpeed ();
       }
     }
     return;
@@ -1715,7 +1715,7 @@ bool Bot::UpdateNavigation () {
     // do a precise movement when very near
     if (approaching_ladder) {
       if (!IsDucking ()) {
-        move_speed_ = pev->maxspeed * 0.4f;
+        move_speed_ = MaxSpeed () * 0.4f;
       }
 
       // do not duck while not on ladder
@@ -1728,7 +1728,7 @@ bool Bot::UpdateNavigation () {
     if (!IsOnLadder () && IsOnFloor () && !IsDucking ()) {
       if (!approaching_ladder && !IsPreviousLadder ()) {
         move_speed_ = ystl::sqrtf (ladder_distance_sq);
-        move_speed_ = ystl::clamp (move_speed_, 160.0f, pev->maxspeed);
+        move_speed_ = ystl::clamp (move_speed_, 160.0f, MaxSpeed ());
       }
     }
 
@@ -2646,7 +2646,7 @@ bool Bot::FindNextBestNodeEx (const ystl::Array<int32_t> &data, bool handle_fail
   }
 
   // start timer based on estimated travel time to the selected node
-  const float travel_time = pev->origin.distance_sq (graph[selected].origin) / ystl::sqrf (pev->maxspeed) * 4.0f;
+  const float travel_time = pev->origin.distance_sq (graph[selected].origin) / ystl::sqrf (MaxSpeed ()) * 4.0f;
   lost_reachable_node_timer_.start (travel_time);
 
   ChangeNodeIndex (selected);
@@ -3480,7 +3480,7 @@ bool Bot::AdvanceMovement () {
     // if in between a route, postprocess the node (find better alternatives)
     if (path_walk_.HasNext () && first_node != last_node) {
       SelectBestNextNode ();
-      min_speed_ = pev->maxspeed;
+      min_speed_ = MaxSpeed ();
 
       const auto tid = GetTaskId ();
 
@@ -4775,7 +4775,7 @@ void Bot::RetimeJumpVelocityForLip () {
   if (arrival >= rise + 4.0f) {
     return; // sufficient, keep mapper data
   }
-  const float timed = ystl::clamp (dist / (kPlayerJumpTakeoff / gravity), 80.0f, pev->maxspeed);
+  const float timed = ystl::clamp (dist / (kPlayerJumpTakeoff / gravity), 80.0f, MaxSpeed ());
 
   desired_velocity_.x = dir.x * timed;
   desired_velocity_.y = dir.y * timed;
