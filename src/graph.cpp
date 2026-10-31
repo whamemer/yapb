@@ -3225,6 +3225,30 @@ bool Graph::IsVisited (int index) {
 void Graph::SeedBasicNodes () {
   // this function creates basic node types on map
 
+  auto auto_create_for_entity = [] (NodeAddFlag type, ystl::StringRef classname) {
+    game.SearchEntities ("classname", classname, [&] (edict_t *ent) {
+      ystl::Vector pos = game.GetEntityOrigin (ent);
+
+      Trace::Result tr {};
+      trace.Line (pos, pos - ystl::Vector (0.0f, 0.0f, 999.0f), TraceIgnore::Monsters, nullptr, &tr);
+      tr.end_pos.z += 36.0f;
+
+      if (graph.GetNearestNoBuckets (tr.end_pos, 50.0f) == kInvalidNodeIndex) {
+        graph.Add (type, tr.end_pos);
+      }
+      return EntitySearchResult::Continue;
+    });
+  };
+
+  // day of defeat: the spawns of both teams and the control points, the flood needs a start in every part of the map (the spawn
+  // buildings have upper floors that the flood from the rest of the map never reaches, and the bots spawned there had no nodes at all);
+  // they come first, because node 0 is the root of the reachability checks, and the first ladder of some maps stands in a closed pocket
+  if (game.Is (GameFlags::DayOfDefeat)) {
+    auto_create_for_entity (NodeAddFlag::Normal, "info_player_allies");
+    auto_create_for_entity (NodeAddFlag::Normal, "info_player_axis");
+    auto_create_for_entity (NodeAddFlag::Normal, "dod_control_point");
+  }
+
   // first of all, if map contains ladder points, create it
   game.SearchEntities ("classname", "func_ladder", [&] (edict_t *ent) {
     ystl::Vector ladder_left = ent->v.absmin;
@@ -3273,34 +3297,11 @@ void Graph::SeedBasicNodes () {
     return EntitySearchResult::Continue;
   });
 
-  auto auto_create_for_entity = [] (NodeAddFlag type, ystl::StringRef classname) {
-    game.SearchEntities ("classname", classname, [&] (edict_t *ent) {
-      ystl::Vector pos = game.GetEntityOrigin (ent);
-
-      Trace::Result tr {};
-      trace.Line (pos, pos - ystl::Vector (0.0f, 0.0f, 999.0f), TraceIgnore::Monsters, nullptr, &tr);
-      tr.end_pos.z += 36.0f;
-
-      if (graph.GetNearestNoBuckets (tr.end_pos, 50.0f) == kInvalidNodeIndex) {
-        graph.Add (type, tr.end_pos);
-      }
-      return EntitySearchResult::Continue;
-    });
-  };
-
   auto_create_for_entity (NodeAddFlag::Normal, "info_player_deathmatch"); // then terrortist spawnpoints
   auto_create_for_entity (NodeAddFlag::Normal, "info_player_start"); // then add ct spawnpoints
   auto_create_for_entity (NodeAddFlag::Normal, "info_vip_start"); // then vip spawnpoint
 
   auto_create_for_entity (NodeAddFlag::Normal, "armoury_entity"); // weapons on the map ?
-
-  // day of defeat: the spawns of both teams and the control points, the flood needs a start in every part of the map (the spawn
-  // buildings have upper floors that the flood from the rest of the map never reaches, and the bots spawned there had no nodes at all)
-  if (game.Is (GameFlags::DayOfDefeat)) {
-    auto_create_for_entity (NodeAddFlag::Normal, "info_player_allies");
-    auto_create_for_entity (NodeAddFlag::Normal, "info_player_axis");
-    auto_create_for_entity (NodeAddFlag::Normal, "dod_control_point");
-  }
 
   auto_create_for_entity (NodeAddFlag::Rescue, "func_hostage_rescue"); // hostage rescue zone
   auto_create_for_entity (NodeAddFlag::Rescue, "info_hostage_rescue"); // hostage rescue zone (same as above)
