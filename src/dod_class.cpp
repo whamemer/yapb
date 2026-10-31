@@ -130,9 +130,16 @@ int Bot::DodPickClass (int exclude) const {
     return !(limit >= 0 && limit <= existing);
   };
 
-  // the weight of a role: its share of the composition, and the shortage of it in the team counts a quarter of a player
-  float weights[kRoles] {};
-  float total = 0.0f;
+  // the role the team lacks: the composition it should have with this bot in it, less the players that play the role. A bot that changes its class leaves a hole, and the pick
+  // closes the biggest one; the roles within a third of a player of the biggest hole are drawn by their share of the composition, so the teams do not look cloned. A team with
+  // a breakable to break (the tanks of dod_jagd) lacks launchers until it has them, the others cannot hurt it: one for a small team, two for a team of three and more
+  constexpr int kLauncherRole = static_cast<int> (DodClassRole::Rocket);
+  constexpr float kNone = -1000.0f;
+
+  const float launchers = dod::NeedsLaunchers (allies ? 1 : 2) ? (team_size >= 3 ? 2.0f : 1.0f) : 0.0f;
+
+  float lack[kRoles] {};
+  float most = kNone;
 
   for (int role = 0; role < kRoles; ++role) {
     bool available = false;
@@ -143,37 +150,38 @@ int Bot::DodPickClass (int exclude) const {
         break;
       }
     }
+    lack[role] = kNone;
 
     if (!available) {
       continue;
     }
-    const float ratio = kDodRoleRatio[role];
-    const float shortage = ratio * static_cast<float> (team_size + 1) - static_cast<float> (in_role[role]);
+    lack[role] = kDodRoleRatio[role] * static_cast<float> (team_size + 1) - static_cast<float> (in_role[role]);
 
-    weights[role] = ystl::max (0.02f, ratio + shortage * 0.25f);
-    total += weights[role];
+    if (role == kLauncherRole) {
+      lack[role] = ystl::max (lack[role], launchers - static_cast<float> (in_role[role]));
+    }
+    most = ystl::max (most, lack[role]);
   }
 
-  // a team with a breakable to break (the tanks of dod_jagd) takes launchers: two of them at least, the others cannot hurt it
-  constexpr int kLauncherRole = static_cast<int> (DodClassRole::Rocket);
-
-  if (dod::NeedsLaunchers (allies ? 1 : 2) && in_role[kLauncherRole] < 2 && weights[kLauncherRole] > 0.0f) {
-    total += ystl::max (weights[kLauncherRole], 0.6f) - weights[kLauncherRole];
-    weights[kLauncherRole] = ystl::max (weights[kLauncherRole], 0.6f);
-  }
-
-  if (total <= 0.0f) {
+  if (most <= kNone) {
     return 0;
+  }
+  float total = 0.0f;
+
+  for (int role = 0; role < kRoles; ++role) {
+    if (lack[role] > kNone && lack[role] >= most - 0.34f) {
+      total += kDodRoleRatio[role];
+    }
   }
   float roll = rg (0.0f, total);
   int chosen_role = 0;
 
   for (int role = 0; role < kRoles; ++role) {
-    if (weights[role] <= 0.0f) {
+    if (lack[role] <= kNone || lack[role] < most - 0.34f) {
       continue;
     }
     chosen_role = role;
-    roll -= weights[role];
+    roll -= kDodRoleRatio[role];
 
     if (roll <= 0.0f) {
       break;
