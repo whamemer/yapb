@@ -484,6 +484,7 @@ void GraphAnalyze::RunFinishSlice () {
     if (game.Is (GameFlags::DayOfDefeat)) {
       verify_cursor_ = 0;
       verify_removed_ = 0;
+      verify_unflagged_ = 0;
       verify_before_ = CountConnected ();
 
       verify_backup_.clear ();
@@ -511,7 +512,8 @@ void GraphAnalyze::RunFinishSlice () {
             verify_removed_, connected, verify_before_);
         }
         else {
-          ctrl.Msg ("Link check: %d links that a player can neither walk nor jump were taken out (%d nodes connected of %d).", verify_removed_, connected, verify_before_);
+          ctrl.Msg ("Link check: %d links that a player can neither walk nor jump were taken out (%d nodes connected of %d), %d links lost the mark of a jump (a player walks them).",
+            verify_removed_, connected, verify_before_, verify_unflagged_);
         }
         verify_backup_.clear ();
         EnterCamps ();
@@ -1288,11 +1290,21 @@ void GraphAnalyze::VerifyNodeLinks (int index) {
   }
 
   for (auto &link : path.links) {
-    if (link.index == kInvalidNodeIndex || !graph.Exists (link.index) || has_flag (link.flags, PathFlag::Jump) || has_flag (graph[link.index].flags, kSpecial)) {
+    if (link.index == kInvalidNodeIndex || !graph.Exists (link.index) || has_flag (graph[link.index].flags, kSpecial)) {
       continue;
     }
     const auto from = path.origin;
     const auto to = graph[link.index].origin;
+
+    if (has_flag (link.flags, PathFlag::Jump)) {
+      // the mark of a lip was put on ground a standing player walks (a level floor, a curb, a drop): the bot would hop along it, and a crowd of them hops in a room like rabbits
+      if (graph.IsWalkable (from, to)) {
+        link.flags &= static_cast<uint16_t> (~ystl::to_underlying (PathFlag::Jump));
+
+        ++verify_unflagged_;
+      }
+      continue;
+    }
 
     // a door in the way is opened by the bot
     Trace::Result tr {};
