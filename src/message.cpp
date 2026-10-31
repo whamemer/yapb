@@ -672,7 +672,12 @@ void MessageDispatch::Start (edict_t *ent, int32_t type) {
   if (type >= 0 && type < 256) {
     const auto msg = engine_to_net_msg_[type];
 
-    if (msg != NetMsg::None) {
+    // the messages of day of defeat that share a name with the counter-strike ones have formats of their own (weapon list
+    // without the class name, other fields of the current weapon and so on), so only the two that mean the same are handled
+    // until the rest get their own handlers
+    const bool foreign_format = game.Is (GameFlags::DayOfDefeat) && msg != NetMsg::HLTV && msg != NetMsg::ResetHUD;
+
+    if (msg != NetMsg::None && !foreign_format) {
       // find entry by iterating (small fixed set, fast enough)
       for (const auto &item : entries_) {
         if (item.second.id == msg && item.second.HasHandler ()) {
