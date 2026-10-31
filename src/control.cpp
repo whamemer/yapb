@@ -239,6 +239,8 @@ CommandResult Control::CmdDodPoints () {
       i + 1, point.name.chars (), point.index, kOwners[dod::PointOwner (point)], point.ent->v.origin.x, point.ent->v.origin.y, point.ent->v.origin.z,
       point.area ? "found" : "missing", point.area_need[0], point.area_need[1], point.area_time, graph.Length () > 0 ? dod::NodesInArea (point) : 0, node,
       graph.Exists (node) ? graph[node].origin.distance (center) : -1.0f);
+    Msg ("   flag model now '%s', the models of the owners: allies '%s', axis '%s'.", point.ent->v.model.chars (), point.model[0].chars (),
+      point.model[1].chars ());
   }
   return CommandResult::Handled;
 }
