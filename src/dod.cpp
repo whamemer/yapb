@@ -338,6 +338,7 @@ void Bot::DodTrackDamage () {
   const float health = pev->health;
 
   if (dod_health_ > 0.0f && health > 0.0f && health < dod_health_) {
+    dod_hurt_time_ = game.Time ();
     TakeDamage (pev->dmg_inflictor, static_cast<int> (dod_health_ - health), 0, 1 << 1);
   }
   dod_health_ = health;
@@ -577,7 +578,7 @@ void Bot::DodProne () {
   const bool prone = pev->iuser3 == kDodStanceProne;
   const bool deployed = IsDodMgDeployed ();
   const bool in_zone = ystl::fequal (pev->vuser1.x, kDodSandbagZone);
-  const bool has_enemy = !game.IsNullEntity (enemy_) && has_flag (states_, Sense::SeeingEnemy);
+  const bool has_enemy = !game.IsNullEntity (enemy_) && has_flag (states_, Sense::SeeingEnemy) && !dod_dash_;
   const float distance = has_enemy ? pev->origin.distance (enemy_->v.origin) : 0.0f;
 
   // an empty 30cal, mg34 or mg42 with ammo left is reloaded on the bipod only
@@ -590,8 +591,8 @@ void Bot::DodProne () {
     return;
   }
 
-  if (machinegun && ((has_enemy && distance > 450.0f) || (dry_here && (!has_enemy || distance > 450.0f))) && dod_gren_state_ == 0 && !IsOnLadder () &&
-      !IsInWater ()) {
+  if (machinegun && ((has_enemy && distance > 450.0f) || (dry_here && (!has_enemy || distance > 450.0f))) && !dod_dash_ && dod_gren_state_ == 0 &&
+      !IsOnLadder () && !IsInWater ()) {
     if (pev->iuser3 == 0 && !deployed && !in_zone) {
       if (!IsDucking ()) {
         IssueCommand ("sprone");
@@ -618,7 +619,7 @@ void Bot::DodProne () {
   const bool stays_down = machinegun || (marksman && has_enemy && distance > 600.0f);
 
   // the fight is over (nobody in view for 3 s), the enemy is near or the weapon does not call for the stance any more: pack up and get up
-  const bool calm = !has_enemy && now - dod_last_shot_ > 3.0f;
+  const bool calm = dod_dash_ || (!has_enemy && now - dod_last_shot_ > 3.0f);
   const bool near_enemy = has_enemy && distance < 250.0f;
 
   if (deployed && (calm || near_enemy || !stays_down)) {
@@ -647,6 +648,9 @@ void Bot::DodSprint () {
     }
     else if (game.IsNullEntity (enemy_) && !has_flag (states_, Sense::SeeingEnemy) && !has_flag (states_, Sense::SuspectEnemy)) {
       want = dod_sprint_ ? stamina > 30.0f : stamina > 75.0f;
+    }
+    else if (dod_dash_ && !game.IsNullEntity (enemy_) && pev->origin.distance (enemy_->v.origin) > 450.0f) {
+      want = dod_sprint_ ? stamina > 20.0f : stamina > 50.0f; // the dash to a control point past the far enemies
     }
   }
   dod_sprint_ = want;
@@ -753,6 +757,20 @@ void Bot::FireWeaponsDod () {
   fire_hurts_friend_ = false;
 
   const auto *held = dod::FindWeapon (dod_weapon_, pev->playerclass);
+
+  // the dash to a control point passes the enemies that are far: no shots wasted on them, and the scope and the launcher that hold the
+  // bot at 42-50 units a second are put away
+  if (dod_dash_ && distance > 450.0f) {
+    const float now = game.Time ();
+
+    if (held && now >= dod_scope_time_ && ((held->role == DodRole::Sniper && IsDodScoped ()) || (held->role == DodRole::Rocket && IsDodRocketRaised ()))) {
+      dod_secondary_ = true;
+      pev->button |= IN_ATTACK2;
+      dod_scope_time_ = now + 1.5f;
+    }
+    shoot_time_ = now + 0.3f;
+    return;
+  }
   int wanted = DodChooseWeapon (distance);
 
   // in the face of the enemy the weapon in the hands deals with it when it can (a rifle with a bayonet or a butt strikes with the

@@ -251,6 +251,8 @@ public:
   uint32_t dod_dry_mask_ {}; // the weapons the bot saw empty with no ammo left (bit = id of the server)
   int dod_point_ { -1 }; // the control point the bot goes to or holds, the number in dod::Points ()
   bool dod_defend_ {}; // the point is the team's own, the bot guards it instead of taking it
+  bool dod_dash_ {}; // the bot runs to the point past the enemies that are far and have not hurt it
+  float dod_hurt_time_ {}; // when the bot lost health last
 
   // firing
   ystl::IntervalTimer last_fired_timer_ {}; // time to last firing

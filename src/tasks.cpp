@@ -158,6 +158,11 @@ void Bot::FilterTasks () {
   // blinded behavior
   blinded_desire = !blind_timer_.elapsed () ? TaskPri::kBlind : 0.0f;
 
+  // day of defeat: the control point outranks the fights, the chases and the pickups
+  if (game.Is (GameFlags::DayOfDefeat)) {
+    DodObjectivePriority (attack.desire, hunt_enemy_desire, pickup.desire);
+  }
+
   // desires are set, now filter all actions against each other
   // most values were tuned by trial and error, so expect roughness
 

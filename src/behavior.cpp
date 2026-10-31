@@ -1562,7 +1562,10 @@ void Bot::CheckSpawnConditions () {
       check_knife_switch_ = false;
     }
 
-    if (rg.chance (cv_user_follow_percent.As<int> ()) && game.IsNullEntity (target_entity_) && !is_leader_ && !has_c4_ && rg.chance (50)) {
+    // day of defeat: the bot goes for the control points, the following of a player will come with the squads
+    const bool has_points = game.Is (GameFlags::DayOfDefeat) && !dod::Points ().empty ();
+
+    if (!has_points && rg.chance (cv_user_follow_percent.As<int> ()) && game.IsNullEntity (target_entity_) && !is_leader_ && !has_c4_ && rg.chance (50)) {
       DecideFollowUser ();
     }
   }

@@ -329,6 +329,7 @@ private:
   int DodFindGoal ();
   bool DodObjectiveReached ();
   bool DodPointTaken ();
+  void DodObjectivePriority (float &attack, float &hunt, float &pickup);
   int DodGrenadeId () const;
   bool DodGrenadeAim (const ystl::Vector &target, ystl::Vector &point) const;
   void SelectDodWeapon (int id);

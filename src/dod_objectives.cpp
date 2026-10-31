@@ -291,6 +291,44 @@ int Bot::DodFindGoal () {
   return dod::PointNode (points[best]);
 }
 
+void Bot::DodObjectivePriority (float &attack, float &hunt, float &pickup) {
+  // the control point outranks the fights: the bot does not chase the last enemy or stop for the items, and when the enemy in sight is
+  // far, has not hurt the bot and the point is not far, it runs on to the point and shoots only what comes near (the shooting of the
+  // far ones is given up in FireWeaponsDod)
+  const auto &points = dod::Points ();
+
+  dod_dash_ = false;
+
+  if (points.empty ()) {
+    return;
+  }
+  hunt = 0.0f;
+
+  if (pickup_type_ != Pickup::Button) {
+    pickup = 0.0f;
+  }
+
+  if (attack <= 0.0f || dod_defend_ || dod_point_ < 0 || dod_point_ >= points.size<int> () || game.IsNullEntity (enemy_)) {
+    return;
+  }
+  const auto &point = points[dod_point_];
+
+  if (dod::PointOwner (point) == SideOf (team_)) {
+    return;
+  }
+
+  // a hurt bot fights back or runs for cover instead
+  if (pev->health < pev->max_health * 0.4f || game.Time () - dod_hurt_time_ < 2.0f) {
+    return;
+  }
+
+  if (enemy_->v.origin.distance (pev->origin) < 320.0f || pev->origin.distance (dod::PointCenter (point)) > 1500.0f) {
+    return;
+  }
+  attack = 0.0f;
+  dod_dash_ = true;
+}
+
 bool Bot::DodPointTaken () {
   const auto &points = dod::Points ();
 
