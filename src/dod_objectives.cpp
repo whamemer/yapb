@@ -52,7 +52,7 @@ struct DodSearchItem {
   int node {};
 
   DodSearchItem () = default;
-  DodSearchItem (float cost, int node) : cost (cost), node (node) {}
+  DodSearchItem (float item_cost, int item_node) : cost (item_cost), node (item_node) {}
 
   bool operator< (const DodSearchItem &rhs) const {
     return cost < rhs.cost;
