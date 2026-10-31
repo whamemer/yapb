@@ -155,6 +155,10 @@ private:
   void NetMsgScoreAttrib ();
   void NetMsgResetHud ();
 
+  // day of defeat formats of the messages that share the name with the counter-strike ones (src/dod.cpp)
+  void NetMsgDodWeaponList ();
+  void NetMsgDodCurWeapon ();
+
 private:
   Bot *PickBot (int32_t index);
 

@@ -93,6 +93,7 @@ set(SRC
   "src/control.cpp"
   "src/cvars.cpp"
   "src/debug.cpp"
+  "src/dod.cpp"
   "src/engine.cpp"
   "src/fakeping.cpp"
   "src/funmode.cpp"

@@ -221,6 +221,10 @@ public:
   ystl::FixedArray<int32_t, kMaxWeapons> ammo_in_clip_ {}; // ammo in clip for each weapons
   ystl::FixedArray<int32_t, MAX_AMMO_SLOTS> ammo_ {}; // total ammo amounts
 
+  // day of defeat: the weapon in the hands by the id of the server and the ammo in its clip (255 when it shows no clip)
+  int dod_weapon_ {};
+  int dod_clip_ {};
+
   // firing
   ystl::IntervalTimer last_fired_timer_ {}; // time to last firing
 

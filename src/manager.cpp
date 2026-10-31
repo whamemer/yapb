@@ -1536,6 +1536,8 @@ Bot::Bot (edict_t *bot, Difficulty difficulty, Personality personality, Team tea
 
   current_weapon_ = Weapon::Invalid; // current weapon is not assigned at start
   weapon_type_ = WeaponType::None; // current weapon type is not assigned at start
+  dod_weapon_ = 0;
+  dod_clip_ = 0;
 
   voice_pitch_ = rg (85, 115); // assign voice pitch
 
@@ -2048,6 +2050,8 @@ void Bot::NewRound () {
 
     current_weapon_ = Weapon::Invalid;
     weapon_type_ = WeaponType::None;
+    dod_weapon_ = 0;
+    dod_clip_ = 0;
   }
   flash_level_ = 100;
   check_dark_timer_.invalidate ();

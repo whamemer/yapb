@@ -1,0 +1,60 @@
+//
+// YaPB, started from PODBot by Count Floyd
+// Maintained by YaPB Team <yapb@jeefo.net>
+//
+// SPDX-License-Identifier: Unlicense
+//
+
+#pragma once
+
+// day of defeat 1.3: the weapons are numbered the way the server numbers them (the bit of pev->weapons, the id in the weapon messages)
+namespace bot {
+
+constexpr int kDodMaxWeaponId = 40; // the highest id the server uses, the bits of pev->weapons hold the first 31
+
+// what the weapon is for, the bot picks the weapon by the role and the distance
+enum class DodRole : int32_t {
+  None,
+  Melee, // knives and the spade
+  Pistol,
+  Rifle, // semi-automatic and bolt-action rifles
+  Smg, // automatic weapons for short and medium range
+  Machinegun, // automatic weapons with long bursts
+  Sniper, // scoped rifles
+  Rocket, // bazooka, panzerschreck, piat (need to be deployed, not handled yet)
+  Grenade,
+  Other // mortar, binoculars
+};
+
+struct DodWeaponInfo {
+  int id {};
+  const char *classname {};
+  DodRole role {};
+  bool automatic {}; // the fire button is held down
+  float fire_delay {}; // seconds between two shots of a weapon that is not automatic
+};
+
+// what the weapon list message tells about the weapon
+struct DodWeaponProp {
+  bool known {};
+  int ammo1 { -1 }; // index of the ammo of the weapon in the ammo messages, -1 if it uses none
+  int ammo1_max {};
+  int slot {};
+  int pos {};
+  int flags {};
+  int max_clip {};
+};
+
+namespace dod {
+
+// the weapon by the server id, nullptr when the id is not known
+const DodWeaponInfo *FindWeapon (int id);
+
+// the data of the last weapon list message for the id
+DodWeaponProp &WeaponProp (int id);
+
+// the counter-strike weapon the generic code of the bot takes the weapon for (zoom, shield and burst modes are avoided on purpose)
+Weapon ProxyWeapon (DodRole role);
+
+} // namespace dod
+} // namespace bot

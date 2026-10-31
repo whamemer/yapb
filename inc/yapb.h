@@ -41,6 +41,7 @@ class TickManager;
 #include "manager.h"
 #include "buying.h"
 #include "weapons.h"
+#include "dod.h"
 
 #include "sounds.h"
 #include "config.h"
@@ -309,6 +310,16 @@ private:
 private:
   // check if weapon needs reloading and reload
   void CheckReload ();
+
+  // day of defeat weapons (src/dod.cpp): the firing, the choice of the weapon for the distance, the reload
+  void FireWeaponsDod ();
+  void SelectBestWeaponDod ();
+  void SelectWeaponByIdDod (Weapon id);
+  void CheckReloadDod ();
+  void SelectDodWeapon (int id);
+  int DodChooseWeapon (float distance) const;
+  int DodOwnedOfRole (DodRole role) const;
+  int DodAmmoReserve (int id) const;
 
   // avoid incoming grenades by moving away
   void AvoidGrenades ();

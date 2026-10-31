@@ -644,6 +644,11 @@ void Bot::DoFireWeapons () {
 void Bot::FireWeapons () {
   // this function will return true if weapon was fired, false otherwise
 
+  if (game.Is (GameFlags::DayOfDefeat)) {
+    FireWeaponsDod ();
+    return;
+  }
+
   // do not handle this if with grenade, as it's done it throw grenade task
   if (is_using_grenade_) {
     return;
@@ -1020,6 +1025,11 @@ bool Bot::HasAnyAmmo () {
 void Bot::SelectBestWeapon () {
   // choose the best owned weapon and switch to it
 
+  if (game.Is (GameFlags::DayOfDefeat)) {
+    SelectBestWeaponDod ();
+    return;
+  }
+
   // if knife mode activated, force bot to use knife
   if (IsKnifeMode ()) {
     SelectWeaponById (Weapon::Knife);
@@ -1157,6 +1167,11 @@ int Bot::GetBestOwnedPistolIndex () const {
 void Bot::CheckReload () {
   // check the reload state
 
+  if (game.Is (GameFlags::DayOfDefeat)) {
+    CheckReloadDod ();
+    return;
+  }
+
   // we're should not reload, while doing next tasks
   const bool uninterruptible_task = HasUninterruptibleTask ();
 
@@ -1285,6 +1300,10 @@ void Bot::SelectWeaponByIndex (int index) {
 }
 
 void Bot::SelectWeaponById (Weapon id) {
+  if (game.Is (GameFlags::DayOfDefeat)) {
+    SelectWeaponByIdDod (id);
+    return;
+  }
   const auto &prop = conf.GetWeaponProp (id);
   IssueCommand (prop.classname.chars ());
 }
