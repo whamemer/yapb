@@ -593,16 +593,27 @@ void Bot::DodProne () {
     return;
   }
 
-  // the fight is over (nobody in view for 3 s), the enemy is near or the weapon is no machine gun any more: pack up and get up
+  // a rifleman or a sniper shoots a far enemy lying (the stance does not change the spread in the server, but the bot is steady and a small
+  // target), and stays down while the enemy is in view at more than 600
+  const bool marksman = held && (held->role == DodRole::Rifle || held->role == DodRole::Sniper);
+
+  if (marksman && has_enemy && distance > 900.0f && pev->iuser3 == 0 && !IsDucking () && dod_gren_state_ == 0 && !IsOnLadder () && !IsInWater ()) {
+    IssueCommand ("sprone");
+    dod_prone_time_ = now + 1.2f;
+    return;
+  }
+  const bool stays_down = machinegun || (marksman && has_enemy && distance > 600.0f);
+
+  // the fight is over (nobody in view for 3 s), the enemy is near or the weapon does not call for the stance any more: pack up and get up
   const bool calm = !has_enemy && now - dod_last_shot_ > 3.0f;
   const bool near_enemy = has_enemy && distance < 250.0f;
 
-  if (deployed && (calm || near_enemy || !machinegun)) {
+  if (deployed && (calm || near_enemy || !stays_down)) {
     dod_secondary_ = true;
     pev->button |= IN_ATTACK2;
     dod_prone_time_ = now + 1.2f;
   }
-  else if (prone && !deployed && (calm || near_enemy || !machinegun)) {
+  else if (prone && !deployed && (calm || near_enemy || !stays_down)) {
     IssueCommand ("sprone");
     dod_prone_time_ = now + 1.2f;
   }
@@ -833,6 +844,24 @@ void Bot::FireWeaponsDod () {
       strafe_speed_ = 0.0f;
       shoot_time_ = now + 0.15f;
       return;
+    }
+
+    // crouch up to 900 units, farther the bot lies down (DodProne); a crouch blocks the prone, so there is none beyond that
+    if (far_target && distance < 900.0f && pev->iuser3 == 0) {
+      pev->button |= IN_DUCK;
+    }
+  }
+  else if (held->role == DodRole::Rifle && distance > 600.0f) {
+    // the same for the riflemen: the strafing of the fight spoils the shot (the spread grows above 45 units a second), so the bot stops
+    if (pev->velocity.length2d () > 40.0f) {
+      move_speed_ = 0.0f;
+      strafe_speed_ = 0.0f;
+      shoot_time_ = game.Time () + 0.15f;
+      return;
+    }
+
+    if (distance < 900.0f && pev->iuser3 == 0) {
+      pev->button |= IN_DUCK;
     }
   }
 
