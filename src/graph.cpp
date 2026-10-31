@@ -2991,20 +2991,108 @@ bool Graph::IsConnected (int index) {
   return false;
 }
 
+int Graph::MainRoot () {
+  const int n = Length ();
+
+  // node 0 is the root everywhere but in day of defeat: the first nodes of its maps can stand in closed pockets
+  if (!game.Is (GameFlags::DayOfDefeat) || n < 2) {
+    return 0;
+  }
+
+  // the largest strongly connected component (Tarjan, without recursion), the smallest node of it
+  ystl::Array<int> order {}, low {}, next_link {}, stack {}, call {};
+  ystl::Array<bool> on_stack {};
+
+  for (int i = 0; i < n; ++i) {
+    order.push (-1);
+    low.push (0);
+    next_link.push (0);
+    stack.push (0);
+    call.push (0);
+    on_stack.push (false);
+  }
+  int stack_top = 0, call_top = 0, counter = 0;
+
+  int best_size = 0, best_root = 0;
+
+  for (int start = 0; start < n; ++start) {
+    if (!Exists (start) || order[start] != -1) {
+      continue;
+    }
+    order[start] = low[start] = counter++;
+    stack[stack_top++] = start;
+    on_stack[start] = true;
+    call[call_top++] = start;
+
+    while (call_top > 0) {
+      const int v = call[call_top - 1];
+
+      if (next_link[v] < kMaxNodeLinks) {
+        const int w = paths_[v].links[next_link[v]++].index;
+
+        if (!Exists (w)) {
+          continue;
+        }
+
+        if (order[w] == -1) {
+          order[w] = low[w] = counter++;
+          stack[stack_top++] = w;
+          on_stack[w] = true;
+          call[call_top++] = w;
+        }
+        else if (on_stack[w]) {
+          low[v] = ystl::min (low[v], order[w]);
+        }
+        continue;
+      }
+
+      if (low[v] == order[v]) {
+        int size = 0, smallest = v;
+
+        for (;;) {
+          const int w = stack[--stack_top];
+
+          on_stack[w] = false;
+          ++size;
+          smallest = ystl::min (smallest, w);
+
+          if (w == v) {
+            break;
+          }
+        }
+
+        if (size > best_size) {
+          best_size = size;
+          best_root = smallest;
+        }
+      }
+      --call_top;
+
+      if (call_top > 0) {
+        const int u = call[call_top - 1];
+        low[u] = ystl::min (low[u], low[v]);
+      }
+    }
+  }
+  return best_root;
+}
+
 void Graph::ComputeForwardReachability (ystl::Array<bool> &forward) {
   const auto n = Length ();
 
   forward.resize (static_cast<size_t> (n));
   ystl::fill (forward, false);
 
-  if (n < 1 || !Exists (0)) {
+  const int root = MainRoot ();
+
+  if (n < 1 || !Exists (root)) {
     return;
   }
   PathWalk walk {}; // stack for depth-first traversal
   walk.Init (static_cast<size_t> (n));
 
-  forward[0] = true;
-  walk.Add (0);
+  forward[root] = true;
+  walk.Add (root);
 
   while (!walk.Empty ()) {
     const int current = walk.First ();
@@ -3025,15 +3113,17 @@ void Graph::ComputeBackwardReachability (ystl::Array<bool> &backward) {
   backward.resize (static_cast<size_t> (n));
   ystl::fill (backward, false);
 
-  if (n < 1 || !Exists (0)) {
+  const int root = MainRoot ();
+
+  if (n < 1 || !Exists (root)) {
     return;
   }
   PathWalk walk {}; // stack for depth-first traversal
   walk.Init (static_cast<size_t> (n));
 
   // reverse traversal over incoming links
-  backward[0] = true;
-  walk.Add (0);
+  backward[root] = true;
+  walk.Add (root);
 
   while (!walk.Empty ()) {
     const int current = walk.First ();

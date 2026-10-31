@@ -335,7 +335,10 @@ public:
   bool IsNodeReacheableWithJump (const ystl::Vector &src, const ystl::Vector &destination) const;
   bool CheckNodes (bool teleport_player, bool only_paths = false);
 
-  // forward/backward reachability from node 0 over current links
+  // the node the reachability is counted from: node 0, in day of defeat a node of the largest strongly connected component
+  int MainRoot ();
+
+  // forward/backward reachability from the root over current links
   void ComputeForwardReachability (ystl::Array<bool> &forward);
   void ComputeBackwardReachability (ystl::Array<bool> &backward);
   void ComputeReachability (ystl::Array<bool> &forward, ystl::Array<bool> &backward);
