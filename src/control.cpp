@@ -257,6 +257,52 @@ CommandResult Control::CmdDodPoints () {
   return CommandResult::Handled;
 }
 
+CommandResult Control::CmdDodSpots () {
+  const auto &spots = dod::Spots ();
+
+  if (spots.empty ()) {
+    Msg ("The map has no annotation (conf/ann/%s.ann).", game.GetMapName ());
+    return CommandResult::Handled;
+  }
+  static constexpr const char *kNames[] = { "sniper", "guard", "prone", "crouch", "break", "bazooka", "object", "objcap", "cap_area", "flag", "button" };
+
+  for (int kind = 0; kind < static_cast<int> (DodSpotKind::Count); ++kind) {
+    int total = 0, bound = 0;
+    float gap = 0.0f;
+
+    for (const auto &spot : spots) {
+      if (static_cast<int> (spot.kind) != kind) {
+        continue;
+      }
+      ++total;
+
+      if (spot.node >= 0) {
+        ++bound;
+        gap += spot.gap;
+      }
+    }
+
+    if (total > 0) {
+      Msg ("%-9s %4d spots, %4d bound to a node of the graph (%.0f units from it on the average), %d without a node.", kNames[kind], total, bound,
+        bound > 0 ? gap / static_cast<float> (bound) : 0.0f, total - bound);
+    }
+  }
+  const auto &points = dod::Points ();
+
+  for (int side = 1; side <= 2; ++side) {
+    for (int i = 0; i < points.size<int> (); ++i) {
+      const auto *guard = dod::GuardOf (side, i);
+      const auto *spot = dod::FindGuardSpot (side, points[i]);
+
+      if (guard || spot) {
+        Msg ("%s, %s: guard %s, guard spot node %d.", side == 1 ? "allies" : "axis", points[i].name.chars (), guard ? guard->v.netname.chars () : "nobody",
+          spot ? spot->node : -1);
+      }
+    }
+  }
+  return CommandResult::Handled;
+}
+
 CommandResult Control::CmdNodeMenu () {
   enum args {
     alias = 1
@@ -3130,6 +3176,9 @@ void Control::RegisterCommands () {
 
   cmds_.emplace ("menu/botmenu", "menu [cmd]", "Opens the main bot menu, or command menu if specified.", &Control::CmdMenu);
   cmds_.emplace ("version/ver/about", "version [no arguments]", "Displays version information about bot build.", &Control::CmdVersion);
+
+  cmds_.emplace ("dodspots", "dodspots [no arguments]", "Day of Defeat: lists the spots of the annotation of the map, bound to the graph, and the guards of the points.",
+    &Control::CmdDodSpots);
 
   cmds_.emplace ("dodpoints", "dodpoints [no arguments]", "Day of Defeat: lists the control points of the map with the owners and the nodes near them.",
     &Control::CmdDodPoints);

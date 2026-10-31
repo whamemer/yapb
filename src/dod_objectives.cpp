@@ -43,6 +43,21 @@ int SideOf (Team team) {
   return team == Team::CT ? 1 : 2;
 }
 
+ystl::Array<DodSpot> g_spots {};
+bool g_spots_bound = false;
+
+constexpr int kMaxGuardPoints = 32;
+
+int g_guards[2][kMaxGuardPoints] {}; // the entity index of the bot that guards the point of the side, 0 for nobody
+float g_guards_time = 0.0f;
+
+// an ordinary class with no task of its own: the snipers and the launchers are not guards
+bool GuardClass (int playerclass) {
+  const auto *entry = dod::FindClass (playerclass);
+
+  return entry && (entry->role == DodClassRole::Rifle || entry->role == DodClassRole::Smg);
+}
+
 ystl::Vector g_spawns[2] {};
 ystl::Array<DodFlank> g_flanks {};
 bool g_flanks_ready = false;
@@ -266,6 +281,14 @@ void dod::BuildObjectives () {
   g_flanks.clear ();
   g_flanks_ready = false;
 
+  for (auto &side : g_guards) {
+    for (auto &guard : side) {
+      guard = 0;
+    }
+  }
+  g_guards_time = 0.0f;
+  LoadSpots ();
+
   // the middle of the spawns of each side
   for (int side = 1; side <= 2; ++side) {
     ystl::Vector sum {};
@@ -390,6 +413,225 @@ int dod::NodesInArea (const DodPoint &point) {
   return count;
 }
 
+void dod::LoadSpots () {
+  g_spots.clear ();
+  g_spots_bound = false;
+
+  ystl::MemFile file {};
+  const auto config_dir = ystl::strings.join_path (bstor.GetRunningPathVfs (), folders.config);
+
+  if (!file.open (ystl::strings.join_path (config_dir, "ann", ystl::strings.format ("%s.ann", game.GetMapName ())))) {
+    return;
+  }
+  ystl::String text {};
+
+  text.assign (file.view ());
+  file.close ();
+
+  static constexpr struct {
+    const char *name;
+    DodSpotKind kind;
+  } kKinds[] = { { "sniper", DodSpotKind::Sniper }, { "guard", DodSpotKind::Guard }, { "prone", DodSpotKind::Prone }, { "crouch", DodSpotKind::Crouch },
+    { "break", DodSpotKind::Break }, { "bazooka", DodSpotKind::Bazooka }, { "object", DodSpotKind::Object }, { "objcap", DodSpotKind::ObjCap },
+    { "cap_area", DodSpotKind::CapArea }, { "flag", DodSpotKind::Flag }, { "button", DodSpotKind::Button } };
+
+  const char *at = text.chars ();
+
+  while (*at) {
+    const char *end = strchr (at, '\n');
+    const size_t length = end ? static_cast<size_t> (end - at) : strlen (at);
+
+    char line[160] {};
+    memcpy (line, at, ystl::min (length, sizeof (line) - 1));
+    at += length + (end ? 1 : 0);
+
+    char kind[16] {};
+    char team[16] {};
+    float x = 0.0f, y = 0.0f, z = 0.0f;
+
+    if (sscanf (line, "spot %15s %15s %f %f %f", kind, team, &x, &y, &z) != 5) {
+      continue;
+    }
+
+    for (const auto &entry : kKinds) {
+      if (strcmp (kind, entry.name) != 0) {
+        continue;
+      }
+      DodSpot spot {};
+
+      spot.kind = entry.kind;
+      spot.side = strcmp (team, "allies") == 0 ? 1 : (strcmp (team, "axis") == 0 ? 2 : 0);
+      spot.origin = ystl::Vector (x, y, z);
+      g_spots.push (spot);
+
+      break;
+    }
+  }
+}
+
+const ystl::Array<DodSpot> &dod::Spots () {
+  // the graph is loaded after the level starts, so the spots are bound to its nodes when the first bot asks
+  if (!g_spots_bound && graph.Length () > 0) {
+    for (auto &spot : g_spots) {
+      const int node = graph.GetNearestNoBuckets (spot.origin);
+
+      if (!graph.Exists (node)) {
+        continue;
+      }
+      const float gap = spot.origin.distance (graph[node].origin);
+
+      if (gap <= 96.0f && ystl::abs (spot.origin.z - graph[node].origin.z) <= 64.0f) {
+        spot.node = node;
+        spot.gap = gap;
+      }
+    }
+    g_spots_bound = true;
+  }
+  return g_spots;
+}
+
+const DodSpot *dod::FindGuardSpot (int side, const DodPoint &point) {
+  const auto center = PointCenter (point);
+
+  const DodSpot *best = nullptr;
+  float best_distance = 700.0f;
+
+  for (const auto &spot : Spots ()) {
+    if (spot.kind != DodSpotKind::Guard || spot.node < 0 || (spot.side != 0 && spot.side != side) || ystl::abs (spot.origin.z - center.z) > 200.0f) {
+      continue;
+    }
+    const float distance = Distance2d (spot.origin, center);
+
+    if (distance < best_distance) {
+      best_distance = distance;
+      best = &spot;
+    }
+  }
+  return best;
+}
+
+int dod::GuardNode (const DodPoint &point, int side) {
+  const auto *spot = FindGuardSpot (side, point);
+
+  return spot ? spot->node : PointNode (point, true);
+}
+
+void dod::UpdateGuards () {
+  const float now = game.Time ();
+
+  if (now < g_guards_time) {
+    return;
+  }
+  g_guards_time = now + 1.0f;
+
+  const int count = ystl::min (g_points.size<int> (), kMaxGuardPoints);
+
+  for (int side = 1; side <= 2; ++side) {
+    const Team team = side == 1 ? Team::CT : Team::Terrorist;
+
+    int total = 0;
+
+    for (const auto &bot : bots) {
+      if (bot.team_ == team) {
+        ++total;
+      }
+    }
+    // a guard for every point, but at most half of the team: the rest has to take the points
+    const int limit = total / 2;
+    int guards = 0;
+
+    ystl::Array<int> open {};
+
+    for (int p = 0; p < count; ++p) {
+      int &slot = g_guards[side - 1][p];
+
+      if (PointOwner (g_points[p]) != side) {
+        slot = 0; // a lost point frees its guard
+        continue;
+      }
+
+      if (slot != 0) {
+        const auto *bot = bots[game.EntityOfIndex (slot)];
+
+        if (!bot || bot->team_ != team || !GuardClass (bot->pev->playerclass)) {
+          slot = 0;
+        }
+      }
+
+      if (slot != 0) {
+        ++guards;
+      }
+      else {
+        open.push (p);
+      }
+    }
+
+    // the points closest to the spawn of the enemy are the first to get a guard
+    const auto &enemy = g_spawns[2 - side];
+
+    for (size_t i = 0; i < open.size (); ++i) {
+      for (size_t j = i + 1; j < open.size (); ++j) {
+        if (Distance2d (PointCenter (g_points[open[j]]), enemy) < Distance2d (PointCenter (g_points[open[i]]), enemy)) {
+          ystl::swap (open[i], open[j]);
+        }
+      }
+    }
+
+    for (const int p : open) {
+      if (guards >= limit) {
+        break;
+      }
+      const Bot *best = nullptr;
+      float best_distance = kInfiniteDistance;
+
+      for (const auto &bot : bots) {
+        if (bot.team_ != team || !bot.is_alive_ || !GuardClass (bot.pev->playerclass)) {
+          continue;
+        }
+        const int index = game.IndexOfEntity (bot.Ent ());
+        bool busy = false;
+
+        for (int q = 0; q < count; ++q) {
+          busy = busy || g_guards[side - 1][q] == index;
+        }
+
+        if (busy) {
+          continue;
+        }
+        const float distance = bot.pev->origin.distance (PointCenter (g_points[p]));
+
+        if (distance < best_distance) {
+          best_distance = distance;
+          best = &bot;
+        }
+      }
+
+      if (best) {
+        g_guards[side - 1][p] = game.IndexOfEntity (best->Ent ());
+        ++guards;
+      }
+    }
+  }
+}
+
+int dod::GuardedPoint (int side, edict_t *ent) {
+  const int index = game.IndexOfEntity (ent);
+
+  for (int p = 0; p < ystl::min (g_points.size<int> (), kMaxGuardPoints); ++p) {
+    if (g_guards[side - 1][p] == index) {
+      return p;
+    }
+  }
+  return -1;
+}
+
+edict_t *dod::GuardOf (int side, int point) {
+  if (point < 0 || point >= kMaxGuardPoints || g_guards[side - 1][point] == 0) {
+    return nullptr;
+  }
+  return game.EntityOfIndex (g_guards[side - 1][point]);
+}
+
 const ystl::Vector &dod::SpawnCenter (int side) {
   return g_spawns[side - 1];
 }
@@ -475,6 +717,20 @@ int Bot::DodFindGoal () {
     return kInvalidNodeIndex;
   }
   const int side = SideOf (team_);
+
+  // the guard of a point of the team stays on it; the same bot comes back to it after it is killed
+  dod::UpdateGuards ();
+
+  const int guarded = dod::GuardedPoint (side, Ent ());
+
+  if (guarded >= 0) {
+    dod_point_ = guarded;
+    dod_defend_ = true;
+    dod_flank_ = 2;
+    dod_via_ = -1;
+
+    return dod::GuardNode (points[guarded], side);
+  }
 
   int best = -1;
   float best_score = kInfiniteDistance;

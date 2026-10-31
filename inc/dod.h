@@ -105,6 +105,31 @@ struct DodFlank {
   float spread {};
 };
 
+// the kinds of the spots of the annotation of a map (conf/ann/<map>.ann, made from the facts in the waypoints of Sturmbot)
+enum class DodSpotKind : int32_t {
+  Sniper,
+  Guard,
+  Prone,
+  Crouch,
+  Break,
+  Bazooka,
+  Object,
+  ObjCap,
+  CapArea,
+  Flag,
+  Button,
+  Count
+};
+
+// a spot of the annotation and the node of the graph it is bound to
+struct DodSpot {
+  DodSpotKind kind {};
+  int side {}; // 0 both teams, 1 allies, 2 axis
+  ystl::Vector origin {};
+  int node { -1 }; // the node of the graph near the spot, -1 when there is none
+  float gap {}; // distance to the node
+};
+
 namespace dod {
 
 // the class by the number of the server, nullptr for the ones the bot does not take (mortars, the scoped variants)
@@ -138,6 +163,21 @@ bool InPointArea (const DodPoint &point, const ystl::Vector &position);
 // the flank route to the point for the side (1 allies, 2 axis), nullptr when the map has no real way round; made at the first call, when the
 // graph is there
 const DodFlank *Flank (int side, int point);
+
+// the annotation of the map: read when the level starts, bound to the nodes of the graph when the graph is there
+void LoadSpots ();
+const ystl::Array<DodSpot> &Spots ();
+
+// the guard spot of the annotation closest to the point for the side, nullptr when there is none near
+const DodSpot *FindGuardSpot (int side, const DodPoint &point);
+
+// the node a guard of the point stands on
+int GuardNode (const DodPoint &point, int side);
+
+// the guards: one bot of an ordinary class stays on every point of its team, the point it guards is kept when the bot is killed
+void UpdateGuards ();
+int GuardedPoint (int side, edict_t *ent);
+edict_t *GuardOf (int side, int point);
 
 // the middle of the spawns of the side (the allies are 1)
 const ystl::Vector &SpawnCenter (int side);
