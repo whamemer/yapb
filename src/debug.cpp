@@ -325,8 +325,9 @@ void DebugPanel::Dump (Bot *bot) {
     bot->shoot_time_ - game.Time (), bot->shoot_at_dead_timer_.elapsed () ? "no" : "yes", bot->fire_hurts_friend_ ? "yes" : "no", bot->is_using_grenade_ ? "yes" : "no");
 
   if (game.Is (GameFlags::DayOfDefeat)) {
-    ctrl.Msg ("   day of defeat: point %d%s%s, flank %d, breakable %d, object %d%s%s, own class asked %d.", bot->dod_point_, bot->dod_defend_ ? " (guards)" : "", bot->dod_dash_ ? " (dash)" : "",
-      bot->dod_flank_, bot->dod_destroy_, bot->dod_object_, bot->dod_carry_ ? " (carries)" : "", bot->dod_recover_ ? " (sends it home)" : "", bot->dod_class_);
+    ctrl.Msg ("   day of defeat: point %d%s%s, flank %d, breakable %d, object %d%s%s, spot %d (last %d), own class asked %d.", bot->dod_point_, bot->dod_defend_ ? " (guards)" : "",
+      bot->dod_dash_ ? " (dash)" : "", bot->dod_flank_, bot->dod_destroy_, bot->dod_object_, bot->dod_carry_ ? " (carries)" : "", bot->dod_recover_ ? " (sends it home)" : "",
+      bot->dod_spot_, bot->dod_spot_last_, bot->dod_class_);
   }
 }
 

@@ -262,6 +262,8 @@ public:
   int dod_object_ { -1 }; // the object the bot fetches or carries, the number in dod::Objects ()
   bool dod_carry_ {}; // the bot carries the object
   bool dod_recover_ {}; // the object of the bot's side lies dropped, the bot goes to touch it (the game sends it home)
+  int dod_spot_ { -1 }; // the spot of the annotation the bot goes to or holds (a sniper rifle, a machine gun, a launcher), the number in dod::Spots ()
+  int dod_spot_last_ { -1 }; // the spot it held last, another one is chosen after the hold
   float dod_object_pause_ {}; // the object is left alone until this time (the touch did not take it)
 
   // firing

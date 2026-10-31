@@ -1307,6 +1307,128 @@ int Bot::DodGoalFor (int index, bool defend, bool spread, int fetch) {
   return DodPointGoal (point, spread);
 }
 
+int Bot::DodRoleGoal () {
+  // the sniper rifles take the sniper spots of the annotation, the machine guns the places where the author crouched or lay, the launchers the places of the bazooka: the spots
+  // within reach of the point the team has to take (or of any, when it has nothing to take), not in front of the spawn of the enemy, one bot to a spot
+  const auto *entry = dod::FindClass (pev->playerclass);
+
+  if (!entry) {
+    return kInvalidNodeIndex;
+  }
+  DodSpotKind kinds[2] { DodSpotKind::Sniper, DodSpotKind::Sniper };
+  float near_limit = 0.0f; // the distance to the point the spot is good from: nearer is penalized
+  float far_limit = 0.0f; // and farther
+
+  switch (entry->role) {
+  case DodClassRole::Sniper:
+    near_limit = 350.0f;
+    far_limit = 1100.0f;
+    break;
+
+  case DodClassRole::Machinegun:
+    kinds[0] = DodSpotKind::Prone;
+    kinds[1] = DodSpotKind::Crouch;
+    near_limit = 150.0f;
+    far_limit = 700.0f;
+    break;
+
+  case DodClassRole::Rocket:
+    kinds[0] = kinds[1] = DodSpotKind::Bazooka;
+    near_limit = 300.0f;
+    far_limit = 900.0f;
+    break;
+
+  default:
+    return kInvalidNodeIndex;
+  }
+  const int side = SideOf (team_);
+  const auto &points = dod::Points ();
+  const auto &spots = dod::Spots ();
+  const auto &enemy_spawn = dod::SpawnCenter (side == 1 ? 2 : 1);
+
+  bool have_front = false;
+
+  for (const auto &point : points) {
+    if (!dod::PointLocked (point) && dod::PointOwner (point) != side) {
+      have_front = true;
+      break;
+    }
+  }
+
+  constexpr int kKeep = 8;
+
+  int best[kKeep] {};
+  float costs[kKeep] {};
+  int count = 0;
+
+  for (int s = 0; s < spots.size<int> (); ++s) {
+    const auto &spot = spots[s];
+
+    if ((spot.kind != kinds[0] && spot.kind != kinds[1]) || spot.node < 0 || (spot.side != 0 && spot.side != side) || s == dod_spot_last_) {
+      continue;
+    }
+
+    if (!enemy_spawn.empty () && Distance2d (spot.origin, enemy_spawn) < 700.0f) {
+      continue;
+    }
+    bool taken = false;
+
+    for (const auto &other : bots) {
+      if (&other != this && other.is_alive_ && other.team_ == team_ && other.dod_spot_ == s) {
+        taken = true;
+        break;
+      }
+    }
+
+    if (taken) {
+      continue;
+    }
+    float nearest = kInfiniteDistance;
+
+    for (const auto &point : points) {
+      if (!dod::PointLocked (point) && (!have_front || dod::PointOwner (point) != side)) {
+        nearest = ystl::min (nearest, Distance2d (spot.origin, dod::PointCenter (point)));
+      }
+    }
+
+    if (nearest >= kInfiniteDistance) {
+      continue;
+    }
+    const float band = nearest < near_limit ? near_limit - nearest : (nearest > far_limit ? nearest - far_limit : 0.0f);
+    const float cost = band + pev->origin.distance (spot.origin) * 0.15f + rg (0.0f, 250.0f);
+
+    int at = count;
+
+    while (at > 0 && costs[at - 1] > cost) {
+      --at;
+    }
+
+    if (at >= kKeep) {
+      continue;
+    }
+
+    for (int k = ystl::min (count, kKeep - 1); k > at; --k) {
+      best[k] = best[k - 1];
+      costs[k] = costs[k - 1];
+    }
+    best[at] = s;
+    costs[at] = cost;
+
+    if (count < kKeep) {
+      ++count;
+    }
+  }
+
+  for (int i = 0; i < count; ++i) {
+    if (DodReachable (spots[best[i]].node)) {
+      dod_spot_ = best[i];
+
+      return spots[best[i]].node;
+    }
+  }
+  return kInvalidNodeIndex;
+}
+
 int Bot::DodFindGoal () {
   const auto &points = dod::Points ();
 
@@ -1314,6 +1436,7 @@ int Bot::DodFindGoal () {
   dod_defend_ = false;
   dod_destroy_ = -1;
   dod_recover_ = false;
+  dod_spot_ = -1;
 
   if (points.empty () || graph.Length () < 1) {
     return kInvalidNodeIndex;
@@ -1381,6 +1504,15 @@ int Bot::DodFindGoal () {
       return guard_spot->node;
     }
     return DodGoalFor (guarded, true, true);
+  }
+
+  // the sniper rifles, the machine guns and the launchers (with no breakable to shoot) sit at the spots of the annotation made for them
+  if (!dod_carry_ && !(dod::NeedsLaunchers (side) && DodOwnedOfRole (DodRole::Rocket) != 0)) {
+    const int spot_node = DodRoleGoal ();
+
+    if (spot_node != kInvalidNodeIndex) {
+      return spot_node;
+    }
   }
 
   int best = -1;
@@ -1639,6 +1771,13 @@ bool Bot::DodObjectiveReached () {
 
     return true;
   };
+
+  // a spot of the annotation: the bot sits there for a while, and picks another one after it
+  if (dod_spot_ >= 0) {
+    dod_spot_last_ = dod_spot_;
+
+    return hold_here (rg (40.0f, 80.0f));
+  }
 
   // the dropped object of the side: the bot walks onto it (DodObjectStep) and the touch sends it home
   if (dod_recover_) {

@@ -334,6 +334,7 @@ private:
   bool DodDestroyStep ();
   bool DodObjectStep ();
   void DodTrackObjects ();
+  int DodRoleGoal ();
   bool DodReachable (int node);
   bool DodObjectiveReached ();
   bool DodPointTaken ();
