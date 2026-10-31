@@ -433,7 +433,7 @@ void dod::LoadSpots () {
     DodSpotKind kind;
   } kKinds[] = { { "sniper", DodSpotKind::Sniper }, { "guard", DodSpotKind::Guard }, { "prone", DodSpotKind::Prone }, { "crouch", DodSpotKind::Crouch },
     { "break", DodSpotKind::Break }, { "bazooka", DodSpotKind::Bazooka }, { "object", DodSpotKind::Object }, { "objcap", DodSpotKind::ObjCap },
-    { "cap_area", DodSpotKind::CapArea }, { "flag", DodSpotKind::Flag }, { "button", DodSpotKind::Button } };
+    { "cap_area", DodSpotKind::CapArea }, { "flag", DodSpotKind::Flag }, { "button", DodSpotKind::Button }, { "walk", DodSpotKind::Walk } };
 
   const char *at = text.chars ();
 

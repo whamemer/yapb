@@ -118,6 +118,7 @@ enum class DodSpotKind : int32_t {
   CapArea,
   Flag,
   Button,
+  Walk, // a place of the way of the author of the waypoints, no special task: it only seeds the analysis of the graph
   Count
 };
 

@@ -264,7 +264,7 @@ CommandResult Control::CmdDodSpots () {
     Msg ("The map has no annotation (conf/ann/%s.ann).", game.GetMapName ());
     return CommandResult::Handled;
   }
-  static constexpr const char *kNames[] = { "sniper", "guard", "prone", "crouch", "break", "bazooka", "object", "objcap", "cap_area", "flag", "button" };
+  static constexpr const char *kNames[] = { "sniper", "guard", "prone", "crouch", "break", "bazooka", "object", "objcap", "cap_area", "flag", "button", "walk" };
 
   for (int kind = 0; kind < static_cast<int> (DodSpotKind::Count); ++kind) {
     int total = 0, bound = 0;
