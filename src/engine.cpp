@@ -185,6 +185,8 @@ void Game::OnSpawnEntity (edict_t *ent) {
   constexpr auto kEntityInfoPlayerStart = ystl::StringRef::fnv1a32 ("info_player_start");
   constexpr auto kEntityInfoVIPStart = ystl::StringRef::fnv1a32 ("info_vip_start");
   constexpr auto kEntityInfoPlayerDeathmatch = ystl::StringRef::fnv1a32 ("info_player_deathmatch");
+  constexpr auto kEntityInfoPlayerAllies = ystl::StringRef::fnv1a32 ("info_player_allies");
+  constexpr auto kEntityInfoPlayerAxis = ystl::StringRef::fnv1a32 ("info_player_axis");
   constexpr auto kEntityWorldspawn = ystl::StringRef::fnv1a32 ("worldspawn");
 
   if (!ent || ent->free || ent->v.classname == 0) {
@@ -196,10 +198,10 @@ void Game::OnSpawnEntity (edict_t *ent) {
   if (class_name_hash == kEntityWorldspawn) {
     start_entity_ = ent;
   }
-  else if (class_name_hash == kEntityInfoPlayerStart || class_name_hash == kEntityInfoVIPStart) {
-    ++spawn_count_[Team::CT];
+  else if (class_name_hash == kEntityInfoPlayerStart || class_name_hash == kEntityInfoVIPStart || class_name_hash == kEntityInfoPlayerAllies) {
+    ++spawn_count_[Team::CT]; // the allies of day of defeat are the ct side of the bot
   }
-  else if (class_name_hash == kEntityInfoPlayerDeathmatch) {
+  else if (class_name_hash == kEntityInfoPlayerDeathmatch || class_name_hash == kEntityInfoPlayerAxis) {
     ++spawn_count_[Team::Terrorist];
   }
 }

@@ -732,6 +732,16 @@ TEST_CASE ("unit/engine_spawn") {
   CHECK (game.GetSpawnCount (Team::CT) == 1);
   CHECK (game.GetSpawnCount (Team::Terrorist) == 1);
 
+  // the spawns of day of defeat count for the same sides (the quota adds no bots when the count is zero)
+  edict_t *allies_spawn = engine.SpawnEntity ("info_player_allies");
+  edict_t *axis_spawn = engine.SpawnEntity ("info_player_axis");
+  HOST_REQUIRE (allies_spawn != nullptr && axis_spawn != nullptr);
+
+  table.pfnSpawn (allies_spawn);
+  table.pfnSpawn (axis_spawn);
+  CHECK (game.GetSpawnCount (Team::CT) == 2);
+  CHECK (game.GetSpawnCount (Team::Terrorist) == 2);
+
   table.pfnServerDeactivate ();
   testhost::CloseFakeCs (cs);
   bots.Destroy ();
