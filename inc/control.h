@@ -113,6 +113,8 @@ private:
   ystl::Deque<PrintQueue> print_queue_ {};
   ystl::Array<int32_t> camp_iterator_ {};
 
+  ystl::String *capture_ {}; // every line the commands print is copied into it too (the analysis of a map, yb dodreport), null for no copy
+
   edict_t *ent_ {};
   Bot *djump_ {};
 
@@ -143,6 +145,7 @@ private:
   CommandResult CmdVersion ();
   CommandResult CmdDodPoints ();
   CommandResult CmdDodBot ();
+  CommandResult CmdDodReport ();
   CommandResult CmdDodSpots ();
   CommandResult CmdNodeMenu ();
   CommandResult CmdMenu ();
@@ -243,6 +246,14 @@ public:
 
   void SetRapidOutput (bool force) {
     rapid_output_ = force;
+  }
+
+  void SetCapture (ystl::String *target) {
+    capture_ = target;
+  }
+
+  ystl::String *Capture () const {
+    return capture_;
   }
 
   void SetDenyCommands (bool deny) {
@@ -369,6 +380,11 @@ template <typename... Args> inline void Control::Msg (const char *fmt, Args &&..
   ignore_translate_ = game.Is (GameFlags::Legacy);
 
   auto result = ystl::strings.format (conf.Translate (fmt), ystl::forward<Args> (args)...);
+
+  if (capture_) {
+    capture_->append (result);
+    capture_->append ('\n');
+  }
   auto result_len = strnlen (result, ystl::Strings::StaticBufferSize);
   auto message = ystl::strings.concat (result, "\n", ystl::Strings::StaticBufferSize);
 

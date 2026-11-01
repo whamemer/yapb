@@ -102,6 +102,9 @@ public:
   // the state of a bot as text lines in the console (the task, the aim, the senses, the enemy, the firing, the goal, the objectives of day of defeat), to paste into a report
   void Dump (Bot *bot);
 
+  // one line about a bot: the team, the class and its role, the task and what the bot does about the objectives (a line of the report of day of defeat)
+  void Summary (Bot *bot);
+
 private:
   // human-readable name for a noise flag combination
   static ystl::StringRef NoiseName (Noise noise);

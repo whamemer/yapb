@@ -314,6 +314,144 @@ CommandResult Control::CmdDodBot () {
   return CommandResult::Handled;
 }
 
+CommandResult Control::CmdDodReport () {
+  // everything the report of a map needs, in one go: it goes to the console and into data/logs/dod_report_<map>.txt, where it can be copied without hunting in the log
+  ystl::String report {};
+  auto *previous = capture_;
+
+  capture_ = &report;
+  SetRapidOutput (true);
+
+  Msg ("==== yb dodreport: %s, YaPB %s, %d humans, %d bots, quota %d (%s) ====", game.GetMapName (), product.version, bots.GetHumansCount (), bots.GetBotCount (), cv_quota.As<int> (),
+    cv_quota_mode.As<ystl::StringRef> ().chars ());
+
+  // the graph
+  int links = 0, jumps = 0, climbs = 0, camps = 0, ladders = 0;
+
+  for (int i = 0; i < graph.Length (); ++i) {
+    for (const auto &link : graph[i].links) {
+      if (link.index == kInvalidNodeIndex || !graph.Exists (link.index)) {
+        continue;
+      }
+      ++links;
+
+      if (has_flag (link.flags, PathFlag::Jump)) {
+        ++jumps;
+      }
+      else if (graph[link.index].origin.z - graph[i].origin.z >= 45.0f) {
+        ++climbs;
+      }
+    }
+    camps += has_flag (graph[i].flags, NodeFlag::Camp) ? 1 : 0;
+    ladders += has_flag (graph[i].flags, NodeFlag::Ladder) ? 1 : 0;
+  }
+  Msg ("Graph: %d nodes, %d links, %d jump (%.1f%%), %d walked climbs of 45 units and more, %d camp nodes, %d ladder nodes, %s.", graph.Length (), links, jumps,
+    links > 0 ? 100.0f * static_cast<float> (jumps) / static_cast<float> (links) : 0.0f, climbs, camps, ladders, graph.IsAnalyzed () ? "made by the analysis" : "loaded from the file");
+
+  // the lines the analysis printed when the graph was made
+  {
+    ystl::File saved {};
+
+    saved.open (ystl::strings.join_path (bstor.GetRunningPath (), folders.data, folders.graph,
+                  ystl::strings.format ("%s.analysis.txt", ystl::String (game.GetMapName ()).lowercase ().chars ())), "rt");
+
+    if (saved) {
+      ystl::String line {};
+
+      while (saved.get_line (line)) {
+        line.trim ();
+
+        if (!line.empty ()) {
+          Msg ("   analysis: %s", line.chars ());
+        }
+      }
+    }
+    else {
+      Msg ("   no saved lines of the analysis for this graph (it was made before they were kept, or it came from elsewhere).");
+    }
+  }
+
+  // the players by the role of the class
+  int roles[2][5] {};
+
+  for (auto &bot : bots) {
+    if (const auto *entry = dod::FindClass (bot.pev->playerclass)) {
+      ++roles[bot.team_ == Team::CT ? 0 : 1][static_cast<int> (entry->role)];
+    }
+  }
+
+  for (int side = 0; side < 2; ++side) {
+    Msg ("Bots of the %s by class: %d rifle, %d smg, %d machinegun, %d sniper, %d rocket.", side == 0 ? "allies" : "axis", roles[side][0], roles[side][1], roles[side][2], roles[side][3],
+      roles[side][4]);
+  }
+
+  // can the spawn of each side reach the objectives (the planner finds a way to a node the bots go to)
+  for (int side = 1; side <= 2; ++side) {
+    const int from = graph.Length () > 0 && !dod::SpawnCenter (side).empty () ? graph.GetNearestNoBuckets (dod::SpawnCenter (side), 600.0f) : kInvalidNodeIndex;
+
+    if (!graph.Exists (from)) {
+      Msg ("Reach from the spawn of the %s: no node near the spawn.", side == 1 ? "allies" : "axis");
+      continue;
+    }
+    ystl::String line {};
+
+    for (const auto &point : dod::Points ()) {
+      int nodes[12] {};
+      const int count = point.destroy >= 0 ? dod::DestroyCandidates (point.destroy, nodes, 12) : dod::PointCandidates (point, nodes, 8);
+
+      bool reached = false;
+
+      for (int k = 0; k < count && !reached; ++k) {
+        reached = planner.PreciseDistance (from, nodes[k]) < static_cast<float> (kInfiniteDistanceLong) * 0.5f;
+      }
+      line.appendf (" %s %s;", point.name.chars (), count == 0 ? "NO NODES" : (reached ? "reachable" : "NOT REACHABLE"));
+    }
+
+    for (const auto &object : dod::Objects ()) {
+      const int node = game.IsNullEntity (object.ent) ? kInvalidNodeIndex : graph.GetNearestNoBuckets (object.ent->v.origin, 200.0f);
+
+      line.appendf (" object %s %s;", object.group.chars (), !graph.Exists (node) ? "NO NODE" : (planner.PreciseDistance (from, node) < static_cast<float> (kInfiniteDistanceLong) * 0.5f ? "reachable" : "NOT REACHABLE"));
+    }
+    Msg ("Reach from the spawn of the %s:%s", side == 1 ? "allies" : "axis", line.chars ());
+  }
+
+  // the points, the breakables and the objects, the spots of the annotation and the guards
+  Msg ("---- yb dodpoints ----");
+  CmdDodPoints ();
+
+  Msg ("---- yb dodspots ----");
+  CmdDodSpots ();
+
+  // what every bot does
+  Msg ("---- bots ----");
+
+  for (auto &bot : bots) {
+    botdebug.Summary (&bot);
+  }
+
+  capture_ = previous;
+  SetRapidOutput (false);
+
+  // the same text in a file: the console scrolls
+  ystl::File file {};
+
+  const auto path = ystl::strings.join_path (bstor.GetRunningPath (), folders.data, folders.logs,
+    ystl::strings.format ("dod_report_%s.txt", ystl::String (game.GetMapName ()).lowercase ().chars ()));
+
+  file.open (path, "wt");
+
+  if (file) {
+    file.puts (report.chars ());
+    file.flush ();
+
+    Msg ("The report is written to %s", path.chars ());
+  }
+  else {
+    Msg ("Unable to write the report to %s (does the folder exist?), copy it from the console.", path.chars ());
+  }
+  return CommandResult::Handled;
+}
+
 CommandResult Control::CmdDodSpots () {
   const auto &spots = dod::Spots ();
 
@@ -3293,6 +3431,9 @@ void Control::RegisterCommands () {
 
   cmds_.emplace ("dodpoints", "dodpoints [no arguments]", "Day of Defeat: lists the control points of the map with the owners and the nodes near them.",
     &Control::CmdDodPoints);
+  cmds_.emplace ("dodreport", "dodreport [no arguments]",
+    "Day of Defeat: one report of the map (the graph and the lines of its analysis, the bots by class, whether the spawns reach the objectives, the points, the spots, what every bot does); it is written to data/logs/dod_report_<map>.txt too.",
+    &Control::CmdDodReport);
   cmds_.emplace ("dodbot", "dodbot [name]", "Day of Defeat: prints the state of a bot (the one with the name in its own, else the closest to you): the task, the aim, the senses, the firing and the goals.",
     &Control::CmdDodBot);
   cmds_.emplace ("graphmenu/wpmenu/wptmenu", "graphmenu [noarguments]", "Opens and displays bots graph editor.", &Control::CmdNodeMenu);

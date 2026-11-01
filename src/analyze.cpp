@@ -205,6 +205,10 @@ void GraphAnalyze::Start () {
     // set as we're analyzing
     is_analyzing_ = true;
 
+    // the lines the analysis prints are kept for the report of the map (they scroll away in the console)
+    report_.clear ();
+    ctrl.SetCapture (&report_);
+
     // silence all graph messages
     graph.SetMessageSilence (true);
 
@@ -218,6 +222,26 @@ void GraphAnalyze::Start () {
   else {
     update_timer_.invalidate ();
   }
+}
+
+void GraphAnalyze::SaveReport () {
+  ctrl.SetCapture (nullptr);
+
+  if (report_.empty ()) {
+    return;
+  }
+  ystl::File file {};
+
+  file.open (ystl::strings.join_path (bstor.GetRunningPath (), folders.data, folders.graph,
+               ystl::strings.format ("%s.analysis.txt", ystl::String (game.GetMapName ()).lowercase ().chars ())), "wt");
+
+  if (!file) {
+    return;
+  }
+  file.puts ("The lines of the analysis of %s (YaPB %s), %d nodes:\n", game.GetMapName (), product.version, graph.Length ());
+  file.puts (report_.chars ());
+
+  report_.clear ();
 }
 
 void GraphAnalyze::BatchStart (const ystl::Array<ystl::String> &maps, bool force) {
@@ -445,6 +469,7 @@ void GraphAnalyze::Update () {
 void GraphAnalyze::Suspend () {
   update_timer_.start (kInfiniteDistance);
   is_analyzing_ = false;
+  ctrl.SetCapture (nullptr);
   is_analyzed_ = false;
   basics_created_ = false;
 
@@ -647,6 +672,9 @@ void GraphAnalyze::RunFinishSlice () {
       }
     }
     finish_stage_ = FinishStage::Idle;
+
+    // the lines of the analysis stay with the graph (yb dodreport prints them)
+    SaveReport ();
 
     // the batch goes on to the next map
     if (IsBatch ()) {

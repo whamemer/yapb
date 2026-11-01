@@ -302,6 +302,20 @@ void DebugPanel::Update (Bot *bot) {
   Set (DebugChannel::Navigation, 2, "Dest: %.0f %.0f %.0f", bot->dest_origin_.x, bot->dest_origin_.y, bot->dest_origin_.z);
 }
 
+void DebugPanel::Summary (Bot *bot) {
+  if (!bot) {
+    return;
+  }
+  static constexpr const char *kRoles[] = { "rifle", "smg", "machinegun", "sniper", "rocket" };
+
+  const auto *entry = dod::FindClass (bot->pev->playerclass);
+
+  ctrl.Msg ("   %-18s %-6s class %2d %-10s %-5s hp %3.0f task %-12s point %2d%s%s%s%s spot %2d breakable %2d object %2d", bot->pev->netname.chars (),
+    bot->team_ == Team::CT ? "allies" : "axis", bot->pev->playerclass, entry ? kRoles[static_cast<int> (entry->role)] : "-", bot->is_alive_ ? "alive" : "dead", bot->pev->health,
+    bot->TaskName (bot->GetTaskId ()).chars (), bot->dod_point_, bot->dod_defend_ ? " guard" : "", bot->dod_dash_ ? " dash" : "", bot->dod_carry_ ? " CARRIES" : "",
+    bot->dod_recover_ ? " recovers" : "", bot->dod_spot_, bot->dod_destroy_, bot->dod_object_);
+}
+
 void DebugPanel::Dump (Bot *bot) {
   if (!bot) {
     return;

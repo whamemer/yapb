@@ -124,6 +124,8 @@ private:
   int camps_marked_ {}; // camp spots placed this run
   ystl::Array<bool> camp_forward_ {}, camp_backward_ {}; // frozen health for camp sweep
 
+  ystl::String report_ {}; // the lines the analysis printed (seeds, link check, bridges, repair), saved next to the graph for yb dodreport
+
   // the batch: the maps analyzed one after another (the analysis starts by itself when a map has no graph, and needs no player)
   ystl::Array<ystl::String> batch_maps_ {};
   size_t batch_at_ {}; // the map of the list the server is on
@@ -148,6 +150,9 @@ public:
 
   // suspend analysis
   void Suspend ();
+
+  // writes the lines of the analysis to <map>.analysis.txt in the folder of the graphs and ends the copying of the output
+  void SaveReport ();
 
   // standalone self-repair: merge duplicates, clear dead links, relink islands, refresh radius
   bool Repair ();
