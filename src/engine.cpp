@@ -69,6 +69,12 @@ void Game::LevelInitialize (edict_t *entities, int max) {
   // ensure the server admin is confident about features he's using
   EnsureHealthyGameEnvironment ();
 
+  // the world entity first: without it every entity reads as null, and on the first map after the start of the server the objectives below found nothing
+  // (the loop at the end of this function sets it too, the next maps had it from the map before)
+  if (entities) {
+    start_entity_ = entities;
+  }
+
   // day of defeat: the control points of the map and their capture areas
   dod::BuildObjectives ();
 

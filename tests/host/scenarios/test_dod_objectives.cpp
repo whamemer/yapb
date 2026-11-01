@@ -1,0 +1,184 @@
+//
+// YaPB test host: unit/dod_objectives.
+//
+// SPDX-License-Identifier: Unlicense
+//
+// Day of defeat objectives made from the keys of the entities of a map (the way the server dll hands them over while the map loads): the chain
+// breakable -> multi_manager -> dod_point_relay -> dod_control_point, the owner of a flag told by its model and its body, a point behind a breakable,
+// the objects of a group and the capture area that names the group.
+//
+
+#include <yapb.h>
+
+#include <ystl/test.h>
+#include "fake_engine.h"
+#include "test_host.h"
+
+namespace bot {
+
+TEST_CASE ("unit/dod_objectives [modern]") {
+  testhost::FakeEngine engine;
+  engine.Initialise (YAPB_TEST_GAMEDIR "-modern/cstrike");
+
+  // the keys of the entity data arrive one by one, with the class of the entity
+  auto feed = [] (edict_t *ent, const char *classname, const char *name, const char *value) {
+    KeyValueData kvd {};
+
+    kvd.szClassName = const_cast<char *> (classname);
+    kvd.szKeyName = const_cast<char *> (name);
+    kvd.szValue = const_cast<char *> (value);
+
+    dod::OnObjectiveKeyValue (ent, &kvd);
+  };
+
+  // the tanks of dod_jagd: a breakable fires a manager, the manager names the relay in a key, the relay gives the point to the axis
+  auto *tank_point = engine.SpawnEntity ("dod_control_point");
+  feed (tank_point, "dod_control_point", "point_name", "POINT_TANK");
+  feed (tank_point, "dod_control_point", "targetname", "tank_cap");
+  feed (tank_point, "dod_control_point", "point_index", "3");
+  feed (tank_point, "dod_control_point", "point_default_owner", "1");
+  feed (tank_point, "dod_control_point", "point_allies_model", "models/mapmodels/null.mdl");
+  feed (tank_point, "dod_control_point", "point_axis_model", "models/mapmodels/null.mdl");
+
+  auto *relay = engine.SpawnEntity ("dod_point_relay");
+  feed (relay, "dod_point_relay", "targetname", "tank_caprelay");
+  feed (relay, "dod_point_relay", "target", "tank_cap");
+  feed (relay, "dod_point_relay", "dod_relay_team", "2");
+
+  auto *manager = engine.SpawnEntity ("multi_manager");
+  feed (manager, "multi_manager", "targetname", "tank_offmulti");
+  feed (manager, "multi_manager", "spawnflags", "1");
+  feed (manager, "multi_manager", "tank_fire", "0.4");
+  feed (manager, "multi_manager", "tank_caprelay#1", "0");
+
+  auto *breakable = engine.SpawnEntity ("func_breakable");
+  feed (breakable, "func_breakable", "target", "tank_offmulti");
+  feed (breakable, "func_breakable", "spawnflags", "544");
+  breakable->v.solid = SOLID_BSP;
+
+  // a breakable that fires something else gives no point
+  auto *wall = engine.SpawnEntity ("func_breakable");
+  feed (wall, "func_breakable", "target", "somewhere");
+  feed (wall, "func_breakable", "spawnflags", "0");
+  wall->v.solid = SOLID_BSP;
+
+  // a flag that tells its owner by the body of one model (dod_caen), and the capture area of an object group with the object
+  auto *flag_point = engine.SpawnEntity ("dod_control_point");
+  feed (flag_point, "dod_control_point", "point_name", "POINT_FLAG");
+  feed (flag_point, "dod_control_point", "targetname", "flag_cap");
+  feed (flag_point, "dod_control_point", "point_index", "4");
+  feed (flag_point, "dod_control_point", "point_default_owner", "2");
+  feed (flag_point, "dod_control_point", "point_allies_model", "models/mapmodels/flags.mdl");
+  feed (flag_point, "dod_control_point", "point_axis_model", "models/mapmodels/flags.mdl");
+  feed (flag_point, "dod_control_point", "point_allies_model_bodygroup", "2");
+
+  auto *area = engine.SpawnEntity ("dod_capture_area");
+  feed (area, "dod_capture_area", "target", "flag_cap");
+  feed (area, "dod_capture_area", "area_object_group", "documents");
+  feed (area, "dod_capture_area", "area_time_to_cap", "5");
+
+  auto *object = engine.SpawnEntity ("dod_object");
+  feed (object, "dod_object", "object_group", "documents");
+  feed (object, "dod_object", "object_owner", "2");
+  feed (object, "dod_object", "origin", "100 200 300");
+  object->v.origin = ystl::Vector (100.0f, 200.0f, 300.0f);
+
+  // the level starts: the world entity exists and the objectives are made from the keys the entities handed over
+  testhost::FakeCSApi cs {};
+  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDIR "-modern/cstrike/dlls/" YAPB_TEST_CSSUFFIX, cs));
+  cs.reset ();
+
+  GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
+  HOST_REQUIRE (cs.entered () != 0);
+
+  gamefuncs_t table {};
+  HOST_REQUIRE (GetEntityAPI (&table, 140) != 0);
+
+  game.Precache ();
+  table.pfnServerActivate (engine.EdictList (), engine.EdictCount (), 16);
+
+  const auto &points = dod::Points ();
+  HOST_REQUIRE (points.size () == 2);
+
+  int tank = -1, flag = -1;
+
+  for (int i = 0; i < points.size<int> (); ++i) {
+    if (strcmp (points[i].name.chars (), "POINT_TANK") == 0) {
+      tank = i;
+    }
+    else if (strcmp (points[i].name.chars (), "POINT_FLAG") == 0) {
+      flag = i;
+    }
+  }
+  HOST_REQUIRE (tank >= 0 && flag >= 0);
+
+  // the chain was found through the manager (the '#' of a repeated key is cut), the wall that fires nothing of the kind gave nothing
+  const auto &destroys = dod::Destroys ();
+  HOST_REQUIRE (destroys.size () == 1);
+
+  CHECK (destroys[0].ent == breakable);
+  CHECK (destroys[0].point == tank);
+  CHECK (destroys[0].side == 2);
+  CHECK (destroys[0].sonic);
+  CHECK (points[tank].destroy == 0);
+  CHECK (points[flag].destroy == -1);
+  CHECK (points[tank].default_owner == 1);
+
+  // the point is the default owner's while the breakable stands, the side of the relay's after it is broken, and out of play then
+  CHECK (dod::DestroyAlive (destroys[0]));
+  CHECK (dod::PointOwner (points[tank]) == 1);
+  CHECK (!dod::PointLocked (points[tank]));
+  CHECK (!dod::PointCanCapture (points[tank], 2));
+  CHECK (dod::NeedsLaunchers (2));
+  CHECK (!dod::NeedsLaunchers (1));
+
+  breakable->v.solid = SOLID_NOT;
+
+  CHECK (!dod::DestroyAlive (destroys[0]));
+  CHECK (dod::PointOwner (points[tank]) == 2);
+  CHECK (dod::PointLocked (points[tank]));
+  CHECK (!dod::NeedsLaunchers (2));
+
+  // the flag: one model for every owner, the body tells (allies 2, axis 0 by the default, anything else is nobody)
+  flag_point->v.model = engine.Funcs ().pfnAllocString ("models/mapmodels/flags.mdl");
+
+  flag_point->v.body = 2;
+  CHECK (dod::PointOwner (points[flag]) == 1);
+
+  flag_point->v.body = 0;
+  CHECK (dod::PointOwner (points[flag]) == 2);
+
+  flag_point->v.body = 3;
+  CHECK (dod::PointOwner (points[flag]) == 0);
+
+  // the area names the group of the objects, and the object of the group is found for the point
+  CHECK (strcmp (points[flag].group.chars (), "documents") == 0);
+  CHECK (points[flag].area == area);
+  CHECK (points[flag].area_time == 5);
+
+  const auto &objects = dod::Objects ();
+  HOST_REQUIRE (objects.size () == 1);
+
+  CHECK (dod::ObjectOf (points[flag]) == 0);
+  CHECK (dod::ObjectOf (points[tank]) == -1);
+  CHECK (objects[0].ent == object);
+  CHECK (objects[0].owner == 2);
+
+  // at home, dropped far from home, carried (an object that is not drawn)
+  CHECK (!dod::ObjectCarried (objects[0]));
+  CHECK (!dod::ObjectDropped (objects[0]));
+
+  object->v.origin = ystl::Vector (400.0f, 200.0f, 300.0f);
+  CHECK (dod::ObjectDropped (objects[0]));
+
+  object->v.effects |= EF_NODRAW;
+  CHECK (dod::ObjectCarried (objects[0]));
+  CHECK (!dod::ObjectDropped (objects[0]));
+  CHECK (dod::ObjectCarrier (0) == 0);
+
+  object->v.effects &= ~EF_NODRAW;
+  object->v.origin = ystl::Vector (100.0f, 210.0f, 300.0f);
+  CHECK (!dod::ObjectDropped (objects[0]));
+}
+
+} // namespace bot
