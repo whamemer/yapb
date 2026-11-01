@@ -1604,13 +1604,25 @@ int Bot::DodFindGoal () {
           else {
             fetch = fetch_target (point);
 
-            if (fetch < 0 || now < dod_object_pause_ || !GuardClass (pev->playerclass)) {
+            // nothing to fetch and a friend carries an object of the group: the bot goes to the area with him and holds it, the carrier is not left alone
+            bool escort = false;
+
+            if (fetch < 0) {
+              for (const auto &item : objects) {
+                if (item.owner != side && strcmp (item.group.chars (), point.group.chars ()) == 0 && dod::ObjectCarried (item)) {
+                  escort = true;
+                  break;
+                }
+              }
+            }
+
+            if ((fetch < 0 && !escort) || (fetch >= 0 && (now < dod_object_pause_ || !GuardClass (pev->playerclass)))) {
               continue;
             }
             bool busy = false;
 
             for (const auto &other : bots) {
-              if (&other != this && other.is_alive_ && other.team_ == team_ && other.dod_point_ == i && (other.dod_carry_ || other.dod_object_ >= 0)) {
+              if (!escort && &other != this && other.is_alive_ && other.team_ == team_ && other.dod_point_ == i && (other.dod_carry_ || other.dod_object_ >= 0)) {
                 busy = true;
                 break;
               }
