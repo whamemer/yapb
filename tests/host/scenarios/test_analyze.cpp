@@ -96,6 +96,9 @@ struct AnalyzeHook {
   static bool Bridge (const ystl::Array<int> &starts, int to) {
     return analyzer.BridgeByWalk (starts, to);
   }
+  static void SetAnalyzing (bool value) {
+    analyzer.is_analyzing_ = value;
+  }
   static void Sanity () {
     analyzer.LogSanityBreakdown ();
   }
@@ -635,6 +638,91 @@ void FlatWorldWithWall (const float *v1, const float *v2, int no_monsters, edict
 }
 
 } // namespace
+
+namespace {
+
+// the standing hull is stuck (a zero-length trace of it starts in the solid) inside two blocks: a small one round (120, 0) and a big one round (1000, 0)
+void WorldWithSolidBlocks (const float *v1, const float *v2, int no_monsters, edict_t *skip, TraceResult *out) {
+  FlatWorldWithWall (v1, v2, no_monsters, skip, out);
+
+  const bool point = v1[0] == v2[0] && v1[1] == v2[1] && v1[2] == v2[2];
+  const bool in_small = ystl::abs (v1[0] - 120.0f) < 20.0f && ystl::abs (v1[1]) < 20.0f;
+  const bool in_big = ystl::abs (v1[0] - 1000.0f) < 100.0f && ystl::abs (v1[1]) < 100.0f;
+
+  if (point && (in_small || in_big)) {
+    out->fStartSolid = 1;
+    out->fAllSolid = 1;
+    out->flFraction = 0.0f;
+  }
+}
+
+} // namespace
+
+TEST_CASE ("unit/analyze_seeds") {
+  // the seeds of the analysis (spawns, flags, objects) are not made inside the geometry: a seed in a block is moved to the closest place round it where the standing hull fits, and a seed
+  // with no such place within 48 units is not made
+  testhost::FakeEngine engine;
+  testhost::FakeCSApi cs {};
+
+  BootAnalyze (engine, cs);
+  game.AddGameFlag (GameFlags::DayOfDefeat);
+
+  graph.Reset ();
+
+  auto *free_spawn = engine.SpawnEntity ("info_player_allies");
+  auto *stuck_spawn = engine.SpawnEntity ("info_player_axis");
+  auto *buried_point = engine.SpawnEntity ("dod_control_point");
+
+  HOST_REQUIRE (free_spawn != nullptr && stuck_spawn != nullptr && buried_point != nullptr);
+
+  free_spawn->v.origin = ystl::Vector (0.0f, 0.0f, 40.0f);
+  stuck_spawn->v.origin = ystl::Vector (120.0f, 0.0f, 40.0f);
+  buried_point->v.origin = ystl::Vector (1000.0f, 0.0f, 40.0f);
+
+  engine.SetTraceHullHook ([] (const float *v1, const float *v2, int no_monsters, edict_t *skip, TraceResult *out) {
+    WorldWithSolidBlocks (v1, v2, no_monsters, skip, out);
+  });
+  engine.SetTraceLineHook ([] (const float *v1, const float *v2, int no_monsters, edict_t *skip, TraceResult *out) {
+    WorldWithSolidBlocks (v1, v2, no_monsters, skip, out);
+  });
+
+  AnalyzeHook::SetAnalyzing (true);
+  graph.SeedBasicNodes ();
+  AnalyzeHook::SetAnalyzing (false);
+
+  // the free spawn and the moved one are nodes, the buried point is not (the bomb target the test host makes is a goal of counter-strike, it has a node of its own)
+  int free_node = kInvalidNodeIndex, moved_node = kInvalidNodeIndex;
+  int buried_nodes = 0;
+
+  for (int i = 0; i < graph.Length (); ++i) {
+    const auto &origin = graph.paths_[i].origin;
+
+    if (ystl::abs (origin.x) < 1.0f && ystl::abs (origin.y) < 1.0f && origin.z > 0.0f) {
+      free_node = i;
+    }
+    else if (ystl::abs (origin.x - 120.0f) < 60.0f) {
+      moved_node = i;
+    }
+    else if (ystl::abs (origin.x - 1000.0f) < 150.0f) {
+      ++buried_nodes;
+    }
+  }
+  CHECK (free_node != kInvalidNodeIndex);
+  CHECK (moved_node != kInvalidNodeIndex);
+  CHECK (buried_nodes == 0);
+
+  if (moved_node != kInvalidNodeIndex) {
+    const auto &origin = graph.paths_[moved_node].origin;
+
+    // out of the block (half the size is 20 units), still near the spawn
+    CHECK (ystl::abs (origin.x - 120.0f) >= 20.0f || ystl::abs (origin.y) >= 20.0f);
+    CHECK (origin.distance2d (ystl::Vector (120.0f, 0.0f, 0.0f)) <= 50.0f);
+  }
+
+  engine.SetTraceHullHook (nullptr);
+  engine.SetTraceLineHook (nullptr);
+  game.ClearGameFlag (GameFlags::DayOfDefeat);
+}
 
 TEST_CASE ("unit/analyze_pieces") {
   // day of defeat: a piece of the graph the bots cannot get into is bridged as a whole, and a route that is not a straight line is found by a search over standing positions
