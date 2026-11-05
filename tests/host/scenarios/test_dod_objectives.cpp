@@ -245,6 +245,69 @@ TEST_CASE ("unit/dod_objectives [modern]") {
   CHECK (dod::ZoneCount (DodZoneEvent::Arrived) == 2);
   CHECK (dod::ZoneCount (DodZoneEvent::Turn) == 1);
   CHECK (dod::ZoneCount (DodZoneEvent::Deployed) == 0);
+
+  // what the bots learn about a spot (the sandbag zone is the only one here): nothing is learned from less than 30 seconds held
+  dod::ResetSpotValues ();
+
+  CHECK (dod::SpotValueCost (0, 1) == 0.0f);
+
+  for (int i = 0; i < 2; ++i) {
+    dod::NoteSpot (0, 1, DodSpotEvent::Hold);
+  }
+  CHECK (dod::SpotValueCost (0, 1) == 0.0f);
+
+  // two minutes held and nobody came: (0) / (12 + 3) - 0.3 = -0.3, 300 times that is 90 units dearer
+  for (int i = 0; i < 10; ++i) {
+    dod::NoteSpot (0, 1, DodSpotEvent::Hold);
+  }
+  CHECK (dod::SpotCount (0, 1, DodSpotEvent::Hold) == 12);
+  CHECK (ystl::abs (dod::SpotValueCost (0, 1) - 90.0f) < 0.01f);
+
+  // an enemy seen in every ten seconds: 12 / 15 - 0.3 = 0.5, 150 units cheaper
+  for (int i = 0; i < 12; ++i) {
+    dod::NoteSpot (0, 1, DodSpotEvent::Contact);
+  }
+  CHECK (ystl::abs (dod::SpotValueCost (0, 1) + 150.0f) < 0.01f);
+
+  // and kills: the value is cut at 1.0, 300 units cheaper is the most
+  for (int i = 0; i < 3; ++i) {
+    dod::NoteSpot (0, 1, DodSpotEvent::Kill);
+  }
+  CHECK (ystl::abs (dod::SpotValueCost (0, 1) + 300.0f) < 0.01f);
+
+  // the other side has counts of its own: 12 holds, 8 contacts, 4 deaths is (8 - 12) / 15 - 0.3 = -0.567, 170 units dearer
+  CHECK (dod::SpotValueCost (0, 2) == 0.0f);
+
+  for (int i = 0; i < 12; ++i) {
+    dod::NoteSpot (0, 2, DodSpotEvent::Hold);
+  }
+
+  for (int i = 0; i < 8; ++i) {
+    dod::NoteSpot (0, 2, DodSpotEvent::Contact);
+  }
+
+  for (int i = 0; i < 4; ++i) {
+    dod::NoteSpot (0, 2, DodSpotEvent::Death);
+  }
+  CHECK (ystl::abs (dod::SpotValueCost (0, 2) - 170.0f) < 0.01f);
+  CHECK (ystl::abs (dod::SpotValueCost (0, 1) + 300.0f) < 0.01f);
+
+  // a spot or a side that is not there costs nothing and counts nothing
+  CHECK (dod::SpotValueCost (7, 1) == 0.0f);
+  CHECK (dod::SpotValueCost (0, 3) == 0.0f);
+  CHECK (dod::SpotValueCost (-1, 1) == 0.0f);
+
+  dod::NoteSpot (-1, 1, DodSpotEvent::Kill);
+  dod::NoteSpot (0, 0, DodSpotEvent::Kill);
+
+  CHECK (dod::SpotCount (0, 1, DodSpotEvent::Kill) == 3);
+  CHECK (dod::SpotCount (-1, 1, DodSpotEvent::Kill) == 0);
+
+  // the counts go with the map
+  dod::ResetSpotValues ();
+
+  CHECK (dod::SpotCount (0, 1, DodSpotEvent::Hold) == 0);
+  CHECK (dod::SpotValueCost (0, 1) == 0.0f);
 }
 
 } // namespace bot

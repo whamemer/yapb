@@ -1955,6 +1955,8 @@ void Bot::NewRound () {
   dod_backup_call_time_ = 0.0f;
   dod_nest_time_ = 0.0f;
   dod_nest_version_ = dod::NestVersion ();
+  dod_spot_since_ = 0.0f;
+  dod_spot_contact_ = 0.0f;
   loosed_bomb_node_index_ = kInvalidNodeIndex;
   planted_bomb_node_index_ = kInvalidNodeIndex;
 

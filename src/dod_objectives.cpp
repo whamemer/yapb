@@ -611,6 +611,7 @@ void dod::BuildObjectives () {
   g_flanks.clear ();
   g_flanks_ready = false;
   ResetNests ();
+  ResetSpotValues ();
 
   for (auto &side : g_guards) {
     for (auto &guard : side) {
@@ -1807,7 +1808,8 @@ int Bot::DodRoleGoal () {
         aim_cost = (1.0f - dot) * 270.0f;
       }
     }
-    const float cost = band + aim_cost + pev->origin.distance (spot.origin) * 0.15f + rg (0.0f, 250.0f) - (spot.kind == DodSpotKind::Sandbag ? 300.0f : 0.0f);
+    // what the bots learned about the spot: the enemy comes and dies there (cheaper, down to -300), or nobody comes and the bots are killed (dearer, up to +180)
+    const float cost = band + aim_cost + pev->origin.distance (spot.origin) * 0.15f + rg (0.0f, 250.0f) - (spot.kind == DodSpotKind::Sandbag ? 300.0f : 0.0f) + dod::SpotValueCost (s, side);
 
     int at = count;
 

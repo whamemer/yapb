@@ -183,6 +183,16 @@ enum class DodZoneEvent : int32_t {
   Count
 };
 
+// what the bots learn about the spots of the roles (a sniper rifle, a machine gun or a launcher sits at a spot): the time a bot has held it, the enemies it saw there, the kills and
+// the deaths; the spots where the enemy comes and the kills are made are chosen more often, the empty ones and the deadly ones less
+enum class DodSpotEvent : int32_t {
+  Hold, // ten seconds of a bot at the spot
+  Contact, // a bot at the spot saw an enemy within 1500 units (not more often than every ten seconds)
+  Kill, // a bot at the spot (within 300 units) killed an enemy
+  Death, // a bot that held the spot was killed within 300 units of it
+  Count
+};
+
 // the numbers of the voice commands in the table of the server (s_VoiceCommands, dlls/dod_shared.cpp): the voice menus give the same number as S + 9 * (menu - 1)
 constexpr int kDodVoiceAttack = 1;
 constexpr int kDodVoiceHold = 2;
@@ -293,6 +303,16 @@ const ystl::Array<DodSpot> &Spots ();
 
 // the spots as they were read, no binding to the graph (the analysis of the map takes its seeds from them while the graph is made)
 const ystl::Array<DodSpot> &RawSpots ();
+
+// the counts of the spots by the side of the bot that held them (1 allies, 2 axis; the same spot of an annotation is held by both): the choice of a spot (DodRoleGoal) takes
+// the cost of it from the rates of the counts, and they are kept between the sessions of the map in dod_spots_<map>.txt of the logs folder (by the origin of the spot, and the counts
+// are halved when they are read, so a spot that changes is forgotten). With less than 30 seconds held there is no cost either way; the rest is
+// (contacts + 3 * kills - 3 * deaths) / (holds + 3) - 0.3, cut to -0.6..1.0 and taken times -300: from +180 (nobody comes, or the bots die there) to -300 (the enemy comes and dies)
+void NoteSpot (int spot, int side, DodSpotEvent event);
+float SpotValueCost (int spot, int side);
+int SpotCount (int spot, int side, DodSpotEvent event);
+void SaveSpotValues ();
+void ResetSpotValues ();
 
 // the sandbag zone whose box a player standing at the origin touches (the box of the player is 16 units round the center), nullptr when there is none
 const DodSpot *SandbagAt (const ystl::Vector &origin);

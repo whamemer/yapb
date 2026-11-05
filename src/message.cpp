@@ -347,12 +347,20 @@ void MessageDispatch::NetMsgDeathMsg () {
     if (args_[victim].long_ > 0) {
       if (auto *dead_bot = bots[game.EntityOfIndex (args_[victim].long_)]) {
         ++dead_bot->dod_deaths_row_;
+
+        // the spot the bot held learns it (dod::SpotValueCost)
+        dead_bot->DodSpotNote (DodSpotEvent::Death);
       }
     }
 
     if (args_[killer].long_ > 0 && args_[killer].long_ != args_[victim].long_) {
       if (auto *killer_bot = bots[game.EntityOfIndex (args_[killer].long_)]) {
         killer_bot->dod_deaths_row_ = 0;
+
+        // a kill of an enemy from the spot of the bot counts for the spot (not a team kill)
+        if (args_[victim].long_ > 0 && clients[game.EntityOfIndex (args_[victim].long_)].team != killer_bot->team_) {
+          killer_bot->DodSpotNote (DodSpotEvent::Kill);
+        }
       }
     }
   }

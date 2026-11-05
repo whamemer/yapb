@@ -371,6 +371,7 @@ private:
   void DodCallouts ();
   void DodNestWatch ();
   void DodNestReroute ();
+  void DodSpotTick ();
 
   // avoid incoming grenades by moving away
   void AvoidGrenades ();
@@ -1039,6 +1040,8 @@ private:
   }
 
 public:
+  void DodSpotNote (DodSpotEvent event); // a kill or a death of the bot near the spot of its role (the message of a death calls it)
+
   entvars_t *pev {};
 
   int index_ {}; // saved bot index

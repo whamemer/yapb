@@ -98,6 +98,7 @@ set(SRC
   "src/dod_nests.cpp"
   "src/dod_objectives.cpp"
   "src/dod_orders.cpp"
+  "src/dod_spotvalue.cpp"
   "src/engine.cpp"
   "src/fakeping.cpp"
   "src/funmode.cpp"

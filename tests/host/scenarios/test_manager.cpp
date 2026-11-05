@@ -89,6 +89,15 @@ struct ManagerHook {
   static int NestVersion (const Bot &bot) {
     return bot.dod_nest_version_;
   }
+  static void SetSpot (Bot &bot, int spot) {
+    bot.dod_spot_ = spot;
+  }
+  static void SpotTick (Bot &bot) {
+    bot.DodSpotTick ();
+  }
+  static void SpotNote (Bot &bot, DodSpotEvent event) {
+    bot.DodSpotNote (event);
+  }
 };
 
 namespace {
@@ -750,6 +759,125 @@ TEST_CASE ("unit/manager_nest_watch") {
   CHECK (dod::NestCount () == 0);
 
   dod::ResetNests ();
+  game.ClearGameFlag (GameFlags::DayOfDefeat);
+  bots.Destroy ();
+}
+
+TEST_CASE ("unit/manager_spot_value") {
+  // day of defeat: a bot at the spot of its role is counted: ten seconds of the hold, an enemy it sees from there (not more often than every ten seconds), the kills and the deaths
+  // near the spot; a bot that is away from the spot, or has no spot, counts nothing
+  testhost::FakeEngine engine;
+  testhost::FakeCSApi cs {};
+
+  BootManager (engine, cs);
+  game.AddGameFlag (GameFlags::DayOfDefeat);
+  dod::ResetSpotValues ();
+
+  // one spot of the annotation of a sniper (the table of the spots is read-only for the game, the test puts the spot in)
+  DodSpot spot {};
+
+  spot.kind = DodSpotKind::Sniper;
+  spot.origin = ystl::Vector (0.0f, 0.0f, 0.0f);
+
+  const_cast<ystl::Array<DodSpot> &> (dod::Spots ()).push (spot);
+  HOST_REQUIRE (dod::Spots ().size () >= 1);
+
+  const int index = dod::Spots ().size<int> () - 1;
+
+  bots.Addbot ("SpotA", Difficulty::Normal, Personality::Normal, Team::CT, Skin::Urban, true);
+  bots.Addbot ("SpotEnemy", Difficulty::Normal, Personality::Normal, Team::Terrorist, Skin::Terror, true);
+  HOST_REQUIRE (testhost::PumpBots (engine, 2));
+
+  Bot *a = testhost::FindBot ("SpotA");
+  Bot *e = testhost::FindBot ("SpotEnemy");
+  HOST_REQUIRE (a && e);
+
+  a->team_ = Team::CT;
+  a->is_alive_ = true;
+  a->pev->health = 100.0f;
+  a->pev->origin = ystl::Vector (50.0f, 0.0f, 0.0f);
+
+  e->team_ = Team::Terrorist;
+  e->is_alive_ = true;
+  e->pev->health = 100.0f;
+  e->pev->origin = ystl::Vector (900.0f, 0.0f, 0.0f);
+
+  // no spot: nothing is counted
+  ManagerHook::SetSpot (*a, -1);
+  engine.AdvanceTime (11.0f);
+  ManagerHook::SpotTick (*a);
+  engine.AdvanceTime (11.0f);
+  ManagerHook::SpotTick (*a);
+  CHECK (dod::SpotCount (index, 1, DodSpotEvent::Hold) == 0);
+
+  // at the spot: the hold begins, and ten seconds later it is counted
+  ManagerHook::SetSpot (*a, index);
+  ManagerHook::SpotTick (*a);
+  CHECK (dod::SpotCount (index, 1, DodSpotEvent::Hold) == 0);
+
+  engine.AdvanceTime (5.0f);
+  ManagerHook::SpotTick (*a);
+  CHECK (dod::SpotCount (index, 1, DodSpotEvent::Hold) == 0);
+
+  engine.AdvanceTime (5.5f);
+  ManagerHook::SpotTick (*a);
+  CHECK (dod::SpotCount (index, 1, DodSpotEvent::Hold) == 1);
+
+  ManagerHook::SpotTick (*a);
+  CHECK (dod::SpotCount (index, 1, DodSpotEvent::Hold) == 1);
+
+  engine.AdvanceTime (10.5f);
+  ManagerHook::SpotTick (*a);
+  CHECK (dod::SpotCount (index, 1, DodSpotEvent::Hold) == 2);
+  CHECK (dod::SpotCount (index, 2, DodSpotEvent::Hold) == 0);
+
+  // an enemy in view: one contact for ten seconds
+  ManagerHook::SeeEnemy (*a, e->Ent ());
+  ManagerHook::SpotTick (*a);
+  CHECK (dod::SpotCount (index, 1, DodSpotEvent::Contact) == 1);
+
+  engine.AdvanceTime (4.0f);
+  ManagerHook::SpotTick (*a);
+  CHECK (dod::SpotCount (index, 1, DodSpotEvent::Contact) == 1);
+
+  engine.AdvanceTime (6.5f);
+  ManagerHook::SpotTick (*a);
+  CHECK (dod::SpotCount (index, 1, DodSpotEvent::Contact) == 2);
+
+  // an enemy too far away is no contact
+  e->pev->origin = ystl::Vector (3000.0f, 0.0f, 0.0f);
+  engine.AdvanceTime (11.0f);
+  ManagerHook::SpotTick (*a);
+  CHECK (dod::SpotCount (index, 1, DodSpotEvent::Contact) == 2);
+
+  // kills and deaths near the spot count for it, far from it they do not
+  ManagerHook::SpotNote (*a, DodSpotEvent::Kill);
+  ManagerHook::SpotNote (*a, DodSpotEvent::Death);
+  CHECK (dod::SpotCount (index, 1, DodSpotEvent::Kill) == 1);
+  CHECK (dod::SpotCount (index, 1, DodSpotEvent::Death) == 1);
+
+  a->pev->origin = ystl::Vector (1000.0f, 0.0f, 0.0f);
+  ManagerHook::SpotNote (*a, DodSpotEvent::Kill);
+  CHECK (dod::SpotCount (index, 1, DodSpotEvent::Kill) == 1);
+
+  // away from the spot the hold stops: the ten seconds begin again when the bot is back
+  const int held = dod::SpotCount (index, 1, DodSpotEvent::Hold);
+
+  engine.AdvanceTime (11.0f);
+  ManagerHook::SpotTick (*a);
+  CHECK (dod::SpotCount (index, 1, DodSpotEvent::Hold) == held);
+
+  a->pev->origin = ystl::Vector (50.0f, 0.0f, 0.0f);
+  ManagerHook::SpotTick (*a);
+  CHECK (dod::SpotCount (index, 1, DodSpotEvent::Hold) == held);
+
+  // a bot that is dead counts nothing
+  a->is_alive_ = false;
+  engine.AdvanceTime (11.0f);
+  ManagerHook::SpotTick (*a);
+  CHECK (dod::SpotCount (index, 1, DodSpotEvent::Hold) == held);
+
+  dod::ResetSpotValues ();
   game.ClearGameFlag (GameFlags::DayOfDefeat);
   bots.Destroy ();
 }

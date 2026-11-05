@@ -481,6 +481,7 @@ CommandResult Control::CmdDodReport () {
 
   // the links the bots stood still on are kept with the report (the file is read when the map starts the next time)
   dod::SaveStands ();
+  dod::SaveSpotValues ();
 
   // the same text in a file: the console scrolls
   ystl::File file {};
@@ -543,6 +544,25 @@ CommandResult Control::CmdDodSpots () {
   // the machine gun nests of the enemy the bots have seen this round (the planner takes the field of fire round)
   if (dod::NestsSeen () > 0) {
     Msg ("machine gun nests: %d seen this round, %d known now.", dod::NestsSeen (), dod::NestCount ());
+  }
+
+  // what the bots learned about the spots of their roles (the counts of the earlier sessions of the map are halved): the spots held for 30 seconds and more, and the cost the choice of a
+  // spot takes from them (negative: the enemy comes and dies there, positive: nobody comes or the bots die there)
+  int listed = 0;
+
+  for (int side = 1; side <= 2; ++side) {
+    for (int s = 0; s < spots.size<int> (); ++s) {
+      const int holds = dod::SpotCount (s, side, DodSpotEvent::Hold);
+
+      if (holds < 3 || listed >= 30) {
+        continue;
+      }
+      ++listed;
+
+      Msg ("learned spot #%d (%s at %.0f %.0f %.0f) for the %s: held %d x 10 s, %d contacts, %d kills, %d deaths, cost %+.0f.", s, kNames[static_cast<int> (spots[s].kind)], spots[s].origin.x,
+        spots[s].origin.y, spots[s].origin.z, side == 1 ? "allies" : "axis", holds, dod::SpotCount (s, side, DodSpotEvent::Contact), dod::SpotCount (s, side, DodSpotEvent::Kill),
+        dod::SpotCount (s, side, DodSpotEvent::Death), dod::SpotValueCost (s, side));
+    }
   }
   const auto &points = dod::Points ();
 

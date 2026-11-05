@@ -300,6 +300,8 @@ public:
   float dod_backup_call_time_ {}; // when the bot called for backup last
   float dod_nest_time_ {}; // when the bot looked at its enemy for a machine gun nest last
   int dod_nest_version_ {}; // the version of the nests the bot knows of (dod::NestVersion)
+  float dod_spot_since_ {}; // when the ten seconds of the hold of the spot of its role began (0 when the bot is not at the spot)
+  float dod_spot_contact_ {}; // when the bot saw an enemy from the spot last
 
   // firing
   ystl::IntervalTimer last_fired_timer_ {}; // time to last firing
