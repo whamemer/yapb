@@ -883,7 +883,7 @@ void dod::LoadSpots () {
     DodSpotKind kind;
   } kKinds[] = { { "sniper", DodSpotKind::Sniper }, { "guard", DodSpotKind::Guard }, { "prone", DodSpotKind::Prone }, { "crouch", DodSpotKind::Crouch },
     { "break", DodSpotKind::Break }, { "bazooka", DodSpotKind::Bazooka }, { "object", DodSpotKind::Object }, { "objcap", DodSpotKind::ObjCap },
-    { "cap_area", DodSpotKind::CapArea }, { "flag", DodSpotKind::Flag }, { "button", DodSpotKind::Button }, { "walk", DodSpotKind::Walk } };
+    { "cap_area", DodSpotKind::CapArea }, { "flag", DodSpotKind::Flag }, { "button", DodSpotKind::Button }, { "walk", DodSpotKind::Walk }, { "aim", DodSpotKind::Aim } };
 
   const char *at = text.chars ();
 
@@ -1483,7 +1483,25 @@ int Bot::DodRoleGoal () {
 
       dod_watch_.clear ();
 
+      // the author of the waypoints marked where a sniper looks from a spot with a point of its own within 64 units: the bot looks along that direction
+      const auto &chosen = spots[best[i]];
+      float aim_distance = 64.0f;
+
+      for (const auto &aim : spots) {
+        const float distance = aim.origin.distance (chosen.origin);
+
+        if (aim.kind == DodSpotKind::Aim && distance < aim_distance && distance > 4.0f) {
+          aim_distance = distance;
+          dod_watch_ = chosen.origin + (aim.origin - chosen.origin) * (600.0f / distance);
+        }
+      }
+
+      const bool has_aim = !dod_watch_.empty ();
+
       for (const auto &point : points) {
+        if (has_aim) {
+          break;
+        }
         const float distance = Distance2d (spots[best[i]].origin, dod::PointCenter (point));
 
         if (!dod::PointLocked (point) && (!have_front || dod::PointOwner (point) != side) && distance < closest) {

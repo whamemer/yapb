@@ -149,6 +149,7 @@ enum class DodSpotKind : int32_t {
   Flag,
   Button,
   Walk, // a place of the way of the author of the waypoints, no special task: it only seeds the analysis of the graph
+  Aim, // the point a sniper or a guard looks at from the spot next to it (within 64 units of it); not a place to walk to, nothing is seeded from it
   Count
 };
 

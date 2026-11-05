@@ -3467,6 +3467,10 @@ void Graph::SeedBasicNodes () {
     int seeded = 0;
 
     for (const auto &spot : dod::RawSpots ()) {
+      // the points a sniper looks at are not places to walk to (the bots of Sturm skip them when they look for the nearest waypoint too)
+      if (spot.kind == DodSpotKind::Aim) {
+        continue;
+      }
       Trace::Result tr {};
       trace.Line (spot.origin + ystl::Vector (0.0f, 0.0f, 8.0f), spot.origin - ystl::Vector (0.0f, 0.0f, 96.0f), TraceIgnore::Monsters, nullptr, &tr);
 
