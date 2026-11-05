@@ -539,6 +539,11 @@ CommandResult Control::CmdDodSpots () {
       dod::ZoneCount (DodZoneEvent::Arrived), dod::ZoneCount (DodZoneEvent::Taken), dod::ZoneCount (DodZoneEvent::Deployed), dod::ZoneCount (DodZoneEvent::Outside),
       dod::ZoneCount (DodZoneEvent::Ducking), dod::ZoneCount (DodZoneEvent::Weapon), dod::ZoneCount (DodZoneEvent::Turn), dod::ZoneCount (DodZoneEvent::Other));
   }
+
+  // the machine gun nests of the enemy the bots have seen this round (the planner takes the field of fire round)
+  if (dod::NestsSeen () > 0) {
+    Msg ("machine gun nests: %d seen this round, %d known now.", dod::NestsSeen (), dod::NestCount ());
+  }
   const auto &points = dod::Points ();
 
   for (int side = 1; side <= 2; ++side) {

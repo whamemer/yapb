@@ -263,6 +263,26 @@ int StuckTotal ();
 float StandPenalty (int from, int to);
 void SaveStands ();
 
+// the machine gun nests of the enemy: a gunner with the bipod or the sandbag deployed that a bot of the other side has seen (the bots shout "machine gun ahead", so the whole side knows),
+// remembered for 45 seconds after the last sight; at most eight. A node in the field of fire (50 degrees to both sides of the way the gunner looks, up to 1100 units, in the sight of the
+// gun when the table of the sights is there) costs the planner 1.5 times the length of the link that leads to it, the closer to the gun the more (x0.5 at the limit of the range, x1.5 at the
+// gun), so the bots take the way round when there is one
+void NoteNest (int owner, int side, const ystl::Vector &origin, float yaw);
+void ForgetNest (int owner);
+void ResetNests ();
+float NestPenalty (int side, int node, int distance);
+
+// the number that grows when a nest appears or moves (the bots on their way look for another one), how many nests are known now and how many were seen since the round started
+int NestVersion ();
+int NestCount ();
+int NestsSeen ();
+
+// a nest of the enemy of the side (1 allies, 2 axis) within the range of the origin
+bool NestNear (int side, const ystl::Vector &origin, float range);
+
+// the gunner has a machine gun and it is deployed (the bipod of the prone player or the weapon on the sandbag)
+bool IsDeployedGunner (const edict_t *ent);
+
 // the flank route to the point for the side (1 allies, 2 axis), nullptr when the map has no real way round; made at the first call, when the
 // graph is there
 const DodFlank *Flank (int side, int point);

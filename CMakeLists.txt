@@ -95,6 +95,7 @@ set(SRC
   "src/debug.cpp"
   "src/dod.cpp"
   "src/dod_class.cpp"
+  "src/dod_nests.cpp"
   "src/dod_objectives.cpp"
   "src/dod_orders.cpp"
   "src/engine.cpp"

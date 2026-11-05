@@ -610,6 +610,7 @@ void dod::BuildObjectives () {
   g_points.clear ();
   g_flanks.clear ();
   g_flanks_ready = false;
+  ResetNests ();
 
   for (auto &side : g_guards) {
     for (auto &guard : side) {

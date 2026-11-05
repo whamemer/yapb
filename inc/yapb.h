@@ -369,6 +369,8 @@ private:
   int DodOrderGoal ();
   void DodVoice (const char *command, float gap, bool force = false);
   void DodCallouts ();
+  void DodNestWatch ();
+  void DodNestReroute ();
 
   // avoid incoming grenades by moving away
   void AvoidGrenades ();

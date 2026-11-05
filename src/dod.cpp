@@ -483,10 +483,10 @@ void Bot::DodGrenade () {
     return;
   }
 
-  // not every chance is used
+  // not every chance is used; a machine gunner on the bipod or the sandbags does not move and is the one the grenade is for
   dod_gren_time_ = now + 1.0f;
 
-  if (!rg.chance (35)) {
+  if (!rg.chance (dod::IsDeployedGunner (enemy_) ? 85 : 35)) {
     return;
   }
   ystl::Vector point {};

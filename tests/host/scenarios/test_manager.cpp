@@ -83,6 +83,12 @@ struct ManagerHook {
   static void Callouts (Bot &bot) {
     bot.DodCallouts ();
   }
+  static void NestWatch (Bot &bot) {
+    bot.DodNestWatch ();
+  }
+  static int NestVersion (const Bot &bot) {
+    return bot.dod_nest_version_;
+  }
 };
 
 namespace {
@@ -660,6 +666,90 @@ TEST_CASE ("unit/manager_voice_callouts") {
   ManagerHook::Callouts (*a);
   CHECK (testhost::CsCalls (cs, "ClientCommand") == base + 1);
 
+  game.ClearGameFlag (GameFlags::DayOfDefeat);
+  bots.Destroy ();
+}
+
+TEST_CASE ("unit/manager_nest_watch") {
+  // day of defeat: a bot that looks at a machine gunner of the enemy with the gun deployed makes a nest of it for its side; when the gunner packs up or dies the nest goes; a bot
+  // that has no goal only notes the version of the nests
+  testhost::FakeEngine engine;
+  testhost::FakeCSApi cs {};
+
+  BootManager (engine, cs);
+  game.AddGameFlag (GameFlags::DayOfDefeat);
+  dod::ResetNests ();
+
+  bots.Addbot ("NestA", Difficulty::Normal, Personality::Normal, Team::CT, Skin::Urban, true);
+  bots.Addbot ("NestEnemy", Difficulty::Normal, Personality::Normal, Team::Terrorist, Skin::Terror, true);
+  HOST_REQUIRE (testhost::PumpBots (engine, 2));
+
+  Bot *a = testhost::FindBot ("NestA");
+  Bot *e = testhost::FindBot ("NestEnemy");
+  HOST_REQUIRE (a && e);
+
+  a->team_ = Team::CT;
+  a->is_alive_ = true;
+  a->pev->health = 100.0f;
+  a->pev->origin = ystl::Vector (0.0f, 0.0f, 0.0f);
+
+  e->team_ = Team::Terrorist;
+  e->is_alive_ = true;
+  e->pev->health = 100.0f;
+  e->pev->origin = ystl::Vector (800.0f, 0.0f, 0.0f);
+  e->pev->v_angle = ystl::Vector (0.0f, 180.0f, 0.0f); // looks at the bot
+
+  // a rifleman is not a nest, the machine gun that is not deployed is not one either
+  e->pev->playerclass = 10;
+  e->pev->iuser3 = 0;
+  ManagerHook::SeeEnemy (*a, e->Ent ());
+
+  engine.AdvanceTime (1.0f);
+  ManagerHook::NestWatch (*a);
+  CHECK (dod::NestCount () == 0);
+
+  e->pev->playerclass = 18;
+  engine.AdvanceTime (1.0f);
+  ManagerHook::NestWatch (*a);
+  CHECK (dod::NestCount () == 0);
+
+  // the gun is deployed on the bipod: the nest is there
+  e->pev->iuser3 = kDodStanceProneDeployed;
+  engine.AdvanceTime (1.0f);
+  ManagerHook::NestWatch (*a);
+
+  CHECK (dod::NestCount () == 1);
+  CHECK (dod::NestsSeen () == 1);
+  CHECK (dod::NestNear (1, a->pev->origin, 1500.0f));
+
+  // (the bot has no goal: it notes the version of the nests and its walk stays as it was)
+  CHECK (ManagerHook::NestVersion (*a) == dod::NestVersion ());
+
+  // the same gunner, still deployed: the same nest
+  engine.AdvanceTime (1.0f);
+  ManagerHook::NestWatch (*a);
+  CHECK (dod::NestCount () == 1);
+  CHECK (dod::NestsSeen () == 1);
+
+  // the gunner packs up
+  e->pev->iuser3 = 0;
+  engine.AdvanceTime (1.0f);
+  ManagerHook::NestWatch (*a);
+  CHECK (dod::NestCount () == 0);
+
+  // a deployed gunner that is dead is not a nest
+  e->pev->iuser3 = kDodStanceProneDeployed;
+  engine.AdvanceTime (1.0f);
+  ManagerHook::NestWatch (*a);
+  CHECK (dod::NestCount () == 1);
+
+  e->pev->health = 0.0f;
+  e->pev->deadflag = DEAD_DEAD;
+  engine.AdvanceTime (1.0f);
+  ManagerHook::NestWatch (*a);
+  CHECK (dod::NestCount () == 0);
+
+  dod::ResetNests ();
   game.ClearGameFlag (GameFlags::DayOfDefeat);
   bots.Destroy ();
 }

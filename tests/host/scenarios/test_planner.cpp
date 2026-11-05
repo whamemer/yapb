@@ -323,6 +323,176 @@ TEST_CASE ("unit/planner_search") {
   }
 }
 
+TEST_CASE ("unit/dod_nests_planner") {
+  // day of defeat: the machine gun nests of the enemy. A gunner on the bipod that a bot has seen makes the nodes in its field of fire dearer for the side of the bot, so the planner takes
+  // the way round; the nest is forgotten after 45 seconds, when the gunner is gone, and it does not count for the side of the gunner
+  testhost::FakeEngine engine;
+  testhost::FakeCSApi cs {};
+
+  BootPlanner (engine, cs);
+  game.AddGameFlag (GameFlags::DayOfDefeat);
+
+  const float saved_turn = cv_path_turn_penalty.As<float> ();
+  cv_path_turn_penalty.Set (0.0f);
+
+  // start (s) and goal (g) are 600 apart; the straight way goes over a (300 from the start and from the goal), the way round over b (541 each)
+  graph.Reset ();
+
+  auto add_node = [] (const ystl::Vector &origin) {
+    Path path {};
+    path.origin = origin;
+    path.number = graph.Length ();
+    path.light = kInvalidLightLevel;
+
+    for (auto &link : path.links) {
+      link.index = kInvalidNodeIndex;
+    }
+    graph.paths_.push (path);
+
+    return path.number;
+  };
+  auto link_one = [] (int from, int to, int distance) {
+    for (auto &slot : graph.paths_[static_cast<size_t> (from)].links) {
+      if (slot.index == kInvalidNodeIndex) {
+        slot.index = static_cast<int16_t> (to);
+        slot.distance = distance;
+        return;
+      }
+    }
+    HOST_REQUIRE (false);
+  };
+  auto link_both = [&] (int from, int to, int distance) {
+    link_one (from, to, distance);
+    link_one (to, from, distance);
+  };
+  const int s = add_node (ystl::Vector (0.0f, 0.0f, 0.0f));
+  const int a = add_node (ystl::Vector (300.0f, 0.0f, 0.0f));
+  const int g = add_node (ystl::Vector (600.0f, 0.0f, 0.0f));
+  const int b = add_node (ystl::Vector (300.0f, 450.0f, 0.0f));
+  const int far_node = add_node (ystl::Vector (300.0f, -1200.0f, 0.0f));
+
+  // the a* wants at least as many nodes as a node has links; the rest stand alone far away
+  for (int i = 0; i < kMaxNodeLinks; ++i) {
+    add_node (ystl::Vector (5000.0f + static_cast<float> (i) * 200.0f, 5000.0f, 0.0f));
+  }
+  link_both (s, a, 300);
+  link_both (a, g, 300);
+  link_both (s, b, 541);
+  link_both (b, g, 541);
+
+  graph.PopulateNodes ();
+
+  AStarAlgo astar (graph.Length ());
+  astar.SetHeuristic (&plannerHeuristics::fast);
+
+  ystl::SmallArray<int> seq {};
+  ystl::Lambda<bool (int)> sink = [&] (int node) {
+    seq.push (node);
+    return true;
+  };
+
+  // no nests: the straight way (the path comes goal first)
+  dod::ResetNests ();
+
+  CHECK (dod::NestCount () == 0);
+  CHECK (dod::NestPenalty (1, a, 300) == 0.0f);
+
+  CHECK (astar.Find (Team::CT, s, g, sink) == AStarResult::Success);
+  HOST_REQUIRE (seq.size () == 3);
+  CHECK (seq[1] == a);
+
+  // an axis gunner at 150 units from a, looking south (yaw -90) at it
+  const int version = dod::NestVersion ();
+  dod::NoteNest (3, 2, ystl::Vector (300.0f, 150.0f, 0.0f), -90.0f);
+
+  CHECK (dod::NestVersion () == version + 1);
+  CHECK (dod::NestCount () == 1);
+  CHECK (dod::NestsSeen () == 1);
+
+  // a link of 300 units into the node straight ahead of the gun: 1.5 times the length, x1.5 at the gun and x0.5 at the limit of the range (1100) in between
+  const float expected = 300.0f * 1.5f * (1.5f - 150.0f / 1100.0f);
+
+  CHECK (ystl::abs (dod::NestPenalty (1, a, 300) - expected) < 0.01f);
+  CHECK (ystl::abs (dod::NestPenalty (1, a, 150) - expected / 2.0f) < 0.01f);
+
+  // the start and the goal are off to the side (60 degrees and more), b is behind the gun, f is out of range, a link of no length and a node that is not there cost nothing
+  CHECK (dod::NestPenalty (1, s, 300) == 0.0f);
+  CHECK (dod::NestPenalty (1, g, 300) == 0.0f);
+  CHECK (dod::NestPenalty (1, b, 300) == 0.0f);
+  CHECK (dod::NestPenalty (1, far_node, 300) == 0.0f);
+  CHECK (dod::NestPenalty (1, a, 0) == 0.0f);
+  CHECK (dod::NestPenalty (1, 99, 300) == 0.0f);
+
+  // the gunner's own side walks free
+  CHECK (dod::NestPenalty (2, a, 300) == 0.0f);
+
+  // the allies take the way round, the axis the straight one
+  seq.clear ();
+  CHECK (astar.Find (Team::CT, s, g, sink) == AStarResult::Success);
+  HOST_REQUIRE (seq.size () == 3);
+  CHECK (seq[1] == b);
+
+  seq.clear ();
+  CHECK (astar.Find (Team::Terrorist, s, g, sink) == AStarResult::Success);
+  HOST_REQUIRE (seq.size () == 3);
+  CHECK (seq[1] == a);
+
+  // the nest is near (for the bots that look for another way) of the enemy of its gunner only
+  CHECK (dod::NestNear (1, ystl::Vector (300.0f, 600.0f, 0.0f), 500.0f));
+  CHECK (!dod::NestNear (1, ystl::Vector (300.0f, 2000.0f, 0.0f), 500.0f));
+  CHECK (!dod::NestNear (2, ystl::Vector (300.0f, 150.0f, 0.0f), 500.0f));
+
+  // the gunner crawls a little: the same nest, the bots do not choose their way again; far away: a new one
+  dod::NoteNest (3, 2, ystl::Vector (340.0f, 150.0f, 0.0f), -90.0f);
+
+  CHECK (dod::NestVersion () == version + 1);
+  CHECK (dod::NestCount () == 1);
+
+  dod::NoteNest (3, 2, ystl::Vector (600.0f, 600.0f, 0.0f), -90.0f);
+
+  CHECK (dod::NestVersion () == version + 2);
+  CHECK (dod::NestCount () == 1);
+
+  // the gunner packs up or dies: the nest goes
+  dod::NoteNest (3, 2, ystl::Vector (300.0f, 150.0f, 0.0f), -90.0f);
+  dod::ForgetNest (3);
+
+  CHECK (dod::NestCount () == 0);
+  CHECK (dod::NestPenalty (1, a, 300) == 0.0f);
+
+  // a gunner that is not seen any more is forgotten after 45 seconds, and the way is the straight one again
+  dod::NoteNest (3, 2, ystl::Vector (300.0f, 150.0f, 0.0f), -90.0f);
+  CHECK (dod::NestPenalty (1, a, 300) > 0.0f);
+
+  engine.AdvanceTime (46.0f);
+
+  CHECK (dod::NestCount () == 0);
+  CHECK (dod::NestPenalty (1, a, 300) == 0.0f);
+  CHECK (!dod::NestNear (1, ystl::Vector (300.0f, 600.0f, 0.0f), 500.0f));
+
+  seq.clear ();
+  CHECK (astar.Find (Team::CT, s, g, sink) == AStarResult::Success);
+  HOST_REQUIRE (seq.size () == 3);
+  CHECK (seq[1] == a);
+
+  // no more than eight nests: the oldest gives way
+  dod::ResetNests ();
+
+  for (int i = 0; i < 9; ++i) {
+    engine.AdvanceTime (1.0f);
+    dod::NoteNest (10 + i, 2, ystl::Vector (static_cast<float> (i) * 500.0f, 5000.0f, 0.0f), 0.0f);
+  }
+  CHECK (dod::NestCount () == 8);
+  CHECK (dod::NestsSeen () == 9);
+
+  dod::ResetNests ();
+  CHECK (dod::NestCount () == 0);
+  CHECK (dod::NestsSeen () == 0);
+
+  cv_path_turn_penalty.Set (saved_turn);
+  game.ClearGameFlag (GameFlags::DayOfDefeat);
+}
+
 TEST_CASE ("unit/planner_stale_graph") {
   testhost::FakeEngine engine;
   testhost::FakeCSApi cs {};

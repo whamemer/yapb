@@ -611,6 +611,9 @@ AStarResult AStarAlgo::Find (Team bot_team, int src_index, int dest_index, NodeA
       // day of defeat: a link the bots stood still on costs more (the stands are learned, see dod::NoteStuck), another way is taken when there is one
       if (day_of_defeat && edge_cost < kInfiniteHeuristic) {
         edge_cost += dod::StandPenalty (current_index, child.index);
+
+        // and a link into the field of fire of a machine gun nest of the enemy, the way round is taken when there is one
+        edge_cost += dod::NestPenalty (bot_team == Team::CT ? 1 : 2, child.index, child.distance);
       }
       float g = cur_route->g + edge_cost;
 

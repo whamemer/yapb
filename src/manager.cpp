@@ -1953,6 +1953,8 @@ void Bot::NewRound () {
   dod_callout_enemy_ = nullptr;
   dod_callout_time_ = 0.0f;
   dod_backup_call_time_ = 0.0f;
+  dod_nest_time_ = 0.0f;
+  dod_nest_version_ = dod::NestVersion ();
   loosed_bomb_node_index_ = kInvalidNodeIndex;
   planted_bomb_node_index_ = kInvalidNodeIndex;
 
@@ -2701,6 +2703,11 @@ void Manager::InitRound () {
     }
   }
   Reset ();
+
+  // the nests of the machine guns of the last round are gone with the gunners
+  if (game.Is (GameFlags::DayOfDefeat)) {
+    dod::ResetNests ();
+  }
 
   // notify all bots about new round arrived
   for (auto &bot : bots) {
