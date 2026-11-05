@@ -636,16 +636,14 @@ void Bot::HandleWeapons (float distance, int, Weapon id, int choosen) {
 void Bot::DoFireWeapons () {
   // the bots wants to fire at something?
 
-  if (game.Is (GameFlags::DayOfDefeat)) {
-    DodTrackDamage ();
-    DodTrackObjects ();
-    DodTrackProgress ();
-    DodIdleWeapon ();
-    DodOrderTick ();
-    DodCallouts ();
-    DodNestWatch ();
-    DodSpotTick ();
-  }
+  DodTrackDamage ();
+  DodTrackObjects ();
+  DodTrackProgress ();
+  DodIdleWeapon ();
+  DodOrderTick ();
+  DodCallouts ();
+  DodNestWatch ();
+  DodSpotTick ();
 
   if (!shoot_at_dead_timer_.elapsed () || (wants_to_fire_ && !is_using_grenade_ && shoot_time_ <= game.Time ())) {
     FireWeapons (); // if bot didn't fire a bullet try again next frame

@@ -145,7 +145,6 @@ protected:
   float previous_think_time_ {}; // time bot last thinked
   ystl::CountdownTimer knife_attack_timer_ {}; // time to rush with knife (at the beginning of the round)
   ystl::CountdownTimer cover_search_timer_ {}; // cooldown before next seek cover attempt
-  ystl::CountdownTimer logo_spray_timer_ {}; // time bot last spray logo
   ystl::CountdownTimer sound_update_timer_ {}; // time to update the sound
   ystl::IntervalTimer heard_sound_timer_ {}; // last time noise is heard
   ystl::CountdownTimer ask_check_timer_ {}; // time to ask team
@@ -208,7 +207,6 @@ public:
   int last_damage_type_ {}; // stores last damage
   int blind_node_index_ { kInvalidNodeIndex }; // node index to cover when blind (invalid until takeBlind assigns cover)
   int blind_button_ {}; // buttons bot press, when blind
-  int logo_decal_index_ {}; // index for logotype
 
 
   ystl::Vector position_ {}; // position to move to in move to position task

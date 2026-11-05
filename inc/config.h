@@ -87,7 +87,6 @@ private:
   ystl::Array<MaterialEntry> material_types_ {};
   bool material_types_loaded_ {};
 
-  ystl::Array<int32_t> logos_indices_ {};
   ystl::Array<ystl::String> avatars_ {};
 
   ystl::HashMap<uint32_t, ystl::String, ystl::Hash<int32_t>> language_ {};
@@ -180,9 +179,6 @@ public:
 
   // loads language config
   void LoadLanguageConfig ();
-
-  // load bots logos config
-  void LoadLogosConfig ();
 
   // load bots avatars config
   void LoadAvatarsConfig ();
@@ -389,11 +385,6 @@ public:
       return avatars_.random ();
     }
     return "";
-  }
-
-  // get's random logo index
-  int32_t GetRandomLogoDecalIndex () const {
-    return static_cast<int32_t> (logos_indices_.random ());
   }
 
   // get custom value

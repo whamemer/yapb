@@ -248,61 +248,10 @@ TEST_CASE ("unit/support_engine") {
   // bots need real Bot objects behind the edict: fakes never qualify
   CHECK (!util.FindNearestBot ({ .origin = eye }));
 
-  // spray decals: world hit writes TE_WORLDDECAL, no entity index
-  const size_t messages_before = engine.Messages ().size ();
-
-  Trace::Result hit {};
-  hit.fraction = 0.5f;
-  hit.end_pos = ystl::Vector (10.0f, 20.0f, 30.0f);
-  hit.hit = nullptr;
-  util.DecalTrace (&hit, 5);
-
-  HOST_REQUIRE (engine.Messages ().size () >= messages_before + 6);
-  CHECK (engine.Messages ()[messages_before + 1] == "byte=116");
-
-  // solid entity hit with a high decal index: TE_DECALHIGH + entity index
-  const float wall_pos[3] = { 50.0f, 0.0f, 0.0f };
-  edict_t *wall = engine.SpawnEntity ("func_wall", wall_pos);
-  HOST_REQUIRE (wall != nullptr);
-  wall->v.solid = SOLID_BSP;
-
-  const size_t decals_before = engine.Messages ().size ();
-  hit.hit = wall;
-  util.DecalTrace (&hit, 300);
-
-  HOST_REQUIRE (engine.Messages ().size () >= decals_before + 8);
-  CHECK (engine.Messages ()[decals_before + 1] == "byte=118");
-  CHECK (engine.Messages ()[decals_before + 2] == "coord=10.000000");
-  CHECK (engine.Messages ()[decals_before + 5] == "byte=44");
-
   // dedicated server never sends welcomes
   const size_t commands_before = engine.ServerCommands ().size ();
   util.CheckWelcome ();
   CHECK (engine.ServerCommands ().size () == commands_before);
-
-  // clean fraction and non-solid hits never paint a decal
-  const size_t decal_skip_before = engine.Messages ().size ();
-
-  Trace::Result clean {};
-  clean.fraction = 1.0f;
-  util.DecalTrace (&clean, 5);
-  CHECK (engine.Messages ().size () == decal_skip_before);
-
-  edict_t *soft = engine.SpawnEntity ("info_target");
-  HOST_REQUIRE (soft != nullptr);
-
-  clean.fraction = 0.5f;
-  clean.hit = soft; // not SOLID_BSP / MOVETYPE_PUSHSTEP
-  util.DecalTrace (&clean, 5);
-  CHECK (engine.Messages ().size () == decal_skip_before);
-
-  // world hit with a high decal index: TE_WORLDDECALHIGH (117)
-  const size_t world_high_before = engine.Messages ().size ();
-  hit.hit = nullptr;
-  util.DecalTrace (&hit, 300);
-
-  HOST_REQUIRE (engine.Messages ().size () >= world_high_before + 6);
-  CHECK (engine.Messages ()[world_high_before + 1] == "byte=117");
 
   table.pfnServerDeactivate ();
   testhost::CloseFakeCs (cs);

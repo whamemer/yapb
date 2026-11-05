@@ -55,7 +55,6 @@ void Config::LoadConfigs () {
   LoadChatConfig ();
   LoadChatterConfig ();
   LoadLanguageConfig ();
-  LoadLogosConfig ();
   LoadAvatarsConfig ();
   LoadDifficultyConfig ();
   LoadMaterialTypes (); // once, keep the combat path free of file reads
@@ -1052,46 +1051,6 @@ void Config::LoadCustomConfig () {
   }
   rebuild_blocked ();
   MarkConfigApplied ("custom", text);
-}
-
-void Config::LoadLogosConfig () {
-  SetupMemoryFiles ();
-
-  auto add_logo_index = [&] (ystl::StringRef logo) {
-    const auto index = engfuncs.pfnDecalIndex (logo.chars ());
-
-    if (index > 0) {
-      logos_indices_.push (index);
-    }
-  };
-  logos_indices_.clear ();
-
-  ystl::String text {};
-
-  if (ReadConfigText ("logos", "Logos config file not found. Loading defaults.", text) != ConfigRead::Missing) {
-    ystl::ConfParser parser {};
-
-    if (!parser.parse (text)) {
-      ystl::logger.error ("logos.%s: %s", kConfigExtension, parser.error ().chars ());
-    }
-    else if (auto *root = parser.document ().find ("Logos")) {
-      for (const auto &node : root->children ()) {
-        if (node->is_scalar () && !node->value ().empty ()) {
-          add_logo_index (node->value ());
-        }
-      }
-    }
-  }
-
-  // use defaults
-  if (logos_indices_.empty ()) {
-    auto defaults =
-      ystl::String { "{biohaz;{graf003;{graf004;{graf005;{lambda06;{target;{hand1;{spit2;{bloodhand6;{foot_l;{foot_r" }.split (";");
-
-    for (const auto &logo : defaults) {
-      add_logo_index (logo);
-    }
-  }
 }
 
 void Config::LoadMaterialTypes () {

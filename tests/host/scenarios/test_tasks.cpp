@@ -59,9 +59,6 @@ struct TasksHook {
   static float StrafeSpeed (Bot &bot) {
     return bot.strafe_speed_;
   }
-  static void LogoTimerInvalidate (Bot &bot) {
-    bot.logo_spray_timer_.invalidate ();
-  }
   static void CheckBreakable (Bot &bot, edict_t *touch) {
     bot.CheckBreakable (touch);
   }
@@ -183,9 +180,6 @@ struct TasksHook {
   }
   static ystl::CountdownTimer &DoorHitTimer (Bot &bot) {
     return bot.door_hit_timer_;
-  }
-  static ystl::CountdownTimer &LogoTimer (Bot &bot) {
-    return bot.logo_spray_timer_;
   }
   static ystl::IntervalTimer &SeeTimer (Bot &bot) {
     return bot.see_enemy_timer_;
@@ -363,20 +357,6 @@ TEST_CASE ("unit/tasks_basic") {
   bot->StartTask (TaskId::Pause, TaskPri::kPause, kInvalidNodeIndex, game.Time () - 1.0f, true);
   TasksHook::Execute (*bot);
   CHECK (bot->GetTaskId () != TaskId::Pause);
-
-  // spraying waits out the logo timer...
-  bot->StartTask (TaskId::Spraypaint, TaskPri::kSpraypaint, kInvalidNodeIndex, game.Time () + 60.0f, true);
-  TasksHook::Execute (*bot);
-  CHECK (bot->GetTaskId () != TaskId::Spraypaint);
-
-  // ...then aims the wall once the timer lapses
-  bot->StartTask (TaskId::Spraypaint, TaskPri::kSpraypaint, kInvalidNodeIndex, game.Time () + 60.0f, true);
-  TasksHook::LogoTimerInvalidate (*bot);
-  TasksHook::Execute (*bot);
-  CHECK (bot->GetTaskId () == TaskId::Spraypaint);
-  CHECK (TasksHook::LookSafe (*bot).empty () == false);
-  CHECK (!!(TasksHook::GetAimFlags (*bot) & static_cast<int> (AimFlags::Entity)));
-  CHECK (TasksHook::MoveSpeed (*bot) == 0.0f);
 
   // blind bots hold still with a grudge, then stand down on time
   // (the cover index defaults out of range, so no navigation kicks in)
@@ -612,12 +592,6 @@ TEST_CASE ("unit/tasks_drills") {
   TasksHook::Execute (*bot);
   CHECK (bot->GetTaskId () == TaskId::MoveTo);
   CHECK (bot->Task ()->data == 3);
-
-  // ...an expired spraycan stands down...
-  bot->ClearTasks ();
-  bot->StartTask (TaskId::Spraypaint, TaskPri::kSpraypaint, kInvalidNodeIndex, 0.0f, false);
-  TasksHook::Execute (*bot);
-  CHECK (bot->GetTaskId () != TaskId::Spraypaint);
 
   // ...a hunt with no enemy to remember clears itself...
   TasksHook::SetLastEnemy (*bot, nullptr);
@@ -1468,24 +1442,6 @@ TEST_CASE ("unit/tasks_novel") {
   TasksHook::Execute (*bot);
   mp_footsteps.Set (1);
   CHECK (bot->GetTaskId () == TaskId::Normal);
-
-  // ...reached goals sometimes mist the wall...
-  cv_spraypaints.Set (100);
-  TasksHook::Rng (*bot).force_int (1);
-  TasksHook::Rng (*bot).force_chance (true);
-  TasksHook::LogoTimer (*bot).invalidate ();
-  TasksHook::SeeTimer (*bot).invalidate ();
-  TasksHook::SetReloadState (*bot, Reload::None);
-  bot->pickup_item_ = nullptr;
-  TasksHook::SetCurrentNode (*bot, 5);
-  TasksHook::FindValid (*bot);
-  bot->pev->origin = graph[5].origin;
-  bot->ClearTasks ();
-  bot->StartTask (TaskId::Normal, TaskPri::kNormal, 5, 0.0f, true);
-  TasksHook::Execute (*bot);
-  TasksHook::Rng (*bot).clear_forced ();
-  cv_spraypaints.Set (30);
-  CHECK (bot->GetTaskId () == TaskId::Normal || bot->GetTaskId () == TaskId::Spraypaint);
 
   // ...covered foes temper the fear...
   edict_t *foe = game.CreateFakeClient ("NvFoe");

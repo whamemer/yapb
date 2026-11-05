@@ -238,24 +238,22 @@ void MessageDispatch::NetMsgDeathMsg () {
   }
 
   // the tilt of the bots of day of defeat: the deaths in a row without a kill make a bot change its class
-  if (game.Is (GameFlags::DayOfDefeat)) {
-    if (args_[victim].long_ > 0) {
-      if (auto *dead_bot = bots[game.EntityOfIndex (args_[victim].long_)]) {
-        ++dead_bot->dod_deaths_row_;
+  if (args_[victim].long_ > 0) {
+    if (auto *dead_bot = bots[game.EntityOfIndex (args_[victim].long_)]) {
+      ++dead_bot->dod_deaths_row_;
 
-        // the spot the bot held learns it (dod::SpotValueCost)
-        dead_bot->DodSpotNote (DodSpotEvent::Death);
-      }
+      // the spot the bot held learns it (dod::SpotValueCost)
+      dead_bot->DodSpotNote (DodSpotEvent::Death);
     }
+  }
 
-    if (args_[killer].long_ > 0 && args_[killer].long_ != args_[victim].long_) {
-      if (auto *killer_bot = bots[game.EntityOfIndex (args_[killer].long_)]) {
-        killer_bot->dod_deaths_row_ = 0;
+  if (args_[killer].long_ > 0 && args_[killer].long_ != args_[victim].long_) {
+    if (auto *killer_bot = bots[game.EntityOfIndex (args_[killer].long_)]) {
+      killer_bot->dod_deaths_row_ = 0;
 
-        // a kill of an enemy from the spot of the bot counts for the spot (not a team kill)
-        if (args_[victim].long_ > 0 && clients[game.EntityOfIndex (args_[victim].long_)].team != killer_bot->team_) {
-          killer_bot->DodSpotNote (DodSpotEvent::Kill);
-        }
+      // a kill of an enemy from the spot of the bot counts for the spot (not a team kill)
+      if (args_[victim].long_ > 0 && clients[game.EntityOfIndex (args_[victim].long_)].team != killer_bot->team_) {
+        killer_bot->DodSpotNote (DodSpotEvent::Kill);
       }
     }
   }
@@ -544,7 +542,7 @@ void MessageDispatch::Start (edict_t *ent, int32_t type) {
 
     // the messages of day of defeat that share a name with the counter-strike ones have formats of their own (the damage, the
     // deaths, the score), so only those that mean the same or have a handler of their own (src/dod.cpp) are handled
-    const bool foreign_format = game.Is (GameFlags::DayOfDefeat) && msg != NetMsg::HLTV && msg != NetMsg::ResetHUD &&
+    const bool foreign_format = msg != NetMsg::HLTV && msg != NetMsg::ResetHUD &&
                                 msg != NetMsg::WeaponList && msg != NetMsg::CurWeapon && msg != NetMsg::AmmoX && msg != NetMsg::DeathMsg &&
                                 msg != NetMsg::TextMsg && msg != NetMsg::GameRules;
 
@@ -584,13 +582,13 @@ void MessageDispatch::Stop () {
   // find handler by iterating entries
   for (const auto &item : entries_) {
     if (item.second.id == current_ && item.second.HasHandler ()) {
-      if (game.Is (GameFlags::DayOfDefeat) && current_ == NetMsg::WeaponList) {
+      if (current_ == NetMsg::WeaponList) {
         NetMsgDodWeaponList ();
       }
-      else if (game.Is (GameFlags::DayOfDefeat) && current_ == NetMsg::CurWeapon) {
+      else if (current_ == NetMsg::CurWeapon) {
         NetMsgDodCurWeapon ();
       }
-      else if (game.Is (GameFlags::DayOfDefeat) && current_ == NetMsg::TextMsg) {
+      else if (current_ == NetMsg::TextMsg) {
         NetMsgDodTextMsg ();
       }
       else {

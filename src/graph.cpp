@@ -721,7 +721,7 @@ void Graph::Add (NodeAddFlag type, const ystl::Vector &pos) {
       }
 
       // day of defeat: the node check turns down any rise of 45 units, so stairs steeper than that had links down only and the upper floors were pockets
-      if (analyzer.IsAnalyzing () && game.Is (GameFlags::DayOfDefeat)) {
+      if (analyzer.IsAnalyzing ()) {
         if (!IsConnected (index, calc.number) && IsWalkableClimb (new_origin, calc.origin)) {
           AddPath (index, calc.number, distance);
         }
@@ -3436,7 +3436,7 @@ void Graph::SeedBasicNodes () {
       tr.end_pos.z += 36.0f;
 
       // day of defeat: not a node inside the geometry
-      if (game.Is (GameFlags::DayOfDefeat) && !FindStandingPlace (tr.end_pos)) {
+      if (!FindStandingPlace (tr.end_pos)) {
         ++unplaced;
 
         return EntitySearchResult::Continue;
@@ -3452,83 +3452,81 @@ void Graph::SeedBasicNodes () {
   // day of defeat: the spawns of both teams and the control points, the flood needs a start in every part of the map (the spawn
   // buildings have upper floors that the flood from the rest of the map never reaches, and the bots spawned there had no nodes at all);
   // they come first, because node 0 is the root of the reachability checks, and the first ladder of some maps stands in a closed pocket
-  if (game.Is (GameFlags::DayOfDefeat)) {
-    auto_create_for_entity (NodeAddFlag::Normal, "info_player_allies");
-    auto_create_for_entity (NodeAddFlag::Normal, "info_player_axis");
-    auto_create_for_entity (NodeAddFlag::Normal, "dod_control_point");
-    auto_create_for_entity (NodeAddFlag::Normal, "dod_object"); // the objects are taken by the touch, the node is on them
+  auto_create_for_entity (NodeAddFlag::Normal, "info_player_allies");
+  auto_create_for_entity (NodeAddFlag::Normal, "info_player_axis");
+  auto_create_for_entity (NodeAddFlag::Normal, "dod_control_point");
+  auto_create_for_entity (NodeAddFlag::Normal, "dod_object"); // the objects are taken by the touch, the node is on them
 
-    // the capture areas: the bots stand inside the box, and the flag of the point can be far from it (the satchels of dod_charlie are planted in a room, the flag stands on the roof);
-    // the floor under a few places of the box, the heights the box takes (the server touches it with the box of the player)
-    game.SearchEntities ("classname", "dod_capture_area", [&unplaced] (edict_t *ent) {
-      const auto lo = ent->v.absmin;
-      const auto hi = ent->v.absmax;
+  // the capture areas: the bots stand inside the box, and the flag of the point can be far from it (the satchels of dod_charlie are planted in a room, the flag stands on the roof);
+  // the floor under a few places of the box, the heights the box takes (the server touches it with the box of the player)
+  game.SearchEntities ("classname", "dod_capture_area", [&unplaced] (edict_t *ent) {
+    const auto lo = ent->v.absmin;
+    const auto hi = ent->v.absmax;
 
-      for (const float fx : { 0.25f, 0.5f, 0.75f }) {
-        for (const float fy : { 0.25f, 0.5f, 0.75f }) {
-          const float x = lo.x + (hi.x - lo.x) * fx;
-          const float y = lo.y + (hi.y - lo.y) * fy;
+    for (const float fx : { 0.25f, 0.5f, 0.75f }) {
+      for (const float fy : { 0.25f, 0.5f, 0.75f }) {
+        const float x = lo.x + (hi.x - lo.x) * fx;
+        const float y = lo.y + (hi.y - lo.y) * fy;
 
-          Trace::Result tr {};
-          trace.Line ({ x, y, hi.z }, { x, y, lo.z - 40.0f }, TraceIgnore::Monsters, nullptr, &tr);
+        Trace::Result tr {};
+        trace.Line ({ x, y, hi.z }, { x, y, lo.z - 40.0f }, TraceIgnore::Monsters, nullptr, &tr);
 
-          if (tr.fraction >= 1.0f || tr.start_solid) {
-            continue;
-          }
-          ystl::Vector pos { x, y, tr.end_pos.z + 36.0f };
-
-          if (pos.z < lo.z - 36.0f || pos.z > hi.z + 36.0f || graph.GetNearestNoBuckets (pos, 50.0f) != kInvalidNodeIndex) {
-            continue;
-          }
-
-          if (!FindStandingPlace (pos)) {
-            ++unplaced;
-            continue;
-          }
-          graph.Add (NodeAddFlag::Normal, pos);
+        if (tr.fraction >= 1.0f || tr.start_solid) {
+          continue;
         }
-      }
-      return EntitySearchResult::Continue;
-    });
+        ystl::Vector pos { x, y, tr.end_pos.z + 36.0f };
 
-    // the places of the annotation of the map: the author of the waypoints stood there, so they are walkable, and the analysis has not
-    // reached many of them by itself (roofs, upper floors, ledges)
-    int seeded = 0;
+        if (pos.z < lo.z - 36.0f || pos.z > hi.z + 36.0f || graph.GetNearestNoBuckets (pos, 50.0f) != kInvalidNodeIndex) {
+          continue;
+        }
 
-    for (const auto &spot : dod::RawSpots ()) {
-      // the points a sniper looks at are not places to walk to (the bots of Sturm skip them when they look for the nearest waypoint too)
-      // and the middle of a sandbag zone is inside the sandbags
-      if (spot.kind == DodSpotKind::Aim || spot.kind == DodSpotKind::Sandbag) {
-        continue;
-      }
-      Trace::Result tr {};
-      trace.Line (spot.origin + ystl::Vector (0.0f, 0.0f, 8.0f), spot.origin - ystl::Vector (0.0f, 0.0f, 96.0f), TraceIgnore::Monsters, nullptr, &tr);
-
-      ystl::Vector pos = spot.origin;
-
-      if (tr.fraction < 1.0f) {
-        pos = tr.end_pos;
-        pos.z += 36.0f;
-      }
-
-      if (!FindStandingPlace (pos)) {
-        ++unplaced;
-        continue;
-      }
-
-      if (graph.GetNearestNoBuckets (pos, 50.0f) == kInvalidNodeIndex) {
+        if (!FindStandingPlace (pos)) {
+          ++unplaced;
+          continue;
+        }
         graph.Add (NodeAddFlag::Normal, pos);
-        ++seeded;
       }
     }
+    return EntitySearchResult::Continue;
+  });
 
-    if (!dod::RawSpots ().empty ()) {
-      ctrl.Msg ("Analysis seeds from the annotation of the map: %d spots, %d new nodes.", dod::RawSpots ().size<int> (), seeded);
+  // the places of the annotation of the map: the author of the waypoints stood there, so they are walkable, and the analysis has not
+  // reached many of them by itself (roofs, upper floors, ledges)
+  int seeded = 0;
+
+  for (const auto &spot : dod::RawSpots ()) {
+    // the points a sniper looks at are not places to walk to (the bots of Sturm skip them when they look for the nearest waypoint too)
+    // and the middle of a sandbag zone is inside the sandbags
+    if (spot.kind == DodSpotKind::Aim || spot.kind == DodSpotKind::Sandbag) {
+      continue;
+    }
+    Trace::Result tr {};
+    trace.Line (spot.origin + ystl::Vector (0.0f, 0.0f, 8.0f), spot.origin - ystl::Vector (0.0f, 0.0f, 96.0f), TraceIgnore::Monsters, nullptr, &tr);
+
+    ystl::Vector pos = spot.origin;
+
+    if (tr.fraction < 1.0f) {
+      pos = tr.end_pos;
+      pos.z += 36.0f;
     }
 
-    if (unplaced > 0) {
-      ctrl.Msg ("Analysis seeds: %d places have no room for a standing player anywhere within 48 units (in the geometry), no node is made there.", unplaced);
+    if (!FindStandingPlace (pos)) {
+      ++unplaced;
+      continue;
     }
+
+    if (graph.GetNearestNoBuckets (pos, 50.0f) == kInvalidNodeIndex) {
+      graph.Add (NodeAddFlag::Normal, pos);
+      ++seeded;
+    }
+  }
+
+  if (!dod::RawSpots ().empty ()) {
+    ctrl.Msg ("Analysis seeds from the annotation of the map: %d spots, %d new nodes.", dod::RawSpots ().size<int> (), seeded);
+  }
+
+  if (unplaced > 0) {
+    ctrl.Msg ("Analysis seeds: %d places have no room for a standing player anywhere within 48 units (in the geometry), no node is made there.", unplaced);
   }
 
   // first of all, if map contains ladder points, create it

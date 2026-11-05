@@ -438,10 +438,8 @@ void GraphAnalyze::Update () {
     }
 
     // the stairs inside the buildings are blocked by the step ahead and by the ceiling above, the flood does not see them
-    if (game.Is (GameFlags::DayOfDefeat)) {
-      for (int k = 0; k < 8; ++k) {
-        FloodClimb (i, pos + directions[k], range);
-      }
+    for (int k = 0; k < 8; ++k) {
+      FloodClimb (i, pos + directions[k], range);
     }
   }
 
@@ -562,21 +560,16 @@ void GraphAnalyze::RunFinishSlice () {
     LogGraphStats ("post-clear");
 
     // day of defeat: every link is checked for a standing player before the camps are marked
-    if (game.Is (GameFlags::DayOfDefeat)) {
-      verify_cursor_ = 0;
-      verify_removed_ = 0;
-      verify_unflagged_ = 0;
-      verify_crouch_ = 0;
-      verify_before_ = CountConnected ();
+    verify_cursor_ = 0;
+    verify_removed_ = 0;
+    verify_unflagged_ = 0;
+    verify_crouch_ = 0;
+    verify_before_ = CountConnected ();
 
-      verify_backup_.clear ();
-      verify_backup_.extend (graph.paths_);
+    verify_backup_.clear ();
+    verify_backup_.extend (graph.paths_);
 
-      finish_stage_ = FinishStage::Verify;
-    }
-    else {
-      EnterCamps ();
-    }
+    finish_stage_ = FinishStage::Verify;
     break;
   }
 
@@ -1175,9 +1168,6 @@ void GraphAnalyze::LogSanityBreakdown () {
 void GraphAnalyze::BridgeAuthorRoutes () {
   // day of defeat: the places the author of the annotation of the map walked are walkable, and the analysis has not joined all of them with the rest of the map; the pieces of the
   // graph those places belong to are joined here when a player can walk (or jump up) from one place to the other
-  if (!game.Is (GameFlags::DayOfDefeat)) {
-    return;
-  }
   const int n = graph.Length ();
 
   if (n < kMaxNodeLinks) {
@@ -1836,11 +1826,9 @@ bool GraphAnalyze::RepairConnectivity () {
   int erased = 0;
 
   // linkNodes helper refuses eviction, repair must not churn good links
-  const bool dod = game.Is (GameFlags::DayOfDefeat);
-
   auto try_link = [&] (int from, int to) -> bool {
     // no trace spent on doomed attempts; in day of defeat the exit of a pocket may evict a long link, a bot that cannot leave its spawn is worse
-    if (graph.IsConnected (from, to) || (!dod && !HasFreeLinkSlot (from))) {
+    if (graph.IsConnected (from, to)) {
       return false;
     }
 
@@ -1855,7 +1843,7 @@ bool GraphAnalyze::RepairConnectivity () {
     }
 
     // day of defeat: the walk of a standing player proves the way where the line from center to center is blocked (a railing, a low sill)
-    if (dod && (graph.IsWalkable (graph[from].origin, graph[to].origin) || graph.IsWalkableClimb (graph[from].origin, graph[to].origin))) {
+    if (graph.IsWalkable (graph[from].origin, graph[to].origin) || graph.IsWalkableClimb (graph[from].origin, graph[to].origin)) {
       graph.AddPath (from, to, graph[from].origin.distance (graph[to].origin));
 
       if (graph.IsConnected (from, to)) {
@@ -1865,7 +1853,7 @@ bool GraphAnalyze::RepairConnectivity () {
     }
 
     // and the walk of a crouching one proves the passage a standing player does not fit in (a window, a duct); the check of the links keeps such a link
-    if (dod && graph.IsWalkableCrouching (graph[from].origin, graph[to].origin)) {
+    if (graph.IsWalkableCrouching (graph[from].origin, graph[to].origin)) {
       graph.AddPath (from, to, graph[from].origin.distance (graph[to].origin));
 
       if (graph.IsConnected (from, to)) {
@@ -1892,7 +1880,7 @@ bool GraphAnalyze::RepairConnectivity () {
   int piece_links = 0;
   int pieces_seen = 0;
 
-  if (dod && !catastrophic) {
+  if (!catastrophic) {
     constexpr int kPieceRounds = 4; // the bridged piece brings in the ones behind it
     constexpr int kPieceTries = 40; // pairs tried for a piece
     constexpr int kPiecesPerRound = 40;
@@ -2152,7 +2140,7 @@ bool GraphAnalyze::RepairConnectivity () {
 
     for (int x = 0; x < n; ++x) {
       // day of defeat: the spawn of a team is a pocket the players walk out of and do not come back to, the nodes that lead out of it stay
-      if (!graph.Exists (x) || forward[x] || (game.Is (GameFlags::DayOfDefeat) && backward[x])) {
+      if (!graph.Exists (x) || forward[x] || backward[x]) {
         continue;
       }
       drop.push (x);
@@ -2207,7 +2195,7 @@ bool GraphAnalyze::RepairConnectivity () {
       return false;
     }
 
-    if (!forward[x] && !(game.Is (GameFlags::DayOfDefeat) && backward[x])) {
+    if (!forward[x] && !backward[x]) {
       return false; // erase fixpoint guarantees none, safety net
     }
   }
@@ -2299,7 +2287,7 @@ bool GraphAnalyze::Repair () {
     graph.ComputeReachability (forward, backward);
 
     for (int i = 0; sane && i < nodes_after && i < static_cast<int> (forward.size ()); ++i) {
-      if (graph.Exists (i) && !forward[i] && !(game.Is (GameFlags::DayOfDefeat) && backward[i])) {
+      if (graph.Exists (i) && !forward[i] && !backward[i]) {
         sane = false;
       }
     }

@@ -342,17 +342,6 @@ inline ConVar cv_freeze_bots {
   }
 };
 
-inline ConVar cv_spraypaints {
-  {
-    .name = "spraypaints",
-    .value = "30",
-    .info = "Specifies the percent chance for bots to use spray paints.",
-    .bounded = true,
-    .min = 0.0f,
-    .max = 100.0f,
-  }
-};
-
 inline ConVar cv_destroy_breakables_around {
   {
     .name = "destroy_breakables_around",

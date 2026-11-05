@@ -48,7 +48,7 @@ const char *dod::VoiceName (int index) {
 }
 
 void Manager::OnPlayerVoice (ystl::StringRef command, ystl::StringRef argument, edict_t *ent) {
-  if (!game.Is (GameFlags::DayOfDefeat) || game.IsNullEntity (ent)) {
+  if (game.IsNullEntity (ent)) {
     return;
   }
   const int slot = game.IndexOfPlayer (ent);

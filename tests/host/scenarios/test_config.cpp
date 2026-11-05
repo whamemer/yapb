@@ -398,7 +398,6 @@ TEST_CASE ("unit/config_files") {
   conf.LoadChatterConfig ();
   conf.LoadDifficultyConfig ();
   conf.LoadAvatarsConfig ();
-  conf.LoadLogosConfig ();
   conf.LoadMapSpecificConfig ();
   conf.LoadMainConfig (false);
   conf.LoadGameDefConfig ();
@@ -899,16 +898,6 @@ TEST_CASE ("unit/config_staples") {
 
   ystl::plat.remove_file (ConfFile ("custom").chars ());
   conf.LoadCustomConfig ();
-
-  // ...logos resolve through the engine decals...
-  WriteConfFile (ConfFile ("logos"), "Logos {\n  targetone\n  handone\n  NamedLogo = spittwo\n}\n");
-  conf.LoadLogosConfig ();
-  CHECK (conf.GetRandomLogoDecalIndex () > 0);
-  WriteConfFile (ConfFile ("logos"), "{{{\n");
-  conf.LoadLogosConfig ();
-
-  ystl::plat.remove_file (ConfFile ("logos").chars ());
-  conf.LoadLogosConfig ();
 
   ystl::plat.remove_file (ConfFile ("avatars").chars ());
   ystl::plat.remove_file (ConfFile ("difficulty").chars ());

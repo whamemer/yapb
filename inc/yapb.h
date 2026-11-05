@@ -659,9 +659,6 @@ private:
   // normal behavior task handler
   void TaskNormal ();
 
-  // spraypaint graffiti task handler
-  void TaskSpraypaint ();
-
   // hunt enemy task handler
   void TaskHunt ();
 

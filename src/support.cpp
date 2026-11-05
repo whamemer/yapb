@@ -38,55 +38,6 @@ bool Support::IsVisible (const ystl::Vector &origin, edict_t *ent) {
   return trace.IsEndpointClear (tr);
 }
 
-void Support::DecalTrace (Trace::Result *result, int decal_index) {
-  // this function draw spraypaint depending on the tracing results
-
-  if (ystl::fequal (result->fraction, 1.0f) || decal_index <= 0) {
-    return;
-  }
-  int entity_index = -1, message = TE_DECAL;
-
-  if (!game.IsNullEntity (result->hit)) {
-    if (result->hit->v.solid == SOLID_BSP || result->hit->v.movetype == MOVETYPE_PUSHSTEP) {
-      entity_index = game.IndexOfEntity (result->hit);
-    }
-    else {
-      return;
-    }
-  }
-  else {
-    entity_index = 0;
-  }
-
-  if (entity_index != 0) {
-    if (decal_index > 255) {
-      message = TE_DECALHIGH;
-      decal_index -= 256;
-    }
-  }
-  else {
-    message = TE_WORLDDECAL;
-
-    if (decal_index > 255) {
-      message = TE_WORLDDECALHIGH;
-      decal_index -= 256;
-    }
-  }
-  MessageWriter msg {};
-
-  msg.Start (MSG_BROADCAST, SVC_TEMPENTITY)
-    .WriteByte (message)
-    .WriteCoord (result->end_pos.x)
-    .WriteCoord (result->end_pos.y)
-    .WriteCoord (result->end_pos.z)
-    .WriteByte (decal_index);
-
-  if (entity_index) {
-    msg.WriteShort (entity_index);
-  }
-  msg.end ();
-}
-
 void Support::CheckWelcome () {
   // the purpose of this function, is  to send quick welcome message, to the listenserver entity
 

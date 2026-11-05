@@ -65,9 +65,6 @@ private:
   static edict_t *FindNearest (const NearestPlayerQuery &query, bool bots_only);
 
 public:
-  // tracing decals for bots spraying logos
-  void DecalTrace (Trace::Result *result, int decal_index);
-
   // check if origin is visible from the entity side
   bool IsVisible (const ystl::Vector &origin, edict_t *ent);
 

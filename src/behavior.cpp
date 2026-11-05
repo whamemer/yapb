@@ -551,7 +551,7 @@ void Bot::UpdateTeamAwareness () {
   }
 
   // day of defeat: a bot that holds something (a spot of its role, the point it guards, the area of a point it takes) stays there, a contact of the team does not pull it away
-  if (game.Is (GameFlags::DayOfDefeat) && (dod_spot_ >= 0 || dod_defend_ || GetTaskId () == TaskId::Camp)) {
+  if (dod_spot_ >= 0 || dod_defend_ || GetTaskId () == TaskId::Camp) {
     return;
   }
 
@@ -621,7 +621,7 @@ void Bot::UpdateTeamCohesion () {
   }
 
   // day of defeat: the bot on its way to a spot of its role or to the point it guards does not regroup with the others
-  if (game.Is (GameFlags::DayOfDefeat) && (dod_spot_ >= 0 || dod_defend_)) {
+  if (dod_spot_ >= 0 || dod_defend_) {
     return;
   }
 
@@ -1040,7 +1040,7 @@ void Bot::Update () {
   bot_movement_ = false;
 
   // day of defeat: a dead bot that has gone through enough deaths in a row asks for another class
-  if (game.Is (GameFlags::DayOfDefeat) && !not_started_ && !is_alive_) {
+  if (!not_started_ && !is_alive_) {
     DodClassTick ();
   }
 
@@ -1101,11 +1101,6 @@ void Bot::LogicDuringFreezetime () {
     return;
   }
 
-  // day of defeat: the bots stand at the start of a round instead of hopping about
-  if (!game.Is (GameFlags::DayOfDefeat) && rg.chance (15) && jump_time_ < game.Time ()) {
-    pev->button |= IN_JUMP;
-    jump_time_ = game.Time () + rg (1.0f, 3.0f);
-  }
   ystl::SmallArray<edict_t *> players {};
 
   // search for visible enemies
@@ -1168,13 +1163,8 @@ void Bot::CheckSpawnConditions () {
 
   // switch to knife if time to do this
   if (check_knife_switch_ && spawn_timer_.greater_than (rg (5.0f, 7.5f))) {
-    // no logos in day of defeat: the bot stands still for them and dies as a target
-    if (!game.Is (GameFlags::DayOfDefeat) && rg (1, 100) < cv_spraypaints.As<int> () && pev->groundentity == game.GetStartEntity ()) {
-      StartTask (TaskId::Spraypaint, TaskPri::kSpraypaint, kInvalidNodeIndex, game.Time () + 1.0f, false);
-    }
-
     // day of defeat: the bot goes for the control points, the following of a player will come with the squads
-    const bool has_points = game.Is (GameFlags::DayOfDefeat) && !dod::Points ().empty ();
+    const bool has_points = !dod::Points ().empty ();
 
     if (!has_points && rg.chance (cv_user_follow_percent.As<int> ()) && game.IsNullEntity (target_entity_) && !is_leader_ && rg.chance (50)) {
       DecideFollowUser ();
@@ -1291,12 +1281,10 @@ void Bot::Logic () {
 
   ExecuteTasks (); // execute current task
 
-  if (game.Is (GameFlags::DayOfDefeat)) {
-    DodGrenade (); // the throw of a grenade takes the aim and the buttons before the aim is chosen
-    DodAvoidGrenade (); // a live grenade near the bot changes the destination
-    DodProne (); // the machine gunners lie down for a far enemy and set the bipod up
-    DodSprint (); // the speed key goes with the movement that is left
-  }
+  DodGrenade (); // the throw of a grenade takes the aim and the buttons before the aim is chosen
+  DodAvoidGrenade (); // a live grenade near the bot changes the destination
+  DodProne (); // the machine gunners lie down for a far enemy and set the bipod up
+  DodSprint (); // the speed key goes with the movement that is left
   SetAimDirection (); // choose aim direction
   UpdateLookAngles (); // and turn to chosen aim direction
   DoFireWeapons (); // fire the weapons
@@ -1953,10 +1941,6 @@ void Bot::SelectCampButtons (int index) {
 }
 
 float Bot::MaxSpeed () const {
-  if (!game.Is (GameFlags::DayOfDefeat)) {
-    return pev->maxspeed;
-  }
-
   // the server gives only the limit (600 at full stamina, 1 while frozen, 50 with the launcher up); the client of the game sends the walk
   // of 220 less 100 plus the stamina, so the less stamina the slower; a machine gun fired from the hip on the move cuts it down to nothing,
   // a deployed one holds the player still (DoDGetSpeed of the client)

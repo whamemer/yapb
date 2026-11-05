@@ -188,10 +188,8 @@ void Game::LevelShutdown () {
   practice.Save ();
 
   // day of defeat: the links the bots stood still on are kept for the next time the map is played
-  if (Is (GameFlags::DayOfDefeat)) {
-    dod::SaveStands ();
-    dod::SaveSpotValues ();
-  }
+  dod::SaveStands ();
+  dod::SaveSpotValues ();
 
   // stop thread pool
   worker.Shutdown ();
@@ -1781,7 +1779,7 @@ void GameState::UpdateActiveGrenade () {
     if (model == kFlashbangModelName) {
       kind = GrenadeKind::Flash;
     }
-    else if (model == kExplosiveModelName || (game.Is (GameFlags::DayOfDefeat) && (model == "grenade.mdl" || model == "stick.mdl" || model == "mills.mdl"))) {
+    else if (model == kExplosiveModelName || model == "grenade.mdl" || model == "stick.mdl" || model == "mills.mdl") {
       kind = GrenadeKind::Explosive;
     }
     else if (model == kSmokeModelName) {

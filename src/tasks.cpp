@@ -141,9 +141,7 @@ void Bot::FilterTasks () {
   blinded_desire = !blind_timer_.elapsed () ? TaskPri::kBlind : 0.0f;
 
   // day of defeat: the control point outranks the fights, the chases and the pickups
-  if (game.Is (GameFlags::DayOfDefeat)) {
-    DodObjectivePriority (attack.desire, hunt_enemy_desire, pickup.desire);
-  }
+  DodObjectivePriority (attack.desire, hunt_enemy_desire, pickup.desire);
 
   // desires are set, now filter all actions against each other
   // most values were tuned by trial and error, so expect roughness
@@ -394,16 +392,8 @@ void Bot::TaskNormal () {
     prev_goal_index_ = kInvalidNodeIndex;
 
     // day of defeat: the bot stands in the capture area of the point it came to
-    if (game.Is (GameFlags::DayOfDefeat) && DodObjectiveReached ()) {
+    if (DodObjectiveReached ()) {
       return;
-    }
-
-    // spray logo sometimes if allowed to do so; never in day of defeat, the bot stands still for it and dies as a target
-    if (!game.Is (GameFlags::DayOfDefeat) && !has_flag (states_, Sense::SeeingEnemy | Sense::SuspectEnemy) && see_enemy_timer_.greater_than (5.0f) &&
-        reload_data_.state == Reload::None && logo_spray_timer_.elapsed () && rg (1, 100) < cv_spraypaints.As<int> () &&
-        pev->groundentity == game.GetStartEntity () && move_speed_ >= GetShiftSpeed () && game.IsNullEntity (pickup_item_)) {
-
-      StartTask (TaskId::Spraypaint, TaskPri::kSpraypaint, kInvalidNodeIndex, game.Time () + 1.0f, false);
     }
 
     // reached node is a camp node
@@ -526,47 +516,6 @@ void Bot::TaskNormal () {
       }
     }
   }
-}
-
-void Bot::TaskSpraypaint () {
-  aim_flags_ |= AimFlags::Entity;
-
-  // bot didn't spray this round?
-  if (logo_spray_timer_.elapsed () && Task ()->time > game.Time ()) {
-    const ystl::Vector forward = pev->v_angle.forward ();
-    ystl::Vector spray_origin = GetEyesPos () + forward * 128.0f;
-
-    Trace::Result tr {};
-    trace.Line (GetEyesPos (), spray_origin, TraceIgnore::Monsters, Ent (), &tr);
-
-    // no wall in front?
-    if (tr.fraction >= 1.0f) {
-      spray_origin.z -= 128.0f;
-    }
-    entity_ = spray_origin;
-
-    if (Task ()->time - 0.5f < game.Time ()) {
-      // emit spray can sound
-      engfuncs.pfnEmitSound (Ent (), CHAN_VOICE, "player/sprayer.wav", 1.0f, ATTN_NORM, 0, 100);
-
-      trace.Line (GetEyesPos (), GetEyesPos () + forward * 128.0f, TraceIgnore::Monsters, Ent (), &tr);
-
-      // paint the actual logo decal
-      util.DecalTrace (&tr, logo_decal_index_);
-      logo_spray_timer_.start (rg (60.0f, 90.0f));
-    }
-  }
-  else {
-    CompleteTask ();
-  }
-  move_to_goal_ = false;
-  check_terrain_ = false;
-
-  nav_timer_.start ();
-  move_speed_ = 0.0f;
-  strafe_speed_ = 0.0f;
-
-  IgnoreCollision ();
 }
 
 void Bot::TaskHunt () {
@@ -842,13 +791,13 @@ void Bot::TaskCamp () {
   }
 
   // day of defeat: the point is taken, the hold is over
-  if (game.Is (GameFlags::DayOfDefeat) && DodPointTaken ()) {
+  if (DodPointTaken ()) {
     CompleteTask ();
     return;
   }
 
   // day of defeat: the bot that holds the place of an object walks onto it, the one that holds the place of a breakable shoots it
-  if (game.Is (GameFlags::DayOfDefeat) && (DodObjectStep () || DodDestroyStep () || DodZoneStep ())) {
+  if (DodObjectStep () || DodDestroyStep () || DodZoneStep ()) {
     return;
   }
 
@@ -887,9 +836,9 @@ void Bot::TaskCamp () {
   };
 
   // the face of a bot on a sandbag zone is held along the zone (DodZoneStep): the server takes the zone only when the player looks within a few degrees of its yaw
-  if (next_camp_dir_timer_.elapsed () && !(game.Is (GameFlags::DayOfDefeat) && DodHeldZone () != nullptr)) {
+  if (next_camp_dir_timer_.elapsed () && DodHeldZone () == nullptr) {
     // day of defeat: the bot on a spot of the annotation watches the point it covers, a little to the sides now and then; the prediction of the enemy takes over when there is one
-    if (game.Is (GameFlags::DayOfDefeat) && (dod_spot_ >= 0 || dod_order_ == DodOrder::Hold) && !dod_watch_.empty () && last_enemy_origin_.empty ()) {
+    if ((dod_spot_ >= 0 || dod_order_ == DodOrder::Hold) && !dod_watch_.empty () && last_enemy_origin_.empty ()) {
       look_at_safe_ = dod_watch_ + ystl::Vector { rg (-80.0f, 80.0f), rg (-80.0f, 80.0f), 0.0f };
     }
     else if (has_flag (path_flags_, NodeFlag::Camp)) {
@@ -1707,8 +1656,7 @@ const ystl::Tuple<Task::Function, bool, ystl::StringRef> &Bot::TaskInfo (TaskId 
     { &Bot::TaskDoubleJump,     false, "DoubleJump"     },
     { &Bot::TaskShootBreakable, false, "ShootBreakable" },
     { &Bot::TaskHide,           false, "Hide"           },
-    { &Bot::TaskBlind,          false, "Blind"          },
-    { &Bot::TaskSpraypaint,     false, "Spraypaint"     }
+    { &Bot::TaskBlind,          false, "Blind"          }
   };
   static_assert (sizeof (kTasks) / sizeof (kTasks[0]) == ystl::to_underlying (TaskId::Num));
 

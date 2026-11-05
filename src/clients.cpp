@@ -35,24 +35,22 @@ void ClientManager::Update () {
 
       // day of defeat has no team info message, the team is in the entvars: 1 allies, 2 axis, 3 spectators, 0 not chosen yet.
       // the two playable sides take the places of the two counter-strike teams, so everything else works with them as is
-      if (game.Is (GameFlags::DayOfDefeat)) {
-        switch (player->v.team) {
-        case 1:
-          client.team2 = client.team = Team::CT;
-          break;
+      switch (player->v.team) {
+      case 1:
+        client.team2 = client.team = Team::CT;
+        break;
 
-        case 2:
-          client.team2 = client.team = Team::Terrorist;
-          break;
+      case 2:
+        client.team2 = client.team = Team::Terrorist;
+        break;
 
-        case 3:
-          client.team2 = client.team = Team::Spectator;
-          break;
+      case 3:
+        client.team2 = client.team = Team::Spectator;
+        break;
 
-        default:
-          client.team2 = client.team = Team::Unassigned;
-          break;
-        }
+      default:
+        client.team2 = client.team = Team::Unassigned;
+        break;
       }
 
       if (has_flag (client.flags, ClientFlags::Alive)) {
