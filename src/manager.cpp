@@ -1864,6 +1864,10 @@ void Bot::NewRound () {
   dod_spot_ = -1;
   dod_spot_last_ = -1;
   dod_watch_.clear ();
+  dod_mark_.clear ();
+  dod_mark_time_ = 0.0f;
+  dod_idle_ = 0.0f;
+  dod_idle_noted_ = false;
   dod_object_pause_ = 0.0f;
   loosed_bomb_node_index_ = kInvalidNodeIndex;
   planted_bomb_node_index_ = kInvalidNodeIndex;

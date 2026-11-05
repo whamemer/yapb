@@ -49,6 +49,9 @@ struct DodObjectDef {
   ystl::Vector home {};
 };
 
+ystl::Array<DodStuckLink> g_stuck {};
+int g_stuck_total = 0;
+
 constexpr int kMaxObjects = 32;
 
 float g_objects_time = 0.0f;
@@ -526,6 +529,9 @@ void dod::BuildObjectives () {
     g_object_carrier[i] = 0;
   }
   g_objects_time = 0.0f;
+
+  g_stuck.clear ();
+  g_stuck_total = 0;
   g_pending_breaks.clear ();
   g_pending_relays.clear ();
   g_pending_managers.clear ();
@@ -649,6 +655,55 @@ int dod::ObjectOf (const DodPoint &point) {
 bool dod::ObjectCarried (const DodObject &object) {
   // the object is not drawn while a player carries it
   return !game.IsNullEntity (object.ent) && (object.ent->v.effects & EF_NODRAW) != 0;
+}
+
+void dod::NoteStuck (int from, int to, const ystl::Vector &at, int goal) {
+  constexpr int kKeep = 400;
+
+  ++g_stuck_total;
+
+  for (auto &item : g_stuck) {
+    if (item.from == from && item.to == to) {
+      ++item.count;
+      item.goal = goal;
+      item.time = game.Time ();
+      item.at = at;
+
+      return;
+    }
+  }
+  DodStuckLink link {};
+
+  link.from = from;
+  link.to = to;
+  link.count = 1;
+  link.goal = goal;
+  link.time = game.Time ();
+  link.at = at;
+
+  if (g_stuck.size<int> () < kKeep) {
+    g_stuck.push (link);
+
+    return;
+  }
+
+  // the table is full: the place with the fewest stands gives way
+  int weakest = 0;
+
+  for (int i = 1; i < g_stuck.size<int> (); ++i) {
+    if (g_stuck[i].count < g_stuck[weakest].count) {
+      weakest = i;
+    }
+  }
+  g_stuck[weakest] = link;
+}
+
+const ystl::Array<DodStuckLink> &dod::StuckLinks () {
+  return g_stuck;
+}
+
+int dod::StuckTotal () {
+  return g_stuck_total;
 }
 
 bool dod::ObjectDropped (const DodObject &object) {
@@ -1830,6 +1885,38 @@ bool Bot::DodObjectiveReached () {
 
   // standing in the area is the capture (the server counts the players inside), the bot holds the place and fights from it
   return hold_here (dod_defend_ ? rg (15.0f, 30.0f) : rg (25.0f, 45.0f));
+}
+
+void Bot::DodTrackProgress () {
+  // a bot that walks (the normal task or a move to a node, no enemy in sight, not frozen at the round start) and has not moved 48 units for five seconds is stuck:
+  // the stand is written down against the link of the graph it was on, the report lists the worst links
+  const float now = game.Time ();
+
+  if (!is_alive_ || pev->maxspeed < 10.0f || pev->origin.distance (dod_mark_) > 48.0f) {
+    dod_mark_ = pev->origin;
+    dod_mark_time_ = now;
+    dod_idle_ = 0.0f;
+    dod_idle_noted_ = false;
+
+    return;
+  }
+  const auto task = GetTaskId ();
+  const bool walking = (task == TaskId::Normal || task == TaskId::MoveTo) && !has_flag (states_, Sense::SeeingEnemy) && dod_gren_state_ == 0;
+
+  // standing on purpose (holding a place, a fight, a pause) restarts the clock
+  if (!walking) {
+    dod_mark_time_ = now;
+    dod_idle_ = 0.0f;
+
+    return;
+  }
+  dod_idle_ = now - dod_mark_time_;
+
+  if (dod_idle_ > 5.0f && !dod_idle_noted_) {
+    dod_idle_noted_ = true;
+
+    dod::NoteStuck (previous_nodes_[0], current_node_index_, pev->origin, chosen_goal_index_);
+  }
 }
 
 void Bot::DodTrackObjects () {

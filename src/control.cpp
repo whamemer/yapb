@@ -415,6 +415,53 @@ CommandResult Control::CmdDodReport () {
     Msg ("Reach from the spawn of the %s:%s", side == 1 ? "allies" : "axis", line.chars ());
   }
 
+  // where the bots stood still: the links of the graph with the most stands (a bot on a walking task that did not move 48 units for five seconds)
+  {
+    const auto &stuck = dod::StuckLinks ();
+
+    Msg ("---- stands: %d times a bot stood still for 5 seconds and more on the way, %d places, %.0f s since the map started ----", dod::StuckTotal (), stuck.size<int> (), game.Time ());
+
+    ystl::Array<int> order {};
+
+    for (int i = 0; i < stuck.size<int> (); ++i) {
+      order.push (i);
+    }
+    const int shown = ystl::min (30, order.size<int> ());
+
+    for (int k = 0; k < shown; ++k) {
+      int best = k;
+
+      for (int j = k + 1; j < order.size<int> (); ++j) {
+        if (stuck[order[j]].count > stuck[order[best]].count) {
+          best = j;
+        }
+      }
+      ystl::swap (order[k], order[best]);
+
+      const auto &item = stuck[order[k]];
+
+      if (!graph.Exists (item.from) || !graph.Exists (item.to)) {
+        Msg ("   %3d x  node %d -> %d (no node of the way known), last at %.0f %.0f %.0f, goal node %d, %.0f s ago", item.count, item.from, item.to, item.at.x, item.at.y, item.at.z,
+          item.goal, game.Time () - item.time);
+        continue;
+      }
+      const auto &a = graph[item.from].origin;
+      const auto &b = graph[item.to].origin;
+
+      const char *kind = "no link";
+
+      for (const auto &link : graph[item.from].links) {
+        if (link.index == item.to) {
+          kind = has_flag (link.flags, PathFlag::Jump) ? "jump link" : "walk link";
+          break;
+        }
+      }
+      Msg ("   %3d x  node %d -> %d (%.0f %.0f %.0f -> %.0f %.0f %.0f), %.0f units, rise %+.0f, %s, %s, last at %.0f %.0f %.0f, goal node %d, %.0f s ago", item.count, item.from, item.to, a.x, a.y,
+        a.z, b.x, b.y, b.z, a.distance (b), b.z - a.z, kind, graph.IsWalkable (a, b) ? "a player walks it" : "a player CANNOT walk it", item.at.x, item.at.y, item.at.z, item.goal,
+        game.Time () - item.time);
+    }
+  }
+
   // the points, the breakables and the objects, the spots of the annotation and the guards
   Msg ("---- yb dodpoints ----");
   CmdDodPoints ();

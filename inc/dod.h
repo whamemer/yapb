@@ -117,6 +117,16 @@ struct DodObject {
   ystl::Vector home {}; // where the map puts it (the origin key): an object that lies elsewhere is dropped, and the touch of its owner sends it home
 };
 
+// a place where a bot stood still for five seconds and more on a walking task: the link it was on (the node it left and the node it goes to), how many times, and where it stood last
+struct DodStuckLink {
+  int from { -1 };
+  int to { -1 };
+  int count {};
+  int goal { -1 };
+  float time {};
+  ystl::Vector at {};
+};
+
 // the route round the shortest way from the spawn of a team to a control point: the node of it that is the farthest from the shortest way,
 // how much longer the route is and how far its nodes are from the shortest way on the average
 struct DodFlank {
@@ -206,6 +216,11 @@ bool NeedsLaunchers (int side);
 
 // the nodes to shoot the breakable from, the best first (the sight of the center, 270..800 units, the places of the annotation first)
 int DestroyCandidates (int destroy, int *nodes, int capacity);
+
+// the stands of the bots (bots that stood still for five seconds and more on the way): the places are counted by the link of the graph, the report lists the worst ones
+void NoteStuck (int from, int to, const ystl::Vector &at, int goal);
+const ystl::Array<DodStuckLink> &StuckLinks ();
+int StuckTotal ();
 
 // the flank route to the point for the side (1 allies, 2 axis), nullptr when the map has no real way round; made at the first call, when the
 // graph is there
