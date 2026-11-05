@@ -1578,6 +1578,7 @@ int Bot::DodRoleGoal () {
   const auto &points = dod::Points ();
   const auto &spots = dod::Spots ();
   const auto &enemy_spawn = dod::SpawnCenter (side == 1 ? 2 : 1);
+  const auto &own_spawn = dod::SpawnCenter (side);
 
   bool have_front = false;
 
@@ -1604,6 +1605,22 @@ int Bot::DodRoleGoal () {
     if (!enemy_spawn.empty () && Distance2d (spot.origin, enemy_spawn) < 700.0f) {
       continue;
     }
+
+    // a sandbag zone near a fresh contact of the team (an enemy seen in the last 20 seconds within 1200 units) covers a real fight: it faces that enemy, and the own spawn is no
+    // reason to skip it (the other team may be pushed back to its last point at the spawn, and the zone there is the best place to kill from)
+    bool fight = false;
+    ystl::Vector contact_origin {};
+
+    if (spot.kind == DodSpotKind::Sandbag) {
+      edict_t *contact = nullptr;
+
+      fight = bots.GetNearestTeamContact (team_, spot.origin, contact, contact_origin, 20.0f) && spot.origin.distance2d (contact_origin) <= 1200.0f;
+    }
+
+    // otherwise a machine gun set up on the sandbags next to the own spawn is out of the fight
+    if (spot.kind == DodSpotKind::Sandbag && !fight && !own_spawn.empty () && Distance2d (spot.origin, own_spawn) < 500.0f) {
+      continue;
+    }
     bool taken = false;
 
     for (const auto &other : bots) {
@@ -1617,20 +1634,49 @@ int Bot::DodRoleGoal () {
       continue;
     }
     float nearest = kInfiniteDistance;
+    ystl::Vector covered {}; // the point the spot is nearest to
 
     for (const auto &point : points) {
       if (!dod::PointLocked (point) && (!have_front || dod::PointOwner (point) != side)) {
-        nearest = ystl::min (nearest, Distance2d (spot.origin, dod::PointCenter (point)));
+        const float distance = Distance2d (spot.origin, dod::PointCenter (point));
+
+        if (distance < nearest) {
+          nearest = distance;
+          covered = dod::PointCenter (point);
+        }
       }
     }
 
-    if (nearest >= kInfiniteDistance) {
+    if (nearest >= kInfiniteDistance && !fight) {
       continue;
     }
-    const float band = nearest < near_limit ? near_limit - nearest : (nearest > far_limit ? nearest - far_limit : 0.0f);
+    float band = nearest < near_limit ? near_limit - nearest : (nearest > far_limit ? nearest - far_limit : 0.0f);
 
-    // a sandbag zone is the better place for a machine gun: it is set up there without lying down in the open
-    const float cost = band + pev->origin.distance (spot.origin) * 0.15f + rg (0.0f, 250.0f) - (spot.kind == DodSpotKind::Sandbag ? 300.0f : 0.0f);
+    // a zone at a fight is judged by the distance to the enemy there (250..900 units is good) and faces that enemy
+    if (fight) {
+      const float away = spot.origin.distance2d (contact_origin);
+
+      band = away < 250.0f ? 250.0f - away : (away > 900.0f ? away - 900.0f : 0.0f);
+      covered = contact_origin;
+    }
+
+    // a sandbag zone is the better place for a machine gun: it is set up there without lying down in the open; but only a zone that faces the point it covers is of use
+    // (nothing for facing it, 270 for a zone that looks aside, 540 for one that looks away)
+    float aim_cost = 0.0f;
+
+    if (spot.kind == DodSpotKind::Sandbag) {
+      const float to_x = covered.x - spot.origin.x;
+      const float to_y = covered.y - spot.origin.y;
+      const float length = ystl::sqrtf (to_x * to_x + to_y * to_y);
+
+      if (length > 1.0f) {
+        const float radians = ystl::deg2rad (static_cast<float> (spot.yaw));
+        const float dot = ystl::clamp ((to_x * ystl::cosf (radians) + to_y * ystl::sinf (radians)) / length, -1.0f, 1.0f);
+
+        aim_cost = (1.0f - dot) * 270.0f;
+      }
+    }
+    const float cost = band + aim_cost + pev->origin.distance (spot.origin) * 0.15f + rg (0.0f, 250.0f) - (spot.kind == DodSpotKind::Sandbag ? 300.0f : 0.0f);
 
     int at = count;
 
