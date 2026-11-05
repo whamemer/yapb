@@ -574,6 +574,7 @@ void GraphAnalyze::RunFinishSlice () {
       verify_cursor_ = 0;
       verify_removed_ = 0;
       verify_unflagged_ = 0;
+      verify_crouch_ = 0;
       verify_before_ = CountConnected ();
 
       verify_backup_.clear ();
@@ -597,12 +598,12 @@ void GraphAnalyze::RunFinishSlice () {
           graph.paths_.clear ();
           graph.paths_.extend (verify_backup_);
 
-          ctrl.Msg ("Link check: %d links that a player cannot walk were found, but taking them out leaves %d nodes connected of %d, the graph is kept as it was.",
-            verify_removed_, connected, verify_before_);
+          ctrl.Msg ("Link check: %d links that a player cannot walk were found, but taking them out leaves %d nodes connected of %d, the graph is kept as it was (%d links are walked crouching).",
+            verify_removed_, connected, verify_before_, verify_crouch_);
         }
         else {
-          ctrl.Msg ("Link check: %d links that a player can neither walk nor jump were taken out (%d nodes connected of %d), %d links lost the mark of a jump (a player walks them).",
-            verify_removed_, connected, verify_before_, verify_unflagged_);
+          ctrl.Msg ("Link check: %d links that a player can neither walk nor jump were taken out (%d nodes connected of %d), %d links lost the mark of a jump (a player walks them), %d links are walked crouching.",
+            verify_removed_, connected, verify_before_, verify_unflagged_, verify_crouch_);
         }
         verify_backup_.clear ();
         EnterCamps ();
@@ -1415,6 +1416,15 @@ void GraphAnalyze::VerifyNodeLinks (int index) {
     if (graph.IsWalkable (from, to) || graph.IsNodeReacheableWithJump (from, to)) {
       continue;
     }
+
+    // a low passage (a window, a duct, a rail at the height of the head): a player walks it crouching, so the link stays and both of its nodes take the mark that makes the bot duck
+    if (graph.IsWalkableCrouching (from, to)) {
+      path.flags |= NodeFlag::Crouch;
+      graph[link.index].flags |= NodeFlag::Crouch;
+
+      ++verify_crouch_;
+      continue;
+    }
     link.index = kInvalidNodeIndex;
     link.distance = 0;
     link.flags = 0;
@@ -1492,6 +1502,19 @@ bool GraphAnalyze::RepairConnectivity () {
       graph.AddPath (from, to, graph[from].origin.distance (graph[to].origin));
 
       if (graph.IsConnected (from, to)) {
+        ++relinked;
+        return true;
+      }
+    }
+
+    // and the walk of a crouching one proves the passage a standing player does not fit in (a window, a duct); the check of the links keeps such a link
+    if (dod && graph.IsWalkableCrouching (graph[from].origin, graph[to].origin)) {
+      graph.AddPath (from, to, graph[from].origin.distance (graph[to].origin));
+
+      if (graph.IsConnected (from, to)) {
+        graph[from].flags |= NodeFlag::Crouch;
+        graph[to].flags |= NodeFlag::Crouch;
+
         ++relinked;
         return true;
       }

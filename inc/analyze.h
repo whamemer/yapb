@@ -119,6 +119,7 @@ private:
   int verify_cursor_ {}; // link check resume position
   int verify_removed_ {}; // links the check took out
   int verify_unflagged_ {}; // links that were marked for a jump and are walked
+  int verify_crouch_ {}; // links that only a crouching player walks (kept, the nodes on both ends are marked to duck)
   int verify_before_ {}; // nodes that were connected before the check
   ystl::Array<Path> verify_backup_ {}; // the graph before the check, put back when the check breaks it
   int camps_marked_ {}; // camp spots placed this run

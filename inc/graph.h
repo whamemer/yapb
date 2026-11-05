@@ -336,7 +336,10 @@ public:
   bool IsWalkable (const ystl::Vector &src, const ystl::Vector &destination) const;
 
   // a standing player walks from the source toward the point (the height of the point does not matter): true when every stride is free, the end is where the walk stops
-  bool WalkTowards (const ystl::Vector &src, const ystl::Vector &toward, ystl::Vector &end) const;
+  bool WalkTowards (const ystl::Vector &src, const ystl::Vector &toward, ystl::Vector &end, int hull = -1) const;
+
+  // a player that crouches (the head hull, 36 units tall) walks the way through a low passage (a window, a duct, a rail at the height of the head) that a standing one cannot
+  bool IsWalkableCrouching (const ystl::Vector &src, const ystl::Vector &destination) const;
 
   // true when the rise above the node limit is stairs a standing player walks up
   bool IsWalkableClimb (const ystl::Vector &src, const ystl::Vector &dst) const;

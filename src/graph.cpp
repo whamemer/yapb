@@ -2609,11 +2609,29 @@ bool Graph::IsWalkable (const ystl::Vector &src, const ystl::Vector &destination
   return WalkTowards (src, destination, end) && ystl::abs (end.z - destination.z) <= 24.0f;
 }
 
-bool Graph::WalkTowards (const ystl::Vector &src, const ystl::Vector &destination, ystl::Vector &end) const {
+bool Graph::IsWalkableCrouching (const ystl::Vector &src, const ystl::Vector &destination) const {
+  Trace::Result tr {};
+
+  // the center of the head hull resting on the floor under a node (the nodes stand at the height of the center of a standing player, or lower for a crouch node)
+  auto rest = [&] (const ystl::Vector &point) {
+    trace.Hull (point, { point.x, point.y, point.z - 64.0f }, TraceIgnore::Monsters, head_hull, nullptr, &tr);
+
+    return tr.fraction < 1.0f && !tr.start_solid ? ystl::Vector { tr.end_pos } : point;
+  };
+  const auto goal = rest (destination);
+
+  ystl::Vector end {};
+
+  return WalkTowards (rest (src), goal, end, head_hull) && ystl::abs (end.z - goal.z) <= 24.0f;
+}
+
+bool Graph::WalkTowards (const ystl::Vector &src, const ystl::Vector &destination, ystl::Vector &end, int hull) const {
   // a standing player walks the straight way like the movement code does: strides of 8 units, a step of up to 18 units up when the way is blocked, and a drop of up to a step to the floor
   // after each stride; unlike the check of the nodes it follows the ramps and the stairs (no line of sight from the center to the center is needed)
   constexpr float kStride = 8.0f;
   constexpr float kStep = 18.0f;
+
+  const int body = hull < 0 ? static_cast<int> (human_hull) : hull;
 
   const float dx = destination.x - src.x;
   const float dy = destination.y - src.y;
@@ -2639,20 +2657,20 @@ bool Graph::WalkTowards (const ystl::Vector &src, const ystl::Vector &destinatio
 
       // the way up has to be free
       if (up > 0.0f) {
-        trace.Hull (pos, from, TraceIgnore::Monsters, human_hull, nullptr, &tr);
+        trace.Hull (pos, from, TraceIgnore::Monsters, body, nullptr, &tr);
 
         if (!ystl::fequal (tr.fraction, 1.0f)) {
           continue;
         }
       }
-      trace.Hull (from, to, TraceIgnore::Monsters, human_hull, nullptr, &tr);
+      trace.Hull (from, to, TraceIgnore::Monsters, body, nullptr, &tr);
 
       if (!ystl::fequal (tr.fraction, 1.0f)) {
         continue;
       }
       const ystl::Vector down { nx, ny, to.z - kStep };
 
-      trace.Hull (to, down, TraceIgnore::Monsters, human_hull, nullptr, &tr);
+      trace.Hull (to, down, TraceIgnore::Monsters, body, nullptr, &tr);
       pos = { nx, ny, tr.fraction < 1.0f ? tr.end_pos.z : down.z };
 
       moved = true;
