@@ -39,23 +39,14 @@ void MessageDispatch::NetMsgTextMsg () {
     util.SetNeedForWelcome (true);
   }
   else if (has_flag (cached, TextMsgCache::CounterWin)) {
-    bots.SetLastWinner (Team::CT); // update last winner for economics
+    bots.SetLastWinner (Team::CT); // update last winner
     reset_bomb_position ();
   }
   else if (has_flag (cached, TextMsgCache::RestartRound)) {
-    bots.UpdateTeamEconomics (Team::CT, true);
-    bots.UpdateTeamEconomics (Team::Terrorist, true);
-
-    // set balance for all players
-    bots.ForEach ([] (Bot *bot) {
-      bot->money_amount_ = mp_startmoney.As<int> ();
-      return false;
-    });
-
     reset_bomb_position ();
   }
   else if (has_flag (cached, TextMsgCache::TerroristWin)) {
-    bots.SetLastWinner (Team::Terrorist); // update last winner for economics
+    bots.SetLastWinner (Team::Terrorist); // update last winner
     reset_bomb_position ();
   }
   else if (has_flag (cached, TextMsgCache::BombPlanted) && !game_state.IsBombPlanted ()) {
@@ -261,29 +252,6 @@ void MessageDispatch::NetMsgDamage () {
   }
 }
 
-void MessageDispatch::NetMsgMoney () {
-  // this message gets sent when the bots money amount changes
-
-  enum args {
-    money = 0,
-    min = 1
-  };
-
-  // check the minimum states
-  if (args_.size () < min || !bot_) {
-    return;
-  }
-  auto amount = args_[money].long_;
-
-  if (amount < 0) {
-    amount = 800;
-  }
-  else if (amount > mp_maxmoney.As<int> ()) {
-    amount = mp_maxmoney.As<int> ();
-  }
-  bot_->money_amount_ = amount;
-}
-
 void MessageDispatch::NetMsgStatusIcon () {
   enum args {
     enabled = 0,
@@ -305,13 +273,7 @@ void MessageDispatch::NetMsgStatusIcon () {
   const auto cached = *cached_item;
 
   // handle cases
-  if (has_flag (cached, StatusIconCache::BuyZone)) {
-    bot_->in_buy_zone_ = (args_[enabled].long_ != 0);
-
-    // try to equip in buyzone
-    bot_->EnteredBuyZone (BuyState::PrimaryWeapon);
-  }
-  else if (has_flag (cached, StatusIconCache::Escape)) {
+  if (has_flag (cached, StatusIconCache::Escape)) {
     bot_->in_escape_zone_ = (args_[enabled].long_ != 0);
   }
   else if (has_flag (cached, StatusIconCache::Rescue)) {
@@ -590,7 +552,6 @@ MessageDispatch::MessageDispatch () {
   register_entry ("AmmoX", NetMsg::AmmoX, &MessageDispatch::NetMsgAmmoX);
   register_entry ("AmmoPickup", NetMsg::AmmoPickup, &MessageDispatch::NetMsgAmmoPickup);
   register_entry ("Damage", NetMsg::Damage, &MessageDispatch::NetMsgDamage);
-  register_entry ("Money", NetMsg::Money, &MessageDispatch::NetMsgMoney);
   register_entry ("StatusIcon", NetMsg::StatusIcon, &MessageDispatch::NetMsgStatusIcon);
   register_entry ("DeathMsg", NetMsg::DeathMsg, &MessageDispatch::NetMsgDeathMsg);
   register_entry ("ScreenFade", NetMsg::ScreenFade, &MessageDispatch::NetMsgScreenFade);
@@ -651,7 +612,6 @@ MessageDispatch::MessageDispatch () {
 
    // register status icon cache
    status_icon_cache_ = { {
-      { "buyzone", StatusIconCache::BuyZone },
       { "escape", StatusIconCache::Escape },
       { "rescue", StatusIconCache::Rescue },
       { "vipsafety", StatusIconCache::VipSafety },

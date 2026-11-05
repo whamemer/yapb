@@ -555,8 +555,6 @@ TEST_CASE ("unit/config_armory") {
 
   // teams, grenades, economy, delays and preferences in one pass...
   ystl::String weapon_v1 = "Standard {\n  AK47 = Both\n  BogusGun = CT\n}\nAS {\n  M4A1 = BogusTeam\n}\n";
-  weapon_v1 += "Grenades {\n  HE = 90\n  Flash = 80\n  Flashbang = 70\n  Smoke = 60\n  BogusNade = 1\n}\n";
-  weapon_v1 += "Economy {\n  Primary = 5000\n  Shield = 999\n  BogusKey = 1\n}\n";
   weapon_v1 += "FireDelay {\n  PistolBase = 0.06\n  OtherBase = 0.11\n  DeagleExtra = 0.09\n";
   weapon_v1 += "  PistolMin = 0.02 0.04 0.06\n  PistolMax = 0.02 0.04 0.06 0.08 0.12 0.16\n";
   weapon_v1 += "  OtherMin = 0.0 0.1 0.2 0.3 0.4 0.6\n  OtherMax = 0.1 0.2 0.3 0.4 0.5 0.7\n}\n";
@@ -567,8 +565,6 @@ TEST_CASE ("unit/config_armory") {
 
   CHECK (conf.FindWeaponById (Weapon::AK47).team_standard == WeaponTeam::Both);
   CHECK (conf.FindWeaponById (Weapon::M4A1).team_as == WeaponTeam::CT); // unknown team keeps the default
-  CHECK (conf.GetEconLimit (EcoLimit::PrimaryGreater) == 5000);
-  CHECK (conf.GetEconLimit (EcoLimit::ShieldGreater) == 999);
 
   const auto &delay = conf.GetFireDelay ();
   CHECK (delay.pistol_base > 0.05f && delay.pistol_base < 0.07f);

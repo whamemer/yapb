@@ -20,7 +20,6 @@ namespace bot {
 namespace {
 
 // engine ids used inside the tests (arbitrary, registered per case)
-constexpr int32_t kMoney = 11;
 constexpr int32_t kCurWeapon = 12;
 constexpr int32_t kAmmo = 13;
 constexpr int32_t kWeaponList = 14;
@@ -133,7 +132,6 @@ TEST_CASE ("unit/message_dispatch") {
 
   // cold dispatcher knows nothing
   CHECK (msgs.Id (NetMsg::TextMsg) == -1);
-  CHECK (msgs.Id (NetMsg::Money) == -1);
 
   // stop/collect outside a message are safe no-ops
   msgs.Stop ();
@@ -141,10 +139,8 @@ TEST_CASE ("unit/message_dispatch") {
 
   // registration maps names to engine ids, unknown names pass through
   CHECK (msgs.Add ("TextMsg", kTextMsg) == kTextMsg);
-  CHECK (msgs.Add ("Money", kMoney) == kMoney);
   CHECK (msgs.Add ("NoSuchMessage", 77) == 77);
   CHECK (msgs.Id (NetMsg::TextMsg) == kTextMsg);
-  CHECK (msgs.Id (NetMsg::Money) == kMoney);
 
   // metatmod refresh is a no-op once ids exist
   msgs.EnsureMessages ();
@@ -163,15 +159,10 @@ TEST_CASE ("unit/message_dispatch") {
   HOST_REQUIRE (!game.IsNullEntity (human));
   human->v.flags &= ~FL_FAKECLIENT;
 
-  // messages for strangers are dropped: bot state untouched
-  SendLongs (human, kMoney, { 1500 });
-  CHECK (bot->money_amount_ == 0);
-
-  // ...even for handler-less messages and unknown engine ids
+  // messages for strangers are dropped, handler-less messages and unknown engine ids too
   CHECK (msgs.Add ("SayText", kSayText) == kSayText);
   SendLongs (human, kSayText, { 1, 2, 3 });
   SendLongs (human, 200, { 1 });
-  CHECK (bot->money_amount_ == 0);
 
   // dormant carriers still dispatch the bot-independent parts
   bots.SetLastWinner (Team::CT);
@@ -184,10 +175,6 @@ TEST_CASE ("unit/message_dispatch") {
   SendText (human, kTextMsg, 2, "#CTs_Win");
   CHECK (bots.GetLastWinner () == Team::Terrorist);
 
-  // the cold collect() above polluted nothing: a real message works
-  SendLongs (bot->Ent (), kMoney, { 1500 });
-  CHECK (bot->money_amount_ == 1500);
-
   bots.Destroy ();
 }
 
@@ -197,7 +184,6 @@ TEST_CASE ("unit/message_items") {
 
   BootMessages (engine, cs);
 
-  CHECK (msgs.Add ("Money", kMoney) == kMoney);
   CHECK (msgs.Add ("CurWeapon", kCurWeapon) == kCurWeapon);
   CHECK (msgs.Add ("AmmoPickup", kAmmo) == kAmmo);
   CHECK (msgs.Add ("WeaponList", kWeaponList) == kWeaponList);
@@ -216,17 +202,6 @@ TEST_CASE ("unit/message_items") {
 
   Bot *bot = testhost::FindBot ("ItemBot");
   HOST_REQUIRE (bot != nullptr);
-
-  // money with refunds: negative resets, overfull clamps to the max
-  const int max_money = mp_maxmoney.As<int> ();
-  SendLongs (bot->Ent (), kMoney, { 1500 });
-  CHECK (bot->money_amount_ == (1500 > max_money ? max_money : 1500));
-  SendLongs (bot->Ent (), kMoney, { -5 });
-  CHECK (bot->money_amount_ == 800);
-  SendLongs (bot->Ent (), kMoney, { max_money + 9999 });
-  CHECK (bot->money_amount_ == max_money);
-  SendLongs (bot->Ent (), kMoney, {}); // too short, keeps the old
-  CHECK (bot->money_amount_ == max_money);
 
   // weapon select stores the gun and the clip...
   SendLongs (bot->Ent (), kCurWeapon, { 1, 6, 30 });
@@ -307,19 +282,6 @@ TEST_CASE ("unit/message_items") {
   SendLongs (bot->Ent (), kStatusIcon, { 1 });
   msgs.Start (bot->Ent (), kStatusIcon);
   msgs.Collect (int32_t (1));
-  msgs.Collect ("buyzone");
-  msgs.Stop ();
-  CHECK (bot->in_buy_zone_);
-
-  SendLongs (bot->Ent (), kStatusIcon, { 0 });
-  msgs.Start (bot->Ent (), kStatusIcon);
-  msgs.Collect (int32_t (0));
-  msgs.Collect ("buyzone");
-  msgs.Stop ();
-  CHECK (!bot->in_buy_zone_);
-
-  msgs.Start (bot->Ent (), kStatusIcon);
-  msgs.Collect (int32_t (1));
   msgs.Collect ("escape");
   msgs.Stop ();
   CHECK (bot->in_escape_zone_);
@@ -358,7 +320,6 @@ TEST_CASE ("unit/message_items") {
   msgs.Collect (int32_t (1));
   msgs.Collect ("bogus_icon");
   msgs.Stop ();
-  CHECK (!bot->in_buy_zone_); // nothing else flipped
 
   // full-white fade blinds, tinted one does not
   SendLongs (bot->Ent (), kScreenFade, { 0, 0, 0, 255, 255, 255, 200 });
@@ -525,14 +486,9 @@ TEST_CASE ("unit/message_round") {
   SendText (nullptr, kTextMsg, 0, "#CTs_Win"); // too short
   CHECK (bots.GetLastWinner () == Team::CT);
 
-  // restart levels the money and the economics
-  a->money_amount_ = 5000;
-  b->money_amount_ = 100;
+  // a restart of the round changes nothing observable
   SendText (nullptr, kTextMsg, 2, "#Round_Draw");
-  CHECK (a->money_amount_ == mp_startmoney.As<int> ());
-  CHECK (b->money_amount_ == mp_startmoney.As<int> ());
-  CHECK (bots.GetTeamEconomics (Team::Terrorist));
-  CHECK (bots.GetTeamEconomics (Team::CT));
+  CHECK (bots.GetLastWinner () == Team::CT);
 
   // the plant flips the bomb state and clears camp tasks
   CHECK (!game_state.IsBombPlanted ());

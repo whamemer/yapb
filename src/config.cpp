@@ -302,73 +302,6 @@ void Config::LoadWeaponsConfig () {
   load_team_availability ("Standard", false);
   load_team_availability ("AS", true);
 
-  // grenade buying percentages
-  if (const auto *block = doc.find ("Grenades")) {
-    static constexpr struct GrenadeName {
-      ystl::StringRef name {};
-      int index {};
-    } kGrenades[] = {
-      { "HE",        0 },
-      { "Flash",     1 },
-      { "Flashbang", 1 },
-      { "Smoke",     2 }
-    };
-
-    for (const auto &entry : block->children ()) {
-      bool matched = false;
-
-      for (const auto &grenade : kGrenades) {
-        if (ystl::strings.matches (entry->name ().chars (), grenade.name.chars ())) {
-          grenade_buy_precent_[grenade.index] = entry->as_int ();
-          matched = true;
-
-          break;
-        }
-      }
-
-      if (!matched) {
-        ystl::logger.error ("weapon.%s: unknown grenade type '%s'. Entry ignored.", kConfigExtension, entry->name ().chars ());
-      }
-    }
-  }
-
-  // bot economics thresholds
-  if (const auto *block = doc.find ("Economy")) {
-    static constexpr struct EconomyName {
-      ystl::StringRef name {};
-      EcoLimit limit {};
-    } kLimits[] = {
-      { "Primary",         EcoLimit::PrimaryGreater  },
-      { "SmgCT",           EcoLimit::SmgCTGreater    },
-      { "SmgT",            EcoLimit::SmgTEGreater    },
-      { "Shotgun",         EcoLimit::ShotgunGreater  },
-      { "ShotgunMax",      EcoLimit::ShotgunLess     },
-      { "Heavy",           EcoLimit::HeavyGreater    },
-      { "HeavyMax",        EcoLimit::HeavyLess       },
-      { "ProstockNormal",  EcoLimit::ProstockNormal  },
-      { "ProstockRusher",  EcoLimit::ProstockRusher  },
-      { "ProstockCareful", EcoLimit::ProstockCareful },
-      { "Shield",          EcoLimit::ShieldGreater   }
-    };
-
-    for (const auto &entry : block->children ()) {
-      bool matched = false;
-
-      for (const auto &limit : kLimits) {
-        if (ystl::strings.matches (entry->name ().chars (), limit.name.chars ())) {
-          bot_buy_economy_table_[ystl::to_underlying (limit.limit)] = entry->as_int ();
-          matched = true;
-
-          break;
-        }
-      }
-
-      if (!matched) {
-        ystl::logger.error ("weapon.%s: unknown economy key '%s'. Entry ignored.", kConfigExtension, entry->name ().chars ());
-      }
-    }
-  }
-
   // semi-auto fire delays; final delay = base + random (min[slot], max[slot]),
   if (const auto *block = doc.find ("FireDelay")) {
     auto load_delay_list = [&] (ystl::StringRef key, float *out) {
@@ -466,7 +399,7 @@ void Config::LoadWeaponsConfig () {
         return;
       }
 
-      // best-first in config -> priority index in memory (highest index is checked first when buying);
+      // best-first in config -> priority index in memory (highest index is checked first when choosing a weapon);
       for (size_t i = 0; i < ranked.size (); ++i) {
         prefs[kNumWeapons - 1 - i] = FindWeaponIndexById (ranked[i]);
       }

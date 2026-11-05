@@ -1755,10 +1755,6 @@ TEST_CASE ("unit/control_menuflow") {
   CHECK (clients[one].MenuId == MenuId::Commands);
   CHECK (pick (one, "2"));
   CHECK (clients[one].MenuId == MenuId::Commands);
-  CHECK (pick (one, "3"));
-  CHECK (clients[one].MenuId == MenuId::Commands);
-  CHECK (pick (one, "4"));
-  CHECK (clients[one].MenuId == MenuId::Commands);
 
   one->v.origin = ystl::Vector (5000.0f, 0.0f, 0.0f);
   CHECK (pick (one, "1")); // nobody in range, menu just reopens

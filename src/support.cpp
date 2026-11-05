@@ -262,26 +262,6 @@ float Support::GetWaveFileDuration (ystl::StringRef filename) {
   return wh.get_duration (&fp);
 }
 
-void Support::SetCustomCvarDescriptions () {
-  // set the cvars custom descriptions here if needed
-
-  ystl::String restrict_info = "Specifies a semicolon separated list of weapons that are not allowed to be bought/picked up.\n";
-  restrict_info += "The list of weapons for Counter-Strike 1.6:\n";
-
-  // weapons from the table, in stable order
-  for (const auto &weapon : conf.GetWeapons ()) {
-    if (!weapon.alias.empty () && !weapon.full_name.empty ()) {
-      restrict_info.appendf ("%s - %s\n", weapon.alias.chars (), weapon.full_name.chars ());
-    }
-  }
-
-  // equipment
-  for (const auto &entry : kEquipmentAliases) {
-    restrict_info.appendf ("%s - %s\n", entry.alias.chars (), entry.full_name.chars ());
-  }
-  cvars.SetDescription (cv_restricted_weapons, restrict_info);
-}
-
 void Support::ApplySentenceDefs (const ystl::ConfNode *root) {
   if (!root) {
     return; // no sentences section - keep built-in defaults

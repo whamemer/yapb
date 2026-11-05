@@ -81,9 +81,6 @@ public:
   // get's the wave length
   float GetWaveFileDuration (ystl::StringRef filename);
 
-  // set custom cvar descriptions
-  void SetCustomCvarDescriptions ();
-
   // applies gamedef.cfg welcome sentences onto defaults
   void ApplySentenceDefs (const ystl::ConfNode *root);
 

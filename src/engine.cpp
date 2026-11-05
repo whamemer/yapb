@@ -1070,7 +1070,6 @@ bool Game::Postload () {
   conf.InitWeapons ();
 
   // set custom cvar descriptions (needs the weapon table initialized)
-  util.SetCustomCvarDescriptions ();
 
   // register engine lib handle
   engine_lib_.locate (reinterpret_cast<void *> (engfuncs.pfnPrecacheModel));

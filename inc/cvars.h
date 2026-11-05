@@ -306,26 +306,6 @@ inline ConVar cv_radio_mode {
   }
 };
 
-inline ConVar cv_economics_rounds {
-  {
-    .name = "economics_rounds",
-    .value = "1",
-    .info = "Specifies whether bots are able to use team economics, like not buying any weapons for the whole team to keep money for better guns.",
-    .bounded = true,
-  }
-};
-
-inline ConVar cv_economics_disrespect_percent {
-  {
-    .name = "economics_disrespect_percent",
-    .value = "25",
-    .info = "Allows bots to ignore economics and buy weapons with disrespect to economics.",
-    .bounded = true,
-    .min = 0.0f,
-    .max = 100.0f,
-  }
-};
-
 inline ConVar cv_check_darkness {
   {
     .name = "check_darkness",
@@ -379,15 +359,6 @@ inline ConVar cv_spraypaints {
     .bounded = true,
     .min = 0.0f,
     .max = 100.0f,
-  }
-};
-
-inline ConVar cv_botbuy {
-  {
-    .name = "botbuy",
-    .value = "1",
-    .info = "Allows or disallows bots weapon buying routines.",
-    .bounded = true,
   }
 };
 
@@ -779,14 +750,6 @@ inline ConVar cv_rotate_stay_max {
     .bounded = true,
     .min = 1800.0f,
     .max = 14400.0f,
-  }
-};
-
-inline ConVar cv_restricted_weapons {
-  {
-    .name = "restricted_weapons",
-    .value = "",
-    .info = "",
   }
 };
 
@@ -1403,26 +1366,6 @@ inline ConVar mp_c4timer {
   }
 };
 
-inline ConVar mp_buytime {
-  {
-    .name = "mp_buytime",
-    .value = nullptr,
-    .type = Var::GameRef,
-    .reg_missing = true,
-    .reg_val = "1",
-  }
-};
-
-inline ConVar mp_startmoney {
-  {
-    .name = "mp_startmoney",
-    .value = nullptr,
-    .type = Var::GameRef,
-    .reg_missing = true,
-    .reg_val = "800",
-  }
-};
-
 inline ConVar mp_footsteps {
   {
     .name = "mp_footsteps",
@@ -1492,16 +1435,6 @@ inline ConVar mp_flashlight {
     .name = "mp_flashlight",
     .value = nullptr,
     .type = Var::GameRef,
-  }
-};
-
-inline ConVar mp_maxmoney {
-  {
-    .name = "mp_maxmoney",
-    .value = nullptr,
-    .type = Var::GameRef,
-    .reg_missing = true,
-    .reg_val = "16000",
   }
 };
 

@@ -117,8 +117,6 @@ private:
     14 };
   ystl::SmallArray<int32_t> careful_weapon_prefs_ = { 0, 2, 1, 4, 5, 6, 3, 7, 8, 12, 10, 13, 11, 9, 18, 17, 15, 19, 16, 14, 20, 22, 25, 23, 24,
     21 };
-  ystl::SmallArray<int32_t> bot_buy_economy_table_ = { 1900, 2100, 2100, 4000, 6000, 7000, 16000, 1200, 800, 1000, 3000 };
-  ystl::SmallArray<int32_t> grenade_buy_precent_ = { 95, 85, 60 };
   FireDelayData fire_delay_ {};
 
   // gamedef.cfg / weapon.cfg: weapon id names (section keys in weapons block, names in weapon.cfg)
@@ -392,16 +390,6 @@ public:
   // get's the difficulty level tweaks
   DifficultyData *GetDifficultyTweaks (Difficulty level) {
     return &difficulty_[level];
-  }
-
-  // get economics value
-  int32_t GetEconLimit (EcoLimit id) {
-    return bot_buy_economy_table_[id];
-  }
-
-  // get's grenade buy percents
-  bool ChanceToBuyGrenade (int grenade_type) const {
-    return ystl::rg.chance (grenade_buy_precent_[grenade_type]);
   }
 
   // get's semi-auto fire delays

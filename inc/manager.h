@@ -38,7 +38,6 @@ struct TeamContact {
 // shared team data for bot
 struct TeamData {
   bool leader_choosen {}; // is team leader choose thees round
-  bool positive_eco {}; // is team able to buy anything
   bool bomb_known {}; // has the team learned the bomb is planted
   float last_radio_timestamp {}; // global radio time
   float last_speech_time {}; // last time any teammate used a team-wide shout
@@ -178,7 +177,6 @@ public:
   void SelectLeaders (Team team, bool reset);
   void ListBots ();
   void SetWeaponMode (int selection);
-  void UpdateTeamEconomics (Team team, bool set_true = false);
   void UpdateBotDifficulties ();
   void BalanceBotDifficulties ();
   void Reset ();
@@ -199,10 +197,6 @@ public:
   bool HasCustomCsdmSpawnEntities ();
 
 public:
-  bool GetTeamEconomics (Team team) const {
-    return team_data_[team].positive_eco;
-  }
-
   Team GetLastWinner () const {
     return last_winner_;
   }

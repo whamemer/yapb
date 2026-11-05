@@ -14,7 +14,6 @@ Manager::Manager () {
 
   for (auto &td : team_data_) {
     td.leader_choosen = false;
-    td.positive_eco = true;
     td.bomb_known = false;
     td.last_radio_slot = RadioChat::Invalid;
     td.last_radio_timestamp = 0.0f;
@@ -1348,43 +1347,6 @@ Bot *Manager::FindHighestFragBot (Team team) {
   return best;
 }
 
-void Manager::UpdateTeamEconomics (Team team, bool set_true) {
-  // decide if team can buy primaries from poor player share
-
-  auto &eco_status = team_data_[team].positive_eco;
-
-  if (set_true || !cv_economics_rounds) {
-    eco_status = true;
-    return; // don't check economics while economics disable
-  }
-  int num_poor_players = 0;
-  int num_team_players = 0;
-
-  // start calculating
-  for (const auto &bot : bots_) {
-    if (bot.team_ == team) {
-      if (bot.money_amount_ <= conf.GetEconLimit (EcoLimit::PrimaryGreater)) {
-        ++num_poor_players;
-      }
-      ++num_team_players; // update count of team
-    }
-  }
-  eco_status = true;
-
-  if (num_team_players <= 1) {
-    return;
-  }
-  // if 80 percent of team have no enough money to purchase primary weapon
-  if ((num_team_players * 80) / 100 <= num_poor_players) {
-    eco_status = false;
-  }
-
-  // winner must buy something!
-  if (last_winner_ == team) {
-    eco_status = true;
-  }
-}
-
 void Manager::UpdateBotDifficulties () {
   // if min/max difficulty is specified  this should not have effect
   if (cv_difficulty_min.As<int> () != ystl::to_underlying (Difficulty::Invalid) ||
@@ -1552,7 +1514,6 @@ Bot::Bot (edict_t *bot, Difficulty difficulty, Personality personality, Team tea
   index_ = client_index - 1;
   start_action_ = Msg::None;
   retry_join_ = 0;
-  money_amount_ = 0;
   logo_decal_index_ = conf.GetRandomLogoDecalIndex ();
 
   if (cv_rotate_bots) {
@@ -2142,11 +2103,6 @@ void Bot::NewRound () {
   say_text_buffer_.entity_index = -1;
   say_text_buffer_.say_text.clear ();
 
-  buy_state_ = BuyState::PrimaryWeapon;
-  buy_context_ = BuyContext::None;
-
-  last_equip_timer_.invalidate ();
-
   // setup radio percent each round
   const auto bad_morale = fear_level_ > agression_level_ ? rg.chance (75) : rg.chance (35);
 
@@ -2168,7 +2124,7 @@ void Bot::NewRound () {
   // tie radio usage to teamwork instead of pure dice: team players communicate more
   radio_percent_ = ystl::clamp (radio_percent_ + static_cast<int> ((teamwork_level_ - 0.5f) * 40.0f), 0, 95);
 
-  // if bot died, clear all weapon stuff and force buying again
+  // if bot died, clear all weapon stuff
   if (!is_alive_) {
     ClearAmmoInfo ();
 
@@ -2182,16 +2138,7 @@ void Bot::NewRound () {
 
   knife_attack_timer_.start (rg (1.3f, 2.6f));
 
-  if (mp_freezetime.As<float> () <= 1.0f) {
-    next_buy_timer_.start (rg (0.2f, 0.6f));
-  }
-  else {
-    next_buy_timer_.start (rg (0.6f, 2.0f));
-  }
-
-  buy_pending_ = false;
   in_bomb_zone_ = false;
-  ignore_buy_delay_ = false;
   has_c4_ = false;
   has_hostage_ = false;
 
@@ -2205,7 +2152,6 @@ void Bot::NewRound () {
 
   check_weapon_switch_ = true;
   check_knife_switch_ = true;
-  buying_finished_ = false;
 
   radio_entity_ = nullptr;
   radio_order_ = RadioChat::InvalidSelect;
@@ -2242,8 +2188,6 @@ void Bot::NewRound () {
     enemy_ignore_timer_.invalidate ();
   }
 
-  // and put buying into its message queue
-  PushMsgQueue (Msg::Buy);
   StartTask (TaskId::Normal, TaskPri::kNormal, kInvalidNodeIndex, 0.0f, true);
 
   // restore fake client bit, just in case
@@ -2691,9 +2635,8 @@ void Manager::SelectLeaders (Team team, bool reset) {
 void Manager::InitRound () {
   // this is called at the start of each round
 
-  // check team economics
+  // reset the team data and choose the leaders
   for (auto team = Team::Terrorist; team < Team::Num; ++team) {
-    UpdateTeamEconomics (team);
     SelectLeaders (team, true);
 
     team_data_[team].last_radio_timestamp = 0.0f;

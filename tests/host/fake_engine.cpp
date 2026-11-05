@@ -344,8 +344,6 @@ void FakeEngine::Initialise (const char *game_dir, int max_clients) {
   // without these, GameRef lookups (mp_footsteps et al.) stay null
   AddServerCvar ("mp_footsteps", "1");
   AddServerCvar ("mp_c4timer", "35");
-  AddServerCvar ("mp_buytime", "1.5");
-  AddServerCvar ("mp_startmoney", "800");
   AddServerCvar ("mp_limitteams", "2");
   AddServerCvar ("mp_autoteambalance", "1");
   AddServerCvar ("mp_roundtime", "2.5");
@@ -353,7 +351,6 @@ void FakeEngine::Initialise (const char *game_dir, int max_clients) {
   AddServerCvar ("mp_freezetime", "6");
   AddServerCvar ("mp_friendlyfire", "0");
   AddServerCvar ("mp_flashlight", "0");
-  AddServerCvar ("mp_maxmoney", "16000");
   AddServerCvar ("sv_gravity", "800");
   AddServerCvar ("sv_stepsize", "18");
   AddServerCvar ("sv_skycolor_r", "0");

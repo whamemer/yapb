@@ -14,7 +14,6 @@ enum class Msg : int32_t {
   None = 1,
   TeamSelect = 2,
   ClassSelect = 3,
-  Buy = 100,
   Radio = 200,
   Say = 10000,
   SayTeam = 10001
@@ -159,7 +158,6 @@ protected:
   float strafe_speed_ {}; // current speed sideways
   float min_speed_ {}; // minimum speed in normal mode
   ystl::CountdownTimer item_check_timer_ {}; // time next search for items needs to be done
-  ystl::IntervalTimer last_equip_timer_ {}; // last time we equipped in buyzone
   ystl::CountdownTimer duck_timer_ {}; // time to duck
   ystl::CountdownTimer breakable_timer_ {}; // breakable acquired time
   ystl::CountdownTimer breakable_shoot_timer_ {}; // time when bot started shooting breakable
@@ -203,7 +201,6 @@ protected:
   float full_think_interval_ {}; // bot full think interval, heavy weight operations, 1.0 / think_fps
 
 public:
-  ystl::CountdownTimer next_buy_timer_ {}; // next buy time
   ystl::CountdownTimer avoid_flash_timer_ {}; // look away until the flash pops
   edict_t *avoid_flash_ent_ {}; // flashbang the reaction was rolled for
   float avoid_flash_dmgtime_ {}; // detonation time of the rolled flashbang
@@ -224,18 +221,11 @@ public:
   ystl::CountdownTimer target_switch_timer_ {}; // cooldown before focusing a teammate's target again
   ystl::CountdownTimer hostage_wait_giveup_ {}; // stop waiting for a hostage that never catches up
 
-  BuyState buy_state_ {}; // current count in buying
-  BuyContext buy_context_ {}; // context during buying
-
   int last_damage_type_ {}; // stores last damage
-  int money_amount_ {}; // amount of money in bot's bank
   int blind_node_index_ { kInvalidNodeIndex }; // node index to cover when blind (invalid until takeBlind assigns cover)
   int blind_button_ {}; // buttons bot press, when blind
   int logo_decal_index_ {}; // index for logotype
 
-  bool ignore_buy_delay_ {}; // when reaching buyzone in the middle of the round don't do pauses
-  bool buying_finished_ {}; // done with buying
-  bool buy_pending_ {}; // bot buy is pending
 
   ystl::Vector position_ {}; // position to move to in move to position task
 };

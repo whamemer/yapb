@@ -39,7 +39,6 @@ class TickManager;
 #include "radio.h"
 #include "trace.h"
 #include "manager.h"
-#include "buying.h"
 #include "weapons.h"
 #include "dod.h"
 
@@ -106,9 +105,6 @@ private:
 
   // weapon selection and purchasing
 private:
-  // select best weapon from array based on money available
-  int PickBestWeapon (ystl::SmallArray<int> &vec, int money_save) const;
-
   // get index of best primary weapon currently carried
   int GetBestPrimaryCarriedIndex ();
 
@@ -123,54 +119,6 @@ private:
 
   // get weapon id of best grenade currently carried
   Weapon GetBestGrenadeCarriedId () const;
-
-  // check if bot can replace current weapon with better one
-  bool CanReplaceWeapon ();
-
-  // check if weapon is on the restricted list
-  bool IsWeaponRestricted (Weapon wid) const;
-
-  // check if weapon is restricted by amx plugin
-  bool IsWeaponRestrictedAmx (Weapon wid) const;
-
-  // check if weapon is eligible for purchase for team
-  bool IsWeaponEligibleForPurchase (const WeaponInfo *weapon, Team team) const;
-
-  // check if weapon passes economics budget check
-  bool PassesEconomicsCheck (const WeaponInfo *weapon, int prostock, int disrespect_economics_pct) const;
-
-  // get the prostock purchase limit
-  int GetProstockLimit () const;
-
-  // select primary weapon to buy from preference list
-  WeaponInfo *SelectBuyPrimary (const ystl::SmallArray<int32_t> &pref, const ystl::SmallArray<WeaponInfo> &tab, int money_save);
-
-  // select secondary weapon to buy from preference list
-  WeaponInfo *SelectBuySecondary (const ystl::SmallArray<int32_t> &pref, const ystl::SmallArray<WeaponInfo> &tab);
-
-  // issue buy command for specified weapon
-  void IssueBuyCommand (const WeaponInfo *weapon);
-
-  // buy primary weapon from preference list
-  void BuyPrimaryWeapon (const ystl::SmallArray<int32_t> &pref, const ystl::SmallArray<WeaponInfo> &tab);
-
-  // buy secondary weapon from preference list
-  void BuySecondaryWeapon (const ystl::SmallArray<int32_t> &pref, const ystl::SmallArray<WeaponInfo> &tab);
-
-  // buy armor (vest and vest+helmet)
-  void BuyArmor ();
-
-  // buy ammo for current weapons
-  void BuyAmmo ();
-
-  // buy grenades (flashbang, smoke, he)
-  void BuyGrenades ();
-
-  // buy defusal kit for ct
-  void BuyDefusalKit ();
-
-  // buy night vision goggles
-  void BuyNightVision ();
 
   // combat and enemy detection
 private:
@@ -908,9 +856,6 @@ private:
   // check spawn conditions and zones
   void CheckSpawnConditions ();
 
-  // buy weapons in buy zone
-  void BuyWeapons ();
-
   // check and process message queue
   void CheckMsgQueue ();
 
@@ -1073,7 +1018,6 @@ public:
   bool not_started_ {}; // team/class not chosen yet
   bool hud_initialized_ {}; // the game has sent the reset of the hud, so it has announced the new player to everybody
   bool in_bomb_zone_ {}; // bot in the bomb zone or not
-  bool in_buy_zone_ {}; // bot currently in buy zone
   bool in_escape_zone_ {}; // bot currently in escape zone
   bool in_rescue_zone_ {}; // bot currently in rescue zone
   bool in_vip_zone_ {}; // bot in the vip safety zone
@@ -1166,9 +1110,6 @@ public:
   // reset path search type for new search
   void ResetPathSearchType ();
 
-  // called when entering buy zone
-  void EnteredBuyZone (BuyState buy_state);
-
   // push message to message queue, false when a chat pre hook blocked it
   bool PushMsgQueue (Msg message);
 
@@ -1217,9 +1158,6 @@ public:
 
   // check task priorities and select max desire task
   void CheckTaskPriorities ();
-
-  // drop weapon for human user
-  void DropWeaponForUser (edict_t *user, bool discard_c4);
 
   // send message to chat
   void SendToChat (

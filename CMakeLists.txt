@@ -85,7 +85,6 @@ include(YapbFlags)
 set(SRC
   "src/analyze.cpp"
   "src/behavior.cpp"
-  "src/buying.cpp"
   "src/chatlib.cpp"
   "src/clients.cpp"
   "src/combat.cpp"

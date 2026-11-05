@@ -1205,32 +1205,14 @@ TEST_CASE ("unit/manager_teams") {
   CHECK (bots.GetPlayerPriority (a->Ent ()) == a->Entindex () + 1024);
   a->is_vip_ = false;
 
-  // economics: 80% poor teams save, winners and loners buy
-  // fresh managers have no winner yet, so nobody gets the winner bonus
+  // fresh managers have no winner yet
   CHECK (bots.GetLastWinner () == Team::Invalid);
   bots.SetLastWinner (Team::CT);
   a->team_ = Team::Terrorist;
   b->team_ = Team::Terrorist;
-  a->money_amount_ = 16000;
-  b->money_amount_ = 16000;
-  bots.UpdateTeamEconomics (Team::Terrorist);
-  CHECK (bots.GetTeamEconomics (Team::Terrorist));
-  a->money_amount_ = 0; // a single poor player tanks a 2-player team: (2*80)/100 = 1 <= 1
-  bots.UpdateTeamEconomics (Team::Terrorist);
-  CHECK (!bots.GetTeamEconomics (Team::Terrorist));
   bots.SetLastWinner (Team::Terrorist);
   CHECK (bots.GetLastWinner () == Team::Terrorist);
-  bots.UpdateTeamEconomics (Team::Terrorist);
-  CHECK (bots.GetTeamEconomics (Team::Terrorist));
-  bots.UpdateTeamEconomics (Team::Terrorist, true);
-  CHECK (bots.GetTeamEconomics (Team::Terrorist));
   b->team_ = Team::CT;
-  bots.UpdateTeamEconomics (Team::Terrorist);
-  CHECK (bots.GetTeamEconomics (Team::Terrorist)); // single player always buys
-  cv_economics_rounds.Set (0);
-  bots.UpdateTeamEconomics (Team::Terrorist);
-  CHECK (bots.GetTeamEconomics (Team::Terrorist));
-  cv_economics_rounds.Set (1);
 
   // difficulties propagate unless pinned or automatic; these bots were
   // added manually, so unlocking is required to observe plain propagation

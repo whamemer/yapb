@@ -100,11 +100,11 @@ TEST_CASE ("unit/cvars_registry") {
   CHECK (debug->type == Var::NoServer);
   CHECK (!debug->reg_missing);
 
-  auto *buy = FindReg ("mp_buytime");
-  HOST_REQUIRE (buy != nullptr);
-  CHECK (buy->type == Var::GameRef);
-  CHECK (buy->reg_missing);
-  CHECK (strcmp (buy->reg_val.chars (), "1") == 0);
+  auto *freeze = FindReg ("mp_freezetime");
+  HOST_REQUIRE (freeze != nullptr);
+  CHECK (freeze->type == Var::GameRef);
+  CHECK (freeze->reg_missing);
+  CHECK (strcmp (freeze->reg_val.chars (), "0") == 0);
 
   // registration is idempotent, second pass must not append entries
   const size_t count = cvars.Get ().size ();
@@ -128,7 +128,7 @@ TEST_CASE ("unit/cvars_restart") {
 
   // game cvars a real gamedll would register again
   engine.SetCvar ("mp_timelimit", "0");
-  engine.SetCvar ("mp_buytime", "1.5");
+  engine.SetCvar ("mp_freezetime", "1.5");
 
   cvars.Register ();
   cvars.Register (true);
@@ -141,8 +141,8 @@ TEST_CASE ("unit/cvars_restart") {
   // game references are re-resolved by name against the new engine state
   CHECK (mp_timelimit.ptr != nullptr);
   CHECK (mp_timelimit.As<int> () == 0);
-  CHECK (mp_buytime.ptr != nullptr);
-  CHECK (mp_buytime.As<float> () == 1.5f);
+  CHECK (mp_freezetime.ptr != nullptr);
+  CHECK (mp_freezetime.As<float> () == 1.5f);
 
   // no duplicate registry entries after the restart
   const size_t count = cvars.Get ().size ();

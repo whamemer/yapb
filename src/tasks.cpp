@@ -2042,7 +2042,6 @@ void Bot::TaskPickupItem () {
             DropCurrentWeapon (); // discard both shield and pistol
           }
         }
-        EnteredBuyZone (BuyState::PrimaryWeapon);
       }
       else {
         // primary weapon
@@ -2068,7 +2067,6 @@ void Bot::TaskPickupItem () {
 
           break;
         }
-        EnteredBuyZone (BuyState::PrimaryWeapon);
       }
       CheckSilencer (); // check the silencer
     }

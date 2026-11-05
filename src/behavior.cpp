@@ -214,7 +214,7 @@ void Bot::CheckBreakable (edict_t *touch) {
 }
 
 void Bot::CheckBreakablesAround () {
-  if (!buying_finished_ || is_creature_ || GetTaskId () == TaskId::ShootBreakable || !cv_destroy_breakables_around || UsesKnife () ||
+  if (is_creature_ || GetTaskId () == TaskId::ShootBreakable || !cv_destroy_breakables_around || UsesKnife () ||
       UsesSniper () || IsOnLadder () || rg.chance (25) || !game.HasBreakables () || see_enemy_timer_.less_than (4.0f) ||
       !game.IsNullEntity (enemy_) || has_flag (aim_flags_, AimFlags::PredictPath | AimFlags::Danger) || !HasPrimaryWeapon () ||
       !IsBreakableAllowed ()) {
@@ -447,69 +447,6 @@ void Bot::CheckMsgQueue () {
   float delay_response_time = 0.0f;
 
   switch (state) {
-  case Msg::Buy: // general buy message
-
-    // buy weapon
-    if (!next_buy_timer_.elapsed ()) {
-      // keep sending message
-      PushMsgQueue (Msg::Buy);
-      return;
-    }
-
-    if (!in_buy_zone_ || game.Is (GameFlags::CSDM) || is_creature_) {
-      buy_pending_ = true;
-      buying_finished_ = true;
-
-      break;
-    }
-
-    buy_pending_ = false;
-    next_buy_timer_.start (rg (0.5f, 1.3f));
-
-    // if freezetime is very low do not delay the buy process
-    if (mp_freezetime.As<float> () <= 1.0f) {
-      next_buy_timer_.start (0.0f);
-      ignore_buy_delay_ = true;
-    }
-
-    // if bot buying is off then no need to buy
-    if (!cv_botbuy) {
-      buy_state_ = BuyState::Done;
-    }
-
-    // if fun-mode no need to buy
-    if (cv_jasonmode) {
-      buy_state_ = BuyState::Done;
-      SelectWeaponById (Weapon::Knife);
-    }
-
-    // prevent vip from buying
-    if (is_vip_) {
-      buy_state_ = BuyState::Done;
-      path_type_ = FindPathType::Fast;
-    }
-
-    // prevent terrorists from buying on es maps
-    if (game.MapIs (MapFlags::Escape) && team_ == Team::Terrorist && !in_buy_zone_) {
-      buy_state_ = BuyState::Done;
-    }
-
-    // prevent teams from buying on fun maps
-    if (game.MapIs (MapFlags::KnifeArena)) {
-      buy_state_ = BuyState::Done;
-      cv_jasonmode.Set (1);
-    }
-
-    if (buy_state_ >= BuyState::Done) {
-      buying_finished_ = true;
-      return;
-    }
-
-    PushMsgQueue (Msg::None);
-    BuyWeapons ();
-
-    break;
-
   case Msg::Radio:
     delay_response_time = rg (1.0f, 3.0f);
 
@@ -1455,7 +1392,7 @@ void Bot::Update () {
       vote_map_ = 0;
     }
   }
-  else if (IsMoveAllowed () && buying_finished_ && !(MaxSpeed () < 10.0f && !HasBombTask ()) && !cv_freeze_bots && !graph.HasChanged ()) {
+  else if (IsMoveAllowed () && !(MaxSpeed () < 10.0f && !HasBombTask ()) && !cv_freeze_bots && !graph.HasChanged ()) {
 
     bot_movement_ = true;
   }
@@ -1518,7 +1455,7 @@ void Bot::LogicDuringFreezetime () {
     if (ent) {
       look_at_ = ent->v.origin + ent->v.view_ofs;
 
-      if (buying_finished_ && game.GetPlayerTeam (ent) != team_) {
+      if (game.GetPlayerTeam (ent) != team_) {
         enemy_ = ent;
         enemy_origin_ = ent->v.origin;
       }
@@ -1543,14 +1480,14 @@ void Bot::ExecuteTasks () {
 }
 
 void Bot::CheckSpawnConditions () {
-  // this function is called instead of ai when buying finished, but freezetime is not yet left
+  // this function is called instead of ai while freezetime is not yet left
 
   if (!game.IsNullEntity (enemy_)) {
     return;
   }
 
   // switch to knife if time to do this
-  if (check_knife_switch_ && buying_finished_ && spawn_timer_.greater_than (rg (5.0f, 7.5f))) {
+  if (check_knife_switch_ && spawn_timer_.greater_than (rg (5.0f, 7.5f))) {
     // no logos in day of defeat: the bot stands still for them and dies as a target
     if (!game.Is (GameFlags::DayOfDefeat) && rg (1, 100) < cv_spraypaints.As<int> () && pev->groundentity == game.GetStartEntity ()) {
       StartTask (TaskId::Spraypaint, TaskPri::kSpraypaint, kInvalidNodeIndex, game.Time () + 1.0f, false);
@@ -1583,7 +1520,7 @@ void Bot::CheckSpawnConditions () {
   }
 
   // check if we already switched weapon mode
-  if (check_weapon_switch_ && buying_finished_ && spawn_timer_.greater_than (rg (3.0f, 4.5f))) {
+  if (check_weapon_switch_ && spawn_timer_.greater_than (rg (3.0f, 4.5f))) {
     if (HasShield () && IsShieldDrawn ()) {
       pev->button |= IN_ATTACK2;
     }
@@ -1828,8 +1765,6 @@ void Bot::Spawned () {
   if (game.Is (GameFlags::CSDM | GameFlags::ZombieMod)) {
     NewRound ();
     ClearTasks ();
-
-    buying_finished_ = true;
   }
 }
 
@@ -2132,38 +2067,6 @@ void Bot::TakeBlind (int alpha) {
   }
   else {
     blind_move_speed_ = MaxSpeed ();
-  }
-}
-
-void Bot::DropWeaponForUser (edict_t *user, bool discard_c4) {
-  // discard current primary weapon for the user requesting it
-
-  if (game.IsAliveEntity (user) && money_amount_ >= 2000 && HasPrimaryWeapon () &&
-      user->v.origin.distance_sq (pev->origin) <= ystl::sqrf (450.0f)) {
-    aim_flags_ |= AimFlags::Entity;
-    look_at_ = user->v.origin;
-
-    if (discard_c4 && has_c4_) {
-      SelectWeaponById (Weapon::C4);
-      DropCurrentWeapon ();
-    }
-    else if (!discard_c4) {
-      SelectBestWeapon ();
-      DropCurrentWeapon ();
-    }
-
-    pickup_item_ = nullptr;
-    pickup_type_ = Pickup::None;
-    item_check_timer_.start (5.0f);
-
-    if (in_buy_zone_) {
-      ignore_buy_delay_ = true;
-      buying_finished_ = false;
-      buy_state_ = BuyState::PrimaryWeapon;
-
-      PushMsgQueue (Msg::Buy);
-      next_buy_timer_.start (0.0f);
-    }
   }
 }
 

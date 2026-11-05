@@ -294,7 +294,6 @@ void DebugPanel::Update (Bot *bot) {
   // COGNITION: personality, task and desire
   Set (DebugChannel::Cognition, 0, "Personality: %s", PersonalityName (bot->personality_));
   Set (DebugChannel::Cognition, 1, "Task: %s", bot->TaskName (bot->GetTaskId ()).chars ());
-  Set (DebugChannel::Cognition, 2, "Money: %d", bot->money_amount_);
 
   // NAVIGATION: node and path state
   Set (DebugChannel::Navigation, 0, "Node: %d Goal: %d", bot->current_node_index_, bot->chosen_goal_index_);

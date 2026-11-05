@@ -203,9 +203,6 @@ struct BehaviorHook {
   static void CheckParachute (Bot &bot) {
     bot.CheckParachute ();
   }
-  static void DropWeapon (Bot &bot, edict_t *user, bool discard) {
-    bot.DropWeaponForUser (user, discard);
-  }
   static void DoubleJump (Bot &bot, edict_t *ent) {
     bot.StartDoubleJump (ent);
   }
@@ -293,12 +290,6 @@ struct BehaviorHook {
   static void DebugTimer (Bot &bot, float time) {
     bot.debug_update_timer_.start (time);
   }
-  static void BuyTimer (Bot &bot, float time) {
-    bot.next_buy_timer_.start (time);
-  }
-  static void SetBuyState (Bot &bot, BuyState state) {
-    bot.buy_state_ = state;
-  }
   static void SetTracking (Bot &bot, edict_t *ent) {
     bot.tracking_edict_ = ent;
     bot.next_tracking_timer_.start (0.0f);
@@ -344,9 +335,6 @@ struct BehaviorHook {
   }
   static float Strafe (Bot &bot) {
     return bot.strafe_speed_;
-  }
-  static void SetMoney (Bot &bot, int money) {
-    bot.money_amount_ = money;
   }
   static void SetDefuser (Bot &bot, bool value) {
     bot.has_defuser_ = value;
@@ -486,7 +474,7 @@ TEST_CASE ("unit/behavior_queue") {
   HOST_REQUIRE (a != nullptr && b != nullptr);
 
   // say fans out to same-state listeners with a fresh chat timer...
-  // (ctor leaves a Buy message queued, drain first for exact counts)
+  // (drain the queue first for exact counts)
   BehaviorHook::Queue (*a).clear ();
   BehaviorHook::Queue (*b).clear ();
   a->is_alive_ = true;
@@ -503,21 +491,8 @@ TEST_CASE ("unit/behavior_queue") {
   a->PushMsgQueue (Msg::Say);
   CHECK (b->say_text_buffer_.entity_index == -1);
 
-  // other messages queue up silently
-  BehaviorHook::Queue (*a).clear ();
-  a->PushMsgQueue (Msg::Buy);
-  CHECK (BehaviorHook::Queue (*a).size () == 1);
-
-  // dry buys resolve to pending without touching the wallet flow
-  // (the spawn buy timer always outlives pump, let it lapse first)
-  engine.AdvanceTime (3.0f);
-  a->in_buy_zone_ = false;
-  BehaviorHook::CheckQueue (*a);
-  CHECK (a->buy_pending_);
-  CHECK (a->buying_finished_);
-  CHECK (BehaviorHook::Queue (*a).empty ());
-
   // none and creature-radio drain with no effects
+  BehaviorHook::Queue (*a).clear ();
   a->PushMsgQueue (Msg::None);
   BehaviorHook::CheckQueue (*a);
   CHECK (BehaviorHook::Queue (*a).empty ());
@@ -1047,10 +1022,6 @@ TEST_CASE ("unit/behavior_logic") {
   bot->pev->button = 0;
   BehaviorHook::CheckParachute (*bot);
   CHECK (!(bot->pev->button & IN_USE));
-
-  // ...null drops and blind lifts are no-ops...
-  BehaviorHook::DropWeapon (*bot, nullptr, false);
-  CHECK (bot->GetTaskId () == TaskId::Normal);
 
   edict_t *foe = game.CreateFakeClient ("LogFoe");
   HOST_REQUIRE (!game.IsNullEntity (foe));
@@ -1717,7 +1688,6 @@ TEST_CASE ("unit/behavior_siege") {
   BehaviorHook::CheckSpawn (*ter);
   BehaviorHook::ClearEnemy (*ter);
   BehaviorHook::SetKnifeCheck (*ter, true);
-  ter->buying_finished_ = true;
   engine.AdvanceTime (8.0f);
   ter->pev->groundentity = game.GetStartEntity ();
   cv_spraypaints.Set (100);
@@ -2009,72 +1979,6 @@ TEST_CASE ("unit/behavior_dispatch") {
   BehaviorHook::CheckQueue (*a);
   CHECK (BehaviorHook::Queue (*a).empty ());
 
-  // ...a stocked buy zone runs the weapon flow...
-  mp_freezetime.Set (6.0f);
-  a->in_buy_zone_ = true;
-  BehaviorHook::BuyTimer (*a, 0.0f);
-  engine.AdvanceTime (0.1f); // let the rearmed timer lapse
-  BehaviorHook::SetBuyState (*a, BuyState::PrimaryWeapon);
-  BehaviorHook::Queue (*a).clear ();
-  a->PushMsgQueue (Msg::Buy);
-  BehaviorHook::CheckQueue (*a);
-  CHECK (!a->buy_pending_);
-  CHECK (!a->buying_finished_);
-
-  // ...low freezetime skips the buy delay...
-  BehaviorHook::SetBuyState (*a, BuyState::PrimaryWeapon);
-  BehaviorHook::BuyTimer (*a, 0.0f);
-  engine.AdvanceTime (0.1f); // let the rearmed timer lapse
-  mp_freezetime.Set (0.0f);
-  BehaviorHook::Queue (*a).clear ();
-  a->PushMsgQueue (Msg::Buy);
-  BehaviorHook::CheckQueue (*a);
-  CHECK (!a->buy_pending_);
-  mp_freezetime.Set (6.0f);
-
-  // ...disabled buying, fun mode, vip status and done states all finish dry...
-  auto dry_buy = [&] (const char *name) {
-    Bot *bot = testhost::FindBot (name);
-    HOST_REQUIRE (bot != nullptr);
-    bot->in_buy_zone_ = true;
-    bot->buying_finished_ = false;
-    BehaviorHook::BuyTimer (*bot, 0.0f);
-    engine.AdvanceTime (0.1f); // let the rearmed timer lapse
-    BehaviorHook::SetBuyState (*bot, BuyState::PrimaryWeapon);
-    BehaviorHook::Queue (*bot).clear ();
-    bot->PushMsgQueue (Msg::Buy);
-    BehaviorHook::CheckQueue (*bot);
-    CHECK (bot->buying_finished_);
-  };
-
-  cv_botbuy.Set (0);
-  dry_buy ("DisN");
-  cv_botbuy.Set (1);
-
-  Bot *jason = testhost::FindBot ("DisJ");
-  HOST_REQUIRE (jason != nullptr);
-  cv_jasonmode.Set (1);
-  dry_buy ("DisJ");
-  cv_jasonmode.Set (0);
-
-  Bot *vip = testhost::FindBot ("DisV");
-  HOST_REQUIRE (vip != nullptr);
-  vip->is_vip_ = true;
-  dry_buy ("DisV");
-  vip->is_vip_ = false;
-
-  Bot *done = testhost::FindBot ("DisD");
-  HOST_REQUIRE (done != nullptr);
-  done->in_buy_zone_ = true;
-  done->buying_finished_ = false;
-  BehaviorHook::BuyTimer (*done, 0.0f);
-  engine.AdvanceTime (0.1f); // let the rearmed timer lapse
-  BehaviorHook::SetBuyState (*done, BuyState::Done);
-  BehaviorHook::Queue (*done).clear ();
-  done->PushMsgQueue (Msg::Buy);
-  BehaviorHook::CheckQueue (*done);
-  CHECK (done->buying_finished_);
-
   bots.Destroy ();
 }
 
@@ -2183,33 +2087,6 @@ TEST_CASE ("unit/behavior_trauma") {
 
   // ...spent flashes with no hold return at once...
   BehaviorHook::Blind (*bot, 100);
-
-  // ...weapon drops arm the buyer when handed over in the zone...
-  bot->pev->weapons |= ystl::bit (Weapon::AK47);
-  bot->current_weapon_ = Weapon::AK47;
-  BehaviorHook::SetMoney (*bot, 2500);
-  BehaviorHook::Queue (*bot).clear ();
-  BehaviorHook::DropWeapon (*bot, user, false);
-  CHECK (BehaviorHook::ItemTimerStarted (*bot));
-
-  bot->has_c4_ = true;
-  bot->in_buy_zone_ = true;
-  BehaviorHook::DropWeapon (*bot, user, true);
-  CHECK (BehaviorHook::ItemTimerStarted (*bot));
-  CHECK (!bot->buying_finished_);
-  CHECK (BehaviorHook::Queue (*bot).size () == 1);
-  bot->has_c4_ = false;
-  bot->in_buy_zone_ = false;
-
-  bot->ClearTasks ();
-  user->v.deadflag = DEAD_DEAD;
-  user->v.health = 0.0f;
-  clients.Update ();
-  BehaviorHook::DropWeapon (*bot, user, false);
-  CHECK (bot->GetTaskId () == TaskId::Normal);
-  user->v.deadflag = DEAD_NO;
-  user->v.health = 100.0f;
-  clients.Update ();
 
   // ...c4 finds a human carrier and the dropped pack changes hands...
   edict_t *pack = engine.SpawnEntity ("weaponbox");
@@ -2750,7 +2627,6 @@ TEST_CASE ("unit/behavior_breakables") {
   bot->pev->maxspeed = 270.0f;
   bot->pev->weapons |= ystl::bit (Weapon::AK47);
   bot->current_weapon_ = Weapon::AK47;
-  bot->buying_finished_ = true;
   clients.Update ();
   clients[bot->Ent ()].team = Team::Terrorist;
 
@@ -2929,17 +2805,6 @@ TEST_CASE ("unit/behavior_breakables") {
   BehaviorHook::CheckAround (*bot);
   BehaviorHook::Rng (*bot).clear_forced ();
   CHECK (bot->GetTaskId () != TaskId::ShootBreakable);
-
-  // ...terrorists skip the buy line on escape maps...
-  bot->ClearTasks ();
-  bot->in_buy_zone_ = false;
-  BehaviorHook::BuyTimer (*bot, 0.0f);
-  engine.AdvanceTime (0.1f); // let the rearmed timer lapse
-  BehaviorHook::SetBuyState (*bot, BuyState::PrimaryWeapon);
-  BehaviorHook::Queue (*bot).clear ();
-  bot->PushMsgQueue (Msg::Buy);
-  BehaviorHook::CheckQueue (*bot);
-  CHECK (bot->buying_finished_);
 
   bots.Destroy ();
 }

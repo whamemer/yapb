@@ -313,9 +313,6 @@ struct CombatHook {
   static Sense States (Bot &bot) {
     return bot.states_;
   }
-  static void SetBuying (Bot &bot, bool value) {
-    bot.buying_finished_ = value;
-  }
   static void SetViewDistance (Bot &bot, float value) {
     bot.view_distance_ = value;
     bot.max_view_distance_ = value;
@@ -854,7 +851,6 @@ TEST_CASE ("scenario/combat_engagement") {
   bot->pev->movetype = MOVETYPE_WALK;
   bot->team_ = Team::Terrorist;
   bot->is_alive_ = true;
-  CombatHook::SetBuying (*bot, true);
   bot->not_started_ = false; // pretend the initial join already happened
   CombatHook::SetViewDistance (*bot, 4096.0f);
 

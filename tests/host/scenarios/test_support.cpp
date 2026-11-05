@@ -105,20 +105,6 @@ TEST_CASE ("unit/support_conf") {
   empty_sentences_root.add_block ("ignored");
   util.ApplySentenceDefs (&empty_sentences_root);
 
-  // custom cvar descriptions render without a crash and mention equipment
-  util.SetCustomCvarDescriptions ();
-
-  bool found_restricted = false;
-
-  for (const auto &var : cvars.Get ()) {
-    if (strstr (var.name.chars (), "restricted_weapons")) {
-      found_restricted = true;
-      CHECK (strstr (var.info.chars (), "flash") != nullptr);
-      CHECK (strstr (var.info.chars (), "usp") != nullptr);
-    }
-  }
-  CHECK (found_restricted);
-
   // memory files go through pfnLoadFileForMe like on a real server
   conf.SetupMemoryFiles ();
 

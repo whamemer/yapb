@@ -19,7 +19,6 @@ enum class NetMsg : int32_t {
   AmmoX = 5,
   AmmoPickup = 6,
   Damage = 7,
-  Money = 8,
   StatusIcon = 9,
   DeathMsg = 10,
   ScreenFade = 11,
@@ -63,7 +62,6 @@ YSTL_ENABLE_ENUM_FLAGS (TextMsgCache);
 
 // cache flags for statusicon message
 enum class StatusIconCache : int32_t {
-  BuyZone = ystl::bit (0),
   Escape = ystl::bit (1),
   Rescue = ystl::bit (2),
   VipSafety = ystl::bit (3),
@@ -142,7 +140,6 @@ private:
   void NetMsgAmmoX ();
   void NetMsgAmmoPickup ();
   void NetMsgDamage ();
-  void NetMsgMoney ();
   void NetMsgStatusIcon ();
   void NetMsgDeathMsg ();
   void NetMsgScreenFade ();

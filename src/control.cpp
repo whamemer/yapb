@@ -2432,15 +2432,6 @@ CommandResult Control::MenuCommands (int item) {
     ShowMenu (MenuId::Commands);
     break;
 
-  case 3:
-  case 4:
-    if (const auto nearest = util.FindNearestBot (
-          { .origin = ent_, .distance = 600.0f, .same_team = true, .alive = true, .visible = true, .skip_c4 = item != 4 })) {
-      (*nearest)->DropWeaponForUser (ent_, item == 4 ? false : true);
-    }
-    ShowMenu (MenuId::Commands);
-    break;
-
   case 10:
     CloseMenu ();
     break;
@@ -3739,12 +3730,10 @@ void Control::CreateMenus () {
     &Control::MenuClassSelect);
 
   // command menu
-  menus_.emplace (MenuId::Commands, keys (4),
+  menus_.emplace (MenuId::Commands, keys (2),
     "\\yBot Command Menu\\w\n\n"
     "1. Make double jump\n"
     "2. Finish double jump\n\n"
-    "3. Drop the C4 bomb\n"
-    "4. Drop the weapon\n\n"
     "0. Exit",
     &Control::MenuCommands);
 
