@@ -884,13 +884,6 @@ CommandResult Control::CmdNodeOn () {
     store_cvar_value (mp_freezetime);
     store_cvar_value (mp_timelimit);
 
-    if (game.Is (GameFlags::ReGameDLL)) {
-      ConVarRef mp_round_infinite ("mp_round_infinite");
-
-      if (mp_round_infinite.Exists ()) {
-        mp_round_infinite.Set ("1");
-      }
-    }
   }
   return CommandResult::Handled;
 }
@@ -915,13 +908,6 @@ CommandResult Control::CmdNodeOff () {
     restore_cvar_value (mp_freezetime);
     restore_cvar_value (mp_timelimit);
 
-    if (game.Is (GameFlags::ReGameDLL)) {
-      ConVarRef mp_round_infinite ("mp_round_infinite");
-
-      if (mp_round_infinite.Exists ()) {
-        mp_round_infinite.Set ("0");
-      }
-    }
     Msg ("Graph editor has been disabled.");
   }
   else if (Arg<ystl::StringRef> (option) == "models") {
@@ -2108,12 +2094,7 @@ CommandResult Control::MenuMain (int item) {
     break;
 
   case 4:
-    if (game.Is (GameFlags::ReGameDLL) && !cv_bots_kill_on_endround) {
-      game.ServerCommand ("endround");
-    }
-    else {
-      bots.KillAllBots ();
-    }
+    bots.KillAllBots ();
     break;
 
   case 10:
@@ -2370,9 +2351,6 @@ CommandResult Control::MenuTeamSelect (int item) {
 
       bots.Addbot ("", static_cast<Difficulty> (inter_menu_data_[0]), static_cast<Personality> (inter_menu_data_[3]),
         util.ConvertFromCsTeam (static_cast<CSTeam> (inter_menu_data_[1])), static_cast<Skin> (inter_menu_data_[2]), true);
-    }
-    else if (game.Is (GameFlags::ConditionZero)) {
-      ShowMenu (item == 1 ? MenuId::TerroristSelectCZ : MenuId::CTSelectCZ);
     }
     else {
       ShowMenu (item == 1 ? MenuId::TerroristSelect : MenuId::CTSelect);
@@ -3089,8 +3067,6 @@ void Control::ShowMenu (MenuId id) {
 
   // make menus looks like we need only once
   if (!menus_parsed) {
-    ignore_translate_ = false; // always translate menus
-
     for (auto &parsed : menus_) {
       ystl::StringRef translated = conf.Translate (parsed.text);
 
@@ -3098,10 +3074,8 @@ void Control::ShowMenu (MenuId id) {
       parsed.text = translated;
 
       // make menu looks best
-      if (!game.Is (GameFlags::Legacy)) {
-        for (int j = 0; j < 10; ++j) {
-          parsed.text.replace (ystl::strings.format ("%d.", j), ystl::strings.format ("\\r%d.\\w", j));
-        }
+      for (int j = 0; j < 10; ++j) {
+        parsed.text.replace (ystl::strings.format ("%d.", j), ystl::strings.format ("\\r%d.\\w", j));
       }
     }
     menus_parsed = true;
@@ -3355,7 +3329,6 @@ Control::Control () {
   djump_ = nullptr;
 
   deny_commands_ = true;
-  ignore_translate_ = false;
   is_from_console_ = false;
   is_menu_fill_command_ = false;
   rapid_output_ = false;
@@ -3702,30 +3675,6 @@ void Control::CreateMenus () {
     "3. UK SAS\n"
     "4. French GIGN\n\n"
     "5. Auto-select\n\n"
-    "0. Exit",
-    &Control::MenuClassSelect);
-
-  // condition zero terrorist model select menu
-  menus_.emplace (MenuId::TerroristSelectCZ, keys (6),
-    "\\ySelect an Appearance\\w\n\n"
-    "1. Phoenix Connexion\n"
-    "2. L337 Krew\n"
-    "3. Arctic Avengers\n"
-    "4. Guerilla Warfare\n"
-    "5. Midwest Militia\n\n"
-    "6. Auto-select\n\n"
-    "0. Exit",
-    &Control::MenuClassSelect);
-
-  // condition zero counter-terrorist model select menu
-  menus_.emplace (MenuId::CTSelectCZ, keys (6),
-    "\\ySelect an Appearance\\w\n\n"
-    "1. Seal Team 6 (DEVGRU)\n"
-    "2. German GSG-9\n"
-    "3. UK SAS\n"
-    "4. French GIGN\n"
-    "5. Russian Spetsnaz\n\n"
-    "6. Auto-select\n\n"
     "0. Exit",
     &Control::MenuClassSelect);
 

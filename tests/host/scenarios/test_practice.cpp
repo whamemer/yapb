@@ -69,9 +69,9 @@ void BuildPracticeGraph () {
 }
 
 void BootPractice (testhost::FakeEngine &engine, testhost::FakeCSApi &cs) {
-  engine.Initialise (YAPB_TEST_GAMEDIR "/cstrike");
+  engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
 
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_CSDLL, cs));
+  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDLL, cs));
   cs.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
@@ -225,8 +225,8 @@ TEST_CASE ("unit/practice_update") {
   human->v.flags &= ~FL_FAKECLIENT;
   human->v.origin = ystl::Vector (300.0f, 0.0f, 0.0f);
   clients.Update ();
-  clients[human].team = Team::CT;
-  clients[human].team2 = Team::CT;
+  testhost::SetTeam (human, Team::CT);
+  testhost::SetTeam (human, Team::CT);
 
   victim->team_ = Team::Terrorist;
   attacker->team_ = Team::CT;
@@ -270,12 +270,12 @@ TEST_CASE ("unit/practice_update") {
   CHECK (attacker->goal_value_ == 50.0f);
 
   // friendly fire is a complete no-op
-  clients[human].team = Team::Terrorist;
+  testhost::SetTeam (human, Team::Terrorist);
   practice.UpdateDamage (victim, human, 100);
   CHECK (practice.GetDamage (Team::Terrorist, 1, 3) == 14);
   CHECK (practice.GetDamage (Team::Terrorist, 1, 0) == 5);
   CHECK (victim->goal_value_ == -150.0f);
-  clients[human].team = Team::CT;
+  testhost::SetTeam (human, Team::CT);
 
   // non-players are ignored as well
   practice.UpdateDamage (victim, game.EntityOfIndex (0), 100);

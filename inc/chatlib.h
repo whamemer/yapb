@@ -13,7 +13,6 @@ namespace bot {
 enum class Chat : int32_t {
   Kill = 0, // id to kill chat array
   Dead, // id to dead chat array
-  Plant, // id to bomb chat array
   TeamAttack, // id to team-attack chat array
   TeamKill, // id to team-kill chat array
   Hello, // id to welcome chat array

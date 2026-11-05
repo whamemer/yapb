@@ -107,9 +107,9 @@ void BuildChatGraph () {
 }
 
 void BootChat (testhost::FakeEngine &engine, testhost::FakeCSApi &cs) {
-  engine.Initialise (YAPB_TEST_GAMEDIR "/cstrike");
+  engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
 
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_CSDLL, cs));
+  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDLL, cs));
   cs.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
@@ -258,8 +258,8 @@ TEST_CASE ("unit/chatlib_bot") {
   human->v.frags = 10.0f;
   clients.Update ();
 
-  clients[human].team = Team::Terrorist;
-  clients[human].team2 = Team::Terrorist;
+  testhost::SetTeam (human, Team::Terrorist);
+  testhost::SetTeam (human, Team::Terrorist);
   b->team_ = Team::Terrorist;
 
   // chat off freezes the buffer
@@ -374,19 +374,6 @@ TEST_CASE ("unit/chatlib_bot") {
   cv_chat.Set (1);
   CHECK (engine.ClientCommands ().size () == cmds);
 
-  // legacy broadcast reaches teammates and strangers, not enemies
-  clients.Update ();
-  clients[c->Ent ()].team2 = Team::Terrorist;
-  clients[d->Ent ()].team2 = Team::CT;
-  b->is_alive_ = true;
-  c->say_text_buffer_.entity_index = -1;
-  d->say_text_buffer_.entity_index = -1;
-  b->SendToChat ("hello team", true);
-  CHECK (c->say_text_buffer_.entity_index == b->index_);
-  CHECK (ystl::StringRef (c->say_text_buffer_.say_text.chars ()) == "hello team");
-  CHECK (d->say_text_buffer_.entity_index == -1);
-  CHECK (ystl::StringRef (chatlib.ChatScratch ().chars ()).find ("hello team") != ystl::String::InvalidIndex);
-
   bots.Destroy ();
 }
 
@@ -408,8 +395,8 @@ TEST_CASE ("unit/chat_api") {
   human->v.health = 100.0f;
   human->v.deadflag = DEAD_NO;
   clients.Update ();
-  clients[human].team = Team::Terrorist;
-  clients[human].team2 = Team::Terrorist;
+  testhost::SetTeam (human, Team::Terrorist);
+  testhost::SetTeam (human, Team::Terrorist);
   clients.Update ();
 
   cv_chat.Set (1);
@@ -509,8 +496,8 @@ TEST_CASE ("unit/chat_api") {
   bot->team_ = Team::Terrorist;
   bot->pev->health = 100.0f;
   bot->pev->deadflag = DEAD_NO;
-  clients[bot->Ent ()].team = Team::Terrorist;
-  clients[bot->Ent ()].team2 = Team::Terrorist;
+  testhost::SetTeam (bot->Ent (), Team::Terrorist);
+  testhost::SetTeam (bot->Ent (), Team::Terrorist);
   clients.Update ();
   bot->say_text_buffer_.entity_index = -1;
   bot->say_text_buffer_.say_text.clear ();
@@ -583,12 +570,11 @@ TEST_CASE ("unit/chatlib_banks") {
 
   // chat banks plus the keyword index come from one language file
   const ystl::String chat_file =
-    ystl::strings.join_path (bstor.GetRunningPathVfs (), folders.config, folders.lang, ystl::String ("en_chat.cfg"));
+    ystl::strings.join_path (bstor.GetRunningPathVfs (), folders.config, folders.lang, ystl::String ("en_chat_dod.cfg"));
   ystl::File::make_path (ystl::String (chat_file.substr (0, chat_file.find_last_of (kPathSeparator))).chars ());
 
   ystl::String chat_text = "raw Killed {\n  kill one\n}\nraw DeadChat {\n  dead one\n}\nraw Unknown {\n  unknown one\n}\n";
   chat_text += "Replies {\n  HelloGroup {\n    key = hello\n    raw {\n      hi there\n    }\n  }\n}\n";
-  chat_text += "GameNames {\n  CS = cs_one\n}\n";
 
   {
     ystl::File file (chat_file, "wb");
@@ -636,7 +622,7 @@ TEST_CASE ("unit/chatlib_banks") {
   HOST_REQUIRE (bot != nullptr);
   bot->team_ = Team::Terrorist;
   clients.Update ();
-  clients[bot->Ent ()].team = Team::Terrorist;
+  testhost::SetTeam (bot->Ent (), Team::Terrorist);
 
   edict_t *foe = game.CreateFakeClient ("BankFoe");
   HOST_REQUIRE (!game.IsNullEntity (foe));
@@ -645,7 +631,7 @@ TEST_CASE ("unit/chatlib_banks") {
   foe->v.deadflag = DEAD_NO;
   foe->v.origin = ystl::Vector (300.0f, 0.0f, 0.0f);
   clients.Update ();
-  clients[foe].team = Team::CT;
+  testhost::SetTeam (foe, Team::CT);
 
   edict_t *human = game.CreateFakeClient ("BankHuman");
   HOST_REQUIRE (!game.IsNullEntity (human));
@@ -654,13 +640,13 @@ TEST_CASE ("unit/chatlib_banks") {
   human->v.deadflag = DEAD_NO;
   human->v.origin = ystl::Vector (200.0f, 0.0f, 0.0f);
   clients.Update ();
-  clients[human].team = Team::Terrorist;
+  testhost::SetTeam (human, Team::Terrorist);
 
-  // game names ride the %d marker (needs a modern-flagged game)
-  game.AddGameFlag (GameFlags::Modern);
+  // the game name rides the %d marker
+  ystl::rg.force_chance (false);
   bot->PrepareChatMessage ("%d");
-  CHECK (ChatHook::ChatBuffer (*bot) == "cs_one");
-  game.ClearGameFlag (GameFlags::Modern);
+  CHECK (ChatHook::ChatBuffer (*bot) == "Day of Defeat");
+  ystl::rg.clear_forced ();
 
   // enemies resolve off the client table
   bot->PrepareChatMessage ("%e");

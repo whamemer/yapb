@@ -175,6 +175,17 @@ inline Bot *FindBot (ystl::StringRef name) {
   return found;
 }
 
+// a client of the fake server takes a side the way day of defeat tells it: the team is in the entvars (1 allies, 2 axis, 3 spectators, 0 not chosen yet), the client table
+// reads it on every update
+inline void SetTeam (edict_t *ent, Team team) {
+  if (game.IsNullEntity (ent)) {
+    return;
+  }
+  ent->v.team = team == Team::CT ? 1 : (team == Team::Terrorist ? 2 : (team == Team::Spectator ? 3 : 0));
+
+  clients[ent].team = clients[ent].team2 = team;
+}
+
 // exact fake-CS call count by name (buy;menuselect is 2+1)
 inline int CsCalls (FakeCSApi &cs, const char *name) {
   int count = 0;

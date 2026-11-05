@@ -43,25 +43,8 @@ ystl::StringRef Config::PickRandomFromChatBank (Chat chat_type) {
 }
 
 ystl::StringRef Config::GetGameName () const {
-  const bool cz = game.Is (GameFlags::ConditionZero);
-
-  if (!cz && !game.Is (GameFlags::Modern) && !game.Is (GameFlags::Legacy)) {
-    return "";
-  }
-  const auto &bank = cz ? game_names_.cz : game_names_.cs;
-
-  // configs without the section behave exactly like before
-  if (bank.empty ()) {
-    if (cz) {
-      return ystl::rg.chance (30) ? "CZ" : "Condition Zero";
-    }
-    return ystl::rg.chance (30) ? "CS" : "Counter-Strike";
-  }
-
-  if (bank.size () == 1 || ystl::rg.chance (30)) {
-    return bank[0];
-  }
-  return bank[ystl::rg.get (1, static_cast<int32_t> (bank.size ()) - 1)];
+  // the game name for the %d chat placeholder
+  return ystl::rg.chance (30) ? "DoD" : "Day of Defeat";
 }
 
 void Config::LoadConfigs () {
@@ -79,9 +62,6 @@ void Config::LoadConfigs () {
 }
 
 void Config::LoadMainConfig (bool is_first_load) {
-  if (game.Is (GameFlags::Legacy)) {
-    util.SetNeedForWelcome (true);
-  }
   SetupMemoryFiles ();
 
   auto needs_to_ignore_var = [] (ystl::Array<ystl::String> &list, const char *needle) {
@@ -633,8 +613,7 @@ void Config::LoadChatConfig () {
       chat_pos_[i] = 0;
     }
   };
-  // the stock chats joke about bombs, AWP and buying, day of defeat has its own
-  const ystl::StringRef chat_file = game.Is (GameFlags::DayOfDefeat) ? "chat_dod" : "chat";
+  const ystl::StringRef chat_file = "chat_dod";
   const auto rc = ReadConfigText (chat_file, "Couldn't open chat configuration.", text, true);
 
   if (rc == ConfigRead::Missing) {
@@ -664,7 +643,6 @@ void Config::LoadChatConfig () {
   for (auto &item : chat_) {
     item.clear ();
   }
-  game_names_.clear ();
   replies_.clear ();
   keyword_index_.clear ();
 
@@ -674,7 +652,6 @@ void Config::LoadChatConfig () {
     Chat id {};
   } kSections[] = {
     { "Killed",     Chat::Kill       },
-    { "BombPlant",  Chat::Plant      },
     { "DeadChat",   Chat::Dead       },
     { "Welcome",    Chat::Hello      },
     { "TeamAttack", Chat::TeamAttack },
@@ -718,21 +695,6 @@ void Config::LoadChatConfig () {
           else if (!ystl::strings.matches (entry->name ().chars (), "key")) {
             ystl::logger.error ("chat.%s: unexpected entry '%s' in reply group. Entry ignored.", kConfigExtension, entry->name ().chars ());
           }
-        }
-      }
-      continue;
-    }
-
-    if (ystl::strings.matches (node->name ().chars (), "GameNames")) {
-      for (const auto &entry : node->children ()) {
-        if (ystl::strings.matches (entry->name ().chars (), "CZ")) {
-          game_names_.cz = entry->as_list ();
-        }
-        else if (ystl::strings.matches (entry->name ().chars (), "CS")) {
-          game_names_.cs = entry->as_list ();
-        }
-        else {
-          ystl::logger.error ("chat.%s: unexpected entry '%s' in GameNames. Entry ignored.", kConfigExtension, entry->name ().chars ());
         }
       }
       continue;
@@ -794,9 +756,6 @@ void Config::LoadLanguageConfig () {
   SetupMemoryFiles ();
   missing_translations_.clear (); // new language, fresh missing strings list
 
-  if (game.Is (GameFlags::Legacy)) {
-    return; // legacy versions will use only english translation
-  }
   ystl::String text {};
 
   const auto rc = ReadConfigText ("lang", "Specified language not found.", text, true);
@@ -861,7 +820,7 @@ void Config::LoadLanguageConfig () {
 void Config::LoadAvatarsConfig () {
   SetupMemoryFiles ();
 
-  if (game.Is (GameFlags::Legacy) || game.Is (GameFlags::Xash3D)) {
+  if (game.Is (GameFlags::Xash3D)) {
     return;
   }
   ystl::String text {};
@@ -1737,20 +1696,6 @@ void Config::InitWeapons () {
   LoadWeaponsConfig ();
 }
 
-void Config::AdjustWeaponPrices () {
-  // elite price is 1000$ on older versions of cs
-  if (!game.Is (GameFlags::Legacy)) {
-    return;
-  }
-
-  for (auto &weapon : weapons_) {
-    if (weapon.id == Weapon::Elite && weapon.price == 800) {
-      weapon.price = 1000;
-      break;
-    }
-  }
-}
-
 WeaponInfo &Config::FindWeaponById (const Weapon id) {
   for (auto &weapon : weapons_) {
     if (weapon.id == id) {
@@ -2080,10 +2025,6 @@ void Config::ApplySoundDefs (const ystl::ConfNode *root) {
 
 const char *Config::Translate (ystl::StringRef input) {
   // this function translate input string into needed language
-
-  if (ctrl.IgnoreTranslate ()) {
-    return input.chars ();
-  }
 
   // english is the source language and has no language file, so there is nothing to translate or collect
   if (language_.empty ()) {

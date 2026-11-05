@@ -236,9 +236,9 @@ void BuildTasksGraph () {
 }
 
 void BootTasks (testhost::FakeEngine &engine, testhost::FakeCSApi &cs) {
-  engine.Initialise (YAPB_TEST_GAMEDIR "/cstrike");
+  engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
 
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_CSDLL, cs));
+  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDLL, cs));
   cs.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
@@ -287,7 +287,7 @@ TEST_CASE ("unit/tasks_core") {
   foe->v.solid = SOLID_BBOX;
   foe->v.takedamage = DAMAGE_YES;
   clients.Update ();
-  clients[foe].team = Team::CT;
+  testhost::SetTeam (foe, Team::CT);
 
   // blinded bots shelve everything for the blind task...
   bot->blind_timer_.start (10.0f);
@@ -355,7 +355,7 @@ TEST_CASE ("unit/tasks_basic") {
   bot->SetNewDifficulty (Difficulty::Expert); // pin top skill: blind spray is chance-rolled
   bot->view_distance_ = 100.0f;
   TasksHook::Execute (*bot);
-  CHECK (TasksHook::MoveSpeed (*bot) == -200.0f);
+  CHECK (TasksHook::MoveSpeed (*bot) == -bot->MaxSpeed ());
   CHECK (!!(TasksHook::GetAimFlags (*bot) & static_cast<int> (AimFlags::Override)));
   CHECK (TasksHook::BlindFired (*bot));
   bot->SetNewDifficulty (Difficulty::Normal);
@@ -426,9 +426,9 @@ TEST_CASE ("unit/tasks_duty") {
   testhost::FakeEngine engine;
   testhost::FakeCSApi cs {};
 
-  engine.Initialise (YAPB_TEST_GAMEDIR "/cstrike");
+  engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
 
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_CSDLL, cs));
+  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDLL, cs));
   cs.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
@@ -468,7 +468,7 @@ TEST_CASE ("unit/tasks_duty") {
   human->v.health = 100.0f;
   human->v.origin = ystl::Vector (200.0f, 0.0f, 0.0f);
   clients.Update ();
-  clients[human].team = Team::Terrorist;
+  testhost::SetTeam (human, Team::Terrorist);
 
   // an empty stack keeps normal...
   TasksHook::Execute (*bot); // empty stack keeps normal
@@ -502,185 +502,6 @@ TEST_CASE ("unit/tasks_duty") {
   TasksHook::Execute (*bot);
   CHECK (bot->GetTaskId () != TaskId::Hunt);
   bot->enemy_ = nullptr;
-
-  bots.Destroy ();
-}
-
-TEST_CASE ("unit/tasks_throw") {
-  testhost::FakeEngine engine;
-  testhost::FakeCSApi cs {};
-
-  BootTasks (engine, cs);
-
-  bots.Addbot ("TskT", Difficulty::Normal, Personality::Normal, Team::Terrorist, Skin::Terror, true);
-  HOST_REQUIRE (testhost::PumpBots (engine, 1));
-
-  Bot *bot = testhost::FindBot ("TskT");
-  HOST_REQUIRE (bot != nullptr);
-  bot->pev->origin = ystl::Vector (100.0f, 0.0f, 0.0f);
-  bot->pev->view_ofs = ystl::Vector (0.0f, 0.0f, 28.0f);
-  bot->pev->v_angle = ystl::Vector (0.0f, 0.0f, 0.0f);
-  bot->team_ = Team::Terrorist;
-
-  // self-blast guard stands down before any ballistics...
-  TasksHook::SetThrow (*bot, ystl::Vector (150.0f, 0.0f, 0.0f));
-  bot->StartTask (TaskId::ThrowExplosive, TaskPri::kThrow, kInvalidNodeIndex, 0.0f, true);
-  TasksHook::Execute (*bot);
-  CHECK (bot->GetTaskId () != TaskId::ThrowExplosive);
-  CHECK (!(TasksHook::GetAimFlags (*bot) & static_cast<int> (AimFlags::Grenade)));
-
-  // ...far lobs raise the flag and park the motion...
-  TasksHook::SetThrow (*bot, ystl::Vector (2000.0f, 0.0f, 0.0f));
-  bot->StartTask (TaskId::ThrowExplosive, TaskPri::kThrow, kInvalidNodeIndex, 0.0f, true);
-  TasksHook::Execute (*bot);
-  CHECK (!!(TasksHook::GetAimFlags (*bot) & static_cast<int> (AimFlags::Grenade)));
-  CHECK (TasksHook::MoveSpeed (*bot) == 0.0f);
-  CHECK (TasksHook::StrafeSpeed (*bot) == 0.0f);
-
-  // ...flash and smoke ride the same rails
-  bot->ClearTasks ();
-  bot->StartTask (TaskId::ThrowFlashbang, TaskPri::kThrow, kInvalidNodeIndex, 0.0f, true);
-  TasksHook::Execute (*bot);
-  CHECK (!!(TasksHook::GetAimFlags (*bot) & static_cast<int> (AimFlags::Grenade)));
-
-  bot->ClearTasks ();
-  bot->StartTask (TaskId::ThrowSmoke, TaskPri::kThrow, kInvalidNodeIndex, 0.0f, true);
-  TasksHook::Execute (*bot);
-  CHECK (!!(TasksHook::GetAimFlags (*bot) & static_cast<int> (AimFlags::Grenade)));
-
-  // owned grenades skip the fallback weapon entirely (classname carried
-  // by gamedef in prod, stubbed here since the harness loads no defs)
-  conf.GetWeaponProp (Weapon::Explosive).classname = "weapon_hegrenade";
-  const int base = testhost::CsCalls (cs, "ClientCommand");
-  bot->ClearTasks ();
-  bot->pev->weapons = ystl::to_underlying (ystl::bit (Weapon::Explosive));
-  bot->StartTask (TaskId::ThrowExplosive, TaskPri::kThrow, kInvalidNodeIndex, 0.0f, true);
-  TasksHook::Execute (*bot);
-  CHECK (bot->GetTaskId () == TaskId::ThrowExplosive);
-  CHECK (testhost::CsCalls (cs, "ClientCommand") == base + 1);
-
-  bots.Destroy ();
-}
-
-TEST_CASE ("unit/tasks_break") {
-  testhost::FakeEngine engine;
-  testhost::FakeCSApi cs {};
-
-  engine.Initialise (YAPB_TEST_GAMEDIR "/cstrike");
-
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_CSDLL, cs));
-  cs.reset ();
-
-  GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
-  HOST_REQUIRE (cs.entered () != 0);
-
-  gamefuncs_t table {};
-  HOST_REQUIRE (GetEntityAPI (&table, 140) != 0);
-
-  game.Precache ();
-
-  // breakable before activation: levelInitialize registers it
-  edict_t *brk = engine.SpawnEntity ("func_breakable");
-  HOST_REQUIRE (brk != nullptr);
-  brk->v.health = 50.0f;
-  brk->v.takedamage = 1.0f;
-  brk->v.impulse = 0;
-  brk->v.spawnflags = 0;
-  brk->v.movetype = MOVETYPE_PUSH;
-  brk->v.origin = ystl::Vector (400.0f, 0.0f, 0.0f);
-
-  table.pfnServerActivate (engine.EdictList (), engine.EdictCount (), 16);
-
-  if (analyzer.IsAnalyzing ()) {
-    analyzer.Suspend ();
-  }
-  BuildTasksGraph ();
-
-  HOST_REQUIRE (game.HasBreakables ());
-
-  bots.InitQuota ();
-  cv_quota.Set (10);
-  practice.Load ();
-
-  bots.Addbot ("TskA", Difficulty::Normal, Personality::Normal, Team::Terrorist, Skin::Terror, true);
-  bots.Addbot ("TskN", Difficulty::Normal, Personality::Normal, Team::Terrorist, Skin::Terror, true);
-  HOST_REQUIRE (testhost::PumpBots (engine, 2));
-
-  Bot *armed = testhost::FindBot ("TskA");
-  Bot *dry = testhost::FindBot ("TskN");
-  HOST_REQUIRE (armed != nullptr && dry != nullptr);
-
-  // engine weapon metadata arrives via WeaponList in prod; publish it
-  // here or getWeaponProp answers defaults (id Invalid breaks the loop)
-  msgs.Add ("WeaponList", 71);
-  msgs.Start (armed->Ent (), 71);
-  msgs.Collect ("weapon_ak47");
-  msgs.Collect (int32_t (1));
-  msgs.Collect (int32_t (90));
-  msgs.Collect (int32_t (0));
-  msgs.Collect (int32_t (0));
-  msgs.Collect (int32_t (1));
-  msgs.Collect (int32_t (2));
-  msgs.Collect (int32_t (28));
-  msgs.Collect (int32_t (0));
-  msgs.Stop ();
-  HOST_REQUIRE (conf.GetWeaponProp (Weapon::AK47).id == Weapon::AK47);
-
-  // past the post-spawn decor grace period
-  engine.AdvanceTime (6.0f);
-
-  for (auto bot : { armed, dry }) {
-    bot->pev->origin = ystl::Vector (100.0f, 0.0f, 0.0f);
-    bot->pev->view_ofs = ystl::Vector (0.0f, 0.0f, 28.0f);
-    bot->pev->v_angle = ystl::Vector (0.0f, 0.0f, 0.0f);
-    bot->pev->maxspeed = 270.0f;
-    TasksHook::CheckBreakable (*bot, brk);
-    HOST_REQUIRE (bot->GetTaskId () == TaskId::ShootBreakable);
-  }
-
-  // a breakable that blocks the path is retried on touch, even if ignored as decor
-  armed->ClearTasks ();
-  TasksHook::IgnoreBreakable (*armed, brk);
-  HOST_REQUIRE (TasksHook::IsBreakableIgnored (*armed, brk));
-  TasksHook::CheckBreakable (*armed, brk);
-  CHECK (armed->GetTaskId () == TaskId::ShootBreakable);
-  CHECK (!TasksHook::IsBreakableIgnored (*armed, brk));
-
-  // loaded guns hold the trigger on the facing breakable...
-  // (clip lookup keys off conf ids, so fill every slot)
-  armed->pev->weapons = ystl::to_underlying (kPrimaryWeaponMask);
-  HOST_REQUIRE (TasksHook::HasAmmoInClip (*armed) == false);
-
-  for (int i = 0; i < kMaxWeapons; ++i) {
-    armed->ammo_in_clip_[i] = 30;
-  }
-  HOST_REQUIRE (TasksHook::HasAmmoInClip (*armed));
-  TasksHook::Execute (*armed);
-  CHECK (armed->GetTaskId () == TaskId::ShootBreakable);
-  CHECK (TasksHook::MoveSpeed (*armed) == 0.0f);
-  CHECK (!!(TasksHook::GetAimFlags (*armed) & static_cast<int> (AimFlags::Override)));
-  CHECK (TasksHook::BlindFired (*armed));
-
-  // ...a grate below the feet still gets aimed at and fired at
-  brk->v.origin = ystl::Vector (100.0f, 0.0f, -64.0f);
-  armed->pev->origin = ystl::Vector (100.0f, 0.0f, 0.0f);
-  armed->pev->view_ofs = ystl::Vector (0.0f, 0.0f, 28.0f);
-  armed->pev->v_angle = ystl::Vector (0.0f, 0.0f, 0.0f);
-  armed->ClearTasks ();
-  TasksHook::BreakableShootTimer (*armed).invalidate ();
-  TasksHook::CheckBreakable (*armed, brk);
-
-  for (int i = 0; i < 20; ++i) {
-    engine.AdvanceTime (0.1f);
-    TasksHook::Execute (*armed);
-    TasksHook::Aim (*armed);
-  }
-  CHECK (armed->GetTaskId () == TaskId::ShootBreakable);
-  CHECK (TasksHook::BlindFired (*armed));
-
-  // ...dry ones stand the task down instead
-  TasksHook::Execute (*dry);
-  CHECK (dry->GetTaskId () != TaskId::ShootBreakable);
 
   bots.Destroy ();
 }
@@ -838,7 +659,7 @@ TEST_CASE ("unit/tasks_desires") {
   foe->v.health = 100.0f;
   foe->v.origin = ystl::Vector (200.0f, 0.0f, 0.0f);
   clients.Update ();
-  clients[foe].team = Team::CT;
+  testhost::SetTeam (foe, Team::CT);
 
   edict_t *pal = game.CreateFakeClient ("TskPal");
   HOST_REQUIRE (!game.IsNullEntity (pal));
@@ -846,7 +667,7 @@ TEST_CASE ("unit/tasks_desires") {
   pal->v.health = 100.0f;
   pal->v.origin = ystl::Vector (100.0f, 0.0f, 0.0f);
   clients.Update ();
-  clients[pal].team = Team::Terrorist;
+  testhost::SetTeam (pal, Team::Terrorist);
 
   // full health zeroes retreat, high aggression prices the hunt at the cap
   bot->health_value_ = 100.0f;
@@ -912,7 +733,7 @@ TEST_CASE ("unit/tasks_seek") {
   foe->v.solid = SOLID_BBOX;
   foe->v.takedamage = DAMAGE_YES;
   clients.Update ();
-  clients[foe].team = Team::CT;
+  testhost::SetTeam (foe, Team::CT);
 
   // reached cover turns into a hide with a camp look...
   TasksHook::SetLastEnemy (*bot, foe);
@@ -988,7 +809,7 @@ TEST_CASE ("unit/tasks_assault") {
   foe->v.health = 100.0f;
   foe->v.origin = ystl::Vector (300.0f, 0.0f, 0.0f);
   clients.Update ();
-  clients[foe].team = Team::CT;
+  testhost::SetTeam (foe, Team::CT);
 
   edict_t *pal = game.CreateFakeClient ("AsPal");
   HOST_REQUIRE (!game.IsNullEntity (pal));
@@ -996,7 +817,7 @@ TEST_CASE ("unit/tasks_assault") {
   pal->v.health = 100.0f;
   pal->v.origin = ystl::Vector (300.0f, 0.0f, 0.0f);
   clients.Update ();
-  clients[pal].team = Team::Terrorist;
+  testhost::SetTeam (pal, Team::Terrorist);
 
   // knife fighters remember the last known spot as their destination...
   bot->weapon_type_ = WeaponType::Melee;
@@ -1183,7 +1004,7 @@ TEST_CASE ("unit/tasks_shelter") {
   bot->ClearTasks ();
   bot->StartTask (TaskId::Pause, TaskPri::kPause, kInvalidNodeIndex, game.Time () + 60.0f, true);
   TasksHook::Execute (*bot);
-  CHECK (TasksHook::MoveSpeed (*bot) == -bot->pev->maxspeed);
+  CHECK (TasksHook::MoveSpeed (*bot) == -bot->MaxSpeed ());
   TasksHook::Rng (*bot).clear_forced ();
   bot->SetNewDifficulty (Difficulty::Normal);
   bot->view_distance_ = 100.0f;
@@ -1195,7 +1016,7 @@ TEST_CASE ("unit/tasks_shelter") {
   foe->v.health = 100.0f;
   foe->v.origin = ystl::Vector (400.0f, 0.0f, 0.0f);
   clients.Update ();
-  clients[foe].team = Team::CT;
+  testhost::SetTeam (foe, Team::CT);
   TasksHook::SetLastEnemy (*bot, foe);
   TasksHook::SetLastEnemyOrigin (*bot, ystl::Vector (400.0f, 0.0f, 0.0f));
   bot->blind_timer_.start (10.0f);
@@ -1253,7 +1074,7 @@ TEST_CASE ("unit/tasks_covert") {
   leader->v.origin = ystl::Vector (500.0f, 0.0f, 0.0f);
   leader->v.maxspeed = 100.0f;
   clients.Update ();
-  clients[leader].team = Team::Terrorist;
+  testhost::SetTeam (leader, Team::Terrorist);
 
   // dead leaders are dropped at once...
   TasksHook::SetTargetEntity (*bot, nullptr);
@@ -1292,7 +1113,7 @@ TEST_CASE ("unit/tasks_covert") {
   foe->v.health = 100.0f;
   foe->v.origin = ystl::Vector (600.0f, 0.0f, 0.0f);
   clients.Update ();
-  clients[foe].team = Team::CT;
+  testhost::SetTeam (foe, Team::CT);
   engine.SetTraceLineHook ([foe] (const float *v1, const float *v2, int no_monsters, edict_t *skip, TraceResult *out) {
     (void)v1;
     (void)v2;
@@ -1333,7 +1154,7 @@ TEST_CASE ("unit/tasks_covert") {
   mate->v.origin = ystl::Vector (200.0f, 0.0f, 0.0f);
   mate->v.deadflag = DEAD_NO;
   clients.Update ();
-  clients[mate].team = Team::Terrorist;
+  testhost::SetTeam (mate, Team::Terrorist);
   TasksHook::SetDoubleJumpEntity (*bot, mate);
   TasksHook::SetCurrentNode (*bot, 1);
   TasksHook::FindValid (*bot);
@@ -1370,7 +1191,7 @@ TEST_CASE ("unit/tasks_panic") {
   foe->v.origin = ystl::Vector (800.0f, 0.0f, 0.0f);
   foe->v.velocity = ystl::Vector (10.0f, 0.0f, 0.0f);
   clients.Update ();
-  clients[foe].team = Team::CT;
+  testhost::SetTeam (foe, Team::CT);
 
   // seeing foes retarget the toss...
   TasksHook::SetStates (*bot, Sense::SeeingEnemy);
@@ -1497,8 +1318,8 @@ TEST_CASE ("unit/tasks_frost") {
   testhost::FakeEngine engine;
   testhost::FakeCSApi cs {};
 
-  engine.Initialise (YAPB_TEST_GAMEDIR "/cstrike");
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_CSDLL, cs));
+  engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
+  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDLL, cs));
   cs.reset ();
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
   HOST_REQUIRE (cs.entered () != 0);
@@ -1542,7 +1363,7 @@ TEST_CASE ("unit/tasks_frost") {
   foe->v.health = 100.0f;
   foe->v.origin = ystl::Vector (200.0f, 0.0f, 0.0f);
   clients.Update ();
-  clients[foe].team = Team::CT;
+  testhost::SetTeam (foe, Team::CT);
   TasksHook::CheckBreakable (*bot, brk);
   HOST_REQUIRE (bot->GetTaskId () == TaskId::ShootBreakable);
   TasksHook::SetEnemy (*bot, foe);
@@ -1673,7 +1494,7 @@ TEST_CASE ("unit/tasks_novel") {
   foe->v.health = 100.0f;
   foe->v.origin = ystl::Vector (500.0f, 0.0f, 0.0f);
   clients.Update ();
-  clients[foe].team = Team::CT;
+  testhost::SetTeam (foe, Team::CT);
   bot->health_value_ = 50.0f;
   bot->fear_level_ = 1.0f;
   bot->agression_level_ = 1.0f;

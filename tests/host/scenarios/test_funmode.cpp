@@ -19,9 +19,9 @@ namespace bot {
 namespace {
 
 void BootFun (testhost::FakeEngine &engine, testhost::FakeCSApi &cs) {
-  engine.Initialise (YAPB_TEST_GAMEDIR "/cstrike");
+  engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
 
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_CSDLL, cs));
+  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDLL, cs));
   cs.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
@@ -124,8 +124,8 @@ TEST_CASE ("unit/funmode_modes") {
   t->v.flags |= FL_ONGROUND;
   c->v.flags |= FL_ONGROUND;
   clients.Update ();
-  clients[t].team = Team::Terrorist;
-  clients[c].team = Team::CT;
+  testhost::SetTeam (t, Team::Terrorist);
+  testhost::SetTeam (c, Team::CT);
 
   // tron glows red terrorists and blue cts, skipping the glowing
   cv_fun_mode.Set ("tronisback");

@@ -38,9 +38,9 @@ void BuildSoundGraph () {
 }
 
 void BootSounds (testhost::FakeEngine &engine, testhost::FakeCSApi &cs) {
-  engine.Initialise (YAPB_TEST_GAMEDIR "/cstrike");
+  engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
 
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_CSDLL, cs));
+  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDLL, cs));
   cs.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());

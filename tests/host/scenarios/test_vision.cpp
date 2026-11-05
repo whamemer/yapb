@@ -132,9 +132,9 @@ void BuildVisionGraph () {
 }
 
 void BootVision (testhost::FakeEngine &engine, testhost::FakeCSApi &cs) {
-  engine.Initialise (YAPB_TEST_GAMEDIR "/cstrike");
+  engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
 
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_CSDLL, cs));
+  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDLL, cs));
   cs.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
@@ -503,7 +503,7 @@ TEST_CASE ("unit/vision_nav") {
   human->v.health = 100.0f;
   human->v.origin = ystl::Vector (300.0f, 0.0f, 0.0f);
   clients.Update ();
-  clients[human].team = Team::CT;
+  testhost::SetTeam (human, Team::CT);
 
   // walk the chain like the navigate scenario does
   VisionHook::SyncPath (*bot, 0, 3);

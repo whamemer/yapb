@@ -69,9 +69,9 @@ struct ConfigHook {
 namespace {
 
 void BootConfig (testhost::FakeEngine &engine, testhost::FakeCSApi &cs) {
-  engine.Initialise (YAPB_TEST_GAMEDIR "/cstrike");
+  engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
 
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_CSDLL, cs));
+  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDLL, cs));
   cs.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
@@ -203,17 +203,6 @@ TEST_CASE ("unit/config_lookups") {
   CHECK (conf.FetchCustom ("C4ModelName") == "c4.mdl");
   CHECK (conf.FetchCustom ("NoSuchKey") == "");
   CHECK (conf.GetRandomAvatar () == "");
-
-  // ...elite pricing normalizes to 1000 on legacy builds, frozen elsewhere...
-  const int elite_before = conf.FindWeaponById (Weapon::Elite).price;
-  conf.AdjustWeaponPrices ();
-
-  if (game.Is (GameFlags::Legacy)) {
-    CHECK (conf.FindWeaponById (Weapon::Elite).price == 1000);
-  }
-  else {
-    CHECK (conf.FindWeaponById (Weapon::Elite).price == elite_before);
-  }
 
   // ...defs apply onto the live table and ignore garbage...
   {
@@ -371,7 +360,7 @@ TEST_CASE ("unit/config_files") {
   CHECK (!conf.HasChatBank (Chat::Kill));
   CHECK (conf.PickRandomFromChatBank (Chat::Kill) == "");
 
-  WriteConfFile (ConfLangFile ("en_chat"), "raw Killed {\n   phi one\n   phi two\n}\n");
+  WriteConfFile (ConfLangFile ("en_chat_dod"), "raw Killed {\n   phi one\n   phi two\n}\n");
   conf.LoadChatConfig ();
   CHECK (conf.HasChatBank (Chat::Kill));
   CHECK (!conf.HasChatBank (Chat::Dead));
@@ -384,7 +373,7 @@ TEST_CASE ("unit/config_files") {
     saw_two = saw_two || line == "phi two";
   }
   CHECK (saw_one && saw_two);
-  ystl::plat.remove_file (ConfLangFile ("en_chat").chars ());
+  ystl::plat.remove_file (ConfLangFile ("en_chat_dod").chars ());
 
   // ...custom values override defaults from a fixture...
   WriteConfFile (ConfFile ("custom"), "TestSection {\n   TestKey = TestValue\n}\n");
@@ -394,8 +383,7 @@ TEST_CASE ("unit/config_files") {
   ystl::plat.remove_file (ConfFile ("custom").chars ());
   conf.LoadCustomConfig ();
 
-  // ...legacy builds skip language loading entirely (english only)...
-  HOST_REQUIRE (game.Is (GameFlags::Legacy));
+  // ...english is the source language, it has no language file...
   conf.LoadLanguageConfig ();
   CHECK (ystl::StringRef (conf.Translate ("Hello test")) == "Hello test");
   CHECK (conf.MissingTranslations ().empty ());
@@ -423,14 +411,14 @@ TEST_CASE ("unit/config_files") {
 
 TEST_CASE ("unit/config_listen") {
   testhost::FakeEngine engine;
-  engine.Initialise (YAPB_TEST_GAMEDIR "/cstrike");
+  engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
 
   // listen server: the first load binds the bot menu key
   engine.SetDedicatedServer (false);
   engine.SetCvar ("bind_menu_key", "g");
 
   testhost::FakeCSApi cs {};
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_CSDLL, cs));
+  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDLL, cs));
   cs.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
@@ -461,10 +449,10 @@ TEST_CASE ("unit/config_mainstay") {
   testhost::FakeCSApi cs {};
 
   // listen boot: the dedicated flag is cached on first query, unlock before anything asks...
-  engine.Initialise (YAPB_TEST_GAMEDIR "/cstrike");
+  engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
   engine.SetDedicatedServer (false);
 
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_CSDLL, cs));
+  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDLL, cs));
   cs.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
@@ -704,27 +692,25 @@ TEST_CASE ("unit/config_dialogue") {
   const int chat_before = cv_chat.As<int> ();
 
   // garbage disables chat...
-  WriteConfFile (ConfLangFile ("en_chat"), "{{{\n");
+  WriteConfFile (ConfLangFile ("en_chat_dod"), "{{{\n");
   conf.LoadChatConfig ();
   CHECK (cv_chat.As<int> () == 0);
   cv_chat.Set (1);
 
   // ...the full matrix loads: every section, replies, game names and junk...
   ystl::String chat_v1 = "TopScalar = oops\nBogusSection {\n  x = 1\n}\n";
-  chat_v1 += "raw Killed {\n  kill one\n  kill two\n}\nraw BombPlant {\n  plant one\n}\nraw DeadChat {\n  dead one\n}\n";
+  chat_v1 += "raw Killed {\n  kill one\n  kill two\n}\nraw DeadChat {\n  dead one\n}\n";
   chat_v1 += "raw Welcome {\n  hello one\n}\nraw TeamAttack {\n  attack one\n}\nraw TeamKill {\n  teamkill one\n}\n";
   chat_v1 += "raw Unknown {\n  unknown one\n}\n";
   chat_v1 += "Replies {\n  GoodGroup {\n    key = hello\n    raw {\n      hi there\n      hello back\n    }\n  }\n";
   chat_v1 += "  BadGroup = oops\n  MixedGroup {\n    key = BOT\n    bogusentry = x\n";
   chat_v1 += "    raw {\n      only reply\n    }\n  }\n  SpaceGroup {\n    key = \" BOT \"\n    raw {\n      spaced reply\n    }\n";
   chat_v1 += "  }\n  PadGroup {\n    key = \"   \"\n    raw {\n      padded reply\n    }\n  }\n}\n";
-  chat_v1 += "GameNames {\n  CZ = cz_only\n  CS = cs_one, cs_two, cs_three\n  Bogus = x\n}\n";
 
-  WriteConfFile (ConfLangFile ("en_chat"), chat_v1);
+  WriteConfFile (ConfLangFile ("en_chat_dod"), chat_v1);
   conf.LoadChatConfig ();
 
   CHECK (conf.HasChatBank (Chat::Kill));
-  CHECK (conf.HasChatBank (Chat::Plant));
   CHECK (conf.HasChatBank (Chat::Dead));
   CHECK (conf.HasChatBank (Chat::Hello));
   CHECK (conf.HasChatBank (Chat::TeamAttack));
@@ -733,20 +719,12 @@ TEST_CASE ("unit/config_dialogue") {
   CHECK (!conf.GetReplies ().empty ());
   CHECK (!conf.GetKeywordIndex ().empty ());
 
-  // ...named game banks answer deterministically under a pinned roll...
-  ystl::rg.force_chance (true);
-  CHECK (conf.GetGameName () == "cs_one");
-  ystl::rg.force_chance (false);
-  ystl::rg.force_int (2);
-  CHECK (conf.GetGameName () == "cs_three");
-  ystl::rg.clear_forced ();
-
   // ...identical content keeps the current cycles...
   conf.LoadChatConfig ();
   CHECK (conf.HasChatBank (Chat::Kill));
 
   // ...a missing file disables chat...
-  ystl::plat.remove_file (ConfLangFile ("en_chat").chars ());
+  ystl::plat.remove_file (ConfLangFile ("en_chat_dod").chars ());
   conf.LoadChatConfig ();
   CHECK (cv_chat.As<int> () == 0);
   cv_chat.Set (chat_before);
@@ -763,11 +741,8 @@ TEST_CASE ("unit/config_tongue") {
   const ystl::String language_before = cv_language.As<ystl::StringRef> ();
   cv_language.Set ("xx");
 
-  game.ClearGameFlag (GameFlags::Legacy);
-
-  // menus always translate: showing one clears the boot-time translate bypass...
+  // menus translate their text once...
   ctrl.ShowMenu (MenuId::Main);
-  CHECK (!ctrl.IgnoreTranslate ());
 
   // a missing non-english language only logs...
   conf.LoadLanguageConfig ();
@@ -837,8 +812,6 @@ TEST_CASE ("unit/config_tongue") {
   CHECK (conf.WriteMissingTranslations () == -1);
   ystl::plat.remove_directory (ConfLangFile ("xx_lang").chars ());
 
-  game.AddGameFlag (GameFlags::Legacy);
-
   conf.ShowCustomValues ();
 
   cv_language.Set (language_before.chars ());
@@ -878,8 +851,7 @@ TEST_CASE ("unit/config_staples") {
   CHECK (conf.FindWeaponIndexById (Weapon::Invalid) == 0);
   CHECK (ConfigHook::LookupNoise ("WeaponFire, ,Explosion") == (Noise::WeaponFire | Noise::Explosion));
 
-  // ...avatars need a non-legacy game...
-  game.ClearGameFlag (GameFlags::Legacy);
+  // ...avatars load outside the xash engine...
   WriteConfFile (ConfFile ("avatars"), "Avatars {\n  avatar_one\n  avatar_two\n  NamedAva = avatar_three\n}\n");
   conf.LoadAvatarsConfig ();
   CHECK (!conf.GetRandomAvatar ().empty ());
@@ -891,7 +863,6 @@ TEST_CASE ("unit/config_staples") {
   ystl::plat.remove_file (ConfFile ("avatars").chars ());
   conf.LoadAvatarsConfig ();
   CHECK (conf.GetRandomAvatar ().empty ());
-  game.AddGameFlag (GameFlags::Legacy);
 
   // ...difficulty parses every level and rejects the junk...
   ystl::String diff_v1 = "StrayScalar = 1\nNoob {\n  Reaction = 1.0 1.2\n  HeadshotChance = 21\n";
@@ -950,9 +921,9 @@ TEST_CASE ("unit/config_gamedef") {
   testhost::FakeEngine engine;
   testhost::FakeCSApi cs {};
 
-  engine.Initialise (YAPB_TEST_GAMEDIR "/cstrike");
+  engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
 
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_CSDLL, cs));
+  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDLL, cs));
   cs.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
@@ -1031,33 +1002,16 @@ TEST_CASE ("unit/config_versions") {
 
   BootConfig (engine, cs);
 
-  // an empty game has no default name bank...
+  // the game name is the one of day of defeat, the short one under a pinned roll...
   ystl::rg.force_chance (false);
-  CHECK (conf.GetGameName () == "Counter-Strike");
+  CHECK (conf.GetGameName () == "Day of Defeat");
   ystl::rg.force_chance (true);
-  CHECK (conf.GetGameName () == "CS");
+  CHECK (conf.GetGameName () == "DoD");
   ystl::rg.clear_forced ();
-
-  // ...a flagless game has no name at all...
-  game.ClearGameFlag (GameFlags::Legacy);
-  CHECK (conf.GetGameName () == "");
-
-  // ...prices stay put outside legacy...
-  conf.AdjustWeaponPrices ();
-  game.AddGameFlag (GameFlags::Legacy);
 
   // ...a language file never opens for english...
   ystl::MemFile english {};
   CHECK (!conf.OpenConfig ("lang", "gone", &english, true));
-
-  // ...condition zero answers from its own bank...
-  game.AddGameFlag (GameFlags::ConditionZero);
-  ystl::rg.force_chance (false);
-  CHECK (conf.GetGameName () == "Condition Zero");
-  ystl::rg.force_chance (true);
-  CHECK (conf.GetGameName () == "CZ");
-  ystl::rg.clear_forced ();
-  game.ClearGameFlag (GameFlags::ConditionZero);
 
   // ...reads track content until a load snapshots it...
   WriteConfFile (ConfFile ("testcfg"), "hello test\n");
@@ -1098,9 +1052,9 @@ TEST_CASE ("unit/config_versions") {
   // ...a missing translation falls back to english...
   const ystl::String language_before = cv_language.As<ystl::StringRef> ();
   cv_language.Set ("xx");
-  WriteConfFile (ConfLangFile ("en_chat"), "raw Killed {\n  hi one\n}\n");
+  WriteConfFile (ConfLangFile ("en_chat_dod"), "raw Killed {\n  hi one\n}\n");
   ystl::MemFile fallback {};
-  CHECK (conf.OpenConfig ("chat", "gone", &fallback, true));
+  CHECK (conf.OpenConfig ("chat_dod", "gone", &fallback, true));
   fallback.close ();
   cv_language.Set (language_before.chars ());
 
@@ -1118,7 +1072,7 @@ TEST_CASE ("unit/config_versions") {
   CHECK (saw_exec);
 
   ystl::plat.remove_file (ConfFile ("testcfg").chars ());
-  ystl::plat.remove_file (ConfLangFile ("en_chat").chars ());
+  ystl::plat.remove_file (ConfLangFile ("en_chat_dod").chars ());
   ystl::plat.remove_file (MapSpecificFile ().chars ());
 
   bots.Destroy ();

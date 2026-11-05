@@ -16,9 +16,9 @@
 
 namespace bot {
 
-TEST_CASE ("unit/engine_game [modern]") {
+TEST_CASE ("unit/engine_game") {
   testhost::FakeEngine engine;
-  engine.Initialise (YAPB_TEST_GAMEDIR "-modern/cstrike");
+  engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
 
   // breakable seeded before activation for the list-path checks below
   edict_t *seed = engine.SpawnEntity ("func_breakable");
@@ -28,7 +28,7 @@ TEST_CASE ("unit/engine_game [modern]") {
   seed->v.movetype = MOVETYPE_PUSH;
 
   testhost::FakeCSApi cs {};
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDIR "-modern/cstrike/dlls/" YAPB_TEST_CSSUFFIX, cs));
+  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDIR "/dod/dlls/" YAPB_TEST_DLLSUFFIX, cs));
   cs.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
@@ -42,7 +42,7 @@ TEST_CASE ("unit/engine_game [modern]") {
 
   // identities that need no world at all
   CHECK (strcmp (game.GetMapName (), "de_test") == 0);
-  CHECK (strcmp (game.GetRunningModName (), "cstrike") == 0);
+  CHECK (strcmp (game.GetRunningModName (), "dod") == 0);
   CHECK (game.IsDedicatedServer ());
 
   // the game library is really loaded; on POSIX the engine self-locate
@@ -287,10 +287,10 @@ TEST_CASE ("unit/engine_game [modern]") {
 
 TEST_CASE ("unit/engine_cvars") {
   testhost::FakeEngine engine;
-  engine.Initialise (YAPB_TEST_GAMEDIR "/cstrike");
+  engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
 
   testhost::FakeCSApi cs {};
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_CSDLL, cs));
+  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDLL, cs));
   cs.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
@@ -348,12 +348,12 @@ TEST_CASE ("unit/engine_cvars") {
   testhost::CloseFakeCs (cs);
 }
 
-TEST_CASE ("unit/engine_state [modern]") {
+TEST_CASE ("unit/engine_state") {
   testhost::FakeEngine engine;
-  engine.Initialise (YAPB_TEST_GAMEDIR "-modern/cstrike");
+  engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
 
   testhost::FakeCSApi cs {};
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDIR "-modern/cstrike/dlls/" YAPB_TEST_CSSUFFIX, cs));
+  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDIR "/dod/dlls/" YAPB_TEST_DLLSUFFIX, cs));
   cs.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
@@ -457,7 +457,7 @@ TEST_CASE ("unit/engine_state [modern]") {
 
   // hitbox enumeration without studio data falls back to origin math
   // and clears the studio-models flag (single failure disables it)
-  CHECK (game.Is (GameFlags::HasStudioModels));
+  game.AddGameFlag (GameFlags::HasStudioModels);
 
   edict_t *player = engine.SpawnClient ("Hitbox");
   HOST_REQUIRE (player != nullptr);

@@ -82,11 +82,11 @@ void ResetEdit () {
 
 TEST_CASE ("unit/graph_core") {
   testhost::FakeEngine engine;
-  engine.Initialise (YAPB_TEST_GAMEDIR "/cstrike");
+  engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
   testhost::InstallEngineTables (engine);
 
   testhost::FakeCSApi cs {};
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_CSDLL, cs));
+  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDLL, cs));
   cs.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
@@ -180,8 +180,9 @@ TEST_CASE ("unit/graph_core") {
   ystl::Array<bool> forward {}, backward {};
   graph.ComputeReachability (forward, backward);
   HOST_REQUIRE (forward.size () == 4 && backward.size () == 4);
-  CHECK (forward[0] && forward[1] && forward[2] && !forward[3]);
-  CHECK (backward[0] && !backward[1] && !backward[2] && !backward[3]);
+  // (the root is the largest strongly connected part, the first of the single nodes when there is no loop: the end of the chain)
+  CHECK (forward[2] && !forward[0] && !forward[1] && !forward[3]);
+  CHECK (backward[0] && backward[1] && backward[2] && !backward[3]);
 
   CHECK (graph.IsConnected (c1)); // something points at node 1
   CHECK (!graph.IsConnected (c3)); // island: nobody points at node 3
@@ -412,10 +413,10 @@ TEST_CASE ("unit/graph_core") {
 
 TEST_CASE ("unit/graph_edit") {
   testhost::FakeEngine engine;
-  engine.Initialise (YAPB_TEST_GAMEDIR "/cstrike");
+  engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
 
   testhost::FakeCSApi cs {};
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_CSDLL, cs));
+  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDLL, cs));
   cs.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
@@ -642,11 +643,11 @@ TEST_CASE ("unit/graph_edit") {
 
 TEST_CASE ("unit/graph_serial") {
   testhost::FakeEngine engine;
-  engine.Initialise (YAPB_TEST_GAMEDIR "/cstrike");
+  engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
   testhost::InstallEngineTables (engine);
 
   testhost::FakeCSApi cs {};
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_CSDLL, cs));
+  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDLL, cs));
   cs.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
@@ -748,11 +749,11 @@ TEST_CASE ("unit/graph_serial") {
 
 TEST_CASE ("unit/graph_gaps") {
   testhost::FakeEngine engine;
-  engine.Initialise (YAPB_TEST_GAMEDIR "/cstrike");
+  engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
   testhost::InstallEngineTables (engine);
 
   testhost::FakeCSApi cs {};
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_CSDLL, cs));
+  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDLL, cs));
   cs.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
@@ -972,33 +973,27 @@ TEST_CASE ("unit/graph_gaps") {
   CHECK (!ok);
   graph.paths_[c0].links[2].index = kInvalidNodeIndex;
 
-  // missing point types gate the counts one by one
-  graph.paths_[c0].flags &= ~ystl::to_underlying (NodeFlag::TerroristOnly);
-  graph.paths_[c1].flags &= ~ystl::to_underlying (NodeFlag::CTOnly);
-  graph.paths_[c2].flags &= ~ystl::to_underlying (NodeFlag::Goal);
-  graph.paths_[c3].flags &= ~ystl::to_underlying (NodeFlag::Rescue);
-  ok = graph.CheckNodes (false, false); // no terrorist points
-  CHECK (!ok);
-  graph.paths_[c0].flags |= ystl::to_underlying (NodeFlag::TerroristOnly);
-  ok = graph.CheckNodes (false, false); // no ct points
-  CHECK (!ok);
-  graph.paths_[c1].flags |= ystl::to_underlying (NodeFlag::CTOnly);
-  ok = graph.CheckNodes (false, false); // no goal points
-  CHECK (!ok);
-  graph.paths_[c2].flags |= ystl::to_underlying (NodeFlag::Goal);
-  graph.paths_[c3].flags |= ystl::to_underlying (NodeFlag::Rescue);
-
-  // forward failure: node 3 points at 0 but stays out of the reachable set
+  // a node the players leave and do not return to (the spawn of a team) is fine...
   graph.ResetPath (c3);
   LinkTestNodes (c3, c0, 100);
   ok = graph.CheckNodes (false, false);
-  CHECK (!ok);
+  CHECK (ok);
 
-  // backward failure: node 3 is reachable from 0 but never returns
+  // ...and so is one they come to and do not leave
   graph.ResetPath (c3);
   LinkTestNodes (c0, c3, 100);
   ok = graph.CheckNodes (false, false);
+  CHECK (ok);
+
+  // a pocket with no way to the main part and from it is not
+  const int pocket_a = AddTestNode (ystl::Vector (5000.0f, 0.0f, 0.0f));
+  const int pocket_b = AddTestNode (ystl::Vector (5100.0f, 0.0f, 0.0f));
+  LinkTestNodes (pocket_a, pocket_b, 100);
+  LinkTestNodes (pocket_b, pocket_a, 100);
+  ok = graph.CheckNodes (false, false);
   CHECK (!ok);
+  graph.paths_.pop ();
+  graph.paths_.pop ();
 
   // healthy loop passes, in both verbosity modes
   LinkTestNodes (c3, c0, 100);
@@ -1014,8 +1009,15 @@ TEST_CASE ("unit/graph_gaps") {
   graph.paths_[c2].number = 2;
   graph.ResetPath (c3);
   LinkTestNodes (c3, c0, 100);
+
+  const int quiet_a = AddTestNode (ystl::Vector (5000.0f, 0.0f, 0.0f));
+  const int quiet_b = AddTestNode (ystl::Vector (5100.0f, 0.0f, 0.0f));
+  LinkTestNodes (quiet_a, quiet_b, 100);
+  LinkTestNodes (quiet_b, quiet_a, 100);
   ok = graph.CheckNodes (false, true);
   CHECK (!ok);
+  graph.paths_.pop ();
+  graph.paths_.pop ();
 
   // the node store caps at the compile-time limit
   graph.Reset ();
@@ -1039,11 +1041,11 @@ TEST_CASE ("unit/graph_gaps") {
 
 TEST_CASE ("unit/graph_urls") {
   testhost::FakeEngine engine;
-  engine.Initialise (YAPB_TEST_GAMEDIR "/cstrike");
+  engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
   testhost::InstallEngineTables (engine);
 
   testhost::FakeCSApi cs {};
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_CSDLL, cs));
+  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDLL, cs));
   cs.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
@@ -1137,11 +1139,11 @@ TEST_CASE ("unit/graph_urls") {
 
 TEST_CASE ("unit/graph_walls") {
   testhost::FakeEngine engine;
-  engine.Initialise (YAPB_TEST_GAMEDIR "/cstrike");
+  engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
   testhost::InstallEngineTables (engine);
 
   testhost::FakeCSApi cs {};
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_CSDLL, cs));
+  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDLL, cs));
   cs.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
@@ -1222,12 +1224,12 @@ TEST_CASE ("unit/graph_walls") {
 
 TEST_CASE ("unit/graph_build") {
   testhost::FakeEngine engine;
-  engine.Initialise (YAPB_TEST_GAMEDIR "/cstrike");
+  engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
   engine.SetDedicatedServer (false); // listen server: recovered graphs carry a mark
   testhost::InstallEngineTables (engine);
 
   testhost::FakeCSApi cs {};
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_CSDLL, cs));
+  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDLL, cs));
   cs.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
@@ -1599,7 +1601,7 @@ TEST_CASE ("unit/graph_build") {
   graph.InitLightLevels (); // no players yet: silent return
   clients[0].ent = editor;
   clients[0].flags |= ClientFlags::Used;
-  clients[0].team2 = Team::Terrorist;
+  testhost::SetTeam (0, Team::Terrorist);
   graph.InitLightLevels (); // a player is on: refreshes inline
   graph.SyncInitLightLevels (); // direct refresh works the same way
   clients[0].ent = nullptr;
@@ -1715,11 +1717,11 @@ TEST_CASE ("unit/graph_build") {
 
 TEST_CASE ("unit/graph_import") {
   testhost::FakeEngine engine;
-  engine.Initialise (YAPB_TEST_GAMEDIR "/cstrike");
+  engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
   testhost::InstallEngineTables (engine);
 
   testhost::FakeCSApi cs {};
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_CSDLL, cs));
+  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDLL, cs));
   cs.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
@@ -1872,11 +1874,11 @@ TEST_CASE ("unit/graph_import") {
 
 TEST_CASE ("unit/graph_frame") {
   testhost::FakeEngine engine;
-  engine.Initialise (YAPB_TEST_GAMEDIR "/cstrike");
+  engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
   testhost::InstallEngineTables (engine);
 
   testhost::FakeCSApi cs {};
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_CSDLL, cs));
+  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDLL, cs));
   cs.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
@@ -2031,11 +2033,11 @@ TEST_CASE ("unit/graph_frame") {
 
 TEST_CASE ("unit/graph_reach") {
   testhost::FakeEngine engine;
-  engine.Initialise (YAPB_TEST_GAMEDIR "/cstrike");
+  engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
   testhost::InstallEngineTables (engine);
 
   testhost::FakeCSApi cs {};
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_CSDLL, cs));
+  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDLL, cs));
   cs.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());

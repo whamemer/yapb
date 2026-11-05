@@ -266,9 +266,9 @@ void FakeEngine::Initialise (const char *game_dir, int max_clients) {
   game_dir_.assign (game_dir ? game_dir : "");
 
   // run with CWD at the game install root (the parent of the mod dir), like
-  // a real server: Game::loadCSBinary resolves "cstrike/dlls/cs*.dll" from
+  // a real server: Game::LoadCsBinary resolves "dod/dlls/dod*.dll" from
   // there. ctest already sets it, but this makes manual runs work from any
-  // directory and keeps the -modern/-regame staging honest.
+  // directory.
   const char *root = game_dir_.chars ();
   const char *slash = root;
 

@@ -168,9 +168,9 @@ edict_t *CreateHuman (ystl::StringRef name) {
 }
 
 void BootManagerMap (testhost::FakeEngine &engine, testhost::FakeCSApi &cs, const char *map_entity) {
-  engine.Initialise (YAPB_TEST_GAMEDIR "/cstrike");
+  engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
 
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_CSDLL, cs));
+  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDLL, cs));
   cs.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
@@ -198,9 +198,9 @@ void BootManagerMap (testhost::FakeEngine &engine, testhost::FakeCSApi &cs, cons
 }
 
 void BootManager (testhost::FakeEngine &engine, testhost::FakeCSApi &cs) {
-  engine.Initialise (YAPB_TEST_GAMEDIR "/cstrike");
+  engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
 
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_CSDLL, cs));
+  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDLL, cs));
   cs.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
@@ -305,10 +305,10 @@ TEST_CASE ("unit/manager_create") {
   }
   clients.Update ();
 
-  clients[stack[0]].team2 = Team::Terrorist;
-  clients[stack[1]].team2 = Team::Terrorist;
-  clients[stack[2]].team2 = Team::Terrorist;
-  clients[stack[3]].team2 = Team::CT;
+  testhost::SetTeam (stack[0], Team::Terrorist);
+  testhost::SetTeam (stack[1], Team::Terrorist);
+  testhost::SetTeam (stack[2], Team::Terrorist);
+  testhost::SetTeam (stack[3], Team::CT);
   bots.Addbot ("Stacked", Difficulty::Normal, Personality::Normal, Team::CT, Skin::Urban, true);
 
   engine.AdvanceTime (1.0f);
@@ -347,8 +347,8 @@ TEST_CASE ("unit/manager_clan_ready") {
   HOST_REQUIRE (allies != nullptr && axis != nullptr);
 
   clients.Update ();
-  clients[allies->Ent ()].team = clients[allies->Ent ()].team2 = Team::CT;
-  clients[axis->Ent ()].team = clients[axis->Ent ()].team2 = Team::Terrorist;
+  testhost::SetTeam (allies->Ent (), Team::CT);
+  testhost::SetTeam (axis->Ent (), Team::Terrorist);
 
   allies->team_ = Team::CT;
   axis->team_ = Team::Terrorist;
@@ -391,7 +391,7 @@ TEST_CASE ("unit/manager_clan_ready") {
   HOST_REQUIRE (!game.IsNullEntity (human));
 
   clients.Update ();
-  clients[human].team = clients[human].team2 = Team::CT;
+  testhost::SetTeam (human, Team::CT);
 
   base = testhost::CsCalls (cs, "ClientCommand");
   bots.OnClanReady ("go");
@@ -438,17 +438,17 @@ TEST_CASE ("unit/manager_voice_orders") {
   clients.Update ();
 
   for (auto *entry : { a, b, c, far_bot }) {
-    clients[entry->Ent ()].team = clients[entry->Ent ()].team2 = Team::CT;
+    testhost::SetTeam (entry->Ent (), Team::CT);
     entry->team_ = Team::CT;
     entry->is_alive_ = true;
     entry->pev->health = 100.0f;
   }
-  clients[enemy->Ent ()].team = clients[enemy->Ent ()].team2 = Team::Terrorist;
+  testhost::SetTeam (enemy->Ent (), Team::Terrorist);
   enemy->team_ = Team::Terrorist;
   enemy->is_alive_ = true;
   enemy->pev->health = 100.0f;
 
-  clients[human].team = clients[human].team2 = Team::CT;
+  testhost::SetTeam (human, Team::CT);
   human->v.health = 100.0f;
   human->v.deadflag = DEAD_NO;
   human->v.origin = ystl::Vector (100.0f, 0.0f, 0.0f);
@@ -533,10 +533,10 @@ TEST_CASE ("unit/manager_voice_orders") {
 
   human->v.deadflag = DEAD_NO;
   human->v.health = 100.0f;
-  clients[human].team = clients[human].team2 = Team::Terrorist;
+  testhost::SetTeam (human, Team::Terrorist);
   bots.OnPlayerVoice ("voice_sticktogether", "", human);
   CHECK (ManagerHook::Order (*a) == DodOrder::None);
-  clients[human].team = clients[human].team2 = Team::CT;
+  testhost::SetTeam (human, Team::CT);
 
   // the order ends with its time, and the bot that follows drops it when the player dies
   bots.OnPlayerVoice ("voice_sticktogether", "", human);
@@ -618,12 +618,12 @@ TEST_CASE ("unit/manager_voice_callouts") {
   clients.Update ();
 
   for (auto *entry : { a, b }) {
-    clients[entry->Ent ()].team = clients[entry->Ent ()].team2 = Team::CT;
+    testhost::SetTeam (entry->Ent (), Team::CT);
     entry->team_ = Team::CT;
     entry->is_alive_ = true;
     entry->pev->health = 100.0f;
   }
-  clients[e->Ent ()].team = clients[e->Ent ()].team2 = Team::Terrorist;
+  testhost::SetTeam (e->Ent (), Team::Terrorist);
   e->team_ = Team::Terrorist;
   e->is_alive_ = true;
   e->pev->health = 100.0f;
@@ -634,9 +634,9 @@ TEST_CASE ("unit/manager_voice_callouts") {
 
   // the clients take the places of the entities
   clients.Update ();
-  clients[a->Ent ()].team = clients[a->Ent ()].team2 = Team::CT;
-  clients[b->Ent ()].team = clients[b->Ent ()].team2 = Team::CT;
-  clients[e->Ent ()].team = clients[e->Ent ()].team2 = Team::Terrorist;
+  testhost::SetTeam (a->Ent (), Team::CT);
+  testhost::SetTeam (b->Ent (), Team::CT);
+  testhost::SetTeam (e->Ent (), Team::Terrorist);
 
   // an enemy machine gunner (the class of the mg42) on the bipod
   e->pev->playerclass = 18;
@@ -667,9 +667,9 @@ TEST_CASE ("unit/manager_voice_callouts") {
   base = testhost::CsCalls (cs, "ClientCommand");
   b->pev->origin = ystl::Vector (4000.0f, 0.0f, 0.0f);
   clients.Update ();
-  clients[a->Ent ()].team = clients[a->Ent ()].team2 = Team::CT;
-  clients[b->Ent ()].team = clients[b->Ent ()].team2 = Team::CT;
-  clients[e->Ent ()].team = clients[e->Ent ()].team2 = Team::Terrorist;
+  testhost::SetTeam (a->Ent (), Team::CT);
+  testhost::SetTeam (b->Ent (), Team::CT);
+  testhost::SetTeam (e->Ent (), Team::Terrorist);
 
   engine.AdvanceTime (30.0f);
   ManagerHook::Callouts (*a);
@@ -678,9 +678,9 @@ TEST_CASE ("unit/manager_voice_callouts") {
   // a rifleman that is not looking at the bot is not called out, one that looks at it is ("enemy ahead")
   b->pev->origin = ystl::Vector (200.0f, 0.0f, 0.0f);
   clients.Update ();
-  clients[a->Ent ()].team = clients[a->Ent ()].team2 = Team::CT;
-  clients[b->Ent ()].team = clients[b->Ent ()].team2 = Team::CT;
-  clients[e->Ent ()].team = clients[e->Ent ()].team2 = Team::Terrorist;
+  testhost::SetTeam (a->Ent (), Team::CT);
+  testhost::SetTeam (b->Ent (), Team::CT);
+  testhost::SetTeam (e->Ent (), Team::Terrorist);
 
   e->pev->playerclass = 10;
   e->pev->iuser3 = 0;
@@ -972,9 +972,9 @@ TEST_CASE ("unit/manager_kicks") {
   HOST_REQUIRE (a != nullptr && b != nullptr && c != nullptr);
 
   clients.Update ();
-  clients[a->Ent ()].team2 = Team::Terrorist;
-  clients[b->Ent ()].team2 = Team::Terrorist;
-  clients[c->Ent ()].team2 = Team::CT;
+  testhost::SetTeam (a->Ent (), Team::Terrorist);
+  testhost::SetTeam (b->Ent (), Team::Terrorist);
+  testhost::SetTeam (c->Ent (), Team::CT);
 
   cv_quota.Set (3);
 
@@ -1030,8 +1030,8 @@ TEST_CASE ("unit/manager_kicks") {
   HOST_REQUIRE (d != nullptr && e != nullptr);
 
   clients.Update ();
-  clients[d->Ent ()].team2 = Team::Terrorist;
-  clients[e->Ent ()].team2 = Team::CT;
+  testhost::SetTeam (d->Ent (), Team::Terrorist);
+  testhost::SetTeam (e->Ent (), Team::CT);
 
   // single kick from the team hits only that team, quota decrements
   cv_quota.Set (2);
@@ -1129,14 +1129,14 @@ TEST_CASE ("unit/manager_teams") {
   }
   clients.Update ();
 
-  clients[a->Ent ()].team2 = Team::Terrorist;
-  clients[b->Ent ()].team2 = Team::CT;
-  clients[killer->Ent ()].team2 = Team::Terrorist;
-  clients[victim->Ent ()].team2 = Team::CT;
-  clients[watcher->Ent ()].team2 = Team::CT;
-  clients[h1].team2 = Team::Terrorist;
-  clients[h2].team2 = Team::CT;
-  clients[h3].team2 = Team::Spectator;
+  testhost::SetTeam (a->Ent (), Team::Terrorist);
+  testhost::SetTeam (b->Ent (), Team::CT);
+  testhost::SetTeam (killer->Ent (), Team::Terrorist);
+  testhost::SetTeam (victim->Ent (), Team::CT);
+  testhost::SetTeam (watcher->Ent (), Team::CT);
+  testhost::SetTeam (h1, Team::Terrorist);
+  testhost::SetTeam (h2, Team::CT);
+  testhost::SetTeam (h3, Team::Spectator);
 
   h1->v.health = 100.0f; // fresh clients start zeroed, bring up liveness
   h3->v.health = 100.0f;
@@ -1184,13 +1184,13 @@ TEST_CASE ("unit/manager_teams") {
   mp_limitteams.Set (1);
   CHECK (!bots.IsTeamStacked (Team::Terrorist)); // 3+1 > 4+1 is false
   CHECK (bots.IsTeamStacked (Team::CT)); // 4+1 > 3+1, one more CT breaks the limit
-  clients[h2].team2 = Team::Spectator; // 3 T vs 3 CT
+  testhost::SetTeam (h2, Team::Spectator); // 3 T vs 3 CT
   CHECK (!bots.IsTeamStacked (Team::Terrorist));
   CHECK (!bots.IsTeamStacked (Team::CT));
-  clients[h2].team2 = Team::Terrorist; // 4 T vs 3 CT
+  testhost::SetTeam (h2, Team::Terrorist); // 4 T vs 3 CT
   CHECK (bots.IsTeamStacked (Team::Terrorist));
   CHECK (!bots.IsTeamStacked (Team::Invalid));
-  clients[h2].team2 = Team::CT;
+  testhost::SetTeam (h2, Team::CT);
   mp_limitteams.Set (0);
 
   // priority: humans top, carriers and tasked bots above the rest
@@ -1259,7 +1259,7 @@ TEST_CASE ("unit/manager_teams") {
   CHECK (non_none > 10);
 
   // say capture routes the speaker index into every in-scope bot
-  clients[h1].team = Team::Terrorist;
+  testhost::SetTeam (h1, Team::Terrorist);
   a->team_ = Team::Terrorist;
   b->team_ = Team::CT;
   bots.CaptureChatRadio ("say", "", h1);
@@ -1381,8 +1381,8 @@ TEST_CASE ("unit/manager_maintain") {
   b->is_alive_ = true;
   b->pev->frags = 2.0f;
   clients.Update ();
-  clients[a->Ent ()].team2 = Team::Terrorist;
-  clients[b->Ent ()].team2 = Team::CT;
+  testhost::SetTeam (a->Ent (), Team::Terrorist);
+  testhost::SetTeam (b->Ent (), Team::CT);
 
   bots.SelectLeaders (Team::Terrorist, true);
   bots.SelectLeaders (Team::Terrorist, false);
@@ -1434,7 +1434,7 @@ TEST_CASE ("unit/manager_autokill") {
   }
   clients.Update ();
 
-  clients[human].team2 = Team::Terrorist;
+  testhost::SetTeam (human, Team::Terrorist);
   human->v.health = 100.0f;
   human->v.deadflag = DEAD_NO;
   clients.Update ();
@@ -1483,8 +1483,8 @@ TEST_CASE ("unit/manager_quota") {
   Bot *a = testhost::FindBot ("QuotaA");
   HOST_REQUIRE (a != nullptr);
   clients.Update ();
-  clients[a->Ent ()].team2 = Team::Terrorist;
-  clients[a->Ent ()].team = Team::Terrorist;
+  testhost::SetTeam (a->Ent (), Team::Terrorist);
+  testhost::SetTeam (a->Ent (), Team::Terrorist);
   a->is_alive_ = true;
   a->pev->health = 100.0f;
   a->pev->deadflag = DEAD_NO;
@@ -1493,8 +1493,8 @@ TEST_CASE ("unit/manager_quota") {
   edict_t *human = CreateHuman ("QuotaH");
   HOST_REQUIRE (!game.IsNullEntity (human));
   clients.Update ();
-  clients[human].team2 = Team::Spectator;
-  clients[human].team = Team::Spectator;
+  testhost::SetTeam (human, Team::Spectator);
+  testhost::SetTeam (human, Team::Spectator);
   human->v.health = 0.0f;
   human->v.deadflag = DEAD_DEAD;
   clients.Update ();
@@ -1506,8 +1506,8 @@ TEST_CASE ("unit/manager_quota") {
   engine.SetDedicatedServer (true);
 
   // bring a live human for fill/match/autovacate math
-  clients[human].team2 = Team::Terrorist;
-  clients[human].team = Team::Terrorist;
+  testhost::SetTeam (human, Team::Terrorist);
+  testhost::SetTeam (human, Team::Terrorist);
   human->v.health = 100.0f;
   human->v.deadflag = DEAD_NO;
   clients.Update ();
@@ -1535,13 +1535,13 @@ TEST_CASE ("unit/manager_quota") {
   cv_quota_match.Set (0);
 
   // join-after-player with no players forces zero desired
-  clients[human].team2 = Team::Spectator;
+  testhost::SetTeam (human, Team::Spectator);
   clients.Update ();
   cv_join_after_player.Set (1);
   engine.AdvanceTime (0.5f);
   bots.MaintainQuota ();
   cv_join_after_player.Set (0);
-  clients[human].team2 = Team::Terrorist;
+  testhost::SetTeam (human, Team::Terrorist);
   clients.Update ();
 
   // autovacate paths with and without kick-after-connect
@@ -1623,9 +1623,9 @@ TEST_CASE ("unit/manager_balance") {
     bot->is_alive_ = true;
   }
   clients.Update ();
-  clients[a->Ent ()].team2 = Team::Terrorist;
-  clients[b->Ent ()].team2 = Team::CT;
-  clients[c->Ent ()].team2 = Team::CT;
+  testhost::SetTeam (a->Ent (), Team::Terrorist);
+  testhost::SetTeam (b->Ent (), Team::CT);
+  testhost::SetTeam (c->Ent (), Team::CT);
   cv_quota.Set (10);
 
   // balanced kick picks the crowded side: 1 T vs 2 CT kicks a CT
@@ -1661,8 +1661,8 @@ TEST_CASE ("unit/manager_balance") {
   Bot *e = testhost::FindBot ("BalE");
   HOST_REQUIRE (d != nullptr && e != nullptr);
   clients.Update ();
-  clients[d->Ent ()].team2 = Team::Terrorist;
-  clients[e->Ent ()].team2 = Team::CT;
+  testhost::SetTeam (d->Ent (), Team::Terrorist);
+  testhost::SetTeam (e->Ent (), Team::CT);
   cv_quota.Set (5);
   bots.KickFromTeam (Team::Terrorist, true);
   CHECK (cv_quota.As<int> () == 1);
@@ -1709,10 +1709,10 @@ TEST_CASE ("unit/manager_round") {
     bot->team_ = (bot == a) ? Team::Terrorist : Team::CT;
   }
   clients.Update ();
-  clients[a->Ent ()].team = Team::Terrorist;
-  clients[b->Ent ()].team = Team::CT;
-  clients[a->Ent ()].team2 = Team::Terrorist;
-  clients[b->Ent ()].team2 = Team::CT;
+  testhost::SetTeam (a->Ent (), Team::Terrorist);
+  testhost::SetTeam (b->Ent (), Team::CT);
+  testhost::SetTeam (a->Ent (), Team::Terrorist);
+  testhost::SetTeam (b->Ent (), Team::CT);
   cv_quota.Set (10);
 
 
@@ -1735,7 +1735,7 @@ TEST_CASE ("unit/manager_round") {
   edict_t *human = CreateHuman ("RndH");
   HOST_REQUIRE (!game.IsNullEntity (human));
   clients.Update ();
-  clients[human].team2 = Team::Terrorist;
+  testhost::SetTeam (human, Team::Terrorist);
   human->v.health = 100.0f;
   human->v.deadflag = DEAD_NO;
   clients.Update ();
@@ -1820,8 +1820,8 @@ TEST_CASE ("unit/manager_radio") {
     bot->is_alive_ = true;
   }
   clients.Update ();
-  clients[a->Ent ()].team2 = Team::Terrorist;
-  clients[b->Ent ()].team2 = Team::CT;
+  testhost::SetTeam (a->Ent (), Team::Terrorist);
+  testhost::SetTeam (b->Ent (), Team::CT);
   a->team_ = Team::Terrorist;
   b->team_ = Team::CT;
   cv_quota.Set (10);
@@ -1831,8 +1831,8 @@ TEST_CASE ("unit/manager_radio") {
   human->v.health = 100.0f;
   human->v.deadflag = DEAD_NO;
   clients.Update ();
-  clients[human].team = Team::Terrorist;
-  clients[human].team2 = Team::Terrorist;
+  testhost::SetTeam (human, Team::Terrorist);
+  testhost::SetTeam (human, Team::Terrorist);
   clients.Update ();
 
   // team say routes to same-team listeners, global say reaches everyone alive the same way
@@ -1893,7 +1893,7 @@ TEST_CASE ("unit/manager_tick") {
   Bot *a = testhost::FindBot ("TickA");
   HOST_REQUIRE (a != nullptr);
   clients.Update ();
-  clients[a->Ent ()].team2 = Team::Terrorist;
+  testhost::SetTeam (a->Ent (), Team::Terrorist);
   a->team_ = Team::Terrorist;
   a->is_alive_ = true;
   cv_quota.Set (10);
@@ -1916,12 +1916,9 @@ TEST_CASE ("unit/manager_tick") {
   tickmgr.RunCommand (a);
   a->StartTask (TaskId::Normal, TaskPri::kNormal, kInvalidNodeIndex, 0.0f, true);
 
-  // round hook assigns think intervals, legacy forces frame skip off
+  // round hook assigns think intervals
   // (xash fps-disable legs stay out: the cvar never registers up here)
   tickmgr.OnBotRound (a);
-  game.AddGameFlag (GameFlags::Legacy);
-  tickmgr.OnBotRound (a);
-  game.ClearGameFlag (GameFlags::Legacy);
 
   // team join state machine walks team select then class select
   a->not_started_ = true;
@@ -1975,8 +1972,8 @@ TEST_CASE ("unit/manager_difficulty") {
     bot->is_alive_ = true;
   }
   clients.Update ();
-  clients[a->Ent ()].team2 = Team::Terrorist;
-  clients[b->Ent ()].team2 = Team::CT;
+  testhost::SetTeam (a->Ent (), Team::Terrorist);
+  testhost::SetTeam (b->Ent (), Team::CT);
   a->team_ = Team::Terrorist;
   b->team_ = Team::CT;
   cv_quota.Set (10);
@@ -1992,8 +1989,8 @@ TEST_CASE ("unit/manager_difficulty") {
   edict_t *human = CreateHuman ("DiffH");
   HOST_REQUIRE (!game.IsNullEntity (human));
   clients.Update ();
-  clients[human].team2 = Team::Terrorist;
-  clients[human].team = Team::Terrorist;
+  testhost::SetTeam (human, Team::Terrorist);
+  testhost::SetTeam (human, Team::Terrorist);
   human->v.health = 100.0f;
   human->v.deadflag = DEAD_NO;
   human->v.frags = 10.0f;
@@ -2054,9 +2051,9 @@ TEST_CASE ("unit/manager_listing") {
   Bot *c = testhost::FindBot ("ListC");
   HOST_REQUIRE (r != nullptr && n != nullptr && c != nullptr);
   clients.Update ();
-  clients[r->Ent ()].team2 = Team::Terrorist;
-  clients[n->Ent ()].team2 = Team::CT;
-  clients[c->Ent ()].team2 = Team::Spectator;
+  testhost::SetTeam (r->Ent (), Team::Terrorist);
+  testhost::SetTeam (n->Ent (), Team::CT);
+  testhost::SetTeam (c->Ent (), Team::Spectator);
   cv_quota.Set (10);
 
   // listing covers personalities, teams and both rotation branches
@@ -2139,9 +2136,9 @@ TEST_CASE ("unit/manager_origin") {
     HOST_REQUIRE (!game.IsNullEntity (stack[i]));
   }
   clients.Update ();
-  clients[stack[0]].team2 = Team::Terrorist;
-  clients[stack[1]].team2 = Team::Terrorist;
-  clients[stack[2]].team2 = Team::Terrorist;
+  testhost::SetTeam (stack[0], Team::Terrorist);
+  testhost::SetTeam (stack[1], Team::Terrorist);
+  testhost::SetTeam (stack[2], Team::Terrorist);
   bots.Addbot ("OrgS", Difficulty::Normal, Personality::Normal, Team::CT, Skin::Urban, false);
   engine.AdvanceTime (0.3f);
   bots.MaintainQuota ();

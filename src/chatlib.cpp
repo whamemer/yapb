@@ -680,13 +680,7 @@ void Bot::SendToChat (ystl::StringRef message, bool team_only, BotChatSource sou
     return;
   }
 
-  // special handling for legacy games
-  if (game.Is (GameFlags::Legacy)) {
-    SendToChatLegacy (message, team_only);
-  }
-  else {
-    IssueCommand ("%s \"%s\"", team_only ? "say_team" : "say", message);
-  }
+  IssueCommand ("%s \"%s\"", team_only ? "say_team" : "say", message);
 
   BotEvent event {
     .type = BotEventType::ChatPost,
@@ -697,81 +691,6 @@ void Bot::SendToChat (ystl::StringRef message, bool team_only, BotChatSource sou
   };
 
   bots.NotifyEvent (event);
-}
-
-void Bot::SendToChatLegacy (ystl::StringRef message, bool team_only) {
-  // this function prints saytext message to all players for legacy games (< cs 1.6)
-
-  // regular say overruns legacy hlds, so mimic gamedll host_say here
-
-  bool dedicated_send = false;
-
-  auto send_chat_msg = [&] (const Client &client, ystl::StringRef chat_msg) {
-    if (game.IsDedicatedServer () && !dedicated_send) {
-      dedicated_send = true;
-
-      // trim the message bounds for the console output only, network messages keep the trailing newline
-      const auto trimmed = ystl::Tokenizer::trim (chat_msg, "\r\n\t ");
-
-      game.Print ("%.*s", static_cast<int> (trimmed.size ()), trimmed.chars ());
-    }
-    auto rcv = bots[client.ent];
-
-    if (rcv != nullptr) {
-      rcv->say_text_buffer_.entity_index = index_;
-
-      rcv->say_text_buffer_.say_text.assign (message.chars (), message.size ());
-      rcv->say_text_buffer_.time_next_chat = game.Time () + rcv->say_text_buffer_.chat_delay;
-    }
-
-    if (is_alive_ || !has_flag (client.flags, ClientFlags::Alive)) {
-      MessageWriter (MSG_ONE, msgs.Id (NetMsg::SayText), nullptr, client.ent).WriteByte (index_).WriteString (chat_msg.chars ());
-    }
-  };
-
-  // the chat message is identical for every recipient, so it's built only once, into the reused scratch buffer
-  ystl::String &chat_msg = chatlib.ChatScratch ();
-  chat_msg.clear ();
-
-  if (team_only) {
-    ystl::StringRef team_name {};
-
-    if (team_ == Team::Terrorist) {
-      team_name = "(Terrorist)";
-    }
-    else if (team_ == Team::CT) {
-      team_name = "(Counter-Terrorist)";
-    }
-
-    if (is_alive_) {
-      chat_msg.appendf ("%c%s %c%s%c :  %s\n", 0x01, team_name, 0x03, pev->netname.chars (), 0x01, message);
-    }
-    else {
-      chat_msg.appendf ("%c*DEAD*%s %c%s%c :  %s\n", 0x01, team_name, 0x03, pev->netname.chars (), 0x01, message);
-    }
-
-    for (const auto &client : clients) {
-      if (!client.IsTeammate2 (team_, Ent ())) {
-        continue;
-      }
-      send_chat_msg (client, chat_msg);
-    }
-    return;
-  }
-
-  if (is_alive_) {
-    chat_msg.appendf ("%c%s :  %s\n", 0x02, pev->netname.chars (), message);
-  }
-  else {
-    chat_msg.appendf ("%c*DEAD* %c%s%c :  %s\n", 0x01, 0x03, pev->netname.chars (), 0x01, message);
-  }
-
-  for (const auto &client : clients) {
-    if (!client.IsUsedAndNot (Ent ())) {
-      continue;
-    }
-    send_chat_msg (client, chat_msg);
-  }
 }
 
 } // namespace bot

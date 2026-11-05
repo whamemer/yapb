@@ -18,10 +18,10 @@ namespace bot {
 namespace {
 
 void BootRehlds (testhost::FakeEngine &engine, testhost::FakeCSApi &cs, bool dedicated) {
-  engine.Initialise (YAPB_TEST_GAMEDIR "/cstrike");
+  engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
   engine.SetDedicatedServer (dedicated);
 
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_CSDLL, cs));
+  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDLL, cs));
   cs.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());

@@ -563,10 +563,10 @@ ystl::UniquePtr<Bot> CreateNavBot (const char *name, const ystl::Vector &pos) {
 
 TEST_CASE ("unit/navigate_path") {
   testhost::FakeEngine engine;
-  engine.Initialise (YAPB_TEST_GAMEDIR "/cstrike");
+  engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
 
   testhost::FakeCSApi cs {};
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_CSDLL, cs));
+  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDLL, cs));
   cs.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
@@ -667,10 +667,10 @@ TEST_CASE ("unit/navigate_path") {
 
 TEST_CASE ("scenario/navigate_walk") {
   testhost::FakeEngine engine;
-  engine.Initialise (YAPB_TEST_GAMEDIR "/cstrike");
+  engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
 
   testhost::FakeCSApi cs {};
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_CSDLL, cs));
+  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDLL, cs));
   cs.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
@@ -781,7 +781,7 @@ TEST_CASE ("scenario/navigate_walk") {
 
 TEST_CASE ("unit/navigate_move") {
   testhost::FakeEngine engine;
-  engine.Initialise (YAPB_TEST_GAMEDIR "/cstrike");
+  engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
 
   // breakable + door seeds for the exemption branches below
   edict_t *seeded = engine.SpawnEntity ("func_breakable");
@@ -803,7 +803,7 @@ TEST_CASE ("unit/navigate_move") {
   HOST_REQUIRE (enemy != nullptr);
 
   testhost::FakeCSApi cs {};
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_CSDLL, cs));
+  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDLL, cs));
   cs.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
@@ -1077,7 +1077,7 @@ TEST_CASE ("unit/navigate_move") {
 
 TEST_CASE ("unit/navigate_gaps") {
   testhost::FakeEngine engine;
-  engine.Initialise (YAPB_TEST_GAMEDIR "/cstrike");
+  engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
 
   // door seed for the HasDoors branches of the navigation frame
   edict_t *door = engine.SpawnEntity ("func_door");
@@ -1086,7 +1086,7 @@ TEST_CASE ("unit/navigate_gaps") {
   engine.Funcs ().pfnSetOrigin (door, door_pos);
 
   testhost::FakeCSApi cs {};
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_CSDLL, cs));
+  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDLL, cs));
   cs.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
@@ -1234,7 +1234,7 @@ TEST_CASE ("unit/navigate_gaps") {
 
   NavigateHook::SetCollIndex (*bot, 0); // sorted first is StrafeRight
   NavigateHook::ExecuteColl (*bot);
-  CHECK (NavigateHook::StrafeSpeed (*bot) == bot->pev->maxspeed);
+  CHECK (NavigateHook::StrafeSpeed (*bot) == bot->MaxSpeed ());
   engine.SetTraceLineHook (nullptr);
   engine.AdvanceTime (0.15f);
 
@@ -1268,8 +1268,8 @@ TEST_CASE ("unit/navigate_gaps") {
 
   // ...occupancy and reachability read the client list and geometry...
   clients.Update ();
-  clients[mate->Ent ()].team = Team::CT;
-  clients[bot->Ent ()].team = Team::CT;
+  testhost::SetTeam (mate->Ent (), Team::CT);
+  testhost::SetTeam (bot->Ent (), Team::CT);
 
   CHECK (!NavigateHook::Occupied (*bot, 2, true));
   CHECK (NavigateHook::Reachable (*bot, 2));
@@ -1496,10 +1496,10 @@ TEST_CASE ("unit/navigate_gaps") {
 
 TEST_CASE ("unit/navigate_avoid_commit") {
   testhost::FakeEngine engine;
-  engine.Initialise (YAPB_TEST_GAMEDIR "/cstrike");
+  engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
 
   testhost::FakeCSApi cs {};
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_CSDLL, cs));
+  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDLL, cs));
   cs.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
@@ -1558,9 +1558,9 @@ TEST_CASE ("unit/navigate_avoid_commit") {
   mate_b->team_ = Team::CT;
 
   // client teams only arrive via TeamInfo messages, publish them here
-  clients[bot->Ent ()].team = Team::CT;
-  clients[mate_a->Ent ()].team = Team::CT;
-  clients[mate_b->Ent ()].team = Team::CT;
+  testhost::SetTeam (bot->Ent (), Team::CT);
+  testhost::SetTeam (mate_a->Ent (), Team::CT);
+  testhost::SetTeam (mate_b->Ent (), Team::CT);
 
   auto prep_bot = [] (Bot *target, const ystl::Vector &pos) {
     target->pev->origin = pos;
@@ -1616,10 +1616,10 @@ TEST_CASE ("unit/navigate_avoid_commit") {
 
 TEST_CASE ("unit/navigate_cover") {
   testhost::FakeEngine engine;
-  engine.Initialise (YAPB_TEST_GAMEDIR "/cstrike");
+  engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
 
   testhost::FakeCSApi cs {};
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_CSDLL, cs));
+  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDLL, cs));
   cs.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
@@ -1764,10 +1764,10 @@ TEST_CASE ("unit/navigate_cover") {
 
 TEST_CASE ("unit/navigate_ladder_strafe") {
   testhost::FakeEngine engine;
-  engine.Initialise (YAPB_TEST_GAMEDIR "/cstrike");
+  engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
 
   testhost::FakeCSApi cs {};
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_CSDLL, cs));
+  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDLL, cs));
   cs.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
@@ -1806,13 +1806,13 @@ TEST_CASE ("unit/navigate_ladder_strafe") {
 
 TEST_CASE ("unit/navigate_defend_cover") {
   testhost::FakeEngine engine;
-  engine.Initialise (YAPB_TEST_GAMEDIR "/cstrike");
+  engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
 
   edict_t *bomb_target = engine.SpawnEntity ("func_bomb_target");
   HOST_REQUIRE (bomb_target != nullptr);
 
   testhost::FakeCSApi cs {};
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_CSDLL, cs));
+  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDLL, cs));
   cs.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
@@ -1843,10 +1843,10 @@ TEST_CASE ("unit/navigate_defend_cover") {
 
 TEST_CASE ("unit/navigate_camp_aim") {
   testhost::FakeEngine engine;
-  engine.Initialise (YAPB_TEST_GAMEDIR "/cstrike");
+  engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
 
   testhost::FakeCSApi cs {};
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_CSDLL, cs));
+  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDLL, cs));
   cs.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
@@ -1891,13 +1891,13 @@ TEST_CASE ("unit/navigate_camp_aim") {
 
 TEST_CASE ("unit/navigate_bulk") {
   testhost::FakeEngine engine;
-  engine.Initialise (YAPB_TEST_GAMEDIR "/cstrike");
+  engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
 
   edict_t *door = engine.SpawnEntity ("func_door");
   HOST_REQUIRE (door != nullptr);
 
   testhost::FakeCSApi cs {};
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_CSDLL, cs));
+  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDLL, cs));
   cs.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
@@ -1964,8 +1964,8 @@ TEST_CASE ("unit/navigate_bulk") {
   bot->team_ = Team::CT;
   mate->team_ = Team::CT;
   clients.Update ();
-  clients[bot->Ent ()].team = Team::CT;
-  clients[mate->Ent ()].team = Team::CT;
+  testhost::SetTeam (bot->Ent (), Team::CT);
+  testhost::SetTeam (mate->Ent (), Team::CT);
 
   const ystl::Vector forward (1.0f, 0.0f, 0.0f);
 
@@ -2002,11 +2002,11 @@ TEST_CASE ("unit/navigate_bulk") {
   });
   engine.AdvanceTime (0.15f);
   NavigateHook::ExecuteColl (*bot);
-  CHECK (NavigateHook::StrafeSpeed (*bot) == -bot->pev->maxspeed);
+  CHECK (NavigateHook::StrafeSpeed (*bot) == -bot->MaxSpeed ());
 
   NavigateHook::SetCollMove (*bot, 0, CollisionState::StrafeRight);
   NavigateHook::ExecuteColl (*bot);
-  CHECK (NavigateHook::StrafeSpeed (*bot) == bot->pev->maxspeed);
+  CHECK (NavigateHook::StrafeSpeed (*bot) == bot->MaxSpeed ());
   engine.SetTraceLineHook (nullptr);
   engine.AdvanceTime (0.15f);
 
@@ -2070,6 +2070,9 @@ TEST_CASE ("unit/navigate_bulk") {
   CHECK ((bot->pev->button & IN_ATTACK) == 0);
   cv_dont_shoot.Set (0);
 
+  // a fresh bot is let through to jump, the jump marks the air as the place of the duck
+  bot->pev->fuser4 = 100.0f;
+  NavigateHook::DodSetJumpTime (*bot, -10.0f);
   bot->pev->button = IN_JUMP;
   NavigateHook::TranslateInput (*bot);
   bot->pev->button = 0;
@@ -2129,10 +2132,10 @@ TEST_CASE ("unit/navigate_bulk") {
 
 TEST_CASE ("unit/navigate_locomotion") {
   testhost::FakeEngine engine;
-  engine.Initialise (YAPB_TEST_GAMEDIR "/cstrike");
+  engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
 
   testhost::FakeCSApi cs {};
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_CSDLL, cs));
+  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDLL, cs));
   cs.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
@@ -2186,10 +2189,10 @@ TEST_CASE ("unit/navigate_locomotion") {
 // crouch nodes duck; only an open camp/goal node stands
 TEST_CASE ("unit/navigate_crouch") {
   testhost::FakeEngine engine;
-  engine.Initialise (YAPB_TEST_GAMEDIR "/cstrike");
+  engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
 
   testhost::FakeCSApi cs {};
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_CSDLL, cs));
+  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDLL, cs));
   cs.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
@@ -2293,10 +2296,10 @@ TEST_CASE ("unit/navigate_crouch") {
 
 TEST_CASE ("unit/navigate_nodes_extra") {
   testhost::FakeEngine engine;
-  engine.Initialise (YAPB_TEST_GAMEDIR "/cstrike");
+  engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
 
   testhost::FakeCSApi cs {};
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_CSDLL, cs));
+  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDLL, cs));
   cs.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
@@ -2346,10 +2349,10 @@ TEST_CASE ("unit/navigate_nodes_extra") {
 // node as reached by equality, only real motion past it advances the walk
 TEST_CASE ("unit/navigate_jump_predict") {
   testhost::FakeEngine engine;
-  engine.Initialise (YAPB_TEST_GAMEDIR "/cstrike");
+  engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
 
   testhost::FakeCSApi cs {};
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_CSDLL, cs));
+  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDLL, cs));
   cs.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
@@ -2402,10 +2405,10 @@ TEST_CASE ("unit/navigate_jump_predict") {
 // meets the lip, sufficient arcs and flat links keep the mapper velocity
 TEST_CASE ("unit/navigate_jump_retime") {
   testhost::FakeEngine engine;
-  engine.Initialise (YAPB_TEST_GAMEDIR "/cstrike");
+  engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
 
   testhost::FakeCSApi cs {};
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_CSDLL, cs));
+  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDLL, cs));
   cs.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
@@ -2489,7 +2492,8 @@ TEST_CASE ("unit/navigate_jump_retime") {
   };
   auto make_takeoff_bot = [&] (const char *name, const ystl::Vector &pos) {
     auto bot = CreateNavBot (name, pos);
-    bot->pev->maxspeed = 270.0f;
+    bot->pev->maxspeed = 600.0f; // the limit of the server at full stamina
+    bot->pev->fuser4 = 100.0f;
     bot->pev->flags |= FL_ONGROUND;
     bot->team_ = Team::CT;
     return bot;
@@ -2543,10 +2547,10 @@ TEST_CASE ("unit/navigate_jump_retime") {
 
 TEST_CASE ("unit/navigate_avoid2") {
   testhost::FakeEngine engine;
-  engine.Initialise (YAPB_TEST_GAMEDIR "/cstrike");
+  engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
 
   testhost::FakeCSApi cs {};
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_CSDLL, cs));
+  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDLL, cs));
   cs.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
@@ -2597,8 +2601,8 @@ TEST_CASE ("unit/navigate_avoid2") {
 
   bot->team_ = Team::CT;
   mate->team_ = Team::CT;
-  clients[bot->Ent ()].team = Team::CT;
-  clients[mate->Ent ()].team = Team::CT;
+  testhost::SetTeam (bot->Ent (), Team::CT);
+  testhost::SetTeam (mate->Ent (), Team::CT);
 
   auto prep_bot = [] (Bot *target, const ystl::Vector &pos) {
     target->pev->origin = pos;
@@ -2682,7 +2686,7 @@ TEST_CASE ("unit/navigate_avoid2") {
 
 TEST_CASE ("unit/navigate_lift2") {
   testhost::FakeEngine engine;
-  engine.Initialise (YAPB_TEST_GAMEDIR "/cstrike");
+  engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
 
   edict_t *door = engine.SpawnEntity ("func_door");
   HOST_REQUIRE (door != nullptr);
@@ -2690,7 +2694,7 @@ TEST_CASE ("unit/navigate_lift2") {
   engine.Funcs ().pfnSetOrigin (door, door_pos);
 
   testhost::FakeCSApi cs {};
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_CSDLL, cs));
+  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDLL, cs));
   cs.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
@@ -2816,7 +2820,7 @@ TEST_CASE ("unit/navigate_lift2") {
 
 TEST_CASE ("unit/navigate_strafe") {
   testhost::FakeEngine engine;
-  engine.Initialise (YAPB_TEST_GAMEDIR "/cstrike");
+  engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
 
   edict_t *wall = engine.SpawnEntity ("func_wall");
   HOST_REQUIRE (wall != nullptr);
@@ -2824,7 +2828,7 @@ TEST_CASE ("unit/navigate_strafe") {
   HOST_REQUIRE (door != nullptr);
 
   testhost::FakeCSApi cs {};
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_CSDLL, cs));
+  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDLL, cs));
   cs.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
@@ -2987,7 +2991,7 @@ TEST_CASE ("unit/navigate_strafe") {
 
 TEST_CASE ("unit/navigate_routing") {
   testhost::FakeEngine engine;
-  engine.Initialise (YAPB_TEST_GAMEDIR "/cstrike");
+  engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
 
   edict_t *hostage_ent = engine.SpawnEntity ("hostage_entity");
   HOST_REQUIRE (hostage_ent != nullptr);
@@ -2995,7 +2999,7 @@ TEST_CASE ("unit/navigate_routing") {
   HOST_REQUIRE (door != nullptr);
 
   testhost::FakeCSApi cs {};
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_CSDLL, cs));
+  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDLL, cs));
   cs.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
@@ -3171,7 +3175,7 @@ TEST_CASE ("unit/navigate_routing") {
 
 TEST_CASE ("unit/navigate_frame") {
   testhost::FakeEngine engine;
-  engine.Initialise (YAPB_TEST_GAMEDIR "/cstrike");
+  engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
 
   edict_t *door = engine.SpawnEntity ("func_door");
   HOST_REQUIRE (door != nullptr);
@@ -3179,7 +3183,7 @@ TEST_CASE ("unit/navigate_frame") {
   engine.Funcs ().pfnSetOrigin (door, door_pos);
 
   testhost::FakeCSApi cs {};
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_CSDLL, cs));
+  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDLL, cs));
   cs.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
@@ -3222,8 +3226,8 @@ TEST_CASE ("unit/navigate_frame") {
   bot->team_ = Team::CT;
   mate->team_ = Team::CT;
   clients.Update ();
-  clients[bot->Ent ()].team = Team::CT;
-  clients[mate->Ent ()].team = Team::CT;
+  testhost::SetTeam (bot->Ent (), Team::CT);
+  testhost::SetTeam (mate->Ent (), Team::CT);
 
   auto prep_frame = [] (Bot *target, const ystl::Vector &pos) {
     target->pev->origin = pos;
@@ -3324,10 +3328,10 @@ TEST_CASE ("unit/navigate_frame") {
 
 TEST_CASE ("unit/navigate_bastion") {
   testhost::FakeEngine engine;
-  engine.Initialise (YAPB_TEST_GAMEDIR "/cstrike");
+  engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
 
   testhost::FakeCSApi cs {};
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_CSDLL, cs));
+  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDLL, cs));
   cs.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
@@ -3383,9 +3387,9 @@ TEST_CASE ("unit/navigate_bastion") {
   bot->team_ = Team::CT;
   mate->team_ = Team::CT;
   third->team_ = Team::CT;
-  clients[bot->Ent ()].team = Team::CT;
-  clients[mate->Ent ()].team = Team::CT;
-  clients[third->Ent ()].team = Team::CT;
+  testhost::SetTeam (bot->Ent (), Team::CT);
+  testhost::SetTeam (mate->Ent (), Team::CT);
+  testhost::SetTeam (third->Ent (), Team::CT);
 
   auto prep_bot = [] (Bot *target, const ystl::Vector &pos) {
     target->pev->origin = pos;
@@ -3418,7 +3422,7 @@ TEST_CASE ("unit/navigate_bastion") {
   bot->ClearTasks ();
   NavigateHook::Avoid (*bot, ystl::Vector (1.0f, 0.0f, 0.0f));
   CHECK (NavigateHook::Hindrance (*bot) == mate->Ent ());
-  CHECK (NavigateHook::StrafeSpeed (*bot) == bot->pev->maxspeed);
+  CHECK (NavigateHook::StrafeSpeed (*bot) == bot->MaxSpeed ());
 
   // ...a height split softens the near and far thresholds...
   mate->pev->origin = ystl::Vector (30.0f, 0.0f, 80.0f);
@@ -3436,7 +3440,7 @@ TEST_CASE ("unit/navigate_bastion") {
   third->pev->origin = ystl::Vector (-2.0f, 0.0f, 0.0f);
   clients.Update ();
   NavigateHook::Avoid (*bot, ystl::Vector (1.0f, 0.0f, 0.0f));
-  CHECK (NavigateHook::StrafeSpeed (*bot) == bot->pev->maxspeed);
+  CHECK (NavigateHook::StrafeSpeed (*bot) == bot->MaxSpeed ());
 
   // ...a closing hindrance straight ahead backs the bot off...
   mate->pev->origin = ystl::Vector (50.0f, 0.0f, 0.0f);
@@ -3616,7 +3620,7 @@ TEST_CASE ("unit/navigate_bastion") {
 
 TEST_CASE ("unit/navigate_pinnacle") {
   testhost::FakeEngine engine;
-  engine.Initialise (YAPB_TEST_GAMEDIR "/cstrike");
+  engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
 
   // door seed for the HasDoors legs of the navigation frame
   edict_t *door = engine.SpawnEntity ("func_door");
@@ -3625,7 +3629,7 @@ TEST_CASE ("unit/navigate_pinnacle") {
   engine.Funcs ().pfnSetOrigin (door, door_pos);
 
   testhost::FakeCSApi cs {};
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_CSDLL, cs));
+  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDLL, cs));
   cs.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
@@ -3682,9 +3686,9 @@ TEST_CASE ("unit/navigate_pinnacle") {
   bot->team_ = Team::CT;
   mate->team_ = Team::CT;
   foe->team_ = Team::Terrorist;
-  clients[bot->Ent ()].team = Team::CT;
-  clients[mate->Ent ()].team = Team::CT;
-  clients[foe->Ent ()].team = Team::Terrorist;
+  testhost::SetTeam (bot->Ent (), Team::CT);
+  testhost::SetTeam (mate->Ent (), Team::CT);
+  testhost::SetTeam (foe->Ent (), Team::Terrorist);
 
   auto prep_pin = [] (Bot *target, const ystl::Vector &pos) {
     target->pev->origin = pos;
@@ -3759,7 +3763,7 @@ TEST_CASE ("unit/navigate_pinnacle") {
   NavigateHook::SetChosenGoal (*bot, 1);
   bot->StartTask (TaskId::MoveTo, 50.0f, 1, 0.0f, false);
   CHECK (NavigateHook::UpdateNav (*bot));
-  CHECK (ystl::fequal (NavigateHook::MoveSpeed (*bot), bot->pev->maxspeed * 0.4f));
+  CHECK (ystl::fequal (NavigateHook::MoveSpeed (*bot), bot->MaxSpeed () * 0.4f));
 
   // ...reach distances adapt to flags, links, velocity and debug goals...
   prep_pin (bot, ystl::Vector (200.0f, 0.0f, 0.0f));
@@ -4051,7 +4055,7 @@ TEST_CASE ("unit/navigate_pinnacle") {
 
 TEST_CASE ("unit/navigate_harbor") {
   testhost::FakeEngine engine;
-  engine.Initialise (YAPB_TEST_GAMEDIR "/cstrike");
+  engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
 
   // door seed for the HasDoors legs, the lift slab and its panel below
   edict_t *door = engine.SpawnEntity ("func_door");
@@ -4071,7 +4075,7 @@ TEST_CASE ("unit/navigate_harbor") {
   engine.Funcs ().pfnSetOrigin (panel, panel_pos);
 
   testhost::FakeCSApi cs {};
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_CSDLL, cs));
+  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDLL, cs));
   cs.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
@@ -4123,8 +4127,8 @@ TEST_CASE ("unit/navigate_harbor") {
 
   bot->team_ = Team::CT;
   mate->team_ = Team::CT;
-  clients[mate->Ent ()].team = Team::CT;
-  clients[bot->Ent ()].team = Team::CT;
+  testhost::SetTeam (mate->Ent (), Team::CT);
+  testhost::SetTeam (bot->Ent (), Team::CT);
 
   auto prep_harbor = [] (Bot *target, const ystl::Vector &pos) {
     target->pev->origin = pos;
@@ -4421,14 +4425,14 @@ TEST_CASE ("unit/navigate_harbor") {
 
 TEST_CASE ("unit/navigate_vanguard") {
   testhost::FakeEngine engine;
-  engine.Initialise (YAPB_TEST_GAMEDIR "/cstrike");
+  engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
 
   // hostage map for the rescue and no-hostage legs below
   edict_t *hostage_seed = engine.SpawnEntity ("hostage_entity");
   HOST_REQUIRE (hostage_seed != nullptr);
 
   testhost::FakeCSApi cs {};
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_CSDLL, cs));
+  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDLL, cs));
   cs.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
@@ -4489,10 +4493,10 @@ TEST_CASE ("unit/navigate_vanguard") {
   mate->team_ = Team::CT;
   foe1->team_ = Team::Terrorist;
   foe2->team_ = Team::Terrorist;
-  clients[bot->Ent ()].team = Team::CT;
-  clients[mate->Ent ()].team = Team::CT;
-  clients[foe1->Ent ()].team = Team::Terrorist;
-  clients[foe2->Ent ()].team = Team::Terrorist;
+  testhost::SetTeam (bot->Ent (), Team::CT);
+  testhost::SetTeam (mate->Ent (), Team::CT);
+  testhost::SetTeam (foe1->Ent (), Team::Terrorist);
+  testhost::SetTeam (foe2->Ent (), Team::Terrorist);
 
   auto prep_van = [] (Bot *target, const ystl::Vector &pos) {
     target->pev->origin = pos;
@@ -4726,7 +4730,7 @@ TEST_CASE ("unit/navigate_vanguard") {
 
 TEST_CASE ("unit/navigate_summit") {
   testhost::FakeEngine engine;
-  engine.Initialise (YAPB_TEST_GAMEDIR "/cstrike");
+  engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
 
   // hostage map plus doors for the alternative and exemption legs
   edict_t *hostage_seed = engine.SpawnEntity ("hostage_entity");
@@ -4735,7 +4739,7 @@ TEST_CASE ("unit/navigate_summit") {
   HOST_REQUIRE (door != nullptr);
 
   testhost::FakeCSApi cs {};
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_CSDLL, cs));
+  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDLL, cs));
   cs.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
@@ -4805,8 +4809,8 @@ TEST_CASE ("unit/navigate_summit") {
 
   bot->team_ = Team::CT;
   mate->team_ = Team::CT;
-  clients[bot->Ent ()].team = Team::CT;
-  clients[mate->Ent ()].team = Team::CT;
+  testhost::SetTeam (bot->Ent (), Team::CT);
+  testhost::SetTeam (mate->Ent (), Team::CT);
 
   auto prep_summit = [] (Bot *target, const ystl::Vector &pos) {
     target->pev->origin = pos;
@@ -5347,10 +5351,10 @@ TEST_CASE ("unit/navigate_summit") {
 
 TEST_CASE ("unit/navigate_relay") {
   testhost::FakeEngine engine;
-  engine.Initialise (YAPB_TEST_GAMEDIR "/cstrike");
+  engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
 
   testhost::FakeCSApi cs {};
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_CSDLL, cs));
+  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDLL, cs));
   cs.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
@@ -5494,10 +5498,10 @@ TEST_CASE ("unit/dod_input") {
   // the keys the client of the game does not pass on (DoDHandleButtons) are not sent by the bot either: the jumps are spaced out and not made lying or with the weapon on the
   // sandbags, nothing is fired while sprinting, in a jump, crawling, on a ladder or right after the stance change
   testhost::FakeEngine engine;
-  engine.Initialise (YAPB_TEST_GAMEDIR "/cstrike");
+  engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
 
   testhost::FakeCSApi cs {};
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_CSDLL, cs));
+  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDLL, cs));
   cs.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());

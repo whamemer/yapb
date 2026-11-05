@@ -108,7 +108,6 @@ YSTL_EXPORT int GetEntityAPI (gamefuncs_t *table, int interface_version) {
 
     // execute main config
     bot::conf.LoadMainConfig (true);
-    bot::conf.AdjustWeaponPrices ();
 
     // print info about dll
     bot::game.PrintBotVersion ();
@@ -377,7 +376,7 @@ YSTL_EXPORT int GetEntityAPI (gamefuncs_t *table, int interface_version) {
 
   // add some bullet spread on games, where w're runnung without metamod, but only if
   // yb_enable_bullet_spread is enabled, since randomizing the seed affects bot accuracy
-  if (!bot::game.Is (bot::GameFlags::Metamod) && !bot::game.Is (bot::GameFlags::Legacy)) {
+  if (!bot::game.Is (bot::GameFlags::Metamod)) {
     table->pfnCmdStart = [] (const edict_t *player, usercmd_t *cmd, unsigned int random_seed) YSTL_FORCE_STACK_ALIGN {
       // some MODs don't feel like doing like everybody else. It's the case in DMC, where players
       // don't select their weapons using a simple client command, but have to use an horrible
@@ -506,63 +505,32 @@ YSTL_C_LINKAGE int GetEngineFunctions (enginefuncs_t *table, int *) {
     };
   }
 
-  if (bot::game.Is (bot::GameFlags::Legacy)) {
-    table->pfnFindEntityByString = [] (edict_t *edict_start_search_after, const char *field, const char *value) YSTL_FORCE_STACK_ALIGN {
-      // round starts in counter-strike 1.5
-      if (ystl::StringRef (value) == "info_map_parameters") {
-        bot::game_state.RoundStart ();
-      }
+  table->pfnLightStyle = [] (int style, char *val) YSTL_FORCE_STACK_ALIGN {
+    // this function update lightstyle for the bot::bots
+
+    bot::illum.UpdateLight (style, val);
+
+    if (bot::game.Is (bot::GameFlags::Metamod)) {
+      RETURN_META (MRES_IGNORED);
+    }
+    engfuncs.pfnLightStyle (style, val);
+  };
+
+  table->pfnGetPlayerAuthId = [] (edict_t *e) YSTL_FORCE_STACK_ALIGN {
+    if (bot::bots[e]) {
+      auto authid = bot::util.GetFakeSteamId (e);
 
       if (bot::game.Is (bot::GameFlags::Metamod)) {
-        RETURN_META_VALUE (MRES_IGNORED, static_cast<edict_t *> (nullptr));
+        RETURN_META_VALUE (MRES_SUPERCEDE, authid.chars ());
       }
-      return engfuncs.pfnFindEntityByString (edict_start_search_after, field, value);
-    };
+      return authid.chars ();
+    }
 
-    table->pfnChangeLevel = [] (char *s1, char *s2) YSTL_FORCE_STACK_ALIGN {
-      // this function gets called when server is changing a level
-
-      // kick off all the bot::bots, needed for legacy engine versions
-      bot::bots.KickEveryone (true, false);
-
-      // save the bot::practice data
-      bot::practice.Save ();
-
-      if (bot::game.Is (bot::GameFlags::Metamod)) {
-        RETURN_META (MRES_IGNORED);
-      }
-      engfuncs.pfnChangeLevel (s1, s2);
-    };
-  }
-
-  if (!bot::game.Is (bot::GameFlags::Legacy)) {
-    table->pfnLightStyle = [] (int style, char *val) YSTL_FORCE_STACK_ALIGN {
-      // this function update lightstyle for the bot::bots
-
-      bot::illum.UpdateLight (style, val);
-
-      if (bot::game.Is (bot::GameFlags::Metamod)) {
-        RETURN_META (MRES_IGNORED);
-      }
-      engfuncs.pfnLightStyle (style, val);
-    };
-
-    table->pfnGetPlayerAuthId = [] (edict_t *e) YSTL_FORCE_STACK_ALIGN {
-      if (bot::bots[e]) {
-        auto authid = bot::util.GetFakeSteamId (e);
-
-        if (bot::game.Is (bot::GameFlags::Metamod)) {
-          RETURN_META_VALUE (MRES_SUPERCEDE, authid.chars ());
-        }
-        return authid.chars ();
-      }
-
-      if (bot::game.Is (bot::GameFlags::Metamod)) {
-        RETURN_META_VALUE (MRES_IGNORED, "");
-      }
-      return engfuncs.pfnGetPlayerAuthId (e);
-    };
-  }
+    if (bot::game.Is (bot::GameFlags::Metamod)) {
+      RETURN_META_VALUE (MRES_IGNORED, "");
+    }
+    return engfuncs.pfnGetPlayerAuthId (e);
+  };
 
   // clang-format off
    table->pfnEmitSound = [] (edict_t *entity, int channel,
@@ -829,24 +797,22 @@ YSTL_EXPORT int GetNewDLLFunctions (newgamefuncs_t *table, int *interface_versio
     memcpy (table, &newapi, sizeof (newgamefuncs_t));
   }
 
-  if (!bot::game.Is (bot::GameFlags::Legacy)) {
-    table->pfnOnFreeEntPrivateData = [] (edict_t *ent) YSTL_FORCE_STACK_ALIGN {
-      for (auto &bot : bot::bots) {
-        if (bot.enemy_ == ent) {
-          bot.enemy_ = nullptr;
-          bot.last_enemy_ = nullptr;
-        }
-        else if (bot.Ent () == ent) {
-          bot.MarkStale ();
-        }
+  table->pfnOnFreeEntPrivateData = [] (edict_t *ent) YSTL_FORCE_STACK_ALIGN {
+    for (auto &bot : bot::bots) {
+      if (bot.enemy_ == ent) {
+        bot.enemy_ = nullptr;
+        bot.last_enemy_ = nullptr;
       }
+      else if (bot.Ent () == ent) {
+        bot.MarkStale ();
+      }
+    }
 
-      if (bot::game.Is (bot::GameFlags::Metamod)) {
-        RETURN_META (MRES_IGNORED);
-      }
-      newapi.pfnOnFreeEntPrivateData (ent);
-    };
-  }
+    if (bot::game.Is (bot::GameFlags::Metamod)) {
+      RETURN_META (MRES_IGNORED);
+    }
+    newapi.pfnOnFreeEntPrivateData (ent);
+  };
   return HLTrue;
 }
 

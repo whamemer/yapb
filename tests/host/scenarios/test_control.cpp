@@ -59,9 +59,9 @@ void BuildControlGraph () {
 }
 
 void BootControl (testhost::FakeEngine &engine, testhost::FakeCSApi &cs) {
-  engine.Initialise (YAPB_TEST_GAMEDIR "/cstrike");
+  engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
 
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_CSDLL, cs));
+  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDLL, cs));
   cs.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
@@ -867,8 +867,7 @@ TEST_CASE ("unit/control_botops") {
     bots.ForEach ([&] (Bot *bot) {
       const Team want = (seen == 0) ? Team::CT : Team::Terrorist;
 
-      clients[bot->Ent ()].team = want;
-      clients[bot->Ent ()].team2 = want;
+      testhost::SetTeam (bot->Ent (), want);
       ++seen;
       return false;
     });
@@ -1731,16 +1730,16 @@ TEST_CASE ("unit/control_menuflow") {
 
   bots.ForEach ([&] (Bot *bot) {
     PrepControlBot (bot, ystl::Vector (0.0f, 0.0f, 0.0f));
-    clients[bot->Ent ()].team = Team::CT;
-    clients[bot->Ent ()].team2 = Team::CT;
+    testhost::SetTeam (bot->Ent (), Team::CT);
+    testhost::SetTeam (bot->Ent (), Team::CT);
     cmd_bot = bot;
     return false;
   });
   HOST_REQUIRE (cmd_bot != nullptr);
   clients.Update (); // resync Alive after the manual prep above
 
-  clients[one].team = Team::CT;
-  clients[one].team2 = Team::CT;
+  testhost::SetTeam (one, Team::CT);
+  testhost::SetTeam (one, Team::CT);
   one->v.origin = ystl::Vector (100.0f, 0.0f, 0.0f);
 
   RunCmdAs (engine, one, { "yb", "menu", "cmd" });

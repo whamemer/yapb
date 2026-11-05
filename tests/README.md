@@ -431,7 +431,7 @@ Flags rationale:
 
 ```cpp
 testhost::FakeEngine engine;
-engine.initialise (YAPB_TEST_GAMEDIR "/cstrike"); // "<gamedir>/<mod>"
+engine.initialise (YAPB_TEST_GAMEDIR "/dod"); // "<gamedir>/<mod>"
 
 GiveFnptrsToDll (&engine.funcs (), &engine.globals ()); // postload + cs load
 GetEntityAPI (&table, 140);                             // install bot hooks
@@ -460,8 +460,7 @@ for (int i = 0; i < 100; ++i) {
 2. That is it: sources are globbed (`CONFIGURE_DEPENDS`) and ctest entries
     are generated from the binary's own registry
     (the `discover_yapb_tests` target runs `--list-tests` via
-    `tests/cmake/DiscoverTests.cmake`). Scenarios that need the modern/regame staging tag their case name
-   with `[modern]` / `[regame]`; everything else runs in `gamedir`.
+    `tests/cmake/DiscoverTests.cmake`). Every case runs in its own process with its own `gamedir/work/<id>` directory.
 3. Drive via `FakeEngine` (trace hooks, cvars, `spawnClient`), assert via
    public bot API + `engine.calls()/heardSounds()/messages()` + FakeCS log.
 

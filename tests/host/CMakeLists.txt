@@ -75,30 +75,22 @@ function(add_fake_cs_variant target)
 endfunction()
 
 add_fake_cs_variant(fake_cs)
-add_fake_cs_variant(fake_cs_modern)
-add_fake_cs_variant(fake_cs_regame)
 target_compile_definitions(fake_cs PRIVATE YSTL_TESTS)
-target_compile_definitions(fake_cs_modern PRIVATE YSTL_TESTS)
-target_compile_definitions(fake_cs_regame PRIVATE YSTL_TESTS)
-target_compile_definitions(fake_cs_modern PRIVATE FAKECS_MODERN=1)
-target_compile_definitions(fake_cs_regame PRIVATE FAKECS_MODERN=1 FAKECS_REGAME=1)
 
 # stage each variant where Game::loadCSBinary looks
 set(TEST_GAMEDIR "${CMAKE_CURRENT_BINARY_DIR}/gamedir")
 
 function(stage_fake_cs target subdir)
     add_custom_command(TARGET ${target} POST_BUILD
-        COMMAND ${CMAKE_COMMAND} -E make_directory "${CMAKE_CURRENT_BINARY_DIR}/${subdir}/cstrike/dlls"
+        COMMAND ${CMAKE_COMMAND} -E make_directory "${CMAKE_CURRENT_BINARY_DIR}/${subdir}/dod/dlls"
         COMMAND ${CMAKE_COMMAND} -E copy $<TARGET_FILE:${target}>
-            "${CMAKE_CURRENT_BINARY_DIR}/${subdir}/cstrike/dlls/cs${FAKECS_SUFFIX}${FAKECS_EXT}"
+            "${CMAKE_CURRENT_BINARY_DIR}/${subdir}/dod/dlls/dod${FAKECS_SUFFIX}${FAKECS_EXT}"
         COMMENT "Staging ${target} into ${subdir}"
         VERBATIM
     )
 endfunction()
 
 stage_fake_cs(fake_cs gamedir)
-stage_fake_cs(fake_cs_modern gamedir-modern)
-stage_fake_cs(fake_cs_regame gamedir-regame)
 
 # --- test host executable (fake engine + scenarios) ---
 file(GLOB YAPB_TEST_SCENARIOS CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/scenarios/*.cpp")
@@ -138,8 +130,8 @@ if(CLANG_OR_GCC)
 endif()
 target_compile_definitions(yapb_testhost PRIVATE
   "YAPB_TEST_GAMEDIR=\"${TEST_GAMEDIR}\""
-  "YAPB_TEST_CSDLL=\"${TEST_GAMEDIR}/cstrike/dlls/cs${FAKECS_SUFFIX}${FAKECS_EXT}\""
-  "YAPB_TEST_CSSUFFIX=\"cs${FAKECS_SUFFIX}${FAKECS_EXT}\""
+  "YAPB_TEST_GAMEDLL=\"${TEST_GAMEDIR}/dod/dlls/dod${FAKECS_SUFFIX}${FAKECS_EXT}\""
+  "YAPB_TEST_DLLSUFFIX=\"dod${FAKECS_SUFFIX}${FAKECS_EXT}\""
   YSTL_TESTS
 )
 
@@ -155,7 +147,7 @@ else()
     target_link_libraries(yapb_testhost PRIVATE yapb_static dl m pthread)
 endif()
 
-add_dependencies(yapb_testhost fake_cs fake_cs_modern fake_cs_regame)
+add_dependencies(yapb_testhost fake_cs)
 
 # one ctest entry per scenario: singletons have no reset,
 # so scenarios must never share a process
@@ -173,9 +165,9 @@ add_custom_command(
         "-DTEST_OUTPUT=${DISCOVERED_TESTS}"
         "-DTEST_GAMEDIR=${TEST_GAMEDIR}"
         "-DTEST_WINDOWS=${WIN32}"
-        "-DTEST_CSSUFFIX=cs${FAKECS_SUFFIX}${FAKECS_EXT}"
+        "-DTEST_DLLSUFFIX=dod${FAKECS_SUFFIX}${FAKECS_EXT}"
         -P "${PROJECT_SOURCE_DIR}/tests/cmake/DiscoverTests.cmake"
-    DEPENDS yapb_testhost fake_cs fake_cs_modern fake_cs_regame
+    DEPENDS yapb_testhost fake_cs
     COMMENT "Discovering yapb test cases"
     VERBATIM
 )

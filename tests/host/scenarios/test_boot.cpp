@@ -20,12 +20,12 @@ namespace bot {
 
 TEST_CASE ("boot/full_cycle") {
   testhost::FakeEngine engine;
-  engine.Initialise (YAPB_TEST_GAMEDIR "/cstrike");
+  engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
 
   // preload the staged fake gamedll globally so FakeCS_* resolve;
   // yapb loads the same file afterwards (refcounted, same image)
   testhost::FakeCSApi cs {};
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_CSDLL, cs));
+  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDLL, cs));
   cs.reset ();
 
   // engine -> bot linkage (runs postload + cs binary load + hook install)

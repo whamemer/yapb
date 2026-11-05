@@ -18,7 +18,7 @@ namespace bot {
 
 TEST_CASE ("unit/engine_tables") {
   testhost::FakeEngine engine;
-  engine.Initialise (YAPB_TEST_GAMEDIR "/cstrike");
+  engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
   testhost::InstallEngineTables (engine);
 
   // engine string interop: offsets roundtrip through the string table
@@ -38,12 +38,11 @@ TEST_CASE ("unit/engine_tables") {
   CHECK (!game.Is25thAnniversaryUpdate ());
   CHECK (!game.IsGoldClientListenServer ());
 
-  // cs binary names follow the platform rules (x86-64 linux here)
+  // game binary names follow the platform rules (x86-64 linux here)
   ystl::SmallArray<ystl::String> libs {};
-  game.ConstructCsBinaryName (libs);
-  HOST_REQUIRE (libs.size () == 2);
-  CHECK (libs[0] == "cs_amd64");
-  CHECK (libs[1] == "mp_amd64");
+  game.ConstructGameBinaryName (libs);
+  HOST_REQUIRE (libs.size () == 1);
+  CHECK (libs[0] == "dod_amd64");
 
   // android x86 has neither arm nor x64 flags, still resolves its own lib
   const bool saved_android = ystl::plat.android;
@@ -55,25 +54,25 @@ TEST_CASE ("unit/engine_tables") {
   ystl::plat.x64 = false;
 
   ystl::SmallArray<ystl::String> android_libs {};
-  game.ConstructCsBinaryName (android_libs);
+  game.ConstructGameBinaryName (android_libs);
   HOST_REQUIRE (android_libs.size () == 1);
-  CHECK (android_libs[0] == "libcs_android_i386");
+  CHECK (android_libs[0] == "dod_android_i386");
 
   // android x86-64 is 64-bit but not arm, arm64 needs both flags
   ystl::plat.arm = false;
   ystl::plat.x64 = true;
 
   ystl::SmallArray<ystl::String> android64_libs {};
-  game.ConstructCsBinaryName (android64_libs);
+  game.ConstructGameBinaryName (android64_libs);
   HOST_REQUIRE (android64_libs.size () == 1);
-  CHECK (android64_libs[0] == "libcs_android_amd64");
+  CHECK (android64_libs[0] == "dod_android_amd64");
 
   ystl::plat.arm = true;
 
   ystl::SmallArray<ystl::String> android_arm64_libs {};
-  game.ConstructCsBinaryName (android_arm64_libs);
+  game.ConstructGameBinaryName (android_arm64_libs);
   HOST_REQUIRE (android_arm64_libs.size () == 1);
-  CHECK (android_arm64_libs[0] == "libcs_android_arm64");
+  CHECK (android_arm64_libs[0] == "dod_android_arm64");
 
   ystl::plat.android = saved_android;
   ystl::plat.arm = saved_arm;
@@ -202,7 +201,7 @@ TEST_CASE ("unit/engine_tables") {
 
 TEST_CASE ("unit/engine_entities") {
   testhost::FakeEngine engine;
-  engine.Initialise (YAPB_TEST_GAMEDIR "/cstrike");
+  engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
 
   // map entities before activation: the level scan derives map flags
   // and the breakable seed list from them
@@ -225,7 +224,7 @@ TEST_CASE ("unit/engine_entities") {
   glass->v.movetype = MOVETYPE_PUSH;
 
   testhost::FakeCSApi cs {};
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_CSDLL, cs));
+  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDLL, cs));
   cs.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
@@ -407,13 +406,13 @@ TEST_CASE ("unit/engine_entities") {
   CHECK (!game.IsBreakableEntity (pushable, true));
 
 
-  // teams: null is unassigned, fresh clients default to spectator
+  // teams: null is unassigned, fresh clients have no team yet
   CHECK (game.GetPlayerTeam (nullptr) == Team::Unassigned);
   CHECK (game.GetRealPlayerTeam (nullptr) == Team::Unassigned);
 
   clients.Update ();
-  CHECK (game.GetPlayerTeam (player) == Team::Spectator);
-  CHECK (game.GetRealPlayerTeam (player) == Team::Spectator);
+  CHECK (game.GetPlayerTeam (player) == Team::Unassigned);
+  CHECK (game.GetRealPlayerTeam (player) == Team::Unassigned);
 
   // entity search by class, break-early and sphere variants
   const float t1pos[3] = { 100.0f, 0.0f, 0.0f };
@@ -462,11 +461,11 @@ TEST_CASE ("unit/engine_entities") {
 
 TEST_CASE ("unit/engine_round") {
   testhost::FakeEngine engine;
-  engine.Initialise (YAPB_TEST_GAMEDIR "/cstrike");
+  engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
   testhost::InstallEngineTables (engine);
 
   testhost::FakeCSApi cs {};
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_CSDLL, cs));
+  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDLL, cs));
   cs.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
@@ -497,7 +496,7 @@ TEST_CASE ("unit/engine_round") {
 TEST_CASE ("unit/engine_visibility") {
   // hermetic visibility + software renderer + trace model, no cs load
   testhost::FakeEngine engine;
-  engine.Initialise (YAPB_TEST_GAMEDIR "/cstrike");
+  engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
   testhost::InstallEngineTables (engine);
 
   // xash always uses hw structures
@@ -584,9 +583,7 @@ TEST_CASE ("unit/engine_visibility") {
 TEST_CASE ("unit/engine_spawn") {
   // level scan branches + spawn hooks, one activation
   testhost::FakeEngine engine;
-  engine.Initialise (YAPB_TEST_GAMEDIR "/cstrike");
-  edict_t *strip = engine.SpawnEntity ("player_weaponstrip");
-  HOST_REQUIRE (strip != nullptr);
+  engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
   edict_t *ct_spawn = engine.SpawnEntity ("info_player_start");
   HOST_REQUIRE (ct_spawn != nullptr);
   edict_t *t_spawn = engine.SpawnEntity ("info_player_deathmatch");
@@ -610,7 +607,7 @@ TEST_CASE ("unit/engine_spawn") {
   brk->v.movetype = MOVETYPE_PUSH;
 
   testhost::FakeCSApi cs {};
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_CSDLL, cs));
+  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDLL, cs));
   cs.reset ();
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
   HOST_REQUIRE (cs.entered () != 0);
@@ -619,8 +616,6 @@ TEST_CASE ("unit/engine_spawn") {
   HOST_REQUIRE (GetEntityAPI (&table, 140) != 0);
   table.pfnServerActivate (engine.EdictList (), engine.EdictCount (), 16);
 
-  // legacy weaponstrip gets a fake target
-  CHECK (strcmp (engine.StringText (strip->v.target), "fake") == 0);
   // spawn draw models
   CHECK (ct_spawn->v.rendermode == kRenderTransAlpha);
   CHECK (ct_spawn->v.renderamt == 127);
@@ -639,15 +634,6 @@ TEST_CASE ("unit/engine_spawn") {
   engine.Globals ().mapname = string_t (engine.AllocString ("he_test"));
   game.LevelInitialize (engine.EdictList (), engine.EdictCount ());
   engine.Globals ().mapname = string_t (engine.AllocString ("de_test"));
-
-  // non-legacy strip is removed
-  game.ClearGameFlag (GameFlags::Legacy);
-  game.ClearGameFlag (GameFlags::ReGameDLL);
-  edict_t *strip2 = engine.SpawnEntity ("player_weaponstrip");
-  HOST_REQUIRE (strip2 != nullptr);
-  game.LevelInitialize (engine.EdictList (), engine.EdictCount ());
-  CHECK (strip2->free == 1);
-  game.AddGameFlag (GameFlags::Legacy);
 
   // spawn entity hook edges
   game.OnSpawnEntity (nullptr);
@@ -687,9 +673,9 @@ TEST_CASE ("unit/engine_spawn") {
 TEST_CASE ("unit/engine_hud") {
   // long splits + hud + box, full prefix
   testhost::FakeEngine engine;
-  engine.Initialise (YAPB_TEST_GAMEDIR "/cstrike");
+  engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
   testhost::FakeCSApi cs {};
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_CSDLL, cs));
+  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDLL, cs));
   cs.reset ();
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
   HOST_REQUIRE (cs.entered () != 0);
@@ -753,9 +739,9 @@ TEST_CASE ("unit/engine_hud") {
 TEST_CASE ("unit/engine_command") {
   // bot command parsing edges, full prefix without level
   testhost::FakeEngine engine;
-  engine.Initialise (YAPB_TEST_GAMEDIR "/cstrike");
+  engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
   testhost::FakeCSApi cs {};
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_CSDLL, cs));
+  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDLL, cs));
   cs.reset ();
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
   HOST_REQUIRE (cs.entered () != 0);
@@ -800,16 +786,16 @@ TEST_CASE ("unit/engine_command") {
   bots.Destroy ();
 }
 
-TEST_CASE ("unit/engine_flag [modern]") {
+TEST_CASE ("unit/engine_flag") {
   // version + healthy env, modern prefix without level
   testhost::FakeEngine engine;
-  engine.Initialise (YAPB_TEST_GAMEDIR "-modern/cstrike");
+  engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
   engine.SetDedicatedServer (false);
   engine.SetCvar ("host_hl25_extended_structs", "1");
   engine.SetCvar ("sv_userinfo_transmitted_fields", "1");
   engine.SetCvar ("sv_rcon_whitelist_address", "1");
   testhost::FakeCSApi cs {};
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDIR "-modern/cstrike/dlls/" YAPB_TEST_CSSUFFIX, cs));
+  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDIR "/dod/dlls/" YAPB_TEST_DLLSUFFIX, cs));
   cs.reset ();
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
   HOST_REQUIRE (cs.entered () != 0);
@@ -820,20 +806,12 @@ TEST_CASE ("unit/engine_flag [modern]") {
   game.ClearGameFlag (GameFlags::AnniversaryHL25);
   game.ClearGameFlag (GameFlags::GoldClient);
 
-  // version strings for each game generation
-  game.AddGameFlag (GameFlags::Legacy);
-  game.PrintBotVersion ();
-  game.ClearGameFlag (GameFlags::Legacy);
-  game.AddGameFlag (GameFlags::ConditionZero);
-  game.PrintBotVersion ();
-  game.ClearGameFlag (GameFlags::ConditionZero);
-  game.AddGameFlag (GameFlags::Modern);
+  // version string and the runtime flags
   game.PrintBotVersion ();
   game.AddGameFlag (GameFlags::Xash3D);
   game.AddGameFlag (GameFlags::Xash3DLegacy);
   game.AddGameFlag (GameFlags::Mobility);
   game.AddGameFlag (GameFlags::HasBotVoice);
-  game.AddGameFlag (GameFlags::ReGameDLL);
   game.AddGameFlag (GameFlags::ReHLDS);
   game.AddGameFlag (GameFlags::HasFakePings);
   game.AddGameFlag (GameFlags::Metamod);
@@ -842,19 +820,15 @@ TEST_CASE ("unit/engine_flag [modern]") {
   game.ClearGameFlag (GameFlags::Xash3DLegacy);
   game.ClearGameFlag (GameFlags::Mobility);
   game.ClearGameFlag (GameFlags::HasBotVoice);
-  game.ClearGameFlag (GameFlags::ReGameDLL);
   game.ClearGameFlag (GameFlags::ReHLDS);
   game.ClearGameFlag (GameFlags::HasFakePings);
   game.ClearGameFlag (GameFlags::Metamod);
-  game.ClearGameFlag (GameFlags::Modern);
 
-  // listen server enables pings when modern and off
-  game.AddGameFlag (GameFlags::Modern);
+  // listen servers do not care about the cvars
   cv_show_latency.Set (0);
   game.EnsureHealthyGameEnvironment ();
-  CHECK (cv_show_latency.As<int> () == 2);
+  CHECK (cv_show_latency.As<int> () == 0);
   cv_show_latency.Revert ();
-  game.ClearGameFlag (GameFlags::Modern);
   engine.SetDedicatedServer (true);
 
   testhost::CloseFakeCs (cs);
@@ -864,14 +838,14 @@ TEST_CASE ("unit/engine_flag [modern]") {
 TEST_CASE ("unit/engine_bounds") {
   // cvar stack + platform names, full prefix without level
   testhost::FakeEngine engine;
-  engine.Initialise (YAPB_TEST_GAMEDIR "/cstrike");
+  engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
   // anniversary + gold client must exist before postload caches them
   engine.SetCvar ("host_hl25_extended_structs", "1");
   engine.SetDedicatedServer (false);
   engine.SetCvar ("sv_userinfo_transmitted_fields", "1");
   engine.SetCvar ("sv_rcon_whitelist_address", "1");
   testhost::FakeCSApi cs {};
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_CSDLL, cs));
+  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDLL, cs));
   cs.reset ();
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
   HOST_REQUIRE (cs.entered () != 0);
@@ -951,17 +925,17 @@ TEST_CASE ("unit/engine_bounds") {
   ystl::plat.ppc = false;
   ystl::plat.riscv = false;
   ystl::SmallArray<ystl::String> arm_libs {};
-  game.ConstructCsBinaryName (arm_libs);
-  CHECK (arm_libs.size () == 2);
-  CHECK (arm_libs[0] == "cs_armv7hf");
+  game.ConstructGameBinaryName (arm_libs);
+  CHECK (arm_libs.size () == 1);
+  CHECK (arm_libs[0] == "dod_armv7hf");
   ystl::plat.arm = false;
   ystl::plat.nix = false;
   ystl::plat.win = false;
   ystl::plat.macos = false;
   ystl::SmallArray<ystl::String> i386_libs {};
-  game.ConstructCsBinaryName (i386_libs);
-  CHECK (i386_libs.size () == 2);
-  CHECK (i386_libs[0] == "cs_i386");
+  game.ConstructGameBinaryName (i386_libs);
+  CHECK (i386_libs.size () == 1);
+  CHECK (i386_libs[0] == "dod_i386");
   ystl::plat.android = saved_android;
   ystl::plat.arm = saved_arm;
   ystl::plat.x64 = saved_x64;
@@ -994,7 +968,7 @@ TEST_CASE ("unit/engine_bounds") {
 TEST_CASE ("unit/engine_probe") {
   // modes + search + frame + shutdown, full prefix
   testhost::FakeEngine engine;
-  engine.Initialise (YAPB_TEST_GAMEDIR "/cstrike");
+  engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
   // sphere early out before start entity exists
   bool sphere_called = false;
   game.SearchEntities (ystl::Vector (), 100.0f, [&] (edict_t *) {
@@ -1013,7 +987,7 @@ TEST_CASE ("unit/engine_probe") {
   CHECK (!game.IsBreakableEntity (seedless, false));
 
   testhost::FakeCSApi cs {};
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_CSDLL, cs));
+  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDLL, cs));
   cs.reset ();
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
   HOST_REQUIRE (cs.entered () != 0);
@@ -1059,10 +1033,10 @@ TEST_CASE ("unit/engine_probe") {
 TEST_CASE ("unit/engine_postload") {
   // metamod unload path, dedicated prefix
   testhost::FakeEngine engine;
-  engine.Initialise (YAPB_TEST_GAMEDIR "/cstrike");
+  engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
   game.AddGameFlag (GameFlags::Metamod);
   testhost::FakeCSApi cs {};
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_CSDLL, cs));
+  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDLL, cs));
   cs.reset ();
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
   // under metamod the gamedll is not entered
@@ -1074,7 +1048,7 @@ TEST_CASE ("unit/engine_postload") {
   const bool saved_android = ystl::plat.android;
   ystl::plat.android = true;
   testhost::FakeCSApi cs2 {};
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_CSDLL, cs2));
+  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDLL, cs2));
   cs2.reset ();
   // second give uses the same engine tables, still no enter
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
@@ -1084,17 +1058,16 @@ TEST_CASE ("unit/engine_postload") {
   game.ClearGameFlag (GameFlags::Xash3D);
   game.ClearGameFlag (GameFlags::Mobility);
   game.ClearGameFlag (GameFlags::HasBotVoice);
-  game.ClearGameFlag (GameFlags::ReGameDLL);
   // the gamedll stays loaded: under metamod no yapb ref holds it, so closing both would unload it (dlclose crash on some toolchains)
   bots.Destroy ();
 }
 
 TEST_CASE ("unit/engine_empty") {
-  // empty mod name fails the cs load, lightest prefix
+  // empty mod name fails the game binary load, lightest prefix
   testhost::FakeEngine engine;
   engine.Initialise ("");
   testhost::InstallEngineTables (engine);
-  CHECK (!game.LoadCsBinary ());
+  CHECK (!game.LoadGameBinary ());
   bots.Destroy ();
 }
 

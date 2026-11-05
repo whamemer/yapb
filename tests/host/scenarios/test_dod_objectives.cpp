@@ -16,9 +16,9 @@
 
 namespace bot {
 
-TEST_CASE ("unit/dod_objectives [modern]") {
+TEST_CASE ("unit/dod_objectives") {
   testhost::FakeEngine engine;
-  engine.Initialise (YAPB_TEST_GAMEDIR "-modern/cstrike");
+  engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
 
   // the keys of the entity data arrive one by one, with the class of the entity
   auto feed = [] (edict_t *ent, const char *classname, const char *name, const char *value) {
@@ -92,7 +92,7 @@ TEST_CASE ("unit/dod_objectives [modern]") {
 
   // the level starts: the world entity exists and the objectives are made from the keys the entities handed over
   testhost::FakeCSApi cs {};
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDIR "-modern/cstrike/dlls/" YAPB_TEST_CSSUFFIX, cs));
+  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDIR "/dod/dlls/" YAPB_TEST_DLLSUFFIX, cs));
   cs.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());

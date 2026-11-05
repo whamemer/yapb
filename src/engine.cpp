@@ -114,15 +114,7 @@ void Game::LevelInitialize (edict_t *entities, int max) {
     if (classname == "worldspawn") {
       start_entity_ = ent;
     }
-    else if (classname == "player_weaponstrip") {
-      if (Is (GameFlags::Legacy) && ystl::strings.is_empty (ent->v.target.chars ())) {
-        ent->v.target = ent->v.targetname = engfuncs.pfnAllocString ("fake");
-      }
-      else if (!Is (GameFlags::ReGameDLL)) {
-        engfuncs.pfnRemoveEntity (ent);
-      }
-    }
-    else if (classname == "info_player_start" || classname == "info_vip_start") {
+    else if (classname == "info_player_start") {
       ent->v.rendermode = kRenderTransAlpha; // set its render mode to transparency
       ent->v.renderamt = 127; // set its transparency amount
       ent->v.effects |= EF_NODRAW;
@@ -775,7 +767,7 @@ void Game::DetectXashEngine () {
   }
 }
 
-void Game::ConstructCsBinaryName (ystl::SmallArray<ystl::String> &libs) {
+void Game::ConstructGameBinaryName (ystl::SmallArray<ystl::String> &libs) {
   // platform -> binary suffix; checked top-to-bottom, first match wins
   struct Rule {
     ystl::StringRef suffix;
@@ -783,7 +775,7 @@ void Game::ConstructCsBinaryName (ystl::SmallArray<ystl::String> &libs) {
   };
 
   // clang-format off
-   static constexpr Rule kCsBinaryRules[] = {
+   static constexpr Rule kBinaryRules[] = {
       { "_android_arm64",  [] { return ystl::plat.android && ystl::plat.x64 && ystl::plat.arm; } },
       { "_android_amd64",  [] { return ystl::plat.android && ystl::plat.x64 && !ystl::plat.arm; } },
       { "_android_armv7l", [] { return ystl::plat.android && ystl::plat.arm; } },
@@ -799,32 +791,18 @@ void Game::ConstructCsBinaryName (ystl::SmallArray<ystl::String> &libs) {
   // clang-format on
 
   ystl::String suffix {};
-  for (const Rule &rule : kCsBinaryRules) {
+  for (const Rule &rule : kBinaryRules) {
     if (rule.match ()) {
       suffix = rule.suffix;
       break;
     }
   }
 
-  // the name is a plain pointer, it has to be a string reference to be compared as a string
-  const ystl::StringRef modname = GetRunningModName ();
-
-  if (modname == "dod") {
-    // day of defeat: the server library keeps the name of the original, "dod" with the platform suffix
-    libs.push ("dod" + suffix);
-  }
-  else if (ystl::plat.android) {
-    // only "libcs" with suffix (no "mp", and must have "lib" prefix)
-    libs.push ("libcs" + suffix);
-  }
-  else {
-    // standard: "cs" and "mp" with suffix
-    libs.push ("cs" + suffix);
-    libs.push ("mp" + suffix);
-  }
+  // the server library keeps the name of the original, "dod" with the platform suffix
+  libs.push ("dod" + suffix);
 }
 
-bool Game::LoadCsBinary () {
+bool Game::LoadGameBinary () {
   ystl::StringRef modname = GetRunningModName ();
 
   if (modname.empty ()) {
@@ -832,23 +810,7 @@ bool Game::LoadCsBinary () {
   }
 
   ystl::SmallArray<ystl::String> libs {};
-  ConstructCsBinaryName (libs);
-
-  auto lib_check = [&] (ystl::StringRef dll, ystl::StringRef path) {
-    // try to load gamedll
-    if (!game_lib_) {
-      // capture the OS error right after the failed load, dlerror is one-shot
-      const auto error = ystl::SharedLibrary::last_error ();
-      ystl::logger.fatal ("Unable to load gamedll \"%s\". Exiting... (path: %s, error: %s)", dll.chars (), path.chars (), error.chars ());
-    }
-    auto ent = game_lib_.resolve<EntityProto> ("trigger_random_unique");
-
-    // detect regamedll by addon entity they provide
-    if (ent != nullptr) {
-      game_flags_ |= GameFlags::ReGameDLL;
-    }
-    return true;
-  };
+  ConstructGameBinaryName (libs);
 
   // search the libraries inside game dlls directory
   for (const auto &lib : libs) {
@@ -877,88 +839,17 @@ bool Game::LoadCsBinary () {
         continue;
       }
     }
+    game_flags_ |= GameFlags::DayOfDefeat;
+    game_lib_.load (path);
 
-    // enable fake pings on supported platforms only
-    auto enable_fake_pings = [&] () {
-      if (!has_flag (game_flags_, GameFlags::Xash3D | GameFlags::Xash3DLegacy)) {
-        game_flags_ |= GameFlags::HasFakePings;
-      }
-    };
-
-    // day of defeat has no counter-strike entities to probe, the library is loaded as is
-    if (modname == "dod") {
-      game_flags_ |= GameFlags::DayOfDefeat;
-      game_lib_.load (path);
-
-      if (!lib_check (lib, path)) {
-        return false;
-      }
-      return !Is (GameFlags::Metamod);
+    // try to load gamedll
+    if (!game_lib_) {
+      // capture the OS error right after the failed load, dlerror is one-shot
+      const auto error = ystl::SharedLibrary::last_error ();
+      ystl::logger.fatal ("Unable to load gamedll \"%s\". Exiting... (path: %s, error: %s)", lib.chars (), path.chars (), error.chars ());
+      return false;
     }
-
-    // special case, czero is always detected first, as it's has custom directory
-    else if (modname == "czero") {
-      game_flags_ |= (GameFlags::ConditionZero | GameFlags::HasBotVoice);
-
-      // no fake pings on xash3d
-      enable_fake_pings ();
-
-      if (Is (GameFlags::Metamod)) {
-        return false;
-      }
-      game_lib_.load (path);
-
-      // verify dll is ok
-      return lib_check (lib, path);
-    }
-    else {
-      game_lib_.load (path);
-
-      // verify dll is ok
-      if (!lib_check (lib, path)) {
-        return false;
-      }
-
-      // detect if we're running modern game
-      auto entity = game_lib_.resolve<EntityProto> ("weapon_famas");
-
-      // detect xash engine
-      if (Is (GameFlags::Xash3D)) {
-        game_flags_ |= GameFlags::Modern;
-
-        if (entity != nullptr) {
-          game_flags_ |= GameFlags::HasBotVoice;
-        }
-
-        if (Is (GameFlags::Metamod)) {
-          return false;
-        }
-        return true;
-      }
-
-      if (entity != nullptr) {
-        game_flags_ |= (GameFlags::Modern | GameFlags::HasBotVoice);
-
-        // no fake pings on xash3d
-        enable_fake_pings ();
-      }
-      else {
-        game_flags_ |= GameFlags::Legacy;
-
-        // clear modern flag just in case
-        game_flags_ &= ~GameFlags::Modern;
-      }
-
-      // allow to enable hitbox-based aiming on fresh games
-      if (Is (GameFlags::Modern)) {
-        game_flags_ |= GameFlags::HasStudioModels;
-      }
-
-      if (Is (GameFlags::Metamod)) {
-        return false;
-      }
-      return true;
-    }
+    return !Is (GameFlags::Metamod);
   }
   return false;
 }
@@ -1048,19 +939,19 @@ bool Game::Postload () {
   }
 
   if (ystl::plat.android || ystl::plat.emscripten) {
-    game_flags_ |= (GameFlags::Xash3D | GameFlags::Mobility | GameFlags::HasBotVoice | GameFlags::ReGameDLL);
+    game_flags_ |= (GameFlags::Xash3D | GameFlags::Mobility | GameFlags::HasBotVoice);
 
     if (Is (GameFlags::Metamod)) {
       return true; // we should stop the attempt for loading the real gamedll, since metamod handle this for us
     }
   }
-  const bool binary_loaded = LoadCsBinary ();
+  const bool binary_loaded = LoadGameBinary ();
 
   if (!binary_loaded && !Is (GameFlags::Metamod)) {
     ystl::StringRef modname = GetRunningModName ();
     ystl::SmallArray<ystl::String> libs {};
 
-    ConstructCsBinaryName (libs);
+    ConstructGameBinaryName (libs);
 
     // append library suffix to each library name
     for (auto &lib : libs) {
@@ -1227,16 +1118,8 @@ void Game::PrintBotVersion () const {
   ystl::String game_version_str {};
   ystl::Array<ystl::String> bot_runtime_flags {};
 
-  // base game version (legacy builds report as "1.6 limited" under xash3d)
-  if (Is (GameFlags::Legacy)) {
-    game_version_str.assign (Is (GameFlags::Xash3D) ? "1.6 Limited" : "Legacy");
-  }
-  else if (Is (GameFlags::ConditionZero)) {
-    game_version_str.assign ("Condition Zero");
-  }
-  else if (Is (GameFlags::Modern)) {
-    game_version_str.assign ("v1.6");
-  }
+  // base game version
+  game_version_str.assign ("v1.3");
 
   if (Is (GameFlags::Xash3D)) {
     game_version_str.append (Is (GameFlags::Xash3DLegacy) ? " @ Xash3D-NG" : " @ Xash3D FWGS");
@@ -1254,7 +1137,6 @@ void Game::PrintBotVersion () const {
 
   static constexpr FlagLabel kRuntimeFlags[] = {
     { GameFlags::HasBotVoice,     "BotVoice"   },
-    { GameFlags::ReGameDLL,       "ReGameDLL"  },
     { GameFlags::ReHLDS,          "ReHLDS"     },
     { GameFlags::HasFakePings,    "FakePing"   },
     { GameFlags::Metamod,         "Metamod"    },
@@ -1293,7 +1175,7 @@ void Game::PrintBotVersion () const {
     bot_runtime_flags.push ("None");
   }
 
-  const char *game_name = Is (GameFlags::DayOfDefeat) ? "Day of Defeat" : "Counter-Strike";
+  const char *game_name = "Day of Defeat";
 
   ctrl.Msg ("\n%s v%s successfully loaded for game: %s %s.\n\tFlags: %s.\n", product.name, product.version, game_name, game_version_str,
     ystl::String::join (bot_runtime_flags, ", "));
@@ -1302,14 +1184,7 @@ void Game::PrintBotVersion () const {
 void Game::EnsureHealthyGameEnvironment () {
   const bool dedicated = IsDedicatedServer ();
 
-  if (!dedicated || Is (GameFlags::Legacy | GameFlags::Xash3D)) {
-    if (!dedicated) {
-
-      // force enable pings on listen servers if disabled at all
-      if (Is (GameFlags::Modern) && cv_show_latency.As<int> () == 0) {
-        cv_show_latency.Set (2);
-      }
-    }
+  if (!dedicated || Is (GameFlags::Xash3D)) {
     return; // listen servers doesn't care about it at all
   }
 
@@ -1695,10 +1570,6 @@ template <typename S, typename M> bool LightMeasure::LightPointProc (LightMeasur
 }
 
 float LightMeasure::GetLightLevel (const ystl::Vector &point) {
-  if (game.Is (GameFlags::Legacy)) {
-    return kInvalidLightLevel;
-  }
-
   if (!world_model_) {
     return kInvalidLightLevel;
   }

@@ -65,7 +65,7 @@ public:
   FakeEngine ();
   ~FakeEngine () = default;
 
-  // reset to clean state; gameDir must be "<gamedir>/<mod>" (e.g. ".../cstrike")
+  // reset to clean state; gameDir must be "<gamedir>/<mod>" (e.g. ".../dod")
   void Initialise (const char *game_dir, int max_clients = 16);
 
   // engine tables handed to GiveFnptrsToDll

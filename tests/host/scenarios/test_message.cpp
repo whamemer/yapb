@@ -80,9 +80,9 @@ void BuildMsgGraph () {
 }
 
 void BootMessages (testhost::FakeEngine &engine, testhost::FakeCSApi &cs) {
-  engine.Initialise (YAPB_TEST_GAMEDIR "/cstrike");
+  engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
 
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_CSDLL, cs));
+  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDLL, cs));
   cs.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
@@ -164,16 +164,9 @@ TEST_CASE ("unit/message_dispatch") {
   SendLongs (human, kSayText, { 1, 2, 3 });
   SendLongs (human, 200, { 1 });
 
-  // dormant carriers still dispatch the bot-independent parts
-  bots.SetLastWinner (Team::CT);
-  human->v.flags |= FL_DORMANT;
-  SendText (human, kTextMsg, 2, "#Terrorists_Win");
-  CHECK (bots.GetLastWinner () == Team::Terrorist);
-  human->v.flags &= ~FL_DORMANT;
-
-  // ...while live strangers drop everything
-  SendText (human, kTextMsg, 2, "#CTs_Win");
-  CHECK (bots.GetLastWinner () == Team::Terrorist);
+  // live strangers drop everything, even the texts that nobody handles
+  SendText (human, kTextMsg, 2, "#clan_ready_rules");
+  CHECK (bots.GetLastWinner () == Team::Invalid);
 
   bots.Destroy ();
 }
@@ -185,7 +178,7 @@ TEST_CASE ("unit/message_items") {
   BootMessages (engine, cs);
 
   CHECK (msgs.Add ("CurWeapon", kCurWeapon) == kCurWeapon);
-  CHECK (msgs.Add ("AmmoPickup", kAmmo) == kAmmo);
+  CHECK (msgs.Add ("AmmoX", kAmmo) == kAmmo);
   CHECK (msgs.Add ("WeaponList", kWeaponList) == kWeaponList);
   CHECK (msgs.Add ("Damage", kDamage) == kDamage);
   CHECK (msgs.Add ("StatusIcon", kStatusIcon) == kStatusIcon);
@@ -203,26 +196,29 @@ TEST_CASE ("unit/message_items") {
   Bot *bot = testhost::FindBot ("ItemBot");
   HOST_REQUIRE (bot != nullptr);
 
-  // weapon select stores the gun and the clip...
-  SendLongs (bot->Ent (), kCurWeapon, { 1, 6, 30 });
-  CHECK (bot->current_weapon_ == static_cast<Weapon> (6));
-  CHECK (bot->ammo_in_clip_[6] == 30);
+  // weapon select stores the weapon and the clip of day of defeat, the state is 1 while the weapon is drawn...
+  SendLongs (bot->Ent (), kCurWeapon, { 1, 5, 8 });
+  CHECK (bot->dod_weapon_ == 5);
+  CHECK (bot->dod_clip_ == 8);
 
-  // ...a shrinking clip means a bullet was fired...
-  SendLongs (bot->Ent (), kCurWeapon, { 1, 6, 10 });
-  CHECK (bot->ammo_in_clip_[6] == 10);
-  CHECK (bot->last_fired_timer_.started ());
+  // ...a shrinking clip keeps the weapon...
+  SendLongs (bot->Ent (), kCurWeapon, { 1, 5, 7 });
+  CHECK (bot->dod_weapon_ == 5);
+  CHECK (bot->dod_clip_ == 7);
 
-  // ...holstered updates keep the old gun, bad ids are ignored
-  SendLongs (bot->Ent (), kCurWeapon, { 0, 6, 50 });
-  CHECK (bot->current_weapon_ == static_cast<Weapon> (6));
-  CHECK (bot->ammo_in_clip_[6] == 50);
-  SendLongs (bot->Ent (), kCurWeapon, { 1, 999, 10 });
-  CHECK (bot->ammo_in_clip_[6] == 50);
-  SendLongs (bot->Ent (), kCurWeapon, { 1, 6 });
-  CHECK (bot->ammo_in_clip_[6] == 50);
+  // ...holstered updates keep the old gun and short ones are ignored...
+  SendLongs (bot->Ent (), kCurWeapon, { 0, 5, 50 });
+  CHECK (bot->dod_weapon_ == 5);
+  CHECK (bot->dod_clip_ == 7);
+  SendLongs (bot->Ent (), kCurWeapon, { 1, 3 });
+  CHECK (bot->dod_weapon_ == 5);
 
-  // ammo pickup stores by slot, out of range is dropped
+  // ...and the empty hands clear it
+  SendLongs (bot->Ent (), kCurWeapon, { 0, 0, 0 });
+  CHECK (bot->dod_weapon_ == 0);
+  CHECK (bot->dod_clip_ == 0);
+
+  // ammo stores by slot, out of range is dropped
   SendLongs (bot->Ent (), kAmmo, { 3, 45 });
   CHECK (bot->ammo_[3] == 45);
   SendLongs (bot->Ent (), kAmmo, { -1, 5 });
@@ -231,120 +227,42 @@ TEST_CASE ("unit/message_items") {
   SendLongs (bot->Ent (), kAmmo, { 4 });
   CHECK (bot->ammo_[3] == 45);
 
-  // weapon list publishes gun metadata into conf
+  // weapon list publishes the metadata of the weapon of the server (no class name in front of the numbers)
   msgs.Start (bot->Ent (), kWeaponList);
-  msgs.Collect ("weapon_ak47");
-  for (const auto value : { int32_t (2), int32_t (90), int32_t (0), int32_t (0), int32_t (1), int32_t (2), int32_t (4), int32_t (8) }) {
+  for (const auto value : { int32_t (2), int32_t (90), int32_t (0), int32_t (0), int32_t (1), int32_t (2), int32_t (5), int32_t (8), int32_t (30) }) {
     msgs.Collect (value);
   }
   msgs.Stop ();
 
-  const auto &prop = conf.GetWeaponProp (static_cast<Weapon> (4));
-  CHECK (ystl::StringRef (prop.classname.chars ()) == "weapon_ak47");
+  const auto &prop = dod::WeaponProp (5);
+  CHECK (prop.known);
   CHECK (prop.ammo1 == 2);
   CHECK (prop.ammo1_max == 90);
   CHECK (prop.slot == 1);
   CHECK (prop.pos == 2);
   CHECK (prop.flags == 8);
+  CHECK (prop.max_clip == 30);
 
-  msgs.Start (bot->Ent (), kWeaponList); // too short, keeps the old
-  msgs.Collect ("weapon_awp");
+  // an ammo index above the slots means no ammo of its own, short lists and bad ids keep the old
+  msgs.Start (bot->Ent (), kWeaponList);
+  for (const auto value : { int32_t (200), int32_t (0), int32_t (0), int32_t (0), int32_t (1), int32_t (3), int32_t (6), int32_t (0), int32_t (5) }) {
+    msgs.Collect (value);
+  }
+  msgs.Stop ();
+  CHECK (dod::WeaponProp (6).ammo1 == -1);
+
+  msgs.Start (bot->Ent (), kWeaponList);
   msgs.Collect (1);
   msgs.Collect (2);
   msgs.Stop ();
-  CHECK (ystl::StringRef (conf.GetWeaponProp (static_cast<Weapon> (4)).classname.chars ()) == "weapon_ak47");
+  CHECK (dod::WeaponProp (5).ammo1_max == 90);
 
-  // zero damage never reaches takeDamage
-  const float health = bot->pev->health;
-  SendLongs (bot->Ent (), kDamage, { 0, 0, 0 });
-  CHECK (bot->pev->health == health);
-
-  // live damage routes (armor, health, bits) straight into takeDamage
-  edict_t *foe = game.CreateFakeClient ("DamageFoe");
-  HOST_REQUIRE (!game.IsNullEntity (foe));
-  foe->v.flags &= ~FL_FAKECLIENT;
-  foe->v.health = 100.0f;
-  foe->v.origin = ystl::Vector (300.0f, 0.0f, 0.0f);
-  clients.Update ();
-  clients[foe].team = Team::Terrorist;
-  clients[foe].team2 = Team::Terrorist;
-  bot->team_ = Team::CT;
-  bot->health_value_ = 100.0f;
-  bot->agression_level_ = 0.0f;
-  bot->pev->dmg_inflictor = foe;
-
-  SendLongs (bot->Ent (), kDamage, { 5, 20, 0 });
-  CHECK (bot->last_damage_type_ == 0);
-  CHECK (bot->agression_level_ == 0.1f);
-  CHECK (bot->last_enemy_ == foe);
-
-  // full-white fade blinds, tinted one does not
-  SendLongs (bot->Ent (), kScreenFade, { 0, 0, 0, 255, 255, 255, 200 });
-  CHECK (bot->blind_timer_.started ());
-  bot->blind_timer_.invalidate ();
-  SendLongs (bot->Ent (), kScreenFade, { 0, 0, 0, 255, 0, 0, 200 });
-  CHECK (!bot->blind_timer_.started ());
-  SendLongs (bot->Ent (), kScreenFade, { 0, 0 }); // too short
-  CHECK (!bot->blind_timer_.started ());
-
-  // vgui menus drive team/class selection
-  SendLongs (bot->Ent (), kVGUIMenu, { 2 });
-  CHECK (bot->start_action_ == Msg::TeamSelect);
-  SendLongs (bot->Ent (), kVGUIMenu, { 26 });
-  CHECK (bot->start_action_ == Msg::ClassSelect);
-  SendLongs (bot->Ent (), kVGUIMenu, { 27 });
-  CHECK (bot->start_action_ == Msg::ClassSelect);
-  SendLongs (bot->Ent (), kVGUIMenu, { 99 });
-  CHECK (bot->start_action_ == Msg::ClassSelect);
-  SendLongs (bot->Ent (), kVGUIMenu, {});
-  CHECK (bot->start_action_ == Msg::ClassSelect);
-
-  // text menus resolve through the cache
-  msgs.Start (bot->Ent (), kShowMenu);
-  msgs.Collect (int32_t (0));
-  msgs.Collect (int32_t (0));
-  msgs.Collect (int32_t (0));
-  msgs.Collect ("#Team_Select");
+  msgs.Start (bot->Ent (), kWeaponList);
+  for (const auto value : { int32_t (1), int32_t (1), int32_t (0), int32_t (0), int32_t (1), int32_t (1), int32_t (99), int32_t (0), int32_t (5) }) {
+    msgs.Collect (value);
+  }
   msgs.Stop ();
-  CHECK (bot->start_action_ == Msg::TeamSelect);
-
-  msgs.Start (bot->Ent (), kShowMenu);
-  msgs.Collect (int32_t (0));
-  msgs.Collect (int32_t (0));
-  msgs.Collect (int32_t (0));
-  msgs.Collect ("#CT_Select");
-  msgs.Stop ();
-  CHECK (bot->start_action_ == Msg::ClassSelect);
-
-  msgs.Start (bot->Ent (), kShowMenu);
-  msgs.Collect (int32_t (0));
-  msgs.Collect (int32_t (0));
-  msgs.Collect (int32_t (0));
-  msgs.Collect ("#Bogus_Menu");
-  msgs.Stop ();
-  CHECK (bot->start_action_ == Msg::ClassSelect);
-
-  // progress bar toggles
-  SendLongs (bot->Ent (), kBarTime, { 100 });
-  CHECK (bot->has_progress_bar_);
-  SendLongs (bot->Ent (), kBarTime, { 0 });
-  CHECK (!bot->has_progress_bar_);
-  SendLongs (bot->Ent (), kBarTime, {});
-  CHECK (!bot->has_progress_bar_);
-
-  // item status bits, nightvision toggle, flash battery
-  SendLongs (bot->Ent (), kItemStatus, { 3 });
-  CHECK (bot->has_nvg_);
-  SendLongs (bot->Ent (), kItemStatus, { 0 });
-  CHECK (!bot->has_nvg_);
-
-  SendLongs (bot->Ent (), kNVGToggle, { 1 });
-  CHECK (bot->uses_nvg_);
-  SendLongs (bot->Ent (), kNVGToggle, { 0 });
-  CHECK (!bot->uses_nvg_);
-
-  SendLongs (bot->Ent (), kFlashBat, { 75 });
-  CHECK (bot->flash_level_ == 75);
+  CHECK (dod::WeaponProp (5).ammo1_max == 90);
 
   bots.Destroy ();
 }
@@ -367,7 +285,7 @@ TEST_CASE ("unit/message_clan_ready") {
   HOST_REQUIRE (allies != nullptr);
 
   clients.Update ();
-  clients[allies->Ent ()].team = clients[allies->Ent ()].team2 = Team::CT;
+  testhost::SetTeam (allies->Ent (), Team::CT);
   allies->team_ = Team::CT;
 
   const int base = testhost::CsCalls (cs, "ClientCommand");
@@ -423,68 +341,8 @@ TEST_CASE ("unit/message_round") {
   b->pev->health = 100.0f;
   clients.Update ();
 
-  clients[a->Ent ()].team2 = Team::Terrorist;
-  clients[b->Ent ()].team2 = Team::CT;
-
-  // wins update the last winner for economics
-  bots.SetLastWinner (Team::CT);
-  SendText (nullptr, kTextMsg, 2, "#Terrorists_Win");
-  CHECK (bots.GetLastWinner () == Team::Terrorist);
-  SendText (nullptr, kTextMsg, 2, "#CTs_Win");
-  CHECK (bots.GetLastWinner () == Team::CT);
-
-  // commencing and unknown texts change nothing observable
-  SendText (nullptr, kTextMsg, 2, "#Game_Commencing");
-  CHECK (bots.GetLastWinner () == Team::CT);
-  SendText (nullptr, kTextMsg, 2, "#Bogus_Text");
-  CHECK (bots.GetLastWinner () == Team::CT);
-  SendText (nullptr, kTextMsg, 0, "#CTs_Win"); // too short
-  CHECK (bots.GetLastWinner () == Team::CT);
-
-  // a restart of the round changes nothing observable
-  SendText (nullptr, kTextMsg, 2, "#Round_Draw");
-  CHECK (bots.GetLastWinner () == Team::CT);
-
-  // burst selectors ride the same message with a live carrier
-  SendText (a->Ent (), kTextMsg, 2, "#Switch_To_BurstFire");
-  CHECK (a->weapon_burst_mode_ == BurstMode::On);
-  SendText (a->Ent (), kTextMsg, 2, "#Switch_To_SemiAuto");
-  CHECK (a->weapon_burst_mode_ == BurstMode::Off);
-
-  // team info tracks real teams, unknown strings are skipped
-  const int32_t a_client = game.IndexOfPlayer (a->Ent ()) + 1;
-  SendLongs (nullptr, kTeamInfo, { a_client });
-  msgs.Start (nullptr, kTeamInfo);
-  msgs.Collect (a_client);
-  msgs.Collect ("CT");
-  msgs.Stop ();
-  CHECK (clients[a->Ent ()].team2 == Team::CT);
-  CHECK (clients[a->Ent ()].team == Team::CT);
-
-  msgs.Start (nullptr, kTeamInfo);
-  msgs.Collect (a_client);
-  msgs.Collect ("TERRORIST");
-  msgs.Stop ();
-  CHECK (clients[a->Ent ()].team2 == Team::Terrorist);
-
-  msgs.Start (nullptr, kTeamInfo);
-  msgs.Collect (a_client);
-  msgs.Collect ("BOGUS");
-  msgs.Stop ();
-  CHECK (clients[a->Ent ()].team2 == Team::Terrorist);
-
-  SendLongs (nullptr, kTeamInfo, { 99, 0 }); // out of range
-  SendLongs (nullptr, kTeamInfo, { 0, 0 }); // negative index
-  CHECK (clients[a->Ent ()].team2 == Team::Terrorist);
-
-  // score info tracks the kd ratio through the client table
-  a->pev->frags = 8.0f;
-  SendLongs (nullptr, kScoreInfo, { a_client, 8, 4, 0, 0 });
-  CHECK (a->kpd_ratio_ == 2.0f);
-  CHECK (a->death_count_ == 4);
-  SendLongs (nullptr, kScoreInfo, { 99, 8, 4, 0, 0 });
-  SendLongs (nullptr, kScoreInfo, { 0, 8, 4, 0, 0 });
-  CHECK (a->death_count_ == 4);
+  testhost::SetTeam (a->Ent (), Team::Terrorist);
+  testhost::SetTeam (b->Ent (), Team::CT);
 
   // death messages route into the manager
   a->is_alive_ = true;

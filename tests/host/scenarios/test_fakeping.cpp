@@ -43,9 +43,9 @@ void BuildPingGraph () {
 }
 
 void BootPing (testhost::FakeEngine &engine, testhost::FakeCSApi &cs) {
-  engine.Initialise (YAPB_TEST_GAMEDIR "-modern/cstrike");
+  engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
 
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDIR "-modern/cstrike/dlls/" YAPB_TEST_CSSUFFIX, cs));
+  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDIR "/dod/dlls/" YAPB_TEST_DLLSUFFIX, cs));
   cs.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
@@ -53,6 +53,9 @@ void BootPing (testhost::FakeEngine &engine, testhost::FakeCSApi &cs) {
 
   gamefuncs_t table {};
   HOST_REQUIRE (GetEntityAPI (&table, 140) != 0);
+
+  // the game binary loader does not enable the pings, the feature stays opt-in
+  game.AddGameFlag (GameFlags::HasFakePings);
 
   game.Precache ();
   table.pfnServerActivate (engine.EdictList (), engine.EdictCount (), 16);
@@ -71,7 +74,7 @@ void BootPing (testhost::FakeEngine &engine, testhost::FakeCSApi &cs) {
 
 } // namespace
 
-TEST_CASE ("unit/fakeping_calc [modern]") {
+TEST_CASE ("unit/fakeping_calc") {
   testhost::FakeEngine engine;
   testhost::FakeCSApi cs {};
 

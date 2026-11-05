@@ -750,9 +750,6 @@ private:
   // get movement speed reduction factor
   float GetShiftSpeed ();
 
-  // the top speed of the bot move commands: the max speed of the player, but not above what the client of the game sends
-  float MaxSpeed () const;
-
   // check if bot can run with heavy weight operations
   bool CanRunHeavyWeight ();
 
@@ -900,6 +897,10 @@ private:
 
 public:
   void DodSpotNote (DodSpotEvent event); // a kill or a death of the bot near the spot of its role (the message of a death calls it)
+
+  // the top speed of the bot move commands: what the client of the game sends (the walk or the sprint less the penalties of the stamina and of the machine guns), within the
+  // limit of the server
+  float MaxSpeed () const;
 
   entvars_t *pev {};
 
@@ -1067,9 +1068,6 @@ public:
   // send message to chat
   void SendToChat (
     ystl::StringRef message, bool team_only, BotChatSource source = BotChatSource::Bot, bool force = false, bool from_queue = false);
-
-  // send legacy chat message
-  void SendToChatLegacy (ystl::StringRef message, bool team_only);
 
   // push chat message to queue
   void PushChatMessage (Chat type, bool is_team_say = false);

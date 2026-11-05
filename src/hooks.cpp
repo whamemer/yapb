@@ -95,8 +95,7 @@ void ServerQueryHook::Init () {
   }
   send_to_detour_.initialize ("ws2_32.dll", "sendto", send_to_address);
 
-  // enable only on modern games
-  if (!game.Is (GameFlags::Legacy) && (ystl::plat.nix || ystl::plat.win) && !ystl::plat.is_non_x86 () && !send_to_detour_.detoured ()) {
+  if ((ystl::plat.nix || ystl::plat.win) && !ystl::plat.is_non_x86 () && !send_to_detour_.detoured ()) {
     send_to_detour_.install (reinterpret_cast<void *> (ServerQueryHook::SendTo), true);
 
     if (!send_to_detour_sys_.detoured ()) {

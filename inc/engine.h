@@ -29,14 +29,10 @@ enum class Var : int32_t {
 // supported cs's
 enum class GameFlags : int32_t {
   None = 0,
-  Modern = ystl::bit (0), // counter-strike 1.6 and above
-  Xash3D = ystl::bit (1), // counter-strike 1.6 under the xash engine (additional flag)
-  ConditionZero = ystl::bit (2), // counter-strike: condition zero
-  Legacy = ystl::bit (3), // counter-strike 1.3-1.5 with/without steam
+  Xash3D = ystl::bit (1), // game is running under the xash engine (additional flag)
   Mobility = ystl::bit (4), // additional flag that bot is running on android (additional flag)
   ReHLDS = ystl::bit (5), // server engine is rehlds (SV_DropClient available)
   Metamod = ystl::bit (6), // game running under meta\mod
-  ReGameDLL = ystl::bit (9), // server dll is a regamedll
   HasFakePings = ystl::bit (10), // on that game version we can fake bots pings
   HasBotVoice = ystl::bit (11), // on that game version we can use chatter
   AnniversaryHL25 = ystl::bit (12), // half-life 25th anniversary engine
@@ -247,10 +243,11 @@ public:
   // detect xash3d before cvar registration, the sentinel needs the flag early
   void DetectXashEngine ();
 
-  // load the cs binary in non metamod mode
-  bool LoadCsBinary ();
+  // load the game binary in non metamod mode
+  bool LoadGameBinary ();
 
-  void ConstructCsBinaryName (ystl::SmallArray<ystl::String> &libs);
+  // names of the game binary for the platform
+  void ConstructGameBinaryName (ystl::SmallArray<ystl::String> &libs);
 
   // do post-load stuff
   bool Postload ();

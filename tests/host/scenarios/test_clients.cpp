@@ -17,10 +17,10 @@ namespace bot {
 
 TEST_CASE ("unit/clients_track") {
   testhost::FakeEngine engine;
-  engine.Initialise (YAPB_TEST_GAMEDIR "/cstrike");
+  engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
 
   testhost::FakeCSApi cs {};
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_CSDLL, cs));
+  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDLL, cs));
   cs.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
@@ -77,8 +77,8 @@ TEST_CASE ("unit/clients_track") {
   CHECK (!clients[first].IsUsedAndNot (first));
 
   // ...teams are sticky and drive the teammate test...
-  clients[first].team = Team::Terrorist;
-  clients[second].team = Team::Terrorist;
+  testhost::SetTeam (first, Team::Terrorist);
+  testhost::SetTeam (second, Team::Terrorist);
   CHECK (clients[first].IsTeammate (Team::Terrorist, second));
   CHECK (!clients[first].IsTeammate (Team::CT, second));
   CHECK (!clients[first].IsTeammate (Team::Terrorist, first)); // self never matches

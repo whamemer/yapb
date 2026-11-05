@@ -1410,15 +1410,13 @@ Bot::Bot (edict_t *bot, Difficulty difficulty, Personality personality, Team tea
   engfuncs.pfnSetClientKeyValue (client_index, buffer, "_vgui_menus", "0");
   engfuncs.pfnSetClientKeyValue (client_index, buffer, "_ah", "0");
 
-  if (!game.Is (GameFlags::Legacy)) {
-    if (cv_show_latency.As<int> () == 1) {
-      engfuncs.pfnSetClientKeyValue (client_index, buffer, "*bot", "1");
-    }
-    const auto &avatar = conf.GetRandomAvatar ();
+  if (cv_show_latency.As<int> () == 1) {
+    engfuncs.pfnSetClientKeyValue (client_index, buffer, "*bot", "1");
+  }
+  const auto &avatar = conf.GetRandomAvatar ();
 
-    if (cv_show_avatars && !avatar.empty ()) {
-      engfuncs.pfnSetClientKeyValue (client_index, buffer, "*sid", avatar.chars ());
-    }
+  if (cv_show_avatars && !avatar.empty ()) {
+    engfuncs.pfnSetClientKeyValue (client_index, buffer, "*sid", avatar.chars ());
   }
 
   char reject[128] = {
@@ -2252,13 +2250,8 @@ void Bot::UpdateTeamJoin () {
     return;
   }
 
-  // cs prior beta 7.0 uses hud-based motd, so press fire once
-  if (game.Is (GameFlags::Legacy)) {
-    pev->button |= IN_ATTACK;
-  }
-
   // check if something has assigned team to us
-  else if (bot_team == Team::Terrorist || bot_team == Team::CT) {
+  if (bot_team == Team::Terrorist || bot_team == Team::CT) {
     not_started_ = false;
   }
   else if (bot_team == Team::Unassigned && retry_join_ > 2) {
@@ -2315,8 +2308,7 @@ void Bot::UpdateTeamJoin () {
   else if (start_action_ == Msg::ClassSelect) {
     start_action_ = Msg::None; // switch back to idle
 
-    // czero has additional models
-    const auto max_choice = game.Is (GameFlags::ConditionZero) ? 5 : 4;
+    const auto max_choice = 4;
     auto enforced_skin = 0;
 
     // setup enforced skin based on selected team
@@ -2516,14 +2508,11 @@ void ThreadWorker::Shutdown () {
 void ThreadWorker::Startup (int workers) {
   ystl::StringRef disable_worker_env = ystl::plat.env (ystl::strings.format ("%s_SINGLE_THREADED", product.logtag));
 
-  // disable on legacy games
-  const bool is_legacy_game = game.Is (GameFlags::Legacy);
-
   // do not do any threading when timescale enabled
   ConVarRef timescale ("sys_timescale");
 
   // disable worker if requested via env variable or workers are disabled
-  if (is_legacy_game || workers == 0 || timescale.Value () > 0 || (!disable_worker_env.empty () && disable_worker_env == "1")) {
+  if (workers == 0 || timescale.Value () > 0 || (!disable_worker_env.empty () && disable_worker_env == "1")) {
     return;
   }
   pool_ = ystl::make_unique<ystl::ThreadPool> ();
@@ -2553,9 +2542,6 @@ void ThreadWorker::Startup (int workers) {
 }
 
 bool TickManager::IsFrameSkipDisabled () {
-  if (game.Is (GameFlags::Legacy)) {
-    return true;
-  }
 
   if (game.Is (GameFlags::Xash3D) && cv_think_fps_disable) {
     static ConVarRef sys_ticrate ("sys_ticrate");

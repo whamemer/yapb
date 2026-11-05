@@ -7,12 +7,12 @@
 # Required -D args:
 #   TEST_EXECUTABLE  path to the test host binary
 #   TEST_OUTPUT      file to (re)generate (a CTest TEST_INCLUDE_FILES entry)
-#   TEST_GAMEDIR     staging root that holds cstrike/dlls/...
-#   TEST_CSSUFFIX    staged game dll file name (e.g. cs_amd64.so)
+#   TEST_GAMEDIR     staging root that holds dod/dlls/...
+#   TEST_DLLSUFFIX    staged game dll file name (e.g. dod_amd64.so)
 #   TEST_WINDOWS     ON/OFF (selects the per-test home env var)
 
-if(NOT DEFINED TEST_EXECUTABLE OR NOT DEFINED TEST_OUTPUT OR NOT DEFINED TEST_GAMEDIR OR NOT DEFINED TEST_CSSUFFIX)
-    message(FATAL_ERROR "DiscoverTests.cmake: TEST_EXECUTABLE, TEST_OUTPUT, TEST_GAMEDIR and TEST_CSSUFFIX are required")
+if(NOT DEFINED TEST_EXECUTABLE OR NOT DEFINED TEST_OUTPUT OR NOT DEFINED TEST_GAMEDIR OR NOT DEFINED TEST_DLLSUFFIX)
+    message(FATAL_ERROR "DiscoverTests.cmake: TEST_EXECUTABLE, TEST_OUTPUT, TEST_GAMEDIR and TEST_DLLSUFFIX are required")
 endif()
 
 if(TEST_WINDOWS)
@@ -45,14 +45,7 @@ foreach(_name IN LISTS _names)
         continue()
     endif()
 
-    # non-default gamedir staging is a bracket tag on the case name
     set(_basedir "${TEST_GAMEDIR}")
-
-    if(_name MATCHES "\\[regame\\]")
-        set(_basedir "${TEST_GAMEDIR}-regame")
-    elseif(_name MATCHES "\\[modern\\]")
-        set(_basedir "${TEST_GAMEDIR}-modern")
-    endif()
 
     string(TOLOWER "${_name}" _lower)
     string(REGEX REPLACE "[^a-z0-9]+" "_" _id "${_lower}")
@@ -62,11 +55,11 @@ foreach(_name IN LISTS _names)
     # private scratch dir per case: fixtures and saves are CWD-relative,
     # so a shared gamedir races under ctest -j and leaks between runs
     set(_workdir "${_basedir}/work/${_id}")
-    file(MAKE_DIRECTORY "${_workdir}/cstrike/dlls")
+    file(MAKE_DIRECTORY "${_workdir}/dod/dlls")
 
     # mirror the staged game dll, the prod loader resolves it relative to CWD
-    file(REMOVE "${_workdir}/cstrike/dlls/${TEST_CSSUFFIX}")
-    file(CREATE_LINK "${_basedir}/cstrike/dlls/${TEST_CSSUFFIX}" "${_workdir}/cstrike/dlls/${TEST_CSSUFFIX}" RESULT _link_result SYMBOLIC COPY_ON_ERROR)
+    file(REMOVE "${_workdir}/dod/dlls/${TEST_DLLSUFFIX}")
+    file(CREATE_LINK "${_basedir}/dod/dlls/${TEST_DLLSUFFIX}" "${_workdir}/dod/dlls/${TEST_DLLSUFFIX}" RESULT _link_result SYMBOLIC COPY_ON_ERROR)
 
     if(NOT _link_result EQUAL 0)
         message(WARNING "DiscoverTests.cmake: cannot mirror game dll for '${_name}' (${_link_result})")

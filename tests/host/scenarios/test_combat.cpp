@@ -350,9 +350,9 @@ void BuildCombatGraph () {
 }
 
 void BootCombat (testhost::FakeEngine &engine, testhost::FakeCSApi &cs) {
-  engine.Initialise (YAPB_TEST_GAMEDIR "/cstrike");
+  engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
 
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_CSDLL, cs));
+  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDLL, cs));
   cs.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
@@ -415,10 +415,10 @@ TEST_CASE ("unit/combat_senses") {
   pal_dead->v.deadflag = DEAD_DEAD;
   clients.Update ();
 
-  clients[pal_near].team = Team::Terrorist;
-  clients[pal_far].team = Team::Terrorist;
-  clients[pal_dead].team = Team::Terrorist;
-  clients[foe_near].team = Team::CT;
+  testhost::SetTeam (pal_near, Team::Terrorist);
+  testhost::SetTeam (pal_far, Team::Terrorist);
+  testhost::SetTeam (pal_dead, Team::Terrorist);
+  testhost::SetTeam (foe_near, Team::CT);
   bot->team_ = Team::Terrorist;
 
   // census skips the self, the far, the dead and the other side
@@ -527,7 +527,7 @@ TEST_CASE ("unit/combat_senses") {
   HOST_REQUIRE (foe_near2 != nullptr);
   foe_near2->v.health = 100.0f;
   clients.Update ();
-  clients[foe_near2].team = Team::CT;
+  testhost::SetTeam (foe_near2, Team::CT);
   CHECK (CombatHook::Group (*bot, foe_near->v.origin, 500.0f));
   CHECK (!CombatHook::Group (*bot, foe_near->v.origin, 5.0f));
 
@@ -571,7 +571,7 @@ TEST_CASE ("unit/combat_fire") {
   bot->pev->maxspeed = 270.0f;
   clients.Update ();
 
-  clients[foe].team = Team::CT;
+  testhost::SetTeam (foe, Team::CT);
   bot->team_ = Team::Terrorist;
 
   // flat throws solve ballistics exactly (gravity 800 in the harness)
@@ -651,7 +651,7 @@ TEST_CASE ("unit/combat_fire") {
   HOST_REQUIRE (pal != nullptr);
   pal->v.health = 100.0f;
   clients.Update ();
-  clients[pal].team = Team::Terrorist;
+  testhost::SetTeam (pal, Team::Terrorist);
 
   const ystl::Vector eye = bot->pev->origin + bot->pev->view_ofs;
   bot->pev->v_angle = ystl::Vector (0.0f, 0.0f, 0.0f);
@@ -716,10 +716,10 @@ TEST_CASE ("unit/combat_watch") {
   bot->pev->fov = 90.0f;
   clients.Update ();
 
-  clients[foe].team = Team::CT;
-  clients[foe].team2 = Team::CT;
-  clients[pal].team = Team::Terrorist;
-  clients[pal].team2 = Team::Terrorist;
+  testhost::SetTeam (foe, Team::CT);
+  testhost::SetTeam (foe, Team::CT);
+  testhost::SetTeam (pal, Team::Terrorist);
+  testhost::SetTeam (pal, Team::Terrorist);
   bot->team_ = Team::Terrorist;
 
   // facing calculations need a fresh frustum first
@@ -753,13 +753,13 @@ TEST_CASE ("unit/combat_watch") {
   cv_radio_mode.Set (2);
   const size_t radio_base = CombatHook::QueueLength (*bot);
   CombatHook::TeamCommands (*bot);
-  CHECK (CombatHook::QueueLength (*bot) == radio_base + 1);
+  CHECK (CombatHook::QueueLength (*bot) == radio_base); // no radio in day of defeat
   CHECK (CombatHook::TeamOrderStarted (*bot));
 
   // ...muted radios stay out of it
   cv_radio_mode.Set (0);
   CombatHook::TeamCommands (*bot);
-  CHECK (CombatHook::QueueLength (*bot) == radio_base + 1);
+  CHECK (CombatHook::QueueLength (*bot) == radio_base); // no radio in day of defeat
   cv_radio_mode.Set (2);
 
   // no grenades in the world resolves to nothing
@@ -822,17 +822,18 @@ TEST_CASE ("scenario/combat_engagement") {
   // the fake engine has no real leaf/PVS data: decide visibility by trace
   cv_use_engine_pvs_check.Set (0);
 
-  // hand the bot a loaded ak47
-  bot->current_weapon_ = Weapon::AK47;
+  // hand the bot a loaded garand
+  bot->dod_weapon_ = 5;
+  bot->dod_clip_ = 8;
+  bot->current_weapon_ = Weapon::Galil;
   bot->weapon_type_ = WeaponType::Rifle;
-  bot->pev->weapons = ystl::to_underlying (kPrimaryWeaponMask);
-  bot->ammo_in_clip_[static_cast<int> (Weapon::AK47)] = 30;
+  bot->ammo_in_clip_[static_cast<int> (Weapon::Galil)] = 8;
 
   edict_t *foe = MakeFoe ("EngFoe", ystl::Vector (450.0f, 0.0f, 0.0f));
   HOST_REQUIRE (foe != nullptr);
   foe->v.v_angle = ystl::Vector (0.0f, 180.0f, 0.0f); // facing the bot
   clients.Update ();
-  clients[foe].team = Team::CT;
+  testhost::SetTeam (foe, Team::CT);
 
   bool spotted = false;
   bool attacked = false;
@@ -880,8 +881,8 @@ TEST_CASE ("unit/combat_predicates_extra") {
   bot->pev->origin = ystl::Vector (100.0f, 0.0f, 0.0f);
   clients.Update ();
 
-  clients[pal].team = Team::Terrorist;
-  clients[foe].team = Team::CT;
+  testhost::SetTeam (pal, Team::Terrorist);
+  testhost::SetTeam (foe, Team::CT);
   bot->team_ = Team::Terrorist;
 
   // free-for-all: no friends, every other player counts as hostile
@@ -958,7 +959,7 @@ TEST_CASE ("unit/combat_attack_move") {
   bot->team_ = Team::Terrorist;
   bot->enemy_ = foe;
   clients.Update ();
-  clients[foe].team = Team::CT;
+  testhost::SetTeam (foe, Team::CT);
   CombatHook::SetStates (*bot, Sense::SeeingEnemy);
 
   // knife hands steer the destination straight onto the enemy
@@ -1014,7 +1015,7 @@ TEST_CASE ("unit/combat_knife_close_stay") {
   bot->team_ = Team::Terrorist;
   bot->enemy_ = foe;
   clients.Update ();
-  clients[foe].team = Team::CT;
+  testhost::SetTeam (foe, Team::CT);
 
   // point-blank knife with the fight style pinned to stay (full view lost)
   // must not stand still next to the enemy, the safety check may flip direction
@@ -1056,7 +1057,7 @@ TEST_CASE ("unit/combat_bulwark") {
   bot->pev->fov = 90.0f;
   clients.Update ();
 
-  clients[foe].team = Team::CT;
+  testhost::SetTeam (foe, Team::CT);
   bot->team_ = Team::Terrorist;
   CombatHook::BodyAngles (*bot);
 
@@ -1280,7 +1281,7 @@ TEST_CASE ("unit/combat_lurk") {
   bot->pev->flags |= FL_ONGROUND;
   clients.Update ();
 
-  clients[foe].team = Team::CT;
+  testhost::SetTeam (foe, Team::CT);
   bot->team_ = Team::Terrorist;
   CombatHook::BodyAngles (*bot);
 
@@ -1407,7 +1408,7 @@ TEST_CASE ("unit/combat_barrage") {
   bot->pev->punchangle = ystl::Vector (0.0f, 0.0f, 0.0f);
   clients.Update ();
 
-  clients[foe].team = Team::CT;
+  testhost::SetTeam (foe, Team::CT);
   bot->team_ = Team::Terrorist;
   CombatHook::BodyAngles (*bot);
 
@@ -1550,8 +1551,8 @@ TEST_CASE ("unit/combat_vantage") {
   bot->pev->flags |= FL_ONGROUND;
   clients.Update ();
 
-  clients[foe].team = Team::CT;
-  clients[pal].team = Team::Terrorist;
+  testhost::SetTeam (foe, Team::CT);
+  testhost::SetTeam (pal, Team::Terrorist);
   bot->team_ = Team::Terrorist;
   CombatHook::BodyAngles (*bot);
 
@@ -1632,7 +1633,7 @@ TEST_CASE ("unit/combat_vantage") {
   edict_t *foe2 = MakeFoe ("VntFoe2", ystl::Vector (460.0f, 0.0f, 0.0f));
   HOST_REQUIRE (foe2 != nullptr);
   clients.Update ();
-  clients[foe2].team = Team::CT;
+  testhost::SetTeam (foe2, Team::CT);
   CHECK (CombatHook::Group (*bot, foe->v.origin, 500.0f));
 
   engine.AdvanceTime (0.2f);
@@ -1655,7 +1656,7 @@ TEST_CASE ("unit/combat_vantage") {
   engine.AdvanceTime (31.0f);
   size_t radio_base = CombatHook::QueueLength (*bot);
   CombatHook::TeamCommands (*bot);
-  CHECK (CombatHook::QueueLength (*bot) == radio_base + 1);
+  CHECK (CombatHook::QueueLength (*bot) == radio_base); // no radio in day of defeat
   cv_radio_mode.Revert ();
 
   bots.Destroy ();
@@ -1681,7 +1682,7 @@ TEST_CASE ("unit/combat_siege") {
   bot->pev->maxspeed = 270.0f;
   clients.Update ();
 
-  clients[foe].team = Team::CT;
+  testhost::SetTeam (foe, Team::CT);
   bot->team_ = Team::Terrorist;
   CombatHook::BodyAngles (*bot);
 
@@ -1804,7 +1805,7 @@ TEST_CASE ("unit/combat_ambush") {
   bot->pev->weapons = ystl::to_underlying (kPrimaryWeaponMask);
   clients.Update ();
 
-  clients[foe].team = Team::CT;
+  testhost::SetTeam (foe, Team::CT);
   bot->team_ = Team::Terrorist;
   CombatHook::BodyAngles (*bot);
   cv_use_engine_pvs_check.Set (0);
@@ -1885,7 +1886,7 @@ TEST_CASE ("unit/combat_obscure") {
   bot->pev->flags |= FL_ONGROUND;
   clients.Update ();
 
-  clients[foe].team = Team::CT;
+  testhost::SetTeam (foe, Team::CT);
   bot->team_ = Team::Terrorist;
   CombatHook::BodyAngles (*bot);
 

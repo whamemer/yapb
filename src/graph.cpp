@@ -3104,8 +3104,8 @@ bool Graph::IsConnected (int index) {
 int Graph::MainRoot () {
   const int n = Length ();
 
-  // node 0 is the root everywhere but in day of defeat: the first nodes of its maps can stand in closed pockets
-  if (!game.Is (GameFlags::DayOfDefeat) || n < 2) {
+  // the first nodes of the maps can stand in closed pockets, so node 0 is no root
+  if (n < 2) {
     return 0;
   }
 
@@ -3269,10 +3269,12 @@ bool Graph::CheckNodes (bool teleport_player, bool only_paths) {
   };
   const bool show_errors = !only_paths;
 
-  int terr_points = 0;
-  int ct_points = 0;
-  int goal_points = 0;
-  int rescue_points = 0;
+  if (paths_.empty ()) {
+    if (show_errors) {
+      Msg ("There are no nodes in the graph.");
+    }
+    return false;
+  }
 
   for (const auto &path : paths_) {
     int connections = 0;
@@ -3314,18 +3316,6 @@ bool Graph::CheckNodes (bool teleport_player, bool only_paths) {
         return false;
       }
     }
-    else if (has_flag (path.flags, NodeFlag::TerroristOnly)) {
-      ++terr_points;
-    }
-    else if (has_flag (path.flags, NodeFlag::CTOnly)) {
-      ++ct_points;
-    }
-    else if (has_flag (path.flags, NodeFlag::Goal)) {
-      ++goal_points;
-    }
-    else if (has_flag (path.flags, NodeFlag::Rescue)) {
-      ++rescue_points;
-    }
 
     for (const auto &test : path.links) {
       if (test.index != kInvalidNodeIndex) {
@@ -3349,47 +3339,18 @@ bool Graph::CheckNodes (bool teleport_player, bool only_paths) {
     }
   }
 
-  // only check paths, but not necessity of different nodes
-  if (!only_paths) {
-    if (terr_points == 0) {
-      Msg ("You didn't set any terrorist important point.");
-      return false;
-    }
-    else if (ct_points == 0) {
-      Msg ("You didn't set any CT important point.");
-      return false;
-    }
-    else if (goal_points == 0) {
-      Msg ("You didn't set any goal point.");
-      return false;
-    }
-  }
-
   // single shared traversal for both directions
   ystl::Array<bool> forward {}, backward {};
   ComputeReachability (forward, backward);
 
-  // day of defeat: a node the players leave and do not return to (the spawn of a team) or can only come to is fine, a node with no way to the main part and from it is not
-  const bool dod = game.Is (GameFlags::DayOfDefeat);
-
+  // a node the players leave and do not return to (the spawn of a team) or can only come to is fine, a node with no way to the main part and from it is not
   for (const auto &path : paths_) {
-    if (!forward[path.number] && !(dod && backward[path.number])) {
+    if (!forward[path.number] && !backward[path.number]) {
       if (show_errors) {
         Msg ("Path broken from node 0 to node %d.", path.number);
       }
       teleport (path);
 
-      return false;
-    }
-  }
-
-  for (const auto &path : paths_) {
-    if (!backward[path.number] && !(dod && forward[path.number])) {
-      if (show_errors) {
-        teleport (path);
-
-        Msg ("Path broken from node %d to node 0.", path.number);
-      }
       return false;
     }
   }

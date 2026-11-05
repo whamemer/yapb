@@ -1300,14 +1300,6 @@ inline ConVar cv_password_key {
   }
 };
 
-inline ConVar cv_bots_kill_on_endround {
-  {
-    .name = "bots_kill_on_endround",
-    .value = "0",
-    .info = "Allows the use of classic bot kill when issuing the end-round command in menus, instead of the gamedll endround.",
-  }
-};
-
 // game console variables (references to game/mod cvars)
 inline ConVar mp_footsteps {
   {

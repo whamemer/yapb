@@ -114,7 +114,7 @@ void Support::CheckWelcome () {
                                                       "      http://www.botepidemic.com/podbot for Updates\n";
 
     // it's should be send in very rare cases
-    const bool send_legacy_welcome = ystl::rg.chance (game.Is (GameFlags::Legacy) ? 25 : 2);
+    const bool send_legacy_welcome = ystl::rg.chance (2);
 
     if (!graph_author.starts_with (product.name)) {
       author_str.assignf ("Navigation Graph by: %s", graph_author);

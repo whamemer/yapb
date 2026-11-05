@@ -34,8 +34,6 @@ enum class MenuId : int32_t {
   TeamSelect,
   TerroristSelect,
   CTSelect,
-  TerroristSelectCZ,
-  CTSelectCZ,
   Commands,
   NodeMainPage1,
   NodeMainPage2,
@@ -121,7 +119,6 @@ private:
   bool is_from_console_ {};
   bool rapid_output_ {};
   bool is_menu_fill_command_ {};
-  bool ignore_translate_ {};
   bool deny_commands_ {};
 
   int menu_server_fill_team_ {};
@@ -326,10 +323,6 @@ public:
     return arg < args_.size ();
   }
 
-  bool IgnoreTranslate () const {
-    return ignore_translate_;
-  }
-
   void CollectArgs () {
     args_.clear ();
 
@@ -377,8 +370,6 @@ public:
 
 // global helper for sending message to correct channel
 template <typename... Args> inline void Control::Msg (const char *fmt, Args &&...args) {
-  ignore_translate_ = game.Is (GameFlags::Legacy);
-
   auto result = ystl::strings.format (conf.Translate (fmt), ystl::forward<Args> (args)...);
 
   if (capture_) {
