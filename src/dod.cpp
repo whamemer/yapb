@@ -688,7 +688,10 @@ void Bot::DodProne () {
 
   // the zone the bot holds: the weapon is set on the sandbags as soon as the bot stands in the zone (standing, the secondary fire; the client does not pass it while the
   // bot moves), and stays there as long as the bot holds the zone
-  if (machinegun && DodHeldZone () != nullptr && GetTaskId () == TaskId::Camp && !prone) {
+  // (in a fight too: the zone is the place to fight from; and near the zone the bot does not lie down in the open on the way, see DodObjectivePriority)
+  const auto *zone = DodHeldZone ();
+
+  if (machinegun && zone != nullptr && pev->origin.distance (zone->origin) <= 1500.0f && !prone) {
     if (!deployed && in_zone && dod_gren_state_ == 0 && !reload_data_.is_reloading) {
       dod_secondary_ = true;
       pev->button |= IN_ATTACK2;

@@ -118,6 +118,102 @@ bool HasName (const ystl::Array<ystl::String> &names, const ystl::String &name) 
 ystl::Array<DodSpot> g_spots {};
 int g_spots_nodes = -1; // the number of the nodes of the graph the spots were bound to
 
+// the place to stand in a sandbag zone and the node to come to it from; the spot stays without a node when there is no such place
+void BindZone (DodSpot &spot) {
+  const float radians = ystl::deg2rad (static_cast<float> (spot.yaw));
+  const float heading_x = ystl::cosf (radians);
+  const float heading_y = ystl::sinf (radians);
+
+  // on the floor inside the box and a little round it (the server touches the box with the box of the player, 16 units round the center), with room for the standing
+  // hull; not on top of the sandbags; the deepest places first (the bot stops short of the place by a few units), behind the sandbags (against the way the weapon faces)
+  float best_cost = kInfiniteDistance;
+  bool found = false;
+
+  for (float x = spot.lo.x - 12.0f; x <= spot.hi.x + 12.0f; x += 8.0f) {
+    for (float y = spot.lo.y - 12.0f; y <= spot.hi.y + 12.0f; y += 8.0f) {
+      Trace::Result tr {};
+      trace.Line ({ x, y, spot.hi.z + 40.0f }, { x, y, spot.lo.z - 40.0f }, TraceIgnore::Monsters, nullptr, &tr);
+
+      if (tr.fraction >= 1.0f || tr.start_solid || tr.end_pos.z > spot.lo.z + 20.0f) {
+        continue;
+      }
+      const ystl::Vector pos { x, y, tr.end_pos.z + 36.0f };
+
+      trace.Hull (pos, pos, TraceIgnore::Monsters, human_hull, nullptr, &tr);
+
+      if (tr.start_solid || tr.fraction < 1.0f) {
+        continue;
+      }
+      const float depth = ystl::min (ystl::min (x - spot.lo.x, spot.hi.x - x), ystl::min (y - spot.lo.y, spot.hi.y - y));
+      const float front = (x - spot.origin.x) * heading_x + (y - spot.origin.y) * heading_y;
+      const float cost = -depth + (front > 8.0f ? 40.0f : 0.0f) + ystl::sqrtf ((x - spot.origin.x) * (x - spot.origin.x) + (y - spot.origin.y) * (y - spot.origin.y)) * 0.1f;
+
+      if (cost < best_cost) {
+        best_cost = cost;
+        spot.stand = pos;
+
+        found = true;
+      }
+    }
+  }
+
+  if (!found) {
+    return;
+  }
+
+  // the nearest nodes by the flat distance, the walk of a standing player from the node to the place proves the way (a wall or the sandbags between them fail it)
+  constexpr int kTries = 8;
+
+  int candidates[kTries] {};
+  float distances[kTries] {};
+  int count = 0;
+
+  for (int i = 0; i < graph.Length (); ++i) {
+    if (!graph.Exists (i)) {
+      continue;
+    }
+    const auto &at = graph[i].origin;
+
+    if (ystl::abs (at.z - spot.stand.z) > 40.0f) {
+      continue;
+    }
+    const float distance = at.distance2d (spot.stand);
+
+    if (distance > 160.0f) {
+      continue;
+    }
+    int place = count;
+
+    while (place > 0 && distances[place - 1] > distance) {
+      --place;
+    }
+
+    if (place >= kTries) {
+      continue;
+    }
+
+    for (int k = ystl::min (count, kTries - 1); k > place; --k) {
+      candidates[k] = candidates[k - 1];
+      distances[k] = distances[k - 1];
+    }
+    candidates[place] = i;
+    distances[place] = distance;
+
+    if (count < kTries) {
+      ++count;
+    }
+  }
+
+  for (int k = 0; k < count; ++k) {
+    if (distances[k] < 24.0f || graph.IsWalkable (graph[candidates[k]].origin, spot.stand)) {
+      spot.node = candidates[k];
+      spot.gap = distances[k];
+
+      return;
+    }
+  }
+}
+
 constexpr int kMaxGuardPoints = 32;
 
 int g_guards[2][kMaxGuardPoints] {}; // the entity index of the bot that guards the point of the side, 0 for nobody
@@ -981,37 +1077,11 @@ const ystl::Array<DodSpot> &dod::Spots () {
       spot.node = -1;
       spot.gap = 0.0f;
 
-      // a sandbag zone: the node the bot comes to is the one nearest to the box of the trigger within 100 units of it (the box is thin, 30-40 units, and the nodes are
-      // further apart, so there is often none inside it; the last steps go straight into the box, see DodZoneStep), on the side of the sandbags the player stands on: opposite
-      // to the way the weapon faces
+      // a sandbag zone: the place to stand is found with traces (the middle of the box is inside the sandbags), and the node the bot comes to is the nearest one from
+      // which a standing player walks to that place (the box is thin, 30-40 units, and the nodes are further apart, so there is often none inside it)
       if (spot.kind == DodSpotKind::Sandbag) {
-        const float radians = ystl::deg2rad (static_cast<float> (spot.yaw));
-        const float heading_x = ystl::cosf (radians);
-        const float heading_y = ystl::sinf (radians);
+        BindZone (spot);
 
-        float best_cost = 100.0f;
-
-        for (int i = 0; i < graph.Length (); ++i) {
-          if (!graph.Exists (i)) {
-            continue;
-          }
-          const auto &at = graph[i].origin;
-
-          if (at.z < spot.lo.z - 30.0f || at.z > spot.hi.z + 30.0f) {
-            continue;
-          }
-          const float out_x = ystl::max (ystl::max (spot.lo.x - at.x, at.x - spot.hi.x), 0.0f);
-          const float out_y = ystl::max (ystl::max (spot.lo.y - at.y, at.y - spot.hi.y), 0.0f);
-          const float front = (at.x - spot.origin.x) * heading_x + (at.y - spot.origin.y) * heading_y;
-          const float cost = ystl::sqrtf (out_x * out_x + out_y * out_y) + (front > 0.0f ? 40.0f : 0.0f);
-
-          if (cost < best_cost) {
-            best_cost = cost;
-
-            spot.node = i;
-            spot.gap = spot.origin.distance (at);
-          }
-        }
         continue;
       }
       const int node = graph.GetNearestNoBuckets (spot.origin);
@@ -1928,6 +1998,17 @@ void Bot::DodObjectivePriority (float &attack, float &hunt, float &pickup) {
     pickup = 0.0f;
   }
 
+  // a machine gunner on its way to a sandbag zone (or in it, with the weapon not up yet) goes on past the far enemies that have not hurt it: the reflex of DodProne
+  // would lay it down where it stands, and it would never get to the sandbags
+  if (attack > 0.0f && !game.IsNullEntity (enemy_) && !IsDodMgDeployed () && DodHeldZone () != nullptr && pev->health >= pev->max_health * 0.4f &&
+      game.Time () - dod_hurt_time_ >= 2.0f && enemy_->v.origin.distance (pev->origin) >= 450.0f && pev->origin.distance (DodHeldZone ()->origin) <= 1500.0f) {
+
+    attack = 0.0f;
+    dod_dash_ = true;
+
+    return;
+  }
+
   if (attack <= 0.0f || dod_defend_ || dod_point_ < 0 || dod_point_ >= points.size<int> () || game.IsNullEntity (enemy_)) {
     return;
   }
@@ -2229,10 +2310,10 @@ bool Bot::DodZoneStep () {
     return true;
   }
 
-  // the bot stopped short of the box: the last steps go straight to the middle of it (the sandbags stop the bot at the edge of the box, where the box of the player
-  // touches it); the zone is taken only when the player looks within the range of the yaw, so the face turns after the bot is in the box
-  if (!dod::InSandbagBox (*zone, pev->origin)) {
-    dest_origin_ = ystl::Vector (zone->origin.x, zone->origin.y, pev->origin.z);
+  // the bot stopped short of the place: the last steps go straight to it (the node was chosen so that a standing player walks from it to the place); the zone is taken
+  // only when the player looks within the range of the yaw, so the face turns after the bot is there
+  if (zone->stand.distance2d (pev->origin) > 12.0f && !dod::InSandbagBox (*zone, pev->origin)) {
+    dest_origin_ = ystl::Vector (zone->stand.x, zone->stand.y, pev->origin.z);
 
     aim_flags_ |= AimFlags::Nav;
     move_to_goal_ = false;
@@ -2245,7 +2326,15 @@ bool Bot::DodZoneStep () {
 
     return true;
   }
+
+  // in the box, standing still, the face goes along the yaw of the zone at once (an enemy far away does not turn it: the weapon is set up first, and it turns freely after)
   look_at_safe_ = face;
+
+  if (game.IsNullEntity (enemy_) || enemy_->v.origin.distance (pev->origin) >= 450.0f) {
+    aim_flags_ |= AimFlags::Override;
+  }
+  move_speed_ = 0.0f;
+  strafe_speed_ = 0.0f;
 
   return false;
 }

@@ -327,10 +327,10 @@ void DebugPanel::Summary (Bot *bot) {
     if (delta > 180.0f) {
       delta = 360.0f - delta;
     }
-    ctrl.Msg ("      sandbag zone: node %d (%.0f units from the middle of the box), %s, zone flag %.0f, stance %d, %s, weapon %d, face off the yaw by %.0f of %d degrees, %s.", zone->node,
-      zone->node >= 0 && graph.Exists (zone->node) ? zone->origin.distance (graph[zone->node].origin) : -1.0f, dod::InSandbagBox (*zone, bot->pev->origin) ? "in the box" : "outside the box",
-      bot->pev->vuser1.x, bot->pev->iuser3, (bot->pev->flags & FL_DUCKING) ? "ducking" : "standing", bot->dod_weapon_, delta, zone->range,
-      bot->IsDodMgDeployed () ? "deployed" : "not deployed");
+    ctrl.Msg ("      sandbag zone: node %d (%.0f units from the place to stand), %.0f units from the place, %s, zone flag %.0f, stance %d, %s, weapon %d, face off the yaw by %.0f of %d degrees, %s.",
+      zone->node, zone->node >= 0 && graph.Exists (zone->node) ? zone->stand.distance2d (graph[zone->node].origin) : -1.0f, zone->stand.distance2d (bot->pev->origin),
+      dod::InSandbagBox (*zone, bot->pev->origin) ? "in the box" : "outside the box", bot->pev->vuser1.x, bot->pev->iuser3, (bot->pev->flags & FL_DUCKING) ? "ducking" : "standing",
+      bot->dod_weapon_, delta, zone->range, bot->IsDodMgDeployed () ? "deployed" : "not deployed");
   }
 }
 

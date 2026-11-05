@@ -167,6 +167,7 @@ struct DodSpot {
   ystl::Vector hi {};
   int yaw {};
   int range { 5 };
+  ystl::Vector stand {}; // where a bot stands to set the weapon up: on the floor inside the box (touched with the box of the player), room for the standing hull
 };
 
 // how far the bots that went to a sandbag zone got, and why they gave it up
