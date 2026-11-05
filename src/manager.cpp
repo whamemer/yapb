@@ -1876,6 +1876,7 @@ void Bot::NewRound () {
   dod_jump_planned_ = false;
   dod_fire_lock_ = 0.0f;
   dod_zone_time_ = 0.0f;
+  dod_zone_flags_ = 0;
   loosed_bomb_node_index_ = kInvalidNodeIndex;
   planted_bomb_node_index_ = kInvalidNodeIndex;
 

@@ -59,6 +59,8 @@ struct DodSandbagDef {
 ystl::Array<DodStuckLink> g_stuck {};
 int g_stuck_total = 0;
 
+int g_zone_counts[static_cast<int> (DodZoneEvent::Count)] {};
+
 constexpr int kMaxObjects = 32;
 
 float g_objects_time = 0.0f;
@@ -576,6 +578,10 @@ void dod::BuildObjectives () {
 
   g_stuck.clear ();
   g_stuck_total = 0;
+
+  for (auto &count : g_zone_counts) {
+    count = 0;
+  }
   g_pending_breaks.clear ();
   g_pending_relays.clear ();
   g_pending_managers.clear ();
@@ -1023,6 +1029,14 @@ const ystl::Array<DodSpot> &dod::Spots () {
     g_spots_nodes = graph.Length ();
   }
   return g_spots;
+}
+
+void dod::NoteZone (DodZoneEvent event) {
+  ++g_zone_counts[static_cast<int> (event)];
+}
+
+int dod::ZoneCount (DodZoneEvent event) {
+  return g_zone_counts[static_cast<int> (event)];
 }
 
 bool dod::InSandbagBox (const DodSpot &zone, const ystl::Vector &origin) {
@@ -1981,7 +1995,11 @@ bool Bot::DodObjectiveReached () {
   if (dod_spot_ >= 0) {
     dod_spot_last_ = dod_spot_;
     dod_zone_time_ = game.Time ();
+    dod_zone_flags_ = 0;
 
+    if (DodHeldZone () != nullptr) {
+      dod::NoteZone (DodZoneEvent::Arrived);
+    }
     return hold_here (rg (40.0f, 80.0f));
   }
 
@@ -2153,16 +2171,58 @@ bool Bot::DodZoneStep () {
     }
   }
 
+  // the server does not take the zone from a ducking player: the duck is let go
+  pev->button &= ~IN_DUCK;
+  duck_timer_.invalidate ();
+
+  const bool taken = ystl::fequal (pev->vuser1.x, kDodSandbagZone);
+  const bool deployed = IsDodMgDeployed ();
+
   // the zone is taken (or the weapon is already on the sandbags): the bot holds the place and the face
-  if (IsDodMgDeployed () || ystl::fequal (pev->vuser1.x, kDodSandbagZone)) {
+  if (taken || deployed) {
+    if (taken && !(dod_zone_flags_ & 1)) {
+      dod_zone_flags_ |= 1;
+      dod::NoteZone (DodZoneEvent::Taken);
+    }
+
+    if (deployed && !(dod_zone_flags_ & 2)) {
+      dod_zone_flags_ |= 2;
+      dod::NoteZone (DodZoneEvent::Deployed);
+    }
     look_at_safe_ = face;
     dod_zone_time_ = now;
 
     return false;
   }
 
-  // the zone is not taken in five seconds (the way to the box is blocked, the weapon is not a machine gun): another spot is chosen
-  if (now - dod_zone_time_ > 5.0f) {
+  // the zone is not taken in eight seconds (the way to the box is blocked, the weapon is not a machine gun, the face does not turn): another spot is chosen, and the
+  // report says what was wrong
+  if (now - dod_zone_time_ > 8.0f) {
+    float delta = ystl::abs (pev->angles.y - static_cast<float> (zone->yaw));
+
+    while (delta > 360.0f) {
+      delta -= 360.0f;
+    }
+
+    if (delta > 180.0f) {
+      delta = 360.0f - delta;
+    }
+    auto why = DodZoneEvent::Other;
+
+    if (!dod::InSandbagBox (*zone, pev->origin)) {
+      why = DodZoneEvent::Outside;
+    }
+    else if ((pev->flags & FL_DUCKING) != 0) {
+      why = DodZoneEvent::Ducking;
+    }
+    else if (!(held && held->role == DodRole::Machinegun)) {
+      why = DodZoneEvent::Weapon;
+    }
+    else if (delta > static_cast<float> (zone->range)) {
+      why = DodZoneEvent::Turn;
+    }
+    dod::NoteZone (why);
+
     dod_zone_time_ = now;
     CompleteTask ();
 

@@ -209,6 +209,18 @@ TEST_CASE ("unit/dod_objectives [modern]") {
   CHECK (dod::SandbagAt (ystl::Vector (550.0f, 530.0f, 36.0f)) != nullptr);
   CHECK (dod::SandbagAt (ystl::Vector (600.0f, 530.0f, 36.0f)) == nullptr);
   CHECK (dod::SandbagAt (ystl::Vector (520.0f, 530.0f, 200.0f)) == nullptr);
+
+  // the counters of the holds are for the report: they start at zero with the map and count each event
+  CHECK (dod::ZoneCount (DodZoneEvent::Arrived) == 0);
+  CHECK (dod::ZoneCount (DodZoneEvent::Turn) == 0);
+
+  dod::NoteZone (DodZoneEvent::Arrived);
+  dod::NoteZone (DodZoneEvent::Arrived);
+  dod::NoteZone (DodZoneEvent::Turn);
+
+  CHECK (dod::ZoneCount (DodZoneEvent::Arrived) == 2);
+  CHECK (dod::ZoneCount (DodZoneEvent::Turn) == 1);
+  CHECK (dod::ZoneCount (DodZoneEvent::Deployed) == 0);
 }
 
 } // namespace bot

@@ -274,6 +274,7 @@ public:
   bool dod_jump_planned_ {}; // the jump button of this think comes from a link of the graph (not from the answer to a collision)
   float dod_fire_lock_ {}; // the weapon is hidden (the client of the game hides it for 1.5 s after the stance change), the fire buttons are held back until this time
   float dod_zone_time_ {}; // when the bot came to the sandbag zone it holds, it gives the zone up when it is not inside after a few seconds
+  int dod_zone_flags_ {}; // what the hold of the zone has counted already: 1 the zone was taken, 2 the weapon was set on the sandbags
 
   // firing
   ystl::IntervalTimer last_fired_timer_ {}; // time to last firing

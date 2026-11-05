@@ -529,6 +529,13 @@ CommandResult Control::CmdDodSpots () {
         bound > 0 ? gap / static_cast<float> (bound) : 0.0f, total - bound);
     }
   }
+  // the holds of the sandbag zones since the map started: where the bots that went to a zone got to, and why they gave it up
+  if (dod::ZoneCount (DodZoneEvent::Arrived) > 0) {
+    Msg ("sandbag holds: %d arrived, %d zone taken by the server, %d weapon set on the sandbags; given up %d outside the box, %d ducking, %d with no machine gun, %d face off the yaw, "
+         "%d for another reason.",
+      dod::ZoneCount (DodZoneEvent::Arrived), dod::ZoneCount (DodZoneEvent::Taken), dod::ZoneCount (DodZoneEvent::Deployed), dod::ZoneCount (DodZoneEvent::Outside),
+      dod::ZoneCount (DodZoneEvent::Ducking), dod::ZoneCount (DodZoneEvent::Weapon), dod::ZoneCount (DodZoneEvent::Turn), dod::ZoneCount (DodZoneEvent::Other));
+  }
   const auto &points = dod::Points ();
 
   for (int side = 1; side <= 2; ++side) {

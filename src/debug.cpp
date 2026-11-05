@@ -315,6 +315,23 @@ void DebugPanel::Summary (Bot *bot) {
     bot->TaskName (bot->GetTaskId ()).chars (), bot->dod_point_, bot->dod_defend_ ? " guard" : "", bot->dod_dash_ ? " dash" : "", bot->dod_carry_ ? " CARRIES" : "",
     bot->dod_recover_ ? " recovers" : "", bot->dod_spot_, bot->dod_destroy_, bot->dod_object_, bot->dod_idle_, bot->current_node_index_, bot->chosen_goal_index_, bot->pev->origin.x,
     bot->pev->origin.y, bot->pev->origin.z);
+
+  // a bot that holds a sandbag zone: what the server needs for the zone (standing in the box, facing within the range of the yaw, a machine gun in the hands, not ducking)
+  if (const auto *zone = bot->DodHeldZone ()) {
+    float delta = ystl::abs (bot->pev->angles.y - static_cast<float> (zone->yaw));
+
+    while (delta > 360.0f) {
+      delta -= 360.0f;
+    }
+
+    if (delta > 180.0f) {
+      delta = 360.0f - delta;
+    }
+    ctrl.Msg ("      sandbag zone: node %d (%.0f units from the middle of the box), %s, zone flag %.0f, stance %d, %s, weapon %d, face off the yaw by %.0f of %d degrees, %s.", zone->node,
+      zone->node >= 0 && graph.Exists (zone->node) ? zone->origin.distance (graph[zone->node].origin) : -1.0f, dod::InSandbagBox (*zone, bot->pev->origin) ? "in the box" : "outside the box",
+      bot->pev->vuser1.x, bot->pev->iuser3, (bot->pev->flags & FL_DUCKING) ? "ducking" : "standing", bot->dod_weapon_, delta, zone->range,
+      bot->IsDodMgDeployed () ? "deployed" : "not deployed");
+  }
 }
 
 void DebugPanel::Dump (Bot *bot) {

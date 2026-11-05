@@ -625,6 +625,11 @@ void Bot::UpdateTeamAwareness () {
     return;
   }
 
+  // day of defeat: a bot that holds something (a spot of its role, the point it guards, the area of a point it takes) stays there, a contact of the team does not pull it away
+  if (game.Is (GameFlags::DayOfDefeat) && (dod_spot_ >= 0 || dod_defend_ || GetTaskId () == TaskId::Camp)) {
+    return;
+  }
+
   // only react while wandering, not during an objective task
   const auto tid = GetTaskId ();
 
@@ -687,6 +692,11 @@ void Bot::UpdateTeamCohesion () {
   if (!is_alive_ || is_creature_ || game.Is (GameFlags::FreeForAll) || game_state.IsRoundOver () || !team_cohesion_timer_.elapsed () ||
       has_c4_ || has_hostage_ || !game.IsNullEntity (enemy_) || !game.IsNullEntity (last_enemy_) || GetTaskId () != TaskId::Normal) {
 
+    return;
+  }
+
+  // day of defeat: the bot on its way to a spot of its role or to the point it guards does not regroup with the others
+  if (game.Is (GameFlags::DayOfDefeat) && (dod_spot_ >= 0 || dod_defend_)) {
     return;
   }
 

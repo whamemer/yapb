@@ -169,6 +169,19 @@ struct DodSpot {
   int range { 5 };
 };
 
+// how far the bots that went to a sandbag zone got, and why they gave it up
+enum class DodZoneEvent : int32_t {
+  Arrived, // the bot came to the node of a zone and holds it
+  Taken, // the server took the zone for the bot (vuser1.x is 1) or the weapon is on the sandbags
+  Deployed, // the weapon was set on the sandbags
+  Outside, // given up: the bot never got into the box of the trigger
+  Ducking, // given up inside the box: the bot was ducking (the server does not take the zone from a ducking player)
+  Weapon, // given up inside the box: no machine gun in the hands
+  Turn, // given up inside the box: the face is not within the range of the yaw of the zone
+  Other, // given up inside the box for another reason
+  Count
+};
+
 namespace dod {
 
 // the class by the number of the server, nullptr for the ones the bot does not take (mortars, the scoped variants)
@@ -244,6 +257,10 @@ const ystl::Array<DodSpot> &RawSpots ();
 // the sandbag zone whose box a player standing at the origin touches (the box of the player is 16 units round the center), nullptr when there is none
 const DodSpot *SandbagAt (const ystl::Vector &origin);
 bool InSandbagBox (const DodSpot &zone, const ystl::Vector &origin);
+
+// the holds of the sandbag zones are counted since the map started (yb dodspots prints them)
+void NoteZone (DodZoneEvent event);
+int ZoneCount (DodZoneEvent event);
 
 // the guard spot of the annotation closest to the point for the side, nullptr when there is none near
 const DodSpot *FindGuardSpot (int side, const DodPoint &point);
