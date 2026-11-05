@@ -93,6 +93,9 @@ struct AnalyzeHook {
   static int RestoreLinks () {
     return analyzer.RestoreNeededLinks ();
   }
+  static bool Bridge (const ystl::Array<int> &starts, int to) {
+    return analyzer.BridgeByWalk (starts, to);
+  }
   static void Sanity () {
     analyzer.LogSanityBreakdown ();
   }
@@ -600,6 +603,129 @@ TEST_CASE ("unit/analyze_finish") {
   analyzer.Update ();
   CHECK (!analyzer.IsAnalyzing ());
   cv_graph_analyze_auto_start.Set (1);
+}
+
+namespace {
+
+// a flat floor (the center of the standing hull rests at z 36) and a thin wall on the plane x 300 between y -100 and 150, for the traces of the hull and of the line alike
+void FlatWorldWithWall (const float *v1, const float *v2, int no_monsters, edict_t *skip, TraceResult *out) {
+  testhost::FakeEngine::TraceNoHit (v1, v2, no_monsters, skip, out);
+
+  float best = 2.0f;
+
+  if (v1[2] >= 36.0f && v2[2] < 36.0f) {
+    best = (v1[2] - 36.0f) / (v1[2] - v2[2]);
+  }
+
+  if ((v1[0] < 300.0f) != (v2[0] < 300.0f)) {
+    const float t = (300.0f - v1[0]) / (v2[0] - v1[0]);
+    const float y = v1[1] + (v2[1] - v1[1]) * t;
+
+    if (y >= -100.0f && y < 150.0f && t < best) {
+      best = t;
+    }
+  }
+
+  if (best <= 1.0f) {
+    out->flFraction = best;
+    out->vecEndPos.x = v1[0] + (v2[0] - v1[0]) * best;
+    out->vecEndPos.y = v1[1] + (v2[1] - v1[1]) * best;
+    out->vecEndPos.z = v1[2] + (v2[2] - v1[2]) * best;
+  }
+}
+
+} // namespace
+
+TEST_CASE ("unit/analyze_pieces") {
+  // day of defeat: a piece of the graph the bots cannot get into is bridged as a whole, and a route that is not a straight line is found by a search over standing positions
+  testhost::FakeEngine engine;
+  testhost::FakeCSApi cs {};
+
+  BootAnalyze (engine, cs);
+  game.AddGameFlag (GameFlags::DayOfDefeat);
+
+  // a pocket: four nodes joined among themselves, with a way out into the main chain and none in
+  graph.Reset ();
+  BuildAnaChain (10, 60.0f);
+
+  const int pocket0 = AddAnaNode (ystl::Vector (660.0f, 0.0f, 0.0f));
+  const int pocket1 = AddAnaNode (ystl::Vector (720.0f, 0.0f, 0.0f));
+  const int pocket2 = AddAnaNode (ystl::Vector (780.0f, 0.0f, 0.0f));
+  const int pocket3 = AddAnaNode (ystl::Vector (840.0f, 0.0f, 0.0f));
+  graph.PopulateNodes ();
+
+  LinkAna (pocket0, pocket1);
+  LinkAna (pocket1, pocket0);
+  LinkAna (pocket1, pocket2);
+  LinkAna (pocket2, pocket1);
+  LinkAna (pocket2, pocket3);
+  LinkAna (pocket3, pocket2);
+  LinkAna (pocket0, 9); // the way out
+
+  ystl::Array<bool> forward {};
+  graph.ComputeForwardReachability (forward);
+  HOST_REQUIRE (!forward[static_cast<size_t> (pocket3)]);
+
+  AnalyzeHook::ClearOptimized ();
+  CHECK (AnalyzeHook::Repair ());
+
+  graph.ComputeForwardReachability (forward);
+
+  bool all_reached = true;
+
+  for (int i = 0; i < graph.Length (); ++i) {
+    all_reached = all_reached && forward[static_cast<size_t> (i)];
+  }
+  CHECK (all_reached);
+
+  // a wall between two nodes: no straight walk, the search goes round it and the nodes of the route join the graph
+  graph.Reset ();
+
+  const int near_node = AddAnaNode (ystl::Vector (240.0f, 0.0f, 36.0f));
+  const int far_node = AddAnaNode (ystl::Vector (360.0f, 0.0f, 36.0f));
+  graph.PopulateNodes ();
+
+  engine.SetTraceHullHook ([] (const float *v1, const float *v2, int no_monsters, edict_t *skip, TraceResult *out) {
+    FlatWorldWithWall (v1, v2, no_monsters, skip, out);
+  });
+  engine.SetTraceLineHook ([] (const float *v1, const float *v2, int no_monsters, edict_t *skip, TraceResult *out) {
+    FlatWorldWithWall (v1, v2, no_monsters, skip, out);
+  });
+
+  CHECK (!graph.IsWalkable (graph.paths_[near_node].origin, graph.paths_[far_node].origin));
+
+  ystl::Array<int> starts {};
+  starts.push (near_node);
+
+  CHECK (AnalyzeHook::Bridge (starts, far_node));
+  CHECK (graph.Length () > 2);
+
+  // the far node is reachable from the near one now, along links the walk was proven for
+  ystl::Array<bool> seen {};
+  seen.resize (static_cast<size_t> (graph.Length ()));
+  ystl::fill (seen, false);
+
+  ystl::Array<int> queue {};
+  queue.push (near_node);
+  seen[static_cast<size_t> (near_node)] = true;
+
+  for (size_t head = 0; head < queue.size (); ++head) {
+    for (const auto &link : graph.paths_[static_cast<size_t> (queue[head])].links) {
+      if (link.index != kInvalidNodeIndex && graph.Exists (link.index) && !seen[static_cast<size_t> (link.index)]) {
+        seen[static_cast<size_t> (link.index)] = true;
+        queue.push (link.index);
+      }
+    }
+  }
+  CHECK (seen[static_cast<size_t> (far_node)]);
+
+  // a goal with no start has nothing to search from
+  ystl::Array<int> nobody {};
+  CHECK (!AnalyzeHook::Bridge (nobody, far_node));
+
+  engine.SetTraceHullHook (nullptr);
+  engine.SetTraceLineHook (nullptr);
+  game.ClearGameFlag (GameFlags::DayOfDefeat);
 }
 
 TEST_CASE ("unit/analyze_restore") {

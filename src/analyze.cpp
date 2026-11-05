@@ -1735,6 +1735,21 @@ bool GraphAnalyze::BridgeByWalk (const ystl::Array<int> &starts, int to) {
     return false;
   }
 
+  // Graph::Add makes nodes only while the analysis runs (or with an editor), and the repair is the last step of it, after the flag has been dropped
+  struct AnalyzingGuard {
+    bool &flag;
+    bool old;
+
+    explicit AnalyzingGuard (bool &value) : flag (value), old (value) {
+      flag = true;
+    }
+
+    ~AnalyzingGuard () {
+      flag = old;
+    }
+  };
+  AnalyzingGuard analyzing { is_analyzing_ };
+
   auto link_walk = [&] (int a, int b) {
     if (a == b || !graph.Exists (a) || !graph.Exists (b)) {
       return;
@@ -1780,7 +1795,8 @@ bool GraphAnalyze::BridgeByWalk (const ystl::Array<int> &starts, int to) {
   }
   link_walk (previous, to);
 
-  return true;
+  // the route counts when its last link is there (a node that could not be made, or a walk that failed the proof the other way round, leaves a gap)
+  return graph.IsConnected (previous, to);
 }
 
 bool GraphAnalyze::RepairConnectivity () {
