@@ -315,8 +315,8 @@ YSTL_EXPORT int GetEntityAPI (gamefuncs_t *table, int interface_version) {
       }
     }
 
-    // record stuff about radio and chat
-    bot::bots.CaptureChatRadio (engfuncs.pfnCmd_Argv (0), engfuncs.pfnCmd_Argv (1), ent);
+    // record the chat commands
+    bot::bots.CaptureChat (engfuncs.pfnCmd_Argv (0), engfuncs.pfnCmd_Argv (1), ent);
 
     if (bot::game.Is (bot::GameFlags::Metamod)) {
       RETURN_META (MRES_IGNORED);

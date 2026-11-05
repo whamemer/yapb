@@ -286,14 +286,14 @@ inline ConVar cv_user_max_followers {
   }
 };
 
-inline ConVar cv_radio_mode {
+inline ConVar cv_voice_commands {
   {
-    .name = "radio_mode",
-    .value = "2",
-    .info = "Allows bots to use radio or chatter.\nAllowed values: '0', '1', '2'.\nIf '0', radio and chatter is disabled.\nIf '1', only radio messages.\nIf '2', only chatter.",
+    .name = "voice_commands",
+    .value = "1",
+    .info = "Allows bots to use the voice commands of the game (the callouts of the enemies and the answers to the orders of the players).\nAllowed values: '0', '1'.",
     .bounded = true,
     .min = 0.0f,
-    .max = 2.0f,
+    .max = 1.0f,
   }
 };
 
@@ -370,14 +370,6 @@ inline ConVar cv_object_destroy_radius {
     .bounded = true,
     .min = 64.0f,
     .max = 1024.0f,
-  }
-};
-
-inline ConVar cv_chatter_path {
-  {
-    .name = "chatter_path",
-    .value = "sound/radio/bot",
-    .info = "Specifies the path for the bot chatter sound files.",
   }
 };
 

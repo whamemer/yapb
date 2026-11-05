@@ -74,9 +74,6 @@ public:
   // generates fake steam id from bot name
   ystl::StringRef GetFakeSteamId (edict_t *ent);
 
-  // get's the wave length
-  float GetWaveFileDuration (ystl::StringRef filename);
-
   // applies gamedef.cfg welcome sentences onto defaults
   void ApplySentenceDefs (const ystl::ConfNode *root);
 

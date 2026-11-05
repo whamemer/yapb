@@ -94,19 +94,7 @@ x64. No std::* in harness code (ystl only).
     the singleton only (no hook): keyword tables, setters, transitions
     with gravity save/restore, tron/haunted/dark/newyear/stoned/mars
     application (ghosts iterate Bots, tron iterates clients).
-  - `unit/radio_{orders,chatter}` — per-file coverage for radio.cpp:
-    busy guards, follow recruit with overfull pruning, hold/round/
-    fire/spotted/go/blow/regroup/storm/fallback/report/sector/position
-    orders with exact state effects, chatter guards, kill tuning,
-    enemy-count calls, frame bomb warning, head-toward, push guards.
-    Percent rolls pin at 100 via the hook; literal-chance branches
-    (MoveTo/Attack/chatter-change) stay out. Needs `BotRadioHook`
-    (Bot, BotRadioData, BotBehaviorData). Notes: overfull prune stops
-    at the headcount (first follower drops). Regression guards for
-    fixed prod bugs: null victim in `handleChatterOnPlayerKill` falls
-    back to the headcount switch (was a SEGV on the 72% path,
-    verified by reverting).
-    `unit/behavior_map` boots map entities pre-activation for
+  - `unit/behavior_map` boots map entities pre-activation for
     Demolition/Hostage/breakable branches (hostage rules, breakable
     touch task, bomb timer, escape override); `unit/behavior_frame`
     runs a live bot through update/logic. Fixture rule: stale live
@@ -145,8 +133,7 @@ x64. No std::* in harness code (ystl only).
     and fail), donate skip/no-recipient/decoy legs. Notes: zero vectors
     read as empty (keep suspects a unit off null islands); rearmed
     zero-timers need a tick to elapse; `clients[].team` never propagates
-    from the bot (pin by hand); radio_entity must be set before Logic or
-    CheckRadioQueue derefs null. Regression guards for fixed prod bugs:
+    from the bot (pin by hand). Regression guards for fixed prod bugs:
     A* parent-cycle fallback (planner.cpp, Diversity re-parent hung the
     reconstruction walk; returns Failed so Floyd takes over).
   - `unit/combat_{senses,fire}` — per-file coverage for combat.cpp:

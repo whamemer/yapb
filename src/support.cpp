@@ -202,17 +202,6 @@ ystl::StringRef Support::WeaponIdToAlias (Weapon id) {
   return "none";
 }
 
-float Support::GetWaveFileDuration (ystl::StringRef filename) {
-  ystl::MemFile fp (ystl::strings.join_path (cv_chatter_path.As<ystl::StringRef> (), ystl::strings.format ("%s.wav", filename)));
-
-  if (!fp) {
-    return 0.0f;
-  }
-  static ystl::WaveHelper wh {};
-
-  return wh.get_duration (&fp);
-}
-
 void Support::ApplySentenceDefs (const ystl::ConfNode *root) {
   if (!root) {
     return; // no sentences section - keep built-in defaults

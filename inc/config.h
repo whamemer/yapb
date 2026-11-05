@@ -19,16 +19,6 @@ public:
   Name (ystl::StringRef name, int used_by) : name (name), used_by (used_by) {}
 };
 
-// voice config structure definition
-struct ChatterItem {
-  ystl::String name {};
-  float repeat {};
-  float duration {};
-
-public:
-  ChatterItem (ystl::StringRef name, float repeat, float duration) : name (name), repeat (repeat), duration (duration) {}
-};
-
 // result of reading a config file, with change tracking against the last successfully applied load
 enum class ConfigRead : uint8_t {
   Missing, // file not found or rejected, run the fallback path
@@ -69,7 +59,6 @@ private:
   ystl::SmallArray<ystl::Array<ystl::String>> chat_ {};
   ystl::SmallArray<ystl::SmallArray<size_t>> chat_order_ {}; // shuffled index cycle per bank
   ystl::SmallArray<size_t> chat_pos_ {}; // next position in cycle per bank
-  ystl::Array<ystl::Array<ChatterItem>> chatter_ {};
 
   ystl::Array<Name> bot_names_ {};
 
@@ -167,9 +156,6 @@ public:
 
   // whether a usable materials list was loaded
   bool HasMaterialTypes ();
-
-  // loads chatter config
-  void LoadChatterConfig ();
 
   // loads chat config
   void LoadChatConfig ();
@@ -283,26 +269,11 @@ public:
     return !chat_[chat_type].empty ();
   }
 
-  // checks whether chatter banks contains messages
-  bool HasChatterBank (RadioChat type) const {
-    return !chatter_[type].empty ();
-  }
-
   // pick random phrase from chat bank (shuffled cycle, no repeats until exhausted)
   ystl::StringRef PickRandomFromChatBank (Chat chat_type);
 
   // game name for the %d chat placeholder
   ystl::StringRef GetGameName () const;
-
-  // pick random phrase from chatter bank
-  const ChatterItem &PickRandomFromChatterBank (RadioChat type) {
-    return chatter_[type].random ();
-  }
-
-  // gets chatter repeat-interval
-  float GetChatterMessageRepeatInterval (RadioChat type) const {
-    return chatter_[type][0].repeat;
-  }
 
   // get's the replies array
   ystl::Array<ChatKeywords> &GetReplies () {

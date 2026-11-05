@@ -79,7 +79,6 @@ constexpr auto kBotFullThinkInterval = 1.0f / 10.0f;
 constexpr auto kGrenadeCheckTime = 0.6f;
 constexpr auto kSprayDistance = 272.0f;
 constexpr auto kSprayDistanceX2 = kSprayDistance * 2;
-constexpr auto kMaxChatterRepeatInterval = 99.0f;
 constexpr auto kGrenadeDamageRadius = 385.0f;
 constexpr auto kViewFrameUpdate = 1.0f / 25.0f;
 constexpr auto kMinMovedDistance = ystl::sqrf (2.0f);

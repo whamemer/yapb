@@ -14,8 +14,6 @@ Manager::Manager () {
 
   for (auto &td : team_data_) {
     td.leader_choosen = false;
-    td.last_radio_slot = RadioChat::Invalid;
-    td.last_radio_timestamp = 0.0f;
 
     for (auto &topic_time : td.last_topic_time) {
       topic_time = 0.0f;
@@ -795,7 +793,7 @@ bool Manager::TryTeamSpeech (Team team, float gap, SpeechTopic topic, SpeechPrio
   const int topic_index = ystl::clamp<int> (ystl::to_underlying (topic), 0, ystl::to_underlying (SpeechTopic::Count) - 1);
 
   if (priority != SpeechPriority::Critical) {
-    static constexpr float kTopicGap[] = { 2.0f, 3.0f, 4.0f, 2.0f, 5.0f };
+    static constexpr float kTopicGap[] = { 2.0f, 4.0f, 2.0f, 5.0f };
 
     if (td.last_topic_time[topic_index] > 0.0f && now - td.last_topic_time[topic_index] < kTopicGap[topic_index]) {
       return false;
@@ -808,16 +806,6 @@ bool Manager::TryTeamSpeech (Team team, float gap, SpeechTopic topic, SpeechPrio
   td.last_topic_time[topic_index] = now;
 
   return true;
-}
-
-bool Manager::IsTeamCalloutRecent (Team team, RadioChat message, float gap) const {
-  // suppresses the same meme echoed by another teammate within the gap
-  if (team != Team::CT && team != Team::Terrorist) {
-    return false;
-  }
-  const auto &td = team_data_[team];
-
-  return td.last_radio_slot == message && td.last_radio_slot != RadioChat::Invalid && td.last_radio_timestamp + gap > game.Time ();
 }
 
 bool Manager::GetNearestTeamContact (
@@ -1104,22 +1092,6 @@ bool Manager::BalancedKickRandom (bool dec_quota) {
 void Manager::SetLastWinner (Team winner) {
   last_winner_ = winner;
   game_state.SetRoundOver (true);
-
-  if (cv_radio_mode.As<int> () != 2) {
-    return;
-  }
-  auto notify = FindAliveBot ();
-
-  if (notify) {
-    if (notify->team_ == winner) {
-      if (game_state.GetRoundMidTime () > game.Time ()) {
-        notify->PushRadioChat (RadioChat::QuickWonRound);
-      }
-      else {
-        notify->PushRadioChat (RadioChat::WonTheRound);
-      }
-    }
-  }
 }
 
 void Manager::CheckNeedsToBeKicked () {
@@ -1446,7 +1418,6 @@ Bot::Bot (edict_t *bot, Difficulty difficulty, Personality personality, Team tea
   dod_tilt_limit_ = rg (3, 4);
   dod_allies_code_ = 0;
   dod_axis_code_ = 0;
-  force_radio_ = false;
 
   index_ = client_index - 1;
   start_action_ = Msg::None;
@@ -1520,8 +1491,6 @@ Bot::Bot (edict_t *bot, Difficulty difficulty, Personality personality, Team tea
   weapon_type_ = WeaponType::None; // current weapon type is not assigned at start
   dod_weapon_ = 0;
   dod_clip_ = 0;
-
-  voice_pitch_ = rg (85, 115); // assign voice pitch
 
   // copy them over to the temp level variables
   agression_level_ = base_agression_level_;
@@ -1706,22 +1675,6 @@ void Manager::HandleDeath (edict_t *killer, edict_t *victim) {
   const auto killer_team = game.GetRealPlayerTeam (killer);
   const auto victim_team = game.GetRealPlayerTeam (victim);
 
-  if (cv_radio_mode.As<int> () == 2) {
-    // need to send congrats on well placed shot
-    for (auto &notify : bots) {
-      if (notify.is_alive_ && killer_team == notify.team_ && killer_team != victim_team && killer != notify.Ent () &&
-          notify.SeesEntity (victim->v.origin)) {
-
-        if (!(killer->v.flags & FL_FAKECLIENT)) {
-          notify.PushRadioChat (RadioChat::NiceShotCommander);
-        }
-        else if (ystl::rg.chance (notify.radio_percent_) && ystl::rg.chance (50)) {
-          notify.PushRadioChat (RadioChat::NiceShotPall);
-        }
-        break;
-      }
-    }
-  }
   Bot *killer_bot = nullptr;
   Bot *victim_bot = nullptr;
 
@@ -1787,12 +1740,6 @@ void Manager::HandleDeath (edict_t *killer, edict_t *victim) {
     if (victim_bot != nullptr) {
       if (killer_team == victim_bot->team_) {
         victim_bot->vote_kick_index_ = game.IndexOfEntity (killer);
-
-        for (auto &notify : bots) {
-          if (notify.SeesEntity (victim->v.origin)) {
-            notify.PushRadioChat (RadioChat::TeamKill);
-          }
-        }
       }
       victim_bot->is_alive_ = false;
     }
@@ -1876,8 +1823,6 @@ void Bot::NewRound () {
   has_progress_bar_ = false;
   can_set_aim_direction_ = true;
 
-  team_order_timer_.invalidate ();
-  ask_check_timer_.start (rg (30.0f, 90.0f));
   min_speed_ = 260.0f;
   prev_speed_ = 0.0f;
   prev_origin_ = ystl::Vector (kInfiniteDistance, kInfiniteDistance, kInfiniteDistance);
@@ -1990,15 +1935,11 @@ void Bot::NewRound () {
       hitbox_enumerator_ = ystl::make_unique<PlayerHitboxEnumerator> ();
     }
   }
-  ShowChatterIcon (false);
-
   approaching_ladder_timer_.invalidate ();
   forget_last_victim_timer_.invalidate ();
   lost_reachable_node_timer_.invalidate ();
   fix_fall_timer_.invalidate ();
   repath_timer_.invalidate ();
-
-  ystl::fill (chatter_times_, kMaxChatterRepeatInterval);
 
   reload_data_.Reset ();
   shoot_time_ = game.Time ();
@@ -2025,27 +1966,6 @@ void Bot::NewRound () {
   say_text_buffer_.entity_index = -1;
   say_text_buffer_.say_text.clear ();
 
-  // setup radio percent each round
-  const auto bad_morale = fear_level_ > agression_level_ ? rg.chance (75) : rg.chance (35);
-
-  switch (personality_) {
-  case Personality::Normal:
-  default:
-    radio_percent_ = bad_morale ? rg (50, 75) : rg (25, 50);
-    break;
-
-  case Personality::Rusher:
-    radio_percent_ = bad_morale ? rg (35, 50) : rg (15, 35);
-    break;
-
-  case Personality::Careful:
-    radio_percent_ = bad_morale ? rg (70, 90) : rg (50, 70);
-    break;
-  }
-
-  // tie radio usage to teamwork instead of pure dice: team players communicate more
-  radio_percent_ = ystl::clamp (radio_percent_ + static_cast<int> ((teamwork_level_ - 0.5f) * 40.0f), 0, 95);
-
   // if bot died, clear all weapon stuff
   if (!is_alive_) {
     ClearAmmoInfo ();
@@ -2071,10 +1991,6 @@ void Bot::NewRound () {
 
   check_weapon_switch_ = true;
   check_knife_switch_ = true;
-
-  radio_entity_ = nullptr;
-  radio_order_ = RadioChat::InvalidSelect;
-  headed_timer_.invalidate ();
 
   spawn_timer_.start ();
   last_chat_timer_.start ();
@@ -2108,9 +2024,6 @@ void Bot::NewRound () {
   // restore fake client bit, just in case
   pev->flags |= FL_CLIENT | FL_FAKECLIENT;
 
-  if (rg.chance (50)) {
-    PushRadioChat (RadioChat::NewRound);
-  }
   tickmgr.OnBotRound (this);
 }
 
@@ -2168,9 +2081,6 @@ void Bot::MarkStale (bool kicked) {
   if (is_stale_) {
     return;
   }
-
-  // switch chatter icon off
-  ShowChatterIcon (false, true);
 
   // reset bots ping to default
   fakeping.Reset (Ent ());
@@ -2337,7 +2247,7 @@ void Bot::UpdateTeamJoin () {
   }
 }
 
-void Manager::CaptureChatRadio (ystl::StringRef cmd, ystl::StringRef arg, edict_t *ent) {
+void Manager::CaptureChat (ystl::StringRef cmd, ystl::StringRef arg, edict_t *ent) {
   if (game.IsBotCmd ()) {
     return;
   }
@@ -2392,32 +2302,6 @@ void Manager::CaptureChatRadio (ystl::StringRef cmd, ystl::StringRef arg, edict_
     }
     return;
   }
-  auto &target = clients[ent];
-
-  // check if this player alive, and issue something
-  if (has_flag (target.flags, ClientFlags::Alive) && target.radio != RadioChat::InvalidSelect && cmd.starts_with ("menuselect")) {
-    auto menuselect = static_cast<RadioChat> (arg.as<int> ());
-
-    if (menuselect != RadioChat::InvalidSelect) {
-      menuselect += 10 * (target.radio - 1);
-
-      if (menuselect != RadioChat::RogerThat && menuselect != RadioChat::Negative && menuselect != RadioChat::ReportingIn) {
-        for (auto &bot : bots) {
-
-          // validate bot
-          if (bot.team_ == target.team && ent != bot.Ent () && bot.radio_order_ == RadioChat::InvalidSelect) {
-            bot.radio_order_ = menuselect;
-            bot.radio_entity_ = ent;
-          }
-        }
-      }
-      bots.SetLastRadioTimestamp (target.team, game.Time ());
-    }
-    target.radio = RadioChat::InvalidSelect;
-  }
-  else if (cmd.starts_with ("radio")) {
-    target.radio = static_cast<RadioChat> (cmd.substr (5).as<int> ());
-  }
 }
 
 void Manager::SelectLeaders (Team team, bool reset) {
@@ -2436,10 +2320,6 @@ void Manager::SelectLeaders (Team team, bool reset) {
   // the bot with the most frags leads the team
   if (bot) {
     bot->is_leader_ = true;
-
-    if (ystl::rg.chance (team == Team::Terrorist ? 30 : 40)) {
-      bot->PushRadioChat (RadioChat::FollowMe);
-    }
     leader_choosen = true;
   }
 }
@@ -2451,7 +2331,6 @@ void Manager::InitRound () {
   for (auto team = Team::Terrorist; team < Team::Num; ++team) {
     SelectLeaders (team, true);
 
-    team_data_[team].last_radio_timestamp = 0.0f;
     team_data_[team].last_speech_time = 0.0f;
     team_data_[team].contacts = {}; // contacts do not survive a round
 
@@ -2469,10 +2348,6 @@ void Manager::InitRound () {
     bot.NewRound ();
   }
 
-  // reset current radio message for all client
-  for (auto &client : clients) {
-    client.radio = RadioChat::InvalidSelect;
-  }
   graph.ClearVisited ();
 
   auto_kill_timer_.invalidate ();

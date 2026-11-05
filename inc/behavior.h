@@ -14,7 +14,6 @@ enum class Msg : int32_t {
   None = 1,
   TeamSelect = 2,
   ClassSelect = 3,
-  Radio = 200,
   Say = 10000,
   SayTeam = 10001
 };
@@ -123,7 +122,6 @@ class BehaviorData {
   friend struct BehaviorHook;
   friend struct CombatHook;
   friend struct ManagerHook;
-  friend struct RadioHook;
   friend struct TasksHook;
   friend struct WeaponsHook;
 
@@ -138,7 +136,6 @@ protected:
   float last_command_msec_ {}; // msec of the last issued movement command
   float last_command_time_ {}; // time of the last issued movement command
   int starved_commands_ {}; // count of starved movement commands (debug)
-  ystl::IntervalTimer headed_timer_ {}; // last time followed by radio entity
   ystl::CountdownTimer prev_timer_ {}; // time previously checked movement speed
   ystl::CountdownTimer heavy_timer_ {}; // is it time to execute heavy-weight functions
   float prev_speed_ {}; // speed some frames before
@@ -147,7 +144,6 @@ protected:
   ystl::CountdownTimer cover_search_timer_ {}; // cooldown before next seek cover attempt
   ystl::CountdownTimer sound_update_timer_ {}; // time to update the sound
   ystl::IntervalTimer heard_sound_timer_ {}; // last time noise is heard
-  ystl::CountdownTimer ask_check_timer_ {}; // time to ask team
   ystl::CountdownTimer follow_wait_timer_ {}; // wait to follow time
   float move_speed_ {}; // current speed forward/backward
   float strafe_speed_ {}; // current speed sideways

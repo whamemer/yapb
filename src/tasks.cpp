@@ -247,18 +247,8 @@ void Bot::StartTask (TaskId id, float desire, int data, float time, bool resume,
   }
   const auto tid = GetTaskId ();
 
-  // leader bot?
-  if (is_leader_ && tid == TaskId::SeekCover) {
-    UpdateTeamCommands (); // reorganize team if fleeing
-  }
-
   if (tid == TaskId::Camp) {
     SelectBestWeapon ();
-  }
-
-  // this is best place to handle some chatter commands report team some info
-  if (cv_radio_mode.As<int> () > 1) {
-    HandleChatterTaskChange (tid);
   }
 
   if (cv_debug_goal.As<int> () != kInvalidNodeIndex) {
@@ -381,13 +371,6 @@ void Bot::TaskNormal () {
 
   // reached the destination (goal) node?
   if (UpdateNavigation ()) {
-    // if we're reached the goal, and there is not enemies, notify the team
-    if (current_node_index_ != kInvalidNodeIndex && has_flag (path_flags_, NodeFlag::Goal) && rg.chance (15) &&
-        NumEnemiesNear (pev->origin, 650.0f) == 0) {
-
-      PushRadioChat (RadioChat::SectorClear);
-    }
-
     CompleteTask ();
     prev_goal_index_ = kInvalidNodeIndex;
 
@@ -447,10 +430,6 @@ void Bot::TaskNormal () {
           aim_flags_ |= AimFlags::Camp;
           camp_direction_ = 0;
 
-          // tell the world we're camping
-          if (rg.chance (25)) {
-            PushRadioChat (RadioChat::ImInPosition);
-          }
           move_to_goal_ = false;
           check_terrain_ = false;
 
@@ -498,23 +477,6 @@ void Bot::TaskNormal () {
       NumEnemiesNear (pev->origin, 1024.0f) >= 1 && !IsKnifeMode ()) {
 
     move_speed_ = shift_speed;
-  }
-
-  // bot hasn't seen anything in a long time and is asking his teammates to report in
-  if (cv_radio_mode.As<int> () > 1 && bots.GetLastRadio (team_) != RadioChat::ReportInTeam &&
-      game_state.GetRoundStartTime () + 20.0f < game.Time () && ask_check_timer_.elapsed () && rg.chance (15) &&
-      see_enemy_timer_.greater_than (rg (45.0f, 80.0f)) && NumFriendsNear (pev->origin, 1024.0f) == 0) {
-
-    PushRadioChat (RadioChat::ReportInTeam);
-
-    ask_check_timer_.start (rg (45.0f, 80.0f));
-
-    // make sure everyone else will not ask next few moments
-    for (auto &bot : bots) {
-      if (bot.is_alive_) {
-        bot.ask_check_timer_.start (rg (5.0f, 30.0f));
-      }
-    }
   }
 }
 
@@ -1042,7 +1004,6 @@ void Bot::TaskFollowUser () {
         // stop following if we have been waiting too long
         target_entity_ = nullptr;
 
-        PushRadioChat (RadioChat::YouTakeThePoint);
         CompleteTask ();
 
         return;

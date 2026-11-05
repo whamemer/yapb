@@ -505,7 +505,7 @@ TEST_CASE ("unit/chat_api") {
   ystl::Array<ystl::String> args {};
   args.push ("hello");
   engine.SetCmdArgs (args);
-  bots.CaptureChatRadio ("say", "", human);
+  bots.CaptureChat ("say", "", human);
 
   CHECK (ChatProbe::pre_count == 1);
   CHECK (ChatProbe::post_count == 1);
@@ -519,7 +519,7 @@ TEST_CASE ("unit/chat_api") {
   ChatProbe::block = true;
   bot->say_text_buffer_.entity_index = -1;
   bot->say_text_buffer_.say_text.clear ();
-  bots.CaptureChatRadio ("say", "", human);
+  bots.CaptureChat ("say", "", human);
 
   CHECK (ChatProbe::pre_count == 1);
   CHECK (ChatProbe::post_count == 0);

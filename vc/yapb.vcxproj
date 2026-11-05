@@ -73,7 +73,6 @@
     <ClInclude Include="..\ext\linkage\linkage\rehlds_api.h" />
     <ClInclude Include="..\inc\analyze.h" />
     <ClInclude Include="..\inc\behavior.h" />
-    <ClInclude Include="..\inc\buying.h" />
     <ClInclude Include="..\inc\chatlib.h" />
     <ClInclude Include="..\inc\clients.h" />
     <ClInclude Include="..\inc\combat.h" />
@@ -118,7 +117,6 @@
   <ItemGroup>
     <ClCompile Include="..\src\analyze.cpp" />
     <ClCompile Include="..\src\behavior.cpp" />
-    <ClCompile Include="..\src\buying.cpp" />
     <ClCompile Include="..\src\chatlib.cpp" />
     <ClCompile Include="..\src\clients.cpp" />
     <ClCompile Include="..\src\combat.cpp" />
@@ -140,7 +138,6 @@
     <ClCompile Include="..\src\navigate.cpp" />
     <ClCompile Include="..\src\planner.cpp" />
     <ClCompile Include="..\src\practice.cpp" />
-    <ClCompile Include="..\src\radio.cpp" />
     <ClCompile Include="..\src\rehlds.cpp" />
     <ClCompile Include="..\src\sounds.cpp" />
     <ClCompile Include="..\src\storage.cpp" />

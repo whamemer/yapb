@@ -34,7 +34,6 @@ enum class GameFlags : int32_t {
   ReHLDS = ystl::bit (5), // server engine is rehlds (SV_DropClient available)
   Metamod = ystl::bit (6), // game running under meta\mod
   HasFakePings = ystl::bit (10), // on that game version we can fake bots pings
-  HasBotVoice = ystl::bit (11), // on that game version we can use chatter
   AnniversaryHL25 = ystl::bit (12), // half-life 25th anniversary engine
   Xash3DLegacy = ystl::bit (13), // old xash3d-branch
   HasStudioModels = ystl::bit (15), // game supports studio models, so we can use hitbox-based aiming

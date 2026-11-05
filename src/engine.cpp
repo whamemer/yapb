@@ -937,7 +937,7 @@ bool Game::Postload () {
   }
 
   if (ystl::plat.android || ystl::plat.emscripten) {
-    game_flags_ |= (GameFlags::Xash3D | GameFlags::Mobility | GameFlags::HasBotVoice);
+    game_flags_ |= (GameFlags::Xash3D | GameFlags::Mobility);
 
     if (Is (GameFlags::Metamod)) {
       return true; // we should stop the attempt for loading the real gamedll, since metamod handle this for us
@@ -1134,7 +1134,6 @@ void Game::PrintBotVersion () const {
   };
 
   static constexpr FlagLabel kRuntimeFlags[] = {
-    { GameFlags::HasBotVoice,     "BotVoice"   },
     { GameFlags::ReHLDS,          "ReHLDS"     },
     { GameFlags::HasFakePings,    "FakePing"   },
     { GameFlags::Metamod,         "Metamod"    },

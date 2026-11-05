@@ -49,9 +49,6 @@ struct ConfigHook {
   static const SoundTemplate *ClassifySound (ystl::StringRef sample) {
     return sounds.Classify (sample);
   }
-  static size_t ChatterBankCount () {
-    return conf.chatter_.size ();
-  }
   static ConfigRead ReadText (ystl::StringRef file_name, ystl::StringRef error_if_not_exists, ystl::String &out_text, bool language_dependant) {
     return conf.ReadConfigText (file_name, error_if_not_exists, out_text, language_dependant);
   }
@@ -113,10 +110,6 @@ ystl::String MapSpecificFile () {
 
 ystl::String MaterialsFile () {
   return ystl::strings.join_path ("sound", "materials.txt");
-}
-
-ystl::String WavePath (ystl::StringRef name) {
-  return ystl::strings.join_path (cv_chatter_path.As<ystl::StringRef> (), ystl::strings.format ("%s.wav", name));
 }
 
 void WriteWaveFile (const ystl::String &path) {
@@ -395,7 +388,6 @@ TEST_CASE ("unit/config_files") {
 
   // ...everything else loads (or skips) without a crash...
   conf.LoadWeaponsConfig ();
-  conf.LoadChatterConfig ();
   conf.LoadDifficultyConfig ();
   conf.LoadAvatarsConfig ();
   conf.LoadMapSpecificConfig ();
@@ -611,73 +603,6 @@ TEST_CASE ("unit/config_armory") {
 
   ystl::plat.remove_file (ConfFile ("weapon").chars ());
   conf.LoadWeaponsConfig ();
-
-  bots.Destroy ();
-}
-
-TEST_CASE ("unit/config_chatterbox") {
-  testhost::FakeEngine engine;
-  testhost::FakeCSApi cs {};
-
-  BootConfig (engine, cs);
-
-  const int radio_before = cv_radio_mode.As<int> ();
-  const ystl::String chatter_path_before = cv_chatter_path.As<ystl::StringRef> ();
-
-  game.AddGameFlag (GameFlags::HasBotVoice);
-  cv_radio_mode.Set (2);
-  WriteWaveFile (WavePath ("wavok1"));
-  WriteWaveFile (WavePath ("wavok2"));
-
-  // block plus scalar sentences, one unknown event and one empty event...
-  ystl::String chatter_v1 = "RewritePath = sound/radio/bot\nCoverMe {\n  wavok1\n  missingwave1\n  missingwave2\n";
-  chatter_v1 += "  missingwave3\n  missingwave4\n  missingwave5\n  missingwave6\n}\n";
-  chatter_v1 += "EnemySpotted = wavok2, missingwave7, missingwave8, missingwave9, missingwave10, missingwave11\n";
-  chatter_v1 += "BogusEvent = whatever\nHoldPosition = ,\n";
-
-  WriteConfFile (ConfFile ("chatter"), chatter_v1);
-  conf.LoadChatterConfig ();
-
-  // ...eleven missing waves trip the breaker, the two real ones still land...
-  CHECK (ConfigHook::ChatterBankCount () == ystl::to_underlying (RadioChat::Count));
-  CHECK (cv_radio_mode.As<int> () == 1);
-  CHECK (conf.HasChatterBank (RadioChat::CoverMe));
-  CHECK (conf.HasChatterBank (RadioChat::EnemySpotted));
-  CHECK (conf.GetChatterMessageRepeatInterval (RadioChat::CoverMe) == kMaxChatterRepeatInterval);
-
-  // ...nested rewrite paths apply the same way (second ready load replaces the banks)...
-  cv_radio_mode.Set (2);
-  ystl::String chatter_v2 = "Chatter {\n  RewritePath = sound/radio/bot\n  CoverMe {\n    wavok1\n  }\n}\n";
-
-  WriteConfFile (ConfFile ("chatter"), chatter_v2);
-  conf.LoadChatterConfig ();
-  CHECK (ConfigHook::ChatterBankCount () == ystl::to_underlying (RadioChat::Count));
-  CHECK (conf.HasChatterBank (RadioChat::CoverMe));
-  CHECK (!conf.HasChatterBank (RadioChat::EnemySpotted));
-
-  // ...identical content skips the second parse...
-  conf.LoadChatterConfig ();
-  CHECK (ConfigHook::ChatterBankCount () == ystl::to_underlying (RadioChat::Count));
-  CHECK (conf.HasChatterBank (RadioChat::CoverMe));
-
-  // ...garbage silences the radio...
-  cv_radio_mode.Set (2);
-  WriteConfFile (ConfFile ("chatter"), "{{{\n");
-  conf.LoadChatterConfig ();
-  CHECK (cv_radio_mode.As<int> () == 1);
-
-  // ...a silenced radio skips the file entirely...
-  WriteConfFile (ConfFile ("chatter"), "CoverMe = wavok1\n");
-  conf.LoadChatterConfig ();
-  CHECK (cv_radio_mode.As<int> () == 1);
-
-  cv_radio_mode.Set (radio_before);
-  cv_chatter_path.Set (chatter_path_before.chars ());
-  game.ClearGameFlag (GameFlags::HasBotVoice);
-
-  ystl::plat.remove_file (ConfFile ("chatter").chars ());
-  ystl::plat.remove_file (WavePath ("wavok1").chars ());
-  ystl::plat.remove_file (WavePath ("wavok2").chars ());
 
   bots.Destroy ();
 }

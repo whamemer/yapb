@@ -373,7 +373,7 @@ void Bot::DodVoice (const char *command, float gap, bool force) {
   // of their own), a team that is not allowed to talk stays silent
   const float now = game.Time ();
 
-  if (!is_alive_ || now - dod_voice_time_ < gap || cv_radio_mode.As<int> () == 0) {
+  if (!is_alive_ || now - dod_voice_time_ < gap || !cv_voice_commands) {
     return;
   }
 

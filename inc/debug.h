@@ -20,7 +20,7 @@ enum class DebugChannel : int32_t {
   Body, // obstacle / stuck state
   Legs, // movement keys and speeds
   Hand, // view angles and weapon
-  Chat, // chat / radio intents
+  Chat, // chat intents
   Cognition, // personality / task / goals
   Navigation, // node, goal, path
   Count

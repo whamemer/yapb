@@ -811,7 +811,6 @@ TEST_CASE ("unit/engine_flag") {
   game.AddGameFlag (GameFlags::Xash3D);
   game.AddGameFlag (GameFlags::Xash3DLegacy);
   game.AddGameFlag (GameFlags::Mobility);
-  game.AddGameFlag (GameFlags::HasBotVoice);
   game.AddGameFlag (GameFlags::ReHLDS);
   game.AddGameFlag (GameFlags::HasFakePings);
   game.AddGameFlag (GameFlags::Metamod);
@@ -819,7 +818,6 @@ TEST_CASE ("unit/engine_flag") {
   game.ClearGameFlag (GameFlags::Xash3D);
   game.ClearGameFlag (GameFlags::Xash3DLegacy);
   game.ClearGameFlag (GameFlags::Mobility);
-  game.ClearGameFlag (GameFlags::HasBotVoice);
   game.ClearGameFlag (GameFlags::ReHLDS);
   game.ClearGameFlag (GameFlags::HasFakePings);
   game.ClearGameFlag (GameFlags::Metamod);
@@ -1057,7 +1055,6 @@ TEST_CASE ("unit/engine_postload") {
   game.ClearGameFlag (GameFlags::Metamod);
   game.ClearGameFlag (GameFlags::Xash3D);
   game.ClearGameFlag (GameFlags::Mobility);
-  game.ClearGameFlag (GameFlags::HasBotVoice);
   // the gamedll stays loaded: under metamod no yapb ref holds it, so closing both would unload it (dlclose crash on some toolchains)
   bots.Destroy ();
 }

@@ -597,16 +597,6 @@ bool Bot::LookupEnemies () {
       return true;
     }
     else {
-      const bool objective_callout = see_enemy_timer_.greater_than (3.0f) && (!game.IsNullEntity (target_entity_));
-
-      if (objective_callout && bots.TryTeamSpeech (team_, 1.5f, SpeechTopic::Enemy, SpeechPriority::Normal)) {
-        if (cv_radio_mode.As<int> () == 2) {
-          HandleChatterEnemyDown ();
-        }
-        else if (cv_radio_mode.As<int> () == 1) {
-          PushRadioChat (RadioChat::EnemySpotted);
-        }
-      }
       target_entity_ = nullptr; // stop following when we see an enemy
 
       enemy_surprise_timer_.start (actual_reaction_time_);
@@ -621,16 +611,6 @@ bool Bot::LookupEnemies () {
 
       // broadcast the fresh contact to the rest of the team
       bots.ReportTeamContact (team_, new_enemy, new_enemy->v.origin, NumEnemiesNear (new_enemy->v.origin, 1024.0f));
-
-      // and call it out (coordinated: the objective callout above may already hold the floor)
-      if (!objective_callout && bots.TryTeamSpeech (team_, 1.5f, SpeechTopic::Enemy, SpeechPriority::Normal)) {
-        if (cv_radio_mode.As<int> () == 2) {
-          HandleChatterEnemyDown ();
-        }
-        else if (cv_radio_mode.As<int> () == 1) {
-          PushRadioChat (RadioChat::EnemySpotted);
-        }
-      }
 
       // keep track of when we last saw an enemy
       see_enemy_timer_.start ();
@@ -1300,47 +1280,6 @@ void Bot::AttackMovement () {
 bool Bot::IsKnifeMode () {
   return (UsesKnife () && !HasAnyWeapons ()) ||
          (has_flag (states_, Sense::SeeingEnemy) && UsesKnife () && !HasAnyAmmoInClip ());
-}
-
-void Bot::UpdateTeamCommands () {
-  // prevent spamming
-
-  if (team_order_timer_.remaining_time () > 2.0f || !cv_radio_mode.As<int> ()) {
-    return;
-  }
-
-  bool member_near = false;
-  bool member_exists = false;
-
-  // search teammates seen by this bot
-  for (const auto &client : clients) {
-    if (!client.IsTeammate (team_, Ent ())) {
-      continue;
-    }
-    member_exists = true;
-
-    if (SeesEntity (client.origin)) {
-      member_near = true;
-      break;
-    }
-  }
-
-  // has teammates?
-  if (member_near) {
-    if (personality_ == Personality::Rusher && cv_radio_mode.As<int> () == 2) {
-      PushRadioChat (RadioChat::StormTheFront);
-    }
-    else if (personality_ != Personality::Rusher && cv_radio_mode.As<int> () == 2) {
-      PushRadioChat (RadioChat::TeamFallback);
-    }
-  }
-  else if (member_exists && cv_radio_mode.As<int> () == 1) {
-    PushRadioChat (RadioChat::TakingFireNeedAssistance);
-  }
-  else if (member_exists && cv_radio_mode.As<int> () == 2) {
-    PushRadioChat (RadioChat::ScaredEmotion);
-  }
-  team_order_timer_.start (rg (15.0f, 30.0f));
 }
 
 bool Bot::IsGroupOfEnemies (const ystl::Vector &location, float radius) {

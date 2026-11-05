@@ -144,10 +144,6 @@ void Bot::AvoidGrenades () {
           // shrink bot's viewing distance to smoke grenade's distance
           if (view_distance_ > distance) {
             view_distance_ = distance;
-
-            if (rg.chance (45)) {
-              PushRadioChat (RadioChat::BehindSmoke);
-            }
           }
         }
       }
@@ -432,70 +428,7 @@ void Bot::CheckMsgQueue () {
   if (state == Msg::None) {
     return;
   }
-  float delay_response_time = 0.0f;
-
   switch (state) {
-  case Msg::Radio:
-    delay_response_time = rg (1.0f, 3.0f);
-
-    // if last bot radio command (global) happened some a little time ago, delay response
-    if (bots.GetLastRadioTimestamp (team_) + delay_response_time < game.Time ()) {
-
-      // if same message like previous just do a yes/no
-      if (radio_select_ != RadioChat::RogerThat && radio_select_ != RadioChat::Negative) {
-        if (radio_select_ == bots.GetLastRadio (team_) && bots.GetLastRadioTimestamp (team_) + delay_response_time * 0.5f > game.Time ()) {
-          radio_select_ = RadioChat::Invalid;
-        }
-        else {
-          if (radio_select_ != RadioChat::ReportingIn) {
-            bots.SetLastRadio (team_, radio_select_);
-          }
-          else {
-            bots.SetLastRadio (team_, RadioChat::Invalid);
-          }
-
-          for (auto &bot : bots) {
-            if (pev != bot.pev && bot.team_ == team_) {
-              bot.radio_order_ = radio_select_;
-              bot.radio_entity_ = Ent ();
-            }
-          }
-        }
-      }
-
-      if (radio_select_ != RadioChat::Invalid) {
-        if ((radio_select_ != RadioChat::ReportingIn && force_radio_) || cv_radio_mode.As<int> () != 2 || !conf.HasChatterBank (radio_select_) ||
-            !game.Is (GameFlags::HasBotVoice)) {
-
-          auto radio_slot = radio_select_;
-
-          if (radio_select_ < RadioChat::GoGoGo) {
-            IssueCommand ("radio1");
-          }
-          else if (radio_select_ < RadioChat::RogerThat) {
-            radio_slot -= RadioChat::GoGoGo - 1;
-            IssueCommand ("radio2");
-          }
-          else {
-            radio_slot -= RadioChat::RogerThat - 1;
-            IssueCommand ("radio3");
-          }
-
-          // select correct menu item for this radio message
-          IssueCommand ("menuselect %d", radio_slot);
-        }
-        else if (radio_select_ != RadioChat::ReportingIn) {
-          InstantChatter (radio_select_);
-        }
-      }
-      force_radio_ = false; // reset radio to voice
-      bots.SetLastRadioTimestamp (team_, game.Time ()); // store last radio usage
-    }
-    else {
-      PushMsgQueue (Msg::Radio);
-    }
-    break;
-
     // team independent saytext
   case Msg::Say:
     SendToChat (chat_buffer_, false, BotChatSource::Bot, false, true);
@@ -605,10 +538,6 @@ void Bot::UpdateTeamAwareness () {
   }
 
   team_contact_timer_.start (rg (3.0f, 6.0f));
-
-  if (cv_radio_mode.As<int> () != 2 && bots.TryTeamSpeech (team_, 2.0f, SpeechTopic::Social, SpeechPriority::Social)) {
-    PushRadioChat (RadioChat::OnMyWay);
-  }
 }
 
 void Bot::UpdateTeamCohesion () {
@@ -693,7 +622,7 @@ bool Bot::IsTeammateTargetingNode (int node) {
       }
     }
 
-    // position-based targets (cohesion, radio, contact) carry no node
+    // position-based targets (cohesion, contact) carry no node
     if ((tid == TaskId::MoveTo || tid == TaskId::Camp) && !mate.position_.empty () &&
         mate.position_.distance_sq (origin) < ystl::sqrf (100.0f)) {
       return true;
@@ -1006,10 +935,6 @@ void Bot::SlowFrame () {
   CheckForChat ();
   CheckBreakablesAround ();
 
-  if (game.Is (GameFlags::HasBotVoice)) {
-    ShowChatterIcon (false); // end voice feedback
-  }
-
   // kick the bot if stay time is over, the quota maintain will add new bot for us later
   if (cv_rotate_bots && stay_timer_.elapsed ()) {
     kicked_by_rotation_ = true; // kicked by rotation, so not save bot name if save bot names is active
@@ -1253,11 +1178,6 @@ void Bot::Logic () {
     prev_timer_.start (0.2f - frame_interval_);
   }
 
-  // if there's some radio message to respond, check it
-  if (radio_order_ != RadioChat::InvalidSelect) {
-    CheckRadioQueue ();
-  }
-
   // do all sensing, calculate/filter all actions here
   if (CanRunHeavyWeight ()) {
     SetConditions ();
@@ -1265,7 +1185,6 @@ void Bot::Logic () {
   else if (!game.IsNullEntity (enemy_)) {
     TrackEnemies ();
   }
-  ExecuteChatterFrameEvents ();
   UpdateTeamAwareness ();
   UpdateTeamCohesion ();
 
@@ -1582,12 +1501,8 @@ void Bot::TakeDamage (edict_t *inflictor, int damage, int armor, int bits) {
       enemy_origin_ = enemy_->v.origin;
 
       PushChatMessage (Chat::TeamAttack);
-      PushRadioChat (RadioChat::FriendlyFire);
     }
     else {
-      // increase radio percent
-      radio_percent_ = ystl::max (radio_percent_ + 1, 90);
-
       // attacked by an enemy
       if (health_value_ > 60.0f) {
         agression_level_ += 0.1f;
@@ -1839,11 +1754,6 @@ void Bot::UpdateHearing () {
     heard_sound_timer_.start ();
     states_ |= Sense::HearingEnemy;
 
-    if (rg.chance (10) && game.IsNullEntity (enemy_) && game.IsNullEntity (last_enemy_) && see_enemy_timer_.greater_than (7.0f) &&
-        bots.TryTeamSpeech (team_, 6.0f, SpeechTopic::Social, SpeechPriority::Social)) {
-      PushRadioChat (RadioChat::HeardTheEnemy);
-    }
-
     // positional error: grows with distance, farther sounds are vaguer
     auto get_heard_origin_with_error = [&] () -> ystl::Vector {
       const float error = ystl::min (ystl::sqrtf (nearest_distance_sq) * 0.06f, 180.0f);
@@ -1994,7 +1904,6 @@ void Bot::DecideFollowUser () {
   }
   target_entity_ = users.random ();
 
-  PushRadioChat (RadioChat::LeadOnSir);
   StartTask (TaskId::FollowUser, TaskPri::kFollowUser, kInvalidNodeIndex, 0.0f, true);
 }
 

@@ -100,12 +100,6 @@ struct CombatHook {
   static void Track (Bot &bot) {
     bot.TrackEnemies ();
   }
-  static void TeamCommands (Bot &bot) {
-    bot.UpdateTeamCommands ();
-  }
-  static bool TeamOrderStarted (Bot &bot) {
-    return bot.team_order_timer_.started ();
-  }
   static edict_t *GrenadeVelocity (Bot &bot, ystl::StringRef model) {
     return bot.SetCorrectGrenadeVelocity (model);
   }
@@ -250,9 +244,6 @@ struct CombatHook {
   }
   static void InvalidateCoverSearch (Bot &bot) {
     bot.cover_search_timer_.invalidate ();
-  }
-  static void InvalidateTeamOrder (Bot &bot) {
-    bot.team_order_timer_.invalidate ();
   }
   static void SetHealth (Bot &bot, float value) {
     bot.health_value_ = value;
@@ -746,21 +737,6 @@ TEST_CASE ("unit/combat_watch") {
   foe->v.health = 100.0f;
   foe->v.deadflag = DEAD_NO;
   clients.Update ();
-
-  // seen teammates trigger the rusher storm call...
-  bot->personality_ = Personality::Rusher;
-  bot->num_friends_left_ = 1;
-  cv_radio_mode.Set (2);
-  const size_t radio_base = CombatHook::QueueLength (*bot);
-  CombatHook::TeamCommands (*bot);
-  CHECK (CombatHook::QueueLength (*bot) == radio_base); // no radio in day of defeat
-  CHECK (CombatHook::TeamOrderStarted (*bot));
-
-  // ...muted radios stay out of it
-  cv_radio_mode.Set (0);
-  CombatHook::TeamCommands (*bot);
-  CHECK (CombatHook::QueueLength (*bot) == radio_base); // no radio in day of defeat
-  cv_radio_mode.Set (2);
 
   // no grenades in the world resolves to nothing
   CHECK (CombatHook::GrenadeVelocity (*bot, "models/w_hegrenade.mdl") == nullptr);
@@ -1648,17 +1624,6 @@ TEST_CASE ("unit/combat_vantage") {
   engine.SetTraceLineHook (nullptr);
   engine.AdvanceTime (0.2f);
 
-  // team orders fan out by personality and radio mode
-  bot->personality_ = Personality::Normal;
-  bot->num_friends_left_ = 1;
-  cv_radio_mode.Set (2);
-  CombatHook::InvalidateTeamOrder (*bot);
-  engine.AdvanceTime (31.0f);
-  size_t radio_base = CombatHook::QueueLength (*bot);
-  CombatHook::TeamCommands (*bot);
-  CHECK (CombatHook::QueueLength (*bot) == radio_base); // no radio in day of defeat
-  cv_radio_mode.Revert ();
-
   bots.Destroy ();
 }
 
@@ -2031,7 +1996,6 @@ TEST_CASE ("unit/combat_obscure") {
   CombatHook::StartSee (*bot);
   engine.AdvanceTime (3.2f);
   CombatHook::SetOldButtons (*bot, 0);
-  cv_radio_mode.Set (2);
   CombatHook::InvalidateEnemyUpdate (*bot);
   CHECK (CombatHook::Lookup (*bot) || !CombatHook::Lookup (*bot));
   CombatHook::SetOldButtons (*bot, IN_ATTACK);
@@ -2039,7 +2003,6 @@ TEST_CASE ("unit/combat_obscure") {
   HOST_REQUIRE (testhost::PumpBots (engine, 2));
   CombatHook::InvalidateEnemyUpdate (*bot);
   CHECK (CombatHook::Lookup (*bot) || !CombatHook::Lookup (*bot));
-  cv_radio_mode.Revert ();
   CombatHook::SetOldButtons (*bot, 0);
 
   // snipers hold the dead, the living reload the zoom

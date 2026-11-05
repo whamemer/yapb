@@ -110,7 +110,6 @@ set(SRC
   "src/navigate.cpp"
   "src/planner.cpp"
   "src/practice.cpp"
-  "src/radio.cpp"
   "src/rehlds.cpp"
   "src/sounds.cpp"
   "src/storage.cpp"

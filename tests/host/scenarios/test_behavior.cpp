@@ -58,21 +58,6 @@ struct BehaviorHook {
   static void SetStates (Bot &bot, Sense states) {
     bot.states_ = states;
   }
-  static void SetRadioSelect (Bot &bot, RadioChat value) {
-    bot.radio_select_ = value;
-  }
-  static RadioChat RadioSelect (Bot &bot) {
-    return bot.radio_select_;
-  }
-  static void SetForceRadio (Bot &bot, bool value) {
-    bot.force_radio_ = value;
-  }
-  static RadioChat RadioOrder (Bot &bot) {
-    return bot.radio_order_;
-  }
-  static edict_t *RadioEntity (Bot &bot) {
-    return bot.radio_entity_;
-  }
   static void SetCurrent (Bot &bot, int index) {
     bot.current_node_index_ = index;
   }
@@ -224,12 +209,6 @@ struct BehaviorHook {
   }
   static int NeedAvoid (Bot &bot) {
     return bot.need_avoid_grenade_;
-  }
-  static void SetRadioOrder (Bot &bot, RadioChat order) {
-    bot.radio_order_ = order;
-  }
-  static void SetRadioEntity (Bot &bot, edict_t *ent) {
-    bot.radio_entity_ = ent;
   }
   static void SetPrevOrigin (Bot &bot, const ystl::Vector &origin) {
     bot.prev_origin_ = origin;
@@ -959,79 +938,6 @@ TEST_CASE ("unit/behavior_logic") {
   bots.Destroy ();
 }
 
-TEST_CASE ("unit/behavior_radio_dispatch") {
-  testhost::FakeEngine engine;
-  testhost::FakeCSApi cs {};
-
-  BootBehavior (engine, cs);
-
-  bots.Addbot ("RadA", Difficulty::Normal, Personality::Normal, Team::Terrorist, Skin::Terror, true);
-  bots.Addbot ("RadB", Difficulty::Normal, Personality::Normal, Team::Terrorist, Skin::Terror, true);
-  HOST_REQUIRE (testhost::PumpBots (engine, 2));
-
-  Bot *a = testhost::FindBot ("RadA");
-  Bot *b = testhost::FindBot ("RadB");
-  HOST_REQUIRE (a != nullptr && b != nullptr);
-
-  a->team_ = Team::Terrorist;
-  b->team_ = Team::Terrorist;
-  a->is_alive_ = true;
-  b->is_alive_ = true;
-  BehaviorHook::Queue (*a).clear ();
-  BehaviorHook::Queue (*b).clear ();
-
-  // old global timestamp lets the local roll answer at once
-  cv_radio_mode.Set (1);
-  engine.AdvanceTime (10.0f);
-  bots.SetLastRadioTimestamp (Team::Terrorist, 0.0f);
-  bots.SetLastRadio (Team::Terrorist, RadioChat::Invalid);
-
-  auto run_radio = [&] (RadioChat select) {
-    BehaviorHook::Queue (*a).clear ();
-    BehaviorHook::SetRadioSelect (*a, select);
-    BehaviorHook::SetForceRadio (*a, true);
-    BehaviorHook::Rng (*a).force_float (1.0f);
-    a->PushMsgQueue (Msg::Radio);
-    BehaviorHook::Rng (*a).clear_forced ();
-
-    const int base = testhost::CsCalls (cs, "ClientCommand");
-    BehaviorHook::CheckQueue (*a);
-
-    return testhost::CsCalls (cs, "ClientCommand") - base;
-  };
-
-  // radio1 / radio2 / radio3 lanes, including menuselect
-  CHECK (run_radio (RadioChat::CoverMe) == 2);
-  CHECK (BehaviorHook::RadioOrder (*b) == RadioChat::CoverMe);
-  CHECK (BehaviorHook::RadioEntity (*b) == a->Ent ());
-
-  bots.SetLastRadioTimestamp (Team::Terrorist, 0.0f);
-  bots.SetLastRadio (Team::Terrorist, RadioChat::Invalid);
-  CHECK (run_radio (RadioChat::GoGoGo) == 2);
-  CHECK (BehaviorHook::RadioOrder (*b) == RadioChat::GoGoGo);
-
-  bots.SetLastRadioTimestamp (Team::Terrorist, 0.0f);
-  bots.SetLastRadio (Team::Terrorist, RadioChat::Invalid);
-  CHECK (run_radio (RadioChat::RogerThat) == 2);
-  // acks are never fanned out, the mate keeps the previous order
-  CHECK (BehaviorHook::RadioOrder (*b) == RadioChat::GoGoGo);
-
-  // same-message squash is unreachable with a single delay sample
-  // (outer needs stamp < time - d, inner needs stamp > time - d/2),
-  // so a fresh stamp simply re-queues instead of answering
-  BehaviorHook::Queue (*a).clear ();
-  bots.SetLastRadioTimestamp (Team::Terrorist, game.Time ());
-  BehaviorHook::SetRadioSelect (*a, RadioChat::CoverMe);
-  BehaviorHook::SetForceRadio (*a, true);
-  BehaviorHook::Rng (*a).force_float (1.0f);
-  a->PushMsgQueue (Msg::Radio);
-  BehaviorHook::Rng (*a).clear_forced ();
-  BehaviorHook::CheckQueue (*a);
-  CHECK (BehaviorHook::Queue (*a).size () == 1);
-
-  bots.Destroy ();
-}
-
 TEST_CASE ("unit/behavior_flash_avoid") {
   testhost::FakeEngine engine;
   testhost::FakeCSApi cs {};
@@ -1461,24 +1367,6 @@ TEST_CASE ("unit/behavior_dispatch") {
   BehaviorHook::Queue (*a).clear ();
   BehaviorHook::Queue (*b).clear ();
 
-  // ...reporting-in answers on the radio lanes and clears the log...
-  cv_radio_mode.Set (1);
-  engine.AdvanceTime (10.0f);
-  bots.SetLastRadioTimestamp (Team::Terrorist, 0.0f);
-  bots.SetLastRadio (Team::Terrorist, RadioChat::Invalid);
-
-  const int radio_base = testhost::CsCalls (cs, "ClientCommand");
-  BehaviorHook::Queue (*a).clear ();
-  BehaviorHook::SetRadioSelect (*a, RadioChat::ReportingIn);
-  BehaviorHook::SetForceRadio (*a, true);
-  BehaviorHook::Rng (*a).force_float (1.0f);
-  a->PushMsgQueue (Msg::Radio);
-  BehaviorHook::Rng (*a).clear_forced ();
-  BehaviorHook::CheckQueue (*a);
-  CHECK (testhost::CsCalls (cs, "ClientCommand") - radio_base == 2);
-  CHECK (bots.GetLastRadio (Team::Terrorist) == RadioChat::Invalid);
-  CHECK (BehaviorHook::RadioOrder (*b) == RadioChat::ReportingIn);
-
   // ...team chat goes out on its own channel...
   BehaviorHook::SetChat (*a, "go go");
   a->PushMsgQueue (Msg::SayTeam);
@@ -1654,11 +1542,6 @@ TEST_CASE ("unit/behavior_lifecycle") {
   // ...yanked bots drop stale nav state and re-seat on the graph...
   BehaviorHook::SetPrevOrigin (*bot, ystl::Vector (5000.0f, 0.0f, 0.0f));
   engine.AdvanceTime (0.3f);
-  BehaviorHook::Logic (*bot);
-
-  // ...queued radio orders run through the frame...
-  BehaviorHook::SetRadioOrder (*bot, RadioChat::CoverMe);
-  BehaviorHook::SetRadioEntity (*bot, foe);
   BehaviorHook::Logic (*bot);
 
   // ...consecutive frames split heavy sensing from enemy tracking...
@@ -2232,23 +2115,6 @@ TEST_CASE ("unit/behavior_comms") {
   a->PushMsgQueue (Msg::Say);
   BehaviorHook::CheckQueue (*a);
   CHECK (BehaviorHook::Queue (*a).empty ());
-
-  // ...repeat chatter only re-queues (the same-message squash needs a
-  // stamp both older than d and newer than d/2, impossible in one sample)...
-  cv_radio_mode.Set (1);
-  engine.AdvanceTime (10.0f);
-  bots.SetLastRadioTimestamp (Team::Terrorist, 0.0f);
-  bots.SetLastRadio (Team::Terrorist, RadioChat::Invalid);
-
-  BehaviorHook::Queue (*a).clear ();
-  bots.SetLastRadioTimestamp (Team::Terrorist, game.Time ());
-  BehaviorHook::SetRadioSelect (*a, RadioChat::CoverMe);
-  BehaviorHook::SetForceRadio (*a, true);
-  BehaviorHook::Rng (*a).force_float (1.0f);
-  a->PushMsgQueue (Msg::Radio);
-  BehaviorHook::Rng (*a).clear_forced ();
-  BehaviorHook::CheckQueue (*a);
-  CHECK (BehaviorHook::Queue (*a).size () == 1);
 
   bots.Destroy ();
 }

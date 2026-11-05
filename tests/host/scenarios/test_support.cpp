@@ -108,42 +108,6 @@ TEST_CASE ("unit/support_conf") {
   // memory files go through pfnLoadFileForMe like on a real server
   conf.SetupMemoryFiles ();
 
-  // wave durations: missing file is silence, a real file reports its length
-  CHECK (util.GetWaveFileDuration ("no_such_chatter_line") == 0.0f);
-
-  // minimal wav fixture: 8000 hz mono 16-bit, 800 samples -> 0.1 s
-  ystl::File::make_path ("testdata-wave");
-
-  const char *wav_name = "testdata-wave/tone.wav";
-  {
-    ystl::File wav {};
-
-    HOST_REQUIRE (wav.open (wav_name, "wb"));
-
-    struct WavHead {
-      char riff[4] = { 'R', 'I', 'F', 'F' };
-      uint32_t chunk_size = 1636;
-      char wave[4] = { 'W', 'A', 'V', 'E' };
-      char fmt[4] = { 'f', 'm', 't', ' ' };
-      uint32_t subchunk1_size = 16;
-      uint16_t audio_format = 1;
-      uint16_t num_channels = 1;
-      uint32_t sample_rate = 8000;
-      uint32_t byte_rate = 16000;
-      uint16_t block_align = 2;
-      uint16_t bits_per_sample = 16;
-      char data_id[4] = { 'd', 'a', 't', 'a' };
-      uint32_t data_length = 1600;
-    } head {};
-
-    wav.write (&head, sizeof (head));
-    wav.close ();
-  }
-  cv_chatter_path.Set ("testdata-wave");
-  const float duration = util.GetWaveFileDuration ("tone");
-  CHECK (duration > 0.09f && duration < 0.11f);
-  ::remove (wav_name);
-
   testhost::CloseFakeCs (cs);
 }
 

@@ -1262,24 +1262,11 @@ TEST_CASE ("unit/manager_teams") {
   testhost::SetTeam (h1, Team::Terrorist);
   a->team_ = Team::Terrorist;
   b->team_ = Team::CT;
-  bots.CaptureChatRadio ("say", "", h1);
+  bots.CaptureChat ("say", "", h1);
   CHECK (a->say_text_buffer_.entity_index == game.IndexOfPlayer (h1));
   CHECK (b->say_text_buffer_.entity_index == game.IndexOfPlayer (h1));
 
-  // radio orders land on same-team bots with no pending order
-  clients[h1].radio = RadioChat::CoverMe;
-  bots.CaptureChatRadio ("menuselect", "3", h1);
-  CHECK (a->radio_order_ == RadioChat::HoldThisPosition);
-  CHECK (a->radio_entity_ == h1);
-  CHECK (b->radio_order_ == RadioChat::InvalidSelect);
-  CHECK (bots.GetLastRadioTimestamp (Team::Terrorist) == game.Time ());
-  CHECK (clients[h1].radio == RadioChat::InvalidSelect);
-
-  // chat/radio accessors and cooldowns
-  bots.SetLastRadioTimestamp (Team::CT, 12.5f);
-  CHECK (bots.GetLastRadioTimestamp (Team::CT) == 12.5f);
-  bots.SetLastRadio (Team::CT, RadioChat::FollowMe);
-  CHECK (bots.GetLastRadio (Team::CT) == RadioChat::FollowMe);
+  // chat accessors and cooldowns
   bots.MarkLastChatTime ();
   CHECK (bots.GetLastChatElapsedTime () >= 0.0f);
   bots.SetEnemySpotted (true);
@@ -1287,7 +1274,6 @@ TEST_CASE ("unit/manager_teams") {
   bots.Reset ();
 
   // death: killer remembers the victim, victim drops, watchers forget
-  cv_radio_mode.Set (0);
   killer->team_ = Team::Terrorist;
   victim->team_ = Team::CT;
   watcher->team_ = Team::CT;
@@ -1746,15 +1732,12 @@ TEST_CASE ("unit/manager_round") {
   bots.MaintainRoundRestart ();
   cv_first_human_restart.Set (0);
 
-  // init round resets radio, cooldowns and per-team leader state
-  bots.SetLastRadioTimestamp (Team::Terrorist, 7.0f);
+  // init round resets cooldowns and per-team leader state
   bots.InitRound ();
-  CHECK (bots.GetLastRadioTimestamp (Team::Terrorist) == 0.0f);
   CHECK (!bots.EnemySpotted ());
 
   ystl::rg.clear_forced ();
   cv_quota.Revert ();
-  cv_radio_mode.Revert ();
   cv_first_human_restart.Revert ();
   bots.Destroy ();
 }
@@ -1786,17 +1769,14 @@ TEST_CASE ("unit/manager_endgame") {
   w->is_alive_ = true;
   w->team_ = Team::CT;
   clients.Update ();
-  cv_radio_mode.Set (2);
   game_state.RoundStart ();
   bots.SetLastWinner (Team::CT);
   engine.AdvanceTime (200.0f);
   bots.SetLastWinner (Team::CT);
   bots.SetLastWinner (Team::Invalid);
-  cv_radio_mode.Set (0);
 
   ystl::rg.clear_forced ();
   cv_quota.Revert ();
-  cv_radio_mode.Revert ();
   cv_first_human_restart.Revert ();
   bots.Destroy ();
 }
@@ -1839,18 +1819,13 @@ TEST_CASE ("unit/manager_radio") {
   ystl::Array<ystl::String> args {};
   args.push ("say hello");
   engine.SetCmdArgs (args);
-  bots.CaptureChatRadio ("say_team", "", human);
+  bots.CaptureChat ("say_team", "", human);
   CHECK (a->say_text_buffer_.entity_index == game.IndexOfPlayer (human));
-  bots.CaptureChatRadio ("say", "", human);
+  bots.CaptureChat ("say", "", human);
   CHECK (b->say_text_buffer_.entity_index == game.IndexOfPlayer (human));
-
-  // radio command stores the pending radio slot on the client
-  bots.CaptureChatRadio ("radio3", "", human);
-  CHECK (clients[human].radio != RadioChat::InvalidSelect);
 
   // death paths: bot killer remembers victim, human teamkill arms vote index
   ystl::rg.force_chance (true);
-  cv_radio_mode.Set (2);
   Bot *killer = a;
   Bot *victim = b;
   killer->team_ = Team::Terrorist;
@@ -1864,7 +1839,6 @@ TEST_CASE ("unit/manager_radio") {
   victim->is_alive_ = true;
   bots.HandleDeath (human, victim->Ent ());
   CHECK (!victim->is_alive_);
-  cv_radio_mode.Set (0);
   ystl::rg.clear_forced ();
 
   // kick flag forces a kick and holds quota management
@@ -1877,7 +1851,6 @@ TEST_CASE ("unit/manager_radio") {
   engine.SetCmdArgs (empty);
   ystl::rg.clear_forced ();
   cv_quota.Revert ();
-  cv_radio_mode.Revert ();
   bots.Destroy ();
 }
 
@@ -2364,19 +2337,9 @@ TEST_CASE ("unit/manager_teamwork") {
   CHECK (!bots.TryTeamSpeech (Team::Invalid, 2.0f, SpeechTopic::Enemy));
 
   // a different topic is throttled on its own, and critical shouts bypass both
-  CHECK (bots.TryTeamSpeech (Team::CT, 0.0f, SpeechTopic::Bomb));
-  CHECK (!bots.TryTeamSpeech (Team::CT, 0.0f, SpeechTopic::Bomb));
-  CHECK (bots.TryTeamSpeech (Team::CT, 10.0f, SpeechTopic::Bomb, SpeechPriority::Critical));
-
-  // redundant meme: the same callout echoed by a teammate is muted within the gap
-  CHECK (!bots.IsTeamCalloutRecent (Team::CT, RadioChat::SniperWarning, 4.0f));
-  bots.SetLastRadio (Team::CT, RadioChat::SniperWarning);
-  bots.SetLastRadioTimestamp (Team::CT, game.Time ());
-  CHECK (bots.IsTeamCalloutRecent (Team::CT, RadioChat::SniperWarning, 4.0f));
-  CHECK (!bots.IsTeamCalloutRecent (Team::CT, RadioChat::EnemySpotted, 4.0f));
-  CHECK (!bots.IsTeamCalloutRecent (Team::Invalid, RadioChat::SniperWarning, 4.0f));
-  engine.AdvanceTime (5.0f);
-  CHECK (!bots.IsTeamCalloutRecent (Team::CT, RadioChat::SniperWarning, 4.0f));
+  CHECK (bots.TryTeamSpeech (Team::CT, 0.0f, SpeechTopic::Sniper));
+  CHECK (!bots.TryTeamSpeech (Team::CT, 0.0f, SpeechTopic::Sniper));
+  CHECK (bots.TryTeamSpeech (Team::CT, 10.0f, SpeechTopic::Sniper, SpeechPriority::Critical));
 
   bots.Destroy ();
 }

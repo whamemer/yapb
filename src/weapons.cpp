@@ -746,10 +746,6 @@ void Bot::FireWeapons () {
           if (reload_data_.state == Reload::None || !reload_data_.check_timer.elapsed ()) {
             reload_data_.state = has_flag (kSecondaryWeaponMask, ystl::bit (current_weapon_)) ? Reload::Secondary : Reload::Primary;
             reload_data_.check_timer.invalidate ();
-
-            if (rg.chance (ystl::abs (Skill () - 100)) && rg.chance (25)) {
-              PushRadioChat (RadioChat::NeedBackup);
-            }
           }
           return;
         }

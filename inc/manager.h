@@ -31,10 +31,8 @@ struct TeamContact {
 // shared team data for bot
 struct TeamData {
   bool leader_choosen {}; // is team leader choose thees round
-  float last_radio_timestamp {}; // global radio time
   float last_speech_time {}; // last time any teammate used a team-wide shout
   float last_topic_time[ystl::to_underlying (SpeechTopic::Count)] {}; // per-topic shout stamps
-  RadioChat last_radio_slot = { RadioChat::Invalid }; // last radio message for team
   ystl::FixedArray<TeamContact, kMaxTeamContacts> contacts {}; // recent enemy contacts shared by teammates
 };
 
@@ -170,7 +168,7 @@ public:
   void UpdateBotDifficulties ();
   void BalanceBotDifficulties ();
   void Reset ();
-  void CaptureChatRadio (ystl::StringRef cmd, ystl::StringRef arg, edict_t *ent);
+  void CaptureChat (ystl::StringRef cmd, ystl::StringRef arg, edict_t *ent);
   void ExecGameEntity (edict_t *ent);
   void ForEach (ForEachBot handler);
   void DisconnectBot (Bot *bot);
@@ -200,30 +198,6 @@ public:
   void SetEnemySpotted (const bool spotted) {
     enemy_spotted_ = spotted;
   }
-
-  void SetLastRadioTimestamp (const Team team, const float timestamp) {
-    if (team == Team::CT || team == Team::Terrorist) {
-      team_data_[team].last_radio_timestamp = timestamp;
-    }
-  }
-
-  float GetLastRadioTimestamp (const Team team) const {
-    if (team == Team::CT || team == Team::Terrorist) {
-      return team_data_[team].last_radio_timestamp;
-    }
-    return 0.0f;
-  }
-
-  void SetLastRadio (const Team team, const RadioChat radio) {
-    team_data_[team].last_radio_slot = radio;
-  }
-
-  RadioChat GetLastRadio (const Team team) const {
-    return team_data_[team].last_radio_slot;
-  }
-
-  // true when the team already shouted this exact callout within the gap (suppresses redundant meme)
-  bool IsTeamCalloutRecent (Team team, RadioChat message, float gap) const;
 
   // reports an enemy contact seen by a bot, so idle teammates can converge on it
   void ReportTeamContact (Team team, edict_t *enemy, const ystl::Vector &origin, int count);

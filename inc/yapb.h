@@ -36,7 +36,7 @@ class TickManager;
 #include "module.h"
 
 #include "chatlib.h"
-#include "radio.h"
+#include "speech.h"
 #include "trace.h"
 #include "manager.h"
 #include "weapons.h"
@@ -79,7 +79,6 @@ class Bot final : public WeaponsData,
                   public VisionData,
                   public TasksData,
                   public ChatData,
-                  public RadioData,
                   public BehaviorData,
                   public ystl::InlineListNode<Bot> {
 public:
@@ -95,7 +94,6 @@ public:
   friend struct BehaviorHook;
   friend struct CombatHook;
   friend struct VisionHook;
-  friend struct RadioHook;
   friend struct TasksHook;
   friend struct WeaponsHook;
   friend struct ManagerHook; // test-only accessor (defined in tests/, no production code)
@@ -362,9 +360,6 @@ private:
 
   // update enemy position tracking
   void TrackEnemies ();
-
-  // update team voice commands based on situation
-  void UpdateTeamCommands ();
 
   // decide whether to follow human teammate
   void DecideFollowUser ();
@@ -716,31 +711,13 @@ private:
   // task name lookup by id
   static ystl::StringRef TaskName (TaskId id);
 
-  // chat and radio communication
+  // chat communication
 private:
   // check if message matches chat keywords
   bool CheckChatKeywords (ystl::StringRef chat_text, ystl::String &reply);
 
   // check if bot is currently replying to chat
   bool IsReplyingToChat ();
-
-  // send instant chatter message
-  void InstantChatter (RadioChat type) const;
-
-  // check and process radio message queue
-  void CheckRadioQueue ();
-
-  // handle chatter when task changes
-  void HandleChatterTaskChange (TaskId tid);
-
-  // handle chatter on player kill event
-  void HandleChatterOnPlayerKill (bool is_team_kill);
-
-  // handle chatter when enemy is killed
-  void HandleChatterEnemyDown ();
-
-  // execute chatter frame events and timeouts
-  void ExecuteChatterFrameEvents ();
 
   // pickups and items
 private:
@@ -1032,9 +1009,6 @@ public:
   // check if bot should send chat message
   void CheckForChat ();
 
-  // show/hide chatter icon on hud
-  void ShowChatterIcon (bool show, bool disconnect = false) const;
-
   // clear search nodes for path finding
   void ClearSearchNodes ();
 
@@ -1068,12 +1042,6 @@ public:
 
   // push chat message to queue
   void PushChatMessage (Chat type, bool is_team_say = false);
-
-  // push radio/chatter message to queue
-  void PushRadioChat (RadioChat message);
-
-  // try to look toward radio message source
-  void TryHeadTowardRadioMessage ();
 
   // kill the bot
   void Kill ();

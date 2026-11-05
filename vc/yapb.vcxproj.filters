@@ -189,9 +189,6 @@
     <ClInclude Include="..\inc\behavior.h">
       <Filter>inc</Filter>
     </ClInclude>
-    <ClInclude Include="..\inc\buying.h">
-      <Filter>inc</Filter>
-    </ClInclude>
     <ClInclude Include="..\inc\chatlib.h">
       <Filter>inc</Filter>
     </ClInclude>
@@ -296,9 +293,6 @@
     <ClCompile Include="..\src\behavior.cpp">
       <Filter>src</Filter>
     </ClCompile>
-    <ClCompile Include="..\src\buying.cpp">
-      <Filter>src</Filter>
-    </ClCompile>
     <ClCompile Include="..\src\chatlib.cpp">
       <Filter>src</Filter>
     </ClCompile>
@@ -354,9 +348,6 @@
       <Filter>src</Filter>
     </ClCompile>
     <ClCompile Include="..\src\practice.cpp">
-      <Filter>src</Filter>
-    </ClCompile>
-    <ClCompile Include="..\src\radio.cpp">
       <Filter>src</Filter>
     </ClCompile>
     <ClCompile Include="..\src\rehlds.cpp">

@@ -160,9 +160,6 @@ struct TasksHook {
   static ystl::CountdownTimer &KnifeTimer (Bot &bot) {
     return bot.knife_attack_timer_;
   }
-  static ystl::CountdownTimer &AskTimer (Bot &bot) {
-    return bot.ask_check_timer_;
-  }
   static ystl::CountdownTimer &SniperStopTimer (Bot &bot) {
     return bot.sniper_stop_timer_;
   }
