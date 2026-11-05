@@ -1939,6 +1939,16 @@ int Bot::DodFindGoal () {
     }
   }
 
+  // an order of a player (a voice command of the game: stick together, backup, hold, fall back): the bot goes near the player, or to the place he told it to hold
+  if (!dod_carry_ && dod_order_ != DodOrder::None) {
+    const int node = DodOrderGoal ();
+
+    if (graph.Exists (node)) {
+      return node;
+    }
+    DodDropOrder (); // no way to the place: the order is dropped
+  }
+
   // the guard of a point of the team stays on it; the same bot comes back to it after it is killed
   dod::UpdateGuards ();
 
@@ -2248,6 +2258,14 @@ bool Bot::DodObjectiveReached () {
     return true;
   };
 
+  // an order of a player: the bot is where it was told to be; it stays with the player for a few seconds at a time (it goes after him when he moves on, DodOrderTick), the other
+  // orders keep it there until they end
+  if (dod_order_ != DodOrder::None) {
+    const float left = ystl::max (2.0f, dod_order_until_ - game.Time ());
+
+    return hold_here (dod_order_ == DodOrder::Follow ? rg (2.0f, 4.0f) : ystl::min (left, 30.0f));
+  }
+
   // a spot of the annotation: the bot sits there for a while, and picks another one after it
   if (dod_spot_ >= 0) {
     dod_spot_last_ = dod_spot_;
@@ -2281,6 +2299,34 @@ bool Bot::DodObjectiveReached () {
     dod_object_pause_ = game.Time () + 6.0f + 15.0f;
 
     return hold_here (6.0f);
+  }
+
+  // at a point of the enemy: a point that needs more people than are here is a call for backup (the nearest free bots come), and a point with nothing in view is a call that the
+  // area is clear, the way a player does it
+  if (!dod_defend_ && dod_point_ >= 0) {
+    const auto &points = dod::Points ();
+    const auto &point = points[dod_point_];
+
+    const float now = game.Time ();
+    const int side = SideOf (team_);
+
+    int inside = 0;
+
+    for (const auto &client : clients) {
+      if (client.IsUsedAndAlive () && client.IsTeammate (team_, Ent ()) && dod::InPointArea (point, client.origin)) {
+        ++inside;
+      }
+    }
+
+    if (inside < point.area_need[side - 1] && now - dod_backup_call_time_ > 20.0f) {
+      dod_backup_call_time_ = now;
+
+      DodVoice ("voice_backup", 1.0f, false);
+      bots.CallBackup (this);
+    }
+    else if (game.IsNullEntity (enemy_) && !has_flag (states_, Sense::SeeingEnemy | Sense::SuspectEnemy) && now - dod_hurt_time_ > 5.0f) {
+      DodVoice ("voice_areaclear", 6.0f, false);
+    }
   }
 
   // standing in the area is the capture (the server counts the players inside), the bot holds the place and fights from it

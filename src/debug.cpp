@@ -316,6 +316,14 @@ void DebugPanel::Summary (Bot *bot) {
     bot->dod_recover_ ? " recovers" : "", bot->dod_spot_, bot->dod_destroy_, bot->dod_object_, bot->dod_idle_, bot->current_node_index_, bot->chosen_goal_index_, bot->pev->origin.x,
     bot->pev->origin.y, bot->pev->origin.z);
 
+  // an order of a player the bot carries out
+  if (bot->dod_order_ != DodOrder::None) {
+    static constexpr const char *kOrders[] = { "none", "follows", "comes to the backup call of", "holds the place of", "falls back for" };
+
+    ctrl.Msg ("      order: %s %s, %.0f s left.", kOrders[static_cast<int> (bot->dod_order_)],
+      game.IsNullEntity (bot->dod_order_owner_) ? "the spawn" : bot->dod_order_owner_->v.netname.chars (), bot->dod_order_until_ - game.Time ());
+  }
+
   // a bot that holds a sandbag zone: what the server needs for the zone (standing in the box, facing within the range of the yaw, a machine gun in the hands, not ducking)
   if (const auto *zone = bot->DodHeldZone ()) {
     float delta = ystl::abs (bot->pev->angles.y - static_cast<float> (zone->yaw));

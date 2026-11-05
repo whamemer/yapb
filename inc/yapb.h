@@ -361,6 +361,15 @@ private:
   bool DodZoneStep ();
   const DodSpot *DodHeldZone ();
 
+  // the orders of a player (the voice commands of the game) and the voice of the bot
+  bool DodCanTakeOrder () const;
+  void DodTakeOrder (DodOrder order, edict_t *owner, const ystl::Vector &pos, float seconds);
+  void DodDropOrder ();
+  void DodOrderTick ();
+  int DodOrderGoal ();
+  void DodVoice (const char *command, float gap, bool force = false);
+  void DodCallouts ();
+
   // avoid incoming grenades by moving away
   void AvoidGrenades ();
 

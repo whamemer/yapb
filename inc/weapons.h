@@ -10,6 +10,16 @@
 // defines for pickup items
 namespace bot {
 
+// what a player asks of the bots with a voice command of the game (day of defeat); the server only plays the voice (CBasePlayer::VoiceCom), the meaning is the bots' to give
+enum class DodOrder : int32_t {
+  None,
+  Follow, // stick together: the bot goes near the player and stays with him
+  Backup, // I need backup: the bot goes to the player (or to the friend who called) and stays there for a while
+  Hold, // hold this position: the bot stays near the place and watches the way the player looked
+  Fallback, // fall back: the bot goes back to the spawn of its side
+  Count
+};
+
 enum class Pickup : int32_t {
   None = 0,
   Weapon,
@@ -275,6 +285,19 @@ public:
   float dod_fire_lock_ {}; // the weapon is hidden (the client of the game hides it for 1.5 s after the stance change), the fire buttons are held back until this time
   float dod_zone_time_ {}; // when the bot came to the sandbag zone it holds, it gives the zone up when it is not inside after a few seconds
   int dod_zone_flags_ {}; // what the hold of the zone has counted already: 1 the zone was taken, 2 the weapon was set on the sandbags
+
+  // day of defeat: the order of a player the bot carries out (a voice command of the game), and the voice of the bot itself
+  DodOrder dod_order_ { DodOrder::None };
+  edict_t *dod_order_owner_ {}; // who gave it: the one to follow, to come to
+  ystl::Vector dod_order_pos_ {}; // where it points when nobody is to follow (hold: the place, fallback: the spawn, backup: where the caller was)
+  float dod_order_until_ {}; // the order ends then
+  bool dod_order_fresh_ {}; // the order has just been given: the bot drops its walk and its hold at the next think
+  float dod_order_regoal_ {}; // when the bot chose a new goal last because the player moved on
+  ystl::Vector dod_order_watch_ {}; // hold: the point the player looked at when he gave the order, the bot watches it
+  float dod_voice_time_ {}; // when the bot used a voice command last
+  edict_t *dod_callout_enemy_ {}; // the enemy the bot called out last
+  float dod_callout_time_ {}; // and when
+  float dod_backup_call_time_ {}; // when the bot called for backup last
 
   // firing
   ystl::IntervalTimer last_fired_timer_ {}; // time to last firing

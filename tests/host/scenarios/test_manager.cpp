@@ -56,6 +56,33 @@ struct ManagerHook {
   static void TeamJoin (Bot &bot) {
     bot.UpdateTeamJoin ();
   }
+
+  // day of defeat: the orders of the players
+  static DodOrder Order (Bot &bot) {
+    return bot.dod_order_;
+  }
+  static edict_t *OrderOwner (Bot &bot) {
+    return bot.dod_order_owner_;
+  }
+  static void SetGuard (Bot &bot, bool guard) {
+    bot.dod_defend_ = guard;
+  }
+  static void Tick (Bot &bot) {
+    bot.DodOrderTick ();
+  }
+  static int Goal (Bot &bot) {
+    return bot.DodOrderGoal ();
+  }
+  static void SetCurrentNode (Bot &bot, int node) {
+    bot.current_node_index_ = node;
+  }
+  static void SeeEnemy (Bot &bot, edict_t *enemy) {
+    bot.enemy_ = enemy;
+    bot.states_ |= Sense::SeeingEnemy;
+  }
+  static void Callouts (Bot &bot) {
+    bot.DodCallouts ();
+  }
 };
 
 namespace {
@@ -356,6 +383,285 @@ TEST_CASE ("unit/manager_clan_ready") {
   CHECK (testhost::CsCalls (cs, "ClientCommand") == base);
 
   game.ClearGameFlag (GameFlags::DayOfDefeat);
+}
+
+TEST_CASE ("unit/manager_voice_orders") {
+  // day of defeat: the server only plays the voice commands of the players; for the bots they are orders: stick together (follow), backup, hold, fall back, and the ones that send the
+  // bots on (attack, displace, gogogo); the bots within hearing take them, the ones with a post of their own do not, the voice menus give the same commands
+  testhost::FakeEngine engine;
+  testhost::FakeCSApi cs {};
+
+  BootManager (engine, cs);
+  game.AddGameFlag (GameFlags::DayOfDefeat);
+
+  bots.Addbot ("OrderA", Difficulty::Normal, Personality::Normal, Team::CT, Skin::Urban, true);
+  bots.Addbot ("OrderB", Difficulty::Normal, Personality::Normal, Team::CT, Skin::Urban, true);
+  bots.Addbot ("OrderC", Difficulty::Normal, Personality::Normal, Team::CT, Skin::Urban, true);
+  bots.Addbot ("OrderFar", Difficulty::Normal, Personality::Normal, Team::CT, Skin::Urban, true);
+  bots.Addbot ("OrderEnemy", Difficulty::Normal, Personality::Normal, Team::Terrorist, Skin::Terror, true);
+  HOST_REQUIRE (testhost::PumpBots (engine, 5));
+
+  Bot *a = testhost::FindBot ("OrderA");
+  Bot *b = testhost::FindBot ("OrderB");
+  Bot *c = testhost::FindBot ("OrderC");
+  Bot *far_bot = testhost::FindBot ("OrderFar");
+  Bot *enemy = testhost::FindBot ("OrderEnemy");
+  HOST_REQUIRE (a && b && c && far_bot && enemy);
+
+  edict_t *human = CreateHuman ("Boss");
+  HOST_REQUIRE (!game.IsNullEntity (human));
+
+  clients.Update ();
+
+  for (auto *entry : { a, b, c, far_bot }) {
+    clients[entry->Ent ()].team = clients[entry->Ent ()].team2 = Team::CT;
+    entry->team_ = Team::CT;
+    entry->is_alive_ = true;
+    entry->pev->health = 100.0f;
+  }
+  clients[enemy->Ent ()].team = clients[enemy->Ent ()].team2 = Team::Terrorist;
+  enemy->team_ = Team::Terrorist;
+  enemy->is_alive_ = true;
+  enemy->pev->health = 100.0f;
+
+  clients[human].team = clients[human].team2 = Team::CT;
+  human->v.health = 100.0f;
+  human->v.deadflag = DEAD_NO;
+  human->v.origin = ystl::Vector (100.0f, 0.0f, 0.0f);
+
+  // within hearing (1200 units): a, b, c and the enemy; the far bot is out of it
+  a->pev->origin = ystl::Vector (150.0f, 0.0f, 0.0f);
+  b->pev->origin = ystl::Vector (300.0f, 0.0f, 0.0f);
+  c->pev->origin = ystl::Vector (600.0f, 0.0f, 0.0f);
+  far_bot->pev->origin = ystl::Vector (3000.0f, 0.0f, 0.0f);
+  enemy->pev->origin = ystl::Vector (200.0f, 0.0f, 0.0f);
+
+  // the names of the voice commands and their numbers (the table of the server)
+  CHECK (dod::VoiceIndex ("voice_backup") == kDodVoiceBackup);
+  CHECK (dod::VoiceIndex ("voice_sticktogether") == kDodVoiceStickTogether);
+  CHECK (dod::VoiceIndex ("voice_displace") == kDodVoiceDisplace);
+  CHECK (dod::VoiceIndex ("voice_nothing") == 0);
+  CHECK (dod::VoiceIndex ("say") == 0);
+  CHECK (strcmp (dod::VoiceName (kDodVoiceHold), "voice_hold") == 0);
+  CHECK (dod::VoiceName (0) == nullptr);
+
+  // a menuselect with no menu opened is no voice command
+  const int base = testhost::CsCalls (cs, "ClientCommand");
+
+  bots.OnPlayerVoice ("menuselect", "6", human);
+  CHECK (ManagerHook::Order (*a) == DodOrder::None);
+
+  // the voice menu 1 and the choice 6 are the command 6: stick together; the nearest bots take it, the enemy does not hear a friend's order, the far one is out of hearing
+  bots.OnPlayerVoice ("voice_menu1", "", human);
+  bots.OnPlayerVoice ("menuselect", "6", human);
+
+  CHECK (ManagerHook::Order (*a) == DodOrder::Follow);
+  CHECK (ManagerHook::Order (*b) == DodOrder::Follow);
+  CHECK (ManagerHook::Order (*c) == DodOrder::Follow);
+  CHECK (ManagerHook::OrderOwner (*a) == human);
+  CHECK (ManagerHook::Order (*far_bot) == DodOrder::None);
+  CHECK (ManagerHook::Order (*enemy) == DodOrder::None);
+
+  // the nearest bot answers "yes sir" (a client command of its own), nobody else
+  CHECK (testhost::CsCalls (cs, "ClientCommand") == base + 1);
+
+  // the choice was used up: another menuselect is nothing; the menu of the second page gives 9 + S: the choice 3 of the menu 2 is the command 12, backup
+  bots.OnPlayerVoice ("menuselect", "2", human);
+  CHECK (ManagerHook::Order (*a) == DodOrder::Follow);
+
+  bots.OnPlayerVoice ("voice_menu2", "", human);
+  bots.OnPlayerVoice ("menuselect", "3", human);
+  CHECK (ManagerHook::Order (*a) == DodOrder::Backup);
+
+  // the menu is forgotten after a few seconds
+  bots.OnPlayerVoice ("voice_menu1", "", human);
+  engine.AdvanceTime (9.0f);
+  bots.OnPlayerVoice ("menuselect", "2", human);
+  CHECK (ManagerHook::Order (*a) == DodOrder::Backup);
+
+  // displace (and attack, gogogo) release the bots that hear it
+  bots.OnPlayerVoice ("voice_displace", "", human);
+  CHECK (ManagerHook::Order (*a) == DodOrder::None);
+  CHECK (ManagerHook::Order (*b) == DodOrder::None);
+
+  // the bots with a post of their own do not leave it: a guard of a point is left out, the next bot takes its place in the squad
+  ManagerHook::SetGuard (*a, true);
+  bots.OnPlayerVoice ("voice_sticktogether", "", human);
+
+  CHECK (ManagerHook::Order (*a) == DodOrder::None);
+  CHECK (ManagerHook::Order (*b) == DodOrder::Follow);
+  CHECK (ManagerHook::Order (*c) == DodOrder::Follow);
+  ManagerHook::SetGuard (*a, false);
+
+  // hold takes the bots to the place and keeps the way the player looked
+  bots.OnPlayerVoice ("voice_gogogo", "", human);
+  CHECK (ManagerHook::Order (*b) == DodOrder::None);
+
+  bots.OnPlayerVoice ("voice_hold", "", human);
+  CHECK (ManagerHook::Order (*a) == DodOrder::Hold);
+
+  // a dead player gives no orders, and nobody takes the order of a player of the other team
+  bots.OnPlayerVoice ("voice_gogogo", "", human);
+  human->v.deadflag = DEAD_DEAD;
+  human->v.health = 0.0f;
+  bots.OnPlayerVoice ("voice_sticktogether", "", human);
+  CHECK (ManagerHook::Order (*a) == DodOrder::None);
+
+  human->v.deadflag = DEAD_NO;
+  human->v.health = 100.0f;
+  clients[human].team = clients[human].team2 = Team::Terrorist;
+  bots.OnPlayerVoice ("voice_sticktogether", "", human);
+  CHECK (ManagerHook::Order (*a) == DodOrder::None);
+  clients[human].team = clients[human].team2 = Team::CT;
+
+  // the order ends with its time, and the bot that follows drops it when the player dies
+  bots.OnPlayerVoice ("voice_sticktogether", "", human);
+  CHECK (ManagerHook::Order (*a) == DodOrder::Follow);
+
+  ManagerHook::SetCurrentNode (*a, 0);
+  human->v.origin = ystl::Vector (200.0f, 0.0f, 0.0f);
+
+  // the goal of a bot that follows is a node near the player
+  const int goal = ManagerHook::Goal (*a);
+  CHECK (goal >= 0 && goal <= 3);
+
+  ManagerHook::Tick (*a); // the new order drops the walk of the bot
+  ManagerHook::Tick (*a);
+  CHECK (ManagerHook::Order (*a) == DodOrder::Follow);
+
+  human->v.health = 0.0f;
+  human->v.deadflag = DEAD_DEAD;
+  ManagerHook::Tick (*a);
+  CHECK (ManagerHook::Order (*a) == DodOrder::None);
+
+  human->v.health = 100.0f;
+  human->v.deadflag = DEAD_NO;
+
+  bots.OnPlayerVoice ("voice_hold", "", human);
+  CHECK (ManagerHook::Order (*b) == DodOrder::Hold);
+
+  engine.AdvanceTime (200.0f);
+  ManagerHook::Tick (*b);
+  CHECK (ManagerHook::Order (*b) == DodOrder::None);
+
+  // a bot that cannot take a point alone calls for backup: the two nearest free bots come to it
+  bots.OnPlayerVoice ("voice_gogogo", "", human);
+  CHECK (ManagerHook::Order (*b) == DodOrder::None);
+
+  bots.CallBackup (a);
+
+  CHECK (ManagerHook::Order (*b) == DodOrder::Backup);
+  CHECK (ManagerHook::OrderOwner (*b) == a->Ent ());
+  CHECK (ManagerHook::Order (*c) == DodOrder::Backup);
+  CHECK (ManagerHook::Order (*far_bot) == DodOrder::None);
+  CHECK (ManagerHook::Order (*a) == DodOrder::None);
+
+  game.ClearGameFlag (GameFlags::DayOfDefeat);
+  bots.Destroy ();
+}
+
+TEST_CASE ("unit/manager_voice_callouts") {
+  // day of defeat: a bot tells its friends what it sees with the voice commands of the game, the way a player does: a machine gun (deployed, or far), a sniper far away, an enemy that
+  // looks at the bot; only when friends are near, once for an enemy, not one call after another
+  testhost::FakeEngine engine;
+  testhost::FakeCSApi cs {};
+
+  BootManager (engine, cs);
+  game.AddGameFlag (GameFlags::DayOfDefeat);
+
+  bots.Addbot ("CallA", Difficulty::Normal, Personality::Normal, Team::CT, Skin::Urban, true);
+  bots.Addbot ("CallB", Difficulty::Normal, Personality::Normal, Team::CT, Skin::Urban, true);
+  bots.Addbot ("CallEnemy", Difficulty::Normal, Personality::Normal, Team::Terrorist, Skin::Terror, true);
+  HOST_REQUIRE (testhost::PumpBots (engine, 3));
+
+  Bot *a = testhost::FindBot ("CallA");
+  Bot *b = testhost::FindBot ("CallB");
+  Bot *e = testhost::FindBot ("CallEnemy");
+  HOST_REQUIRE (a && b && e);
+
+  clients.Update ();
+
+  for (auto *entry : { a, b }) {
+    clients[entry->Ent ()].team = clients[entry->Ent ()].team2 = Team::CT;
+    entry->team_ = Team::CT;
+    entry->is_alive_ = true;
+    entry->pev->health = 100.0f;
+  }
+  clients[e->Ent ()].team = clients[e->Ent ()].team2 = Team::Terrorist;
+  e->team_ = Team::Terrorist;
+  e->is_alive_ = true;
+  e->pev->health = 100.0f;
+
+  a->pev->origin = ystl::Vector (0.0f, 0.0f, 0.0f);
+  b->pev->origin = ystl::Vector (200.0f, 0.0f, 0.0f);
+  e->pev->origin = ystl::Vector (700.0f, 0.0f, 0.0f);
+
+  // the clients take the places of the entities
+  clients.Update ();
+  clients[a->Ent ()].team = clients[a->Ent ()].team2 = Team::CT;
+  clients[b->Ent ()].team = clients[b->Ent ()].team2 = Team::CT;
+  clients[e->Ent ()].team = clients[e->Ent ()].team2 = Team::Terrorist;
+
+  // an enemy machine gunner (the class of the mg42) on the bipod
+  e->pev->playerclass = 18;
+  e->pev->iuser3 = kDodStanceProneDeployed;
+  ManagerHook::SeeEnemy (*a, e->Ent ());
+
+  int base = testhost::CsCalls (cs, "ClientCommand");
+
+  engine.AdvanceTime (10.0f);
+  ManagerHook::Callouts (*a);
+  CHECK (testhost::CsCalls (cs, "ClientCommand") == base + 1);
+
+  // the next one is not at once, and the same enemy is not called out again for a while
+  ManagerHook::Callouts (*a);
+  CHECK (testhost::CsCalls (cs, "ClientCommand") == base + 1);
+
+  engine.AdvanceTime (5.0f);
+  ManagerHook::Callouts (*a);
+  CHECK (testhost::CsCalls (cs, "ClientCommand") == base + 1);
+
+  engine.AdvanceTime (20.0f);
+  ManagerHook::Callouts (*a);
+  CHECK (testhost::CsCalls (cs, "ClientCommand") == base + 2);
+
+  // nobody near to hear it: nothing is said
+  base = testhost::CsCalls (cs, "ClientCommand");
+  b->pev->origin = ystl::Vector (4000.0f, 0.0f, 0.0f);
+  clients.Update ();
+  clients[a->Ent ()].team = clients[a->Ent ()].team2 = Team::CT;
+  clients[b->Ent ()].team = clients[b->Ent ()].team2 = Team::CT;
+  clients[e->Ent ()].team = clients[e->Ent ()].team2 = Team::Terrorist;
+
+  engine.AdvanceTime (30.0f);
+  ManagerHook::Callouts (*a);
+  CHECK (testhost::CsCalls (cs, "ClientCommand") == base);
+
+  // a rifleman that is not looking at the bot is not called out, one that looks at it is ("enemy ahead")
+  b->pev->origin = ystl::Vector (200.0f, 0.0f, 0.0f);
+  clients.Update ();
+  clients[a->Ent ()].team = clients[a->Ent ()].team2 = Team::CT;
+  clients[b->Ent ()].team = clients[b->Ent ()].team2 = Team::CT;
+  clients[e->Ent ()].team = clients[e->Ent ()].team2 = Team::Terrorist;
+
+  e->pev->playerclass = 10;
+  e->pev->iuser3 = 0;
+  e->pev->v_angle = ystl::Vector (0.0f, 0.0f, 0.0f); // looks away from the bot (east, the bot is west)
+  e->pev->angles = e->pev->v_angle;
+
+  engine.AdvanceTime (30.0f);
+  ManagerHook::Callouts (*a);
+  CHECK (testhost::CsCalls (cs, "ClientCommand") == base);
+
+  e->pev->v_angle = ystl::Vector (0.0f, 180.0f, 0.0f); // looks at the bot
+  e->pev->angles = e->pev->v_angle;
+
+  engine.AdvanceTime (30.0f);
+  ManagerHook::Callouts (*a);
+  CHECK (testhost::CsCalls (cs, "ClientCommand") == base + 1);
+
+  game.ClearGameFlag (GameFlags::DayOfDefeat);
+  bots.Destroy ();
 }
 
 TEST_CASE ("unit/manager_kicks") {

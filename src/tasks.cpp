@@ -1008,7 +1008,7 @@ void Bot::TaskCamp () {
   // the face of a bot on a sandbag zone is held along the zone (DodZoneStep): the server takes the zone only when the player looks within a few degrees of its yaw
   if (next_camp_dir_timer_.elapsed () && !(game.Is (GameFlags::DayOfDefeat) && DodHeldZone () != nullptr)) {
     // day of defeat: the bot on a spot of the annotation watches the point it covers, a little to the sides now and then; the prediction of the enemy takes over when there is one
-    if (game.Is (GameFlags::DayOfDefeat) && dod_spot_ >= 0 && !dod_watch_.empty () && last_enemy_origin_.empty ()) {
+    if (game.Is (GameFlags::DayOfDefeat) && (dod_spot_ >= 0 || dod_order_ == DodOrder::Hold) && !dod_watch_.empty () && last_enemy_origin_.empty ()) {
       look_at_safe_ = dod_watch_ + ystl::Vector { rg (-80.0f, 80.0f), rg (-80.0f, 80.0f), 0.0f };
     }
     else if (has_flag (path_flags_, NodeFlag::Camp)) {

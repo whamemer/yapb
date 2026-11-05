@@ -641,6 +641,8 @@ void Bot::DoFireWeapons () {
     DodTrackObjects ();
     DodTrackProgress ();
     DodIdleWeapon ();
+    DodOrderTick ();
+    DodCallouts ();
   }
 
   if (!shoot_at_dead_timer_.elapsed () || (wants_to_fire_ && !is_using_grenade_ && shoot_time_ <= game.Time ())) {

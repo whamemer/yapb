@@ -117,6 +117,10 @@ private:
   float clan_ready_said_[2] {}; // when a bot said it for the allies (0) and the axis (1)
   float clan_ready_delay_[2] {}; // how long the bots of a side wait first
 
+  // day of defeat: the voice menu a player opened last (1..3) and when: the choice in it is the next menuselect, and the server turns it into the voice command S + 9 * (menu - 1)
+  int voice_menu_[kGameMaxPlayers] {};
+  float voice_menu_time_[kGameMaxPlayers] {};
+
 protected:
   CreateResult Create (ystl::StringRef name, Difficulty difficulty, Personality personality, Team team, Skin skin, bool diff_locked);
 
@@ -145,6 +149,11 @@ public:
   // the server asked the teams for the ready signal (the clan match of day of defeat); the bots answer for the teams that have no human
   void OnClanReady (ystl::StringRef signal);
   void UpdateClanReady ();
+
+  // day of defeat: the voice commands of the players mean orders for the bots near them (follow, backup, hold, fall back, go), a bot that needs help calls for backup the same way
+  void OnPlayerVoice (ystl::StringRef command, ystl::StringRef argument, edict_t *ent);
+  void GiveVoiceOrder (edict_t *caller, int voice);
+  void CallBackup (Bot *caller);
   void SetEventSink (BotEventSink sink);
   int NotifyEvent (const BotEvent &event);
   void CreateKillerEntity ();

@@ -1942,6 +1942,17 @@ void Bot::NewRound () {
   dod_fire_lock_ = 0.0f;
   dod_zone_time_ = 0.0f;
   dod_zone_flags_ = 0;
+  dod_order_ = DodOrder::None;
+  dod_order_owner_ = nullptr;
+  dod_order_pos_.clear ();
+  dod_order_until_ = 0.0f;
+  dod_order_fresh_ = false;
+  dod_order_regoal_ = 0.0f;
+  dod_order_watch_.clear ();
+  dod_voice_time_ = 0.0f;
+  dod_callout_enemy_ = nullptr;
+  dod_callout_time_ = 0.0f;
+  dod_backup_call_time_ = 0.0f;
   loosed_bomb_node_index_ = kInvalidNodeIndex;
   planted_bomb_node_index_ = kInvalidNodeIndex;
 
@@ -2477,6 +2488,11 @@ void Bot::UpdateTeamJoin () {
 void Manager::CaptureChatRadio (ystl::StringRef cmd, ystl::StringRef arg, edict_t *ent) {
   if (game.IsBotCmd ()) {
     return;
+  }
+
+  // day of defeat: the voice commands of the players are orders for the bots near them
+  if (game.Is (GameFlags::DayOfDefeat)) {
+    OnPlayerVoice (cmd, arg, ent);
   }
 
   if (cmd.starts_with ("say")) {

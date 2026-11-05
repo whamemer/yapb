@@ -183,7 +183,20 @@ enum class DodZoneEvent : int32_t {
   Count
 };
 
+// the numbers of the voice commands in the table of the server (s_VoiceCommands, dlls/dod_shared.cpp): the voice menus give the same number as S + 9 * (menu - 1)
+constexpr int kDodVoiceAttack = 1;
+constexpr int kDodVoiceHold = 2;
+constexpr int kDodVoiceFallback = 3;
+constexpr int kDodVoiceStickTogether = 6;
+constexpr int kDodVoiceBackup = 12;
+constexpr int kDodVoiceGoGoGo = 19;
+constexpr int kDodVoiceDisplace = 20;
+
 namespace dod {
+
+// the number of a voice command by its name (voice_backup is 12), 0 when it is not one; the name of the number the other way round, nullptr when there is none
+int VoiceIndex (ystl::StringRef command);
+const char *VoiceName (int index);
 
 // the class by the number of the server, nullptr for the ones the bot does not take (mortars, the scoped variants)
 const DodClassEntry *FindClass (int index);

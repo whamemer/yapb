@@ -436,6 +436,11 @@ void Bot::DodGrenade () {
       if (now >= dod_gren_time_) {
         dod_gren_state_ = 3;
         dod_gren_time_ = now + 0.4f;
+
+        // the pin is pulled: the friends near are told, the way a player does (not when nobody is near)
+        if (NumFriendsNear (pev->origin, 700.0f) > 0) {
+          DodVoice ("voice_fireinhole", 2.0f, false);
+        }
       }
       break;
 
@@ -528,6 +533,11 @@ void Bot::DodAvoidGrenade () {
 
     if (!threat) {
       return;
+    }
+
+    // a live grenade of the enemy at the feet: the friends near are warned
+    if (NumFriendsNear (pev->origin, 500.0f) > 0) {
+      DodVoice ("voice_grenade", 3.0f, false);
     }
     const auto away = (pev->origin - threat->v.origin).normalize2d ();
 
