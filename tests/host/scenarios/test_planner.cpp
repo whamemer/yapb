@@ -131,9 +131,7 @@ TEST_CASE ("unit/planner_search") {
   CHECK (plannerHeuristics::fast.H (0, 7) == 700.0f);
   cv_path_heuristic_mode.Set (0);
 
-  // ...hostage flavor bans no-hostage nodes, weighted scales down...
-  CHECK (plannerHeuristics::fast_hostage.H (9, 7) == kInfiniteHeuristic);
-  CHECK (plannerHeuristics::fast_hostage.H (1, 7) == 600.0f);
+  // ...weighted scales down...
   CHECK (plannerHeuristics::safe.H (0, 7) == 0.546875f);
 
   // ...link-distance costs use the caller edge distance, crouch inflates...
@@ -142,31 +140,17 @@ TEST_CASE ("unit/planner_search") {
 
   graph.paths_[2].flags |= NodeFlag::Crouch;
   CHECK (plannerHeuristics::fast.G (Team::CT, 2, 1, 100) == 150.0f);
-  CHECK (plannerHeuristics::fast_hostage.G (Team::CT, 2, 1, 100) == 750.0f);
   graph.paths_[2].flags &= ~NodeFlag::Crouch;
 
-  CHECK (plannerHeuristics::fast_hostage.G (Team::CT, 9, 7, 100) == kInfiniteHeuristic);
-  CHECK (plannerHeuristics::fast_hostage.G (Team::CT, 1, 0, 100) == 100.0f);
-
-  // ...jump links also block hostage transports...
-  graph.paths_[0].links[FindLinkSlot (0, 1)].flags = static_cast<uint16_t> (ystl::to_underlying (PathFlag::Jump));
-  CHECK (plannerHeuristics::fast_hostage.G (Team::CT, 1, 0, 100) == kInfiniteHeuristic);
-  CHECK (plannerHeuristics::safe_hostage.G (Team::CT, 1, 0, 0) == kInfiniteHeuristic);
-  CHECK (plannerHeuristics::optimal_hostage.G (Team::CT, 1, 0, 0) == kInfiniteHeuristic);
-  graph.paths_[0].links[FindLinkSlot (0, 1)].flags = 0;
 
   // ...kill costs are the team-damage floor without practice data...
   // (unloaded practice still prices every node at 1)
   CHECK (plannerHeuristics::optimal.G (Team::CT, 1, 0, 0) == 1.0f);
   CHECK (plannerHeuristics::optimal.G (Team::CT, 1, kInvalidNodeIndex, 0) == 0.0f);
   CHECK (plannerHeuristics::safe.G (Team::CT, 1, 0, 0) == 0.0f);
-  CHECK (plannerHeuristics::optimal_hostage.G (Team::CT, 9, 7, 0) == kInfiniteHeuristic);
-  CHECK (plannerHeuristics::optimal_hostage.G (Team::CT, 1, 0, 0) == 1.0f);
-  CHECK (plannerHeuristics::safe_hostage.G (Team::CT, 1, 0, 0) == 0.0f);
 
   graph.paths_[2].flags |= NodeFlag::Crouch;
   CHECK (plannerHeuristics::optimal.G (Team::CT, 2, 1, 0) == 1.5f);
-  CHECK (plannerHeuristics::optimal_hostage.G (Team::CT, 2, 1, 0) == 7.5f);
   graph.paths_[2].flags &= ~NodeFlag::Crouch;
 
   // ...random flavors stay inside their documented bands...
@@ -235,12 +219,6 @@ TEST_CASE ("unit/planner_search") {
   AStarAlgo tiny (3);
   tiny.SetHeuristic (&plannerHeuristics::fast);
   CHECK (tiny.Find (Team::CT, 0, 2, sink) == AStarResult::InternalError);
-
-  // ...hostage-flavored a* still routes the plain chain...
-  seq.clear ();
-  astar.SetHeuristic (&plannerHeuristics::fast_hostage);
-  CHECK (astar.Find (Team::CT, 0, 7, sink) == AStarResult::Success);
-  CHECK (seq.size () == 8 && seq[0] == 7);
 
   // ...dijkstra walks it forwards with exact distances...
   DijkstraAlgo dijkstra;

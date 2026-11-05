@@ -3349,13 +3349,6 @@ bool Graph::CheckNodes (bool teleport_player, bool only_paths) {
     }
   }
 
-  if (!only_paths && game.MapIs (MapFlags::HostageRescue)) {
-    if (rescue_points == 0) {
-      Msg ("You didn't set a rescue point.");
-      return false;
-    }
-  }
-
   // only check paths, but not necessity of different nodes
   if (!only_paths) {
     if (terr_points == 0) {
@@ -3630,13 +3623,6 @@ void Graph::SeedBasicNodes () {
   auto_create_for_entity (NodeAddFlag::Normal, "info_vip_start"); // then vip spawnpoint
 
   auto_create_for_entity (NodeAddFlag::Normal, "armoury_entity"); // weapons on the map ?
-
-  auto_create_for_entity (NodeAddFlag::Rescue, "func_hostage_rescue"); // hostage rescue zone
-  auto_create_for_entity (NodeAddFlag::Rescue, "info_hostage_rescue"); // hostage rescue zone (same as above)
-
-
-  auto_create_for_entity (NodeAddFlag::Goal, "hostage_entity"); // hostage entities
-  auto_create_for_entity (NodeAddFlag::Goal, "monster_scientist"); // hostage entities (same as above)
 
   auto_create_for_entity (NodeAddFlag::Goal, "func_vip_safetyzone"); // vip rescue (safety) zone
   auto_create_for_entity (NodeAddFlag::Goal, "func_escapezone"); // terrorist escape zone

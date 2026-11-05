@@ -181,15 +181,6 @@ struct WeaponsHook {
   static Pickup CheckAmmo (Bot &bot, ystl::StringRef model) {
     return bot.CheckAmmoAndKitsPickup (model);
   }
-  static bool HandleTeam (Bot &bot, edict_t *ent, const ystl::Vector &origin, Pickup type) {
-    return bot.HandleTeamSpecificPickups (ent, origin, type);
-  }
-  static bool TerrorHostage (Bot &bot, edict_t *ent, const ystl::Vector &origin) {
-    return bot.HandleTerroristHostagePickup (ent, origin);
-  }
-  static bool CtHostage (Bot &bot, edict_t *ent) {
-    return bot.HandleCtHostagePickup (ent);
-  }
   static bool ValidateExisting (Bot &bot, float radius_sq) {
     return bot.ValidateExistingPickup (game_state.GetInterestingEntities (), radius_sq);
   }
@@ -213,9 +204,6 @@ struct WeaponsHook {
   }
   static void SetHealth (Bot &bot, float value) {
     bot.health_value_ = value;
-  }
-  static void SetDefendHostage (Bot &bot, bool value) {
-    bot.defend_hostage_ = value;
   }
   static void SetProgress (Bot &bot, bool value) {
     bot.has_progress_bar_ = value;
@@ -2289,7 +2277,6 @@ TEST_CASE ("unit/weapons_cobalt") {
   BuildWeaponsGraph ();
   HOST_REQUIRE (!graph.HasChanged ());
   HOST_REQUIRE (!analyzer.IsAnalyzing ());
-  HOST_REQUIRE (game.MapIs (MapFlags::HostageRescue));
   bots.InitQuota ();
   cv_quota.Set (10);
   practice.Load ();
@@ -2326,12 +2313,6 @@ TEST_CASE ("unit/weapons_cobalt") {
   HOST_REQUIRE (conf.GetWeaponProp (Weapon::AK47).id == Weapon::AK47);
 
   // ...classify every family...
-  edict_t *hos = engine.SpawnEntity ("hostage_entity");
-  HOST_REQUIRE (hos != nullptr);
-  hos->v.health = 100.0f;
-  engine.Funcs ().pfnSetOrigin (hos, bot->pev->origin);
-  CHECK (WeaponsHook::Classify (*bot, hos).second == Pickup::Hostage);
-
   edict_t *box = engine.SpawnEntity ("weaponbox");
   HOST_REQUIRE (box != nullptr);
   box->v.model = engine.AllocString ("models/w_ak47.mdl");
@@ -2428,38 +2409,8 @@ TEST_CASE ("unit/weapons_cobalt") {
   CHECK (!WeaponsHook::ValidateType (*bot, shield, Pickup::Shield));
   WeaponsHook::SetVip (*bot, false);
   CHECK (WeaponsHook::ValidateType (*bot, shield, Pickup::Shield));
-  CHECK (WeaponsHook::ValidateType (*bot, hos, Pickup::Hostage));
-
-  // ...team routing and direct handlers...
-  CHECK (!WeaponsHook::HandleTeam (*bot, hos, hos->v.origin, Pickup::Hostage));
-  CHECK (WeaponsHook::HandleTeam (*ct, hos, hos->v.origin, Pickup::Hostage));
-  CHECK (WeaponsHook::HandleTeam (*bot, box, box->v.origin, Pickup::Weapon));
-  WeaponsHook::SetDefendHostage (*bot, false);
-  WeaponsHook::Rng (*bot).force_chance (false);
-  WeaponsHook::TerrorHostage (*bot, hos, hos->v.origin);
-  WeaponsHook::Rng (*bot).clear_forced ();
-  hos->v.health = 0.0f;
-  CHECK (!WeaponsHook::CtHostage (*ct, hos));
-  hos->v.health = 100.0f;
-  edict_t *human = game.CreateFakeClient ("WpnHum");
-  HOST_REQUIRE (!game.IsNullEntity (human));
-  human->v.flags &= ~FL_FAKECLIENT;
-  human->v.health = 100.0f;
-  human->v.origin = hos->v.origin;
-  clients.Update ();
-  clients[human].team = Team::CT;
-  CHECK (!WeaponsHook::CtHostage (*ct, human));
-  human->v.origin = ystl::Vector (5000.0f, 0.0f, 0.0f);
-  clients.Update ();
-  CHECK (WeaponsHook::CtHostage (*ct, hos));
 
   // ...finalize height gates per family...
-  bot->pickup_item_ = hos;
-  bot->pickup_type_ = Pickup::Hostage;
-  hos->v.origin = ystl::Vector (100.0f, 0.0f, 500.0f);
-  WeaponsHook::Finalize (*bot);
-  CHECK (bot->pickup_item_ == nullptr);
-  hos->v.origin = ystl::Vector (100.0f, 0.0f, 0.0f);
   bot->pickup_item_ = box;
   bot->pickup_type_ = Pickup::Weapon;
   box->v.origin = ystl::Vector (100.0f, 0.0f, 500.0f);

@@ -369,11 +369,7 @@ void Bot::SetAimDirection () {
   else if (has_flag (flags, AimFlags::Entity)) {
     look_at_ = entity_;
 
-    // do not look at hostages legs
-    if (pickup_type_ == Pickup::Hostage) {
-      look_at_.z += 48.0f;
-    }
-    else if (pickup_type_ == Pickup::Weapon) {
+    if (pickup_type_ == Pickup::Weapon) {
       look_at_.z += 72.0f;
     }
   }

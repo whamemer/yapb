@@ -774,15 +774,6 @@ private:
   // validate pickup by specific pickup type
   bool ValidatePickupByType (edict_t *ent, Pickup pickup_type);
 
-  // handle team specific pickup logic
-  bool HandleTeamSpecificPickups (edict_t *ent, const ystl::Vector &origin, Pickup pickup_type);
-
-  // handle terrorist hostage pickup logic
-  bool HandleTerroristHostagePickup (edict_t *ent, const ystl::Vector &origin);
-
-  // handle ct hostage pickup logic
-  bool HandleCtHostagePickup (edict_t *ent);
-
   // classify entity as pickup type
   ystl::Twin<bool, Pickup> ClassifyPickupType (edict_t *ent);
 
@@ -847,9 +838,6 @@ private:
 
   // regroup with nearby teammates when idling alone
   void UpdateTeamCohesion ();
-
-  // brief halt so a trailed hostage can catch up to its rescuer
-  void UpdateHostageEscort ();
 
   // update team join state machine
   void UpdateTeamJoin ();
@@ -953,9 +941,7 @@ public:
   bool not_started_ {}; // team/class not chosen yet
   bool hud_initialized_ {}; // the game has sent the reset of the hud, so it has announced the new player to everybody
   bool in_escape_zone_ {}; // bot currently in escape zone
-  bool in_rescue_zone_ {}; // bot currently in rescue zone
   bool in_vip_zone_ {}; // bot in the vip safety zone
-  bool has_hostage_ {}; // does bot owns some hostages
   bool has_progress_bar_ {}; // has progress bar on a hud
   bool kicked_by_rotation_ {}; // is bot kicked due to rotation ?
 
@@ -1126,9 +1112,6 @@ public:
 
   // set new difficulty level
   void SetNewDifficulty (Difficulty new_difficulty);
-
-  // check if bot has hostage
-  bool HasHostage ();
 
   // check if bot has primary weapon
   bool HasPrimaryWeapon () const;

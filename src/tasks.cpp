@@ -119,7 +119,7 @@ void Bot::FilterTasks () {
 
     // if half of the round is over, allow hunting (creatures hunt all the time, as soon as they know where to run)
     if (game.IsNullEntity (enemy_) && !is_vip_ &&
-        (is_creature_ || game_state.GetRoundMidTime () < game.Time ()) && !has_hostage_ && !is_using_grenade_ &&
+        (is_creature_ || game_state.GetRoundMidTime () < game.Time ()) && !is_using_grenade_ &&
         current_node_index_ != graph.GetNearest (last_enemy_origin_) && (is_creature_ || personality_ != Personality::Careful) &&
         !cv_ignore_enemies) {
 
@@ -381,21 +381,9 @@ void Bot::TaskNormal () {
     }
   }
 
-  // round time running out: hostage carriers stop passive camping and deliver at full speed
-  if (game.MapIs (MapFlags::HostageRescue) && team_ == Team::CT && has_hostage_ && ShouldRushEndgameTime ()) {
-    if (const auto tid = GetTaskId (); tid == TaskId::Camp || tid == TaskId::Pause) {
-      CompleteTask ();
-      ClearSearchNodes ();
-
-      prev_goal_index_ = kInvalidNodeIndex;
-      Task ()->data = kInvalidNodeIndex;
-    }
-    min_speed_ = MaxSpeed ();
-  }
-
   // bots rushing with knife, when have no enemy (thanks for idea to nicebot project)
   if (cv_random_knife_attacks && UsesKnife () && !game.IsAliveEntity (last_enemy_) && game.IsNullEntity (enemy_) &&
-      knife_attack_timer_.elapsed () && !has_hostage_ && !HasShield () && NumFriendsNear (pev->origin, 96.0f) == 0) {
+      knife_attack_timer_.elapsed () && !HasShield () && NumFriendsNear (pev->origin, 96.0f) == 0) {
 
     if (rg.chance (40)) {
       pev->button |= IN_ATTACK;
@@ -442,7 +430,7 @@ void Bot::TaskNormal () {
         HasPrimaryWeapon () || HasShield () || (HasSecondaryWeapon () && !HasPrimaryWeapon () && num_friends_left_ > game.MaxClients () / 6);
 
       // check if bot has got a primary weapon and hasn't camped before
-      if (allowed_camp_weapon && time_camping_ + 10.0f < game.Time () && !has_hostage_ && !ShouldRushEndgameTime ()) {
+      if (allowed_camp_weapon && time_camping_ + 10.0f < game.Time () && !ShouldRushEndgameTime ()) {
         bool camping_allowed = true;
 
         // check if it's not allowed for this team to camp here
@@ -1647,89 +1635,6 @@ void Bot::TaskPickupItem () {
         SelectWeaponByIndex (weapon_index);
         DropCurrentWeapon ();
       }
-    }
-    break;
-
-  case Pickup::Hostage:
-    aim_flags_ |= AimFlags::Entity;
-
-    if (!game.IsAliveEntity (pickup_item_)) {
-      // don't pickup dead hostages
-      pickup_item_ = nullptr;
-      CompleteTask ();
-
-      break;
-    }
-
-    if (item_distance_sq < ystl::sqrf (50.0f)) {
-      const float angle_to_entity = IsInFov (dest - GetEyesPos ());
-
-      // bot faces hostage?
-      if (angle_to_entity <= 10.0f) {
-        // use game dll function to make sure the hostage is correctly 'used'
-        MDLL_Use (pickup_item_, Ent ());
-
-        if (rg.chance (80)) {
-          PushRadioChat (RadioChat::UsingHostages);
-        }
-        hostages_.push (pickup_item_);
-        pickup_item_ = nullptr;
-
-        CompleteTask ();
-
-        float nearest_distance_sq = kInfiniteDistance;
-        int nearest_hostage_node_index = kInvalidNodeIndex;
-
-        // find the nearest 'unused' hostage within the area
-        game.SearchEntities (pev->origin, 1024.0f, [&] (edict_t *ent) {
-          if (!game.IsHostageEntity (ent)) {
-            return EntitySearchResult::Continue;
-          }
-
-          // check if hostage is dead
-          if (game.IsNullEntity (ent) || ent->v.health <= 0) {
-            return EntitySearchResult::Continue;
-          }
-
-          // check if hostage is with a bot
-          for (const auto &other : bots) {
-            if (other.is_alive_) {
-              for (const auto &hostage : other.hostages_) {
-                if (hostage == ent) {
-                  return EntitySearchResult::Continue;
-                }
-              }
-            }
-          }
-
-          // check if hostage is with a human teammate (hack)
-          for (const auto &client : clients) {
-            if (client.IsUsedAndAlive () && client.IsHuman () && client.team == team_ &&
-                client.IsInRadius (ent->v.origin, ystl::sqrf (240.0f))) {
-
-              return EntitySearchResult::Continue;
-            }
-          }
-          const int hostage_node_index = graph.GetNearest (ent->v.origin);
-
-          if (graph.Exists (hostage_node_index)) {
-            const float distance_sq = graph[hostage_node_index].origin.distance_sq (pev->origin);
-
-            if (distance_sq < nearest_distance_sq) {
-              nearest_distance_sq = distance_sq;
-              nearest_hostage_node_index = hostage_node_index;
-            }
-          }
-
-          return EntitySearchResult::Continue;
-        });
-
-        if (nearest_hostage_node_index != kInvalidNodeIndex) {
-          ClearTask (TaskId::MoveTo); // remove any move tasks
-          StartTask (TaskId::MoveTo, TaskPri::kMoveTo, nearest_hostage_node_index, 0.0f, true);
-        }
-      }
-      IgnoreCollision (); // also don't consider being stuck
     }
     break;
 

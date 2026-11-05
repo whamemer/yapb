@@ -162,7 +162,6 @@ protected:
   float last_damage_timestamp_ {}; // last damage from take damage fn
   float moved_distance_ {}; // bot moved distance
 
-  bool defend_hostage_ {}; // defend action issued
   bool is_leader_ {}; // bot is leader of his team
   bool is_creature_ {}; // bot is not a player, but something else ? zombie ?
   bool is_on_infected_team_ {}; // bot is zombie (this assumes bot is a creature)
@@ -182,7 +181,6 @@ protected:
   ystl::Vector breakable_origin_ {}; // origin of breakable
 
   ystl::Array<edict_t *> ignored_breakable_ {}; // list of ignored breakables
-  ystl::Array<edict_t *> hostages_ {}; // pointer to used hostage entities
 
   DifficultyData *difficulty_data_ {};
   AimLayer aim_layer_ {}; // per-weapon aim bias
@@ -210,7 +208,6 @@ public:
   ystl::CountdownTimer team_contact_timer_ {}; // cooldown before reacting to a shared contact again
   ystl::CountdownTimer team_cohesion_timer_ {}; // cooldown before regrouping with teammates again
   ystl::CountdownTimer target_switch_timer_ {}; // cooldown before focusing a teammate's target again
-  ystl::CountdownTimer hostage_wait_giveup_ {}; // stop waiting for a hostage that never catches up
 
   int last_damage_type_ {}; // stores last damage
   int blind_node_index_ { kInvalidNodeIndex }; // node index to cover when blind (invalid until takeBlind assigns cover)

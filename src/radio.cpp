@@ -137,7 +137,7 @@ void Bot::CheckRadioQueue () {
 
   // don't allow bot listen you if bot is busy
   if (radio_order_ != RadioChat::ReportInTeam &&
-      (has_hostage_ || is_creature_)) {
+      (is_creature_)) {
 
     radio_order_ = RadioChat::InvalidSelect;
     return;
@@ -412,9 +412,6 @@ void Bot::CheckRadioQueue () {
         if (has_flag (path.flags, NodeFlag::Goal)) {
           PushRadioChat (RadioChat::Nothing);
         }
-        else if (has_hostage_) {
-          PushRadioChat (RadioChat::RescuingHostages);
-        }
         else if (has_flag (path.flags, NodeFlag::Camp) && rg.chance (radio_percent_)) {
           PushRadioChat (RadioChat::GoingToCamp);
         }
@@ -568,14 +565,11 @@ void Bot::HandleChatterTaskChange (TaskId tid) {
   }
 
   // holding a zone is the more specific intel: one mate calls it, more often with higher teamwork
-  const bool holds_zone = (team_ == Team::CT && in_escape_zone_) || (team_ == Team::Terrorist && (in_rescue_zone_ || in_vip_zone_));
+  const bool holds_zone = (team_ == Team::CT && in_escape_zone_) || (team_ == Team::Terrorist && in_vip_zone_);
 
   if (holds_zone && rg.chance (announce) && bots.TryTeamSpeech (team_, 1.5f, SpeechTopic::Objective, SpeechPriority::Social)) {
     if (team_ == Team::CT) {
       PushRadioChat (RadioChat::GoingToGuardEscapeZone);
-    }
-    else if (in_rescue_zone_) {
-      PushRadioChat (RadioChat::GoingToGuardRescueZone);
     }
     else {
       PushRadioChat (RadioChat::GoingToGuardVIPSafety);

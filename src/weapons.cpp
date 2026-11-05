@@ -1423,11 +1423,6 @@ void Bot::UpdatePickups () {
       continue;
     }
 
-    // handle team-specific pickup logic
-    if (!HandleTeamSpecificPickups (ent, origin, pickupType)) {
-      continue;
-    }
-
     // found valid pickup, store and exit loop
     pickup_item_ = ent;
     pickup_type_ = pickupType;
@@ -1518,13 +1513,7 @@ ystl::Twin<bool, Pickup> Bot::ClassifyPickupType (edict_t *ent) {
   auto model = ent->v.model.str (9);
 
   const bool is_weapon_box = classname.starts_with ("weaponbox");
-  const bool is_hostage_rescue_map = game.MapIs (MapFlags::HostageRescue);
   const bool is_csdm = game.Is (GameFlags::CSDM);
-
-  // hostages on rescue maps
-  if (is_hostage_rescue_map && game.IsHostageEntity (ent)) {
-    return { true, Pickup::Hostage };
-  }
 
   // weapons, armoury entities, csdm weapons
   if ((is_weapon_box || classname.starts_with ("armoury_entity") || (is_csdm && classname.starts_with ("csdm"))) && !is_using_grenade_) {
@@ -1664,74 +1653,6 @@ bool Bot::ValidatePickupByType (edict_t *ent, Pickup pickup_type) {
   return true;
 }
 
-bool Bot::HandleTeamSpecificPickups (edict_t *ent, const ystl::Vector &origin, Pickup pickup_type) {
-  // handle team-specific pickup logic and side effects
-
-  // terrorist team specific
-  if (team_ == Team::Terrorist) {
-    if (pickup_type == Pickup::Hostage) {
-      return HandleTerroristHostagePickup (ent, origin);
-    }
-  }
-
-  // counter-terrorist team specific
-  if (team_ == Team::CT) {
-    if (pickup_type == Pickup::Hostage) {
-      return HandleCtHostagePickup (ent);
-    }
-  }
-  return true;
-}
-
-bool Bot::HandleTerroristHostagePickup (edict_t *ent, const ystl::Vector &origin) {
-  // handle hostage pickup logic for terrorist team
-
-  ignored_items_.push (ent);
-
-  if (!defend_hostage_ && personality_ != Personality::Rusher && rg.chance (15 * Skill () / 50) && time_camping_ + 15.0f < game.Time () &&
-      NumFriendsNear (pev->origin, 384.0f) < 3) {
-
-    const int index = FindDefendNode (origin);
-
-    StartTask (TaskId::Camp, TaskPri::kCamp, kInvalidNodeIndex,
-      game.Time () + rg (cv_camping_time_min.As<float> (), cv_camping_time_max.As<float> ()), true);
-    StartTask (TaskId::MoveTo, TaskPri::kMoveTo, index, game.Time () + rg (3.0f, 6.0f), true);
-
-    SelectCampButtons (index);
-    defend_hostage_ = true;
-
-    PushRadioChat (RadioChat::GoingToGuardHostages);
-  }
-  return false; // don't pickup hostage as terrorist
-}
-
-bool Bot::HandleCtHostagePickup (edict_t *ent) {
-  // handle hostage pickup logic for ct team
-
-  if (game.IsNullEntity (ent) || ent->v.health <= 0) {
-    return false; // never pickup dead hostage
-  }
-
-  // check if other bots already have this hostage
-  for (const auto &other : bots) {
-    if (other.is_alive_) {
-      for (const auto &hostage : other.hostages_) {
-        if (hostage == ent) {
-          return false;
-        }
-      }
-    }
-  }
-
-  // don't steal hostage from human teammate (hack)
-  for (const auto &client : clients) {
-    if (client.IsUsedAndAlive () && client.IsHuman () && client.team == team_ && client.IsInRadius (ent->v.origin, ystl::sqrf (240.0f))) {
-      return false;
-    }
-  }
-  return true;
-}
-
 void Bot::FinalizePickup () {
   // finalize pickup selection by checking conflicts and reachability
 
@@ -1752,10 +1673,7 @@ void Bot::FinalizePickup () {
 
   float high_offset = 20.0f;
 
-  if (pickup_type_ == Pickup::Hostage) {
-    high_offset = 50.0f;
-  }
-  else if (pickup_type_ == Pickup::Weapon || pickup_type_ == Pickup::AmmoAndKits) {
+  if (pickup_type_ == Pickup::Weapon || pickup_type_ == Pickup::AmmoAndKits) {
     high_offset = 48.0f;
   }
 

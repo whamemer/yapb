@@ -557,7 +557,7 @@ void Bot::UpdateTeamAwareness () {
   // lone, un-engaged bots head for the last enemy contact a teammate shared, so the team converges
 
   if (!is_alive_ || is_creature_ || game.Is (GameFlags::FreeForAll) || game_state.IsRoundOver () || !team_contact_timer_.elapsed () ||
-      has_hostage_ || !game.IsNullEntity (enemy_) || !game.IsNullEntity (last_enemy_)) {
+      !game.IsNullEntity (enemy_) || !game.IsNullEntity (last_enemy_)) {
 
     return;
   }
@@ -627,7 +627,7 @@ void Bot::UpdateTeamCohesion () {
   // team players regroup with the nearest living teammate instead of wandering off alone
 
   if (!is_alive_ || is_creature_ || game.Is (GameFlags::FreeForAll) || game_state.IsRoundOver () || !team_cohesion_timer_.elapsed () ||
-      has_hostage_ || !game.IsNullEntity (enemy_) || !game.IsNullEntity (last_enemy_) || GetTaskId () != TaskId::Normal) {
+      !game.IsNullEntity (enemy_) || !game.IsNullEntity (last_enemy_) || GetTaskId () != TaskId::Normal) {
 
     return;
   }
@@ -682,37 +682,6 @@ void Bot::UpdateTeamCohesion () {
   StartTask (TaskId::MoveTo, TaskPri::kMoveTo, kInvalidNodeIndex, 0.0f, true);
 
   team_cohesion_timer_.start (rg (4.0f, 8.0f));
-}
-
-void Bot::UpdateHostageEscort () {
-  // a rescued hostage is with us again, allow waiting the next time it trails off
-  if (has_hostage_ || hostages_.empty ()) {
-    hostage_wait_giveup_.invalidate ();
-  }
-
-  // hold position for a moment so a rescued hostage that trailed off can catch up
-  if (team_ != Team::CT || !game.MapIs (MapFlags::HostageRescue) || has_hostage_ || hostages_.empty () || ShouldRushEndgameTime () ||
-      (hostage_wait_giveup_.started () && hostage_wait_giveup_.elapsed ()) || !game.IsNullEntity (enemy_) ||
-      has_flag (states_, Sense::SeeingEnemy) || GetTaskId () == TaskId::Pause) {
-    return;
-  }
-
-  for (auto &hostage : hostages_) {
-    if (game.IsNullEntity (hostage) || hostage->v.health <= 0.0f) {
-      continue;
-    }
-
-    // close enough that stopping now lets it catch back up
-    if (pev->origin.distance_sq (hostage->v.origin) < ystl::sqrf (kHostageStragglerDistance)) {
-      StartTask (TaskId::Pause, TaskPri::kPause, kInvalidNodeIndex, game.Time () + rg (0.5f, 1.0f), false);
-
-      // stall for a while, but never forever: give up if the hostage does not catch up
-      if (!hostage_wait_giveup_.started ()) {
-        hostage_wait_giveup_.start (6.0f);
-      }
-      return;
-    }
-  }
 }
 
 bool Bot::IsTeammateTargetingNode (int node) {
@@ -1084,10 +1053,6 @@ void Bot::Update () {
   team_ = game.GetPlayerTeam (Ent ());
   health_value_ = ystl::clamp (pev->health, 0.0f, 99999.9f);
 
-  if (team_ == Team::CT && game.MapIs (MapFlags::HostageRescue)) {
-    has_hostage_ = HasHostage ();
-  }
-  UpdateHostageEscort ();
   is_creature_ = IsCreature ();
 
   // damage victim action
@@ -1243,7 +1208,7 @@ void Bot::CheckSpawnConditions () {
 
     // keep an active reload, only a pending scan may be interrupted
     if (difficulty_ >= Difficulty::Normal && !reload_data_.is_reloading &&
-        game.MapIs (MapFlags::HostageRescue | MapFlags::Escape | MapFlags::Assassination)) {
+        game.MapIs (MapFlags::Escape | MapFlags::Assassination)) {
 
       // 10% chance to switch to he grenade if bot has one
       if (rg.chance (10) && has_flag (pev->weapons, ystl::bit (Weapon::Explosive))) {
@@ -1660,27 +1625,6 @@ void Bot::ShowDebugOverlay () {
 
   render_debug_text ();
   render_debug_lines ();
-}
-
-bool Bot::HasHostage () {
-  if (cv_ignore_objectives || !game.MapIs (MapFlags::HostageRescue)) {
-    return false;
-  }
-
-  for (auto &hostage : hostages_) {
-    if (!game.IsNullEntity (hostage)) {
-
-      // don't care about dead hostages
-      if (hostage->v.health > 0.0f || pev->origin.distance_sq (hostage->v.origin) < ystl::sqrf (600.0f)) {
-        return true;
-      }
-      else {
-        hostages_.remove (hostage);
-        hostage = nullptr;
-      }
-    }
-  }
-  return false;
 }
 
 void Bot::TakeDamage (edict_t *inflictor, int damage, int armor, int bits) {

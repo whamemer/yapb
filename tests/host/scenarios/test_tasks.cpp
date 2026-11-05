@@ -507,17 +507,6 @@ TEST_CASE ("unit/tasks_duty") {
   TasksHook::Execute (*bot);
   CHECK (bot->GetTaskId () == TaskId::PickupItem);
 
-  // dead hostages never get picked up
-  edict_t *hos = engine.SpawnEntity ("hostage_entity");
-  HOST_REQUIRE (hos != nullptr);
-  hos->v.health = 0.0f;
-  const float hos_pos[3] = { 150.0f, 0.0f, 0.0f };
-  engine.Funcs ().pfnSetOrigin (hos, hos_pos);
-  bot->pickup_item_ = hos;
-  bot->pickup_type_ = Pickup::Hostage;
-  TasksHook::Execute (*bot);
-  CHECK (bot->GetTaskId () != TaskId::PickupItem);
-
   // hunts drop without a named enemy, teammates included
   bot->enemy_ = human;
   bot->StartTask (TaskId::Hunt, 89.0f, kInvalidNodeIndex, 0.0f, true);
@@ -882,7 +871,6 @@ TEST_CASE ("unit/tasks_desires") {
   bot->agression_level_ = 1.0f;
   bot->num_friends_left_ = 0;
   bot->num_enemies_left_ = 0;
-  bot->has_hostage_ = false;
   bot->is_vip_ = false;
   bot->enemy_ = nullptr;
   bot->personality_ = Personality::Normal;
@@ -1507,21 +1495,6 @@ TEST_CASE ("unit/tasks_flame") {
   bot->pev->viewmodel = string_t (engine.AllocString ("models/v_shield_dummy"));
   TasksHook::Execute (*bot);
   CHECK (bot->pickup_item_ == nullptr || bot->GetTaskId () == TaskId::PickupItem);
-
-  // ...live hostages are used face to face...
-  edict_t *hos = engine.SpawnEntity ("hostage_entity");
-  HOST_REQUIRE (hos != nullptr);
-  hos->v.health = 100.0f;
-  const float hos_pos[3] = { 120.0f, 0.0f, 0.0f };
-  engine.Funcs ().pfnSetOrigin (hos, hos_pos);
-  TasksHook::Rng (*bot).force_chance (false);
-  bot->pickup_item_ = hos;
-  bot->pickup_type_ = Pickup::Hostage;
-  bot->ClearTasks ();
-  bot->StartTask (TaskId::PickupItem, 50.0f, kInvalidNodeIndex, 0.0f, true);
-  TasksHook::Execute (*bot);
-  TasksHook::Rng (*bot).clear_forced ();
-  CHECK (bot->pickup_item_ == nullptr || bot->GetTaskId () != TaskId::PickupItem);
 
   // ...close buttons are pressed face to face...
   edict_t *btn = engine.SpawnEntity ("func_button");

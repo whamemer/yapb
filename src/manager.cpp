@@ -1697,7 +1697,7 @@ int Manager::GetPlayerPriority (edict_t *ent) {
   }
 
   // give bots some priority
-  if (bot->is_vip_ || bot->has_hostage_ || has_flag (bot->current_travel_flags_, PathFlag::Jump)) {
+  if (bot->is_vip_ || has_flag (bot->current_travel_flags_, PathFlag::Jump)) {
     return bot->Entindex () + kHighPriority;
   }
   const auto task = bot->GetTaskId ();
@@ -1838,7 +1838,6 @@ void Manager::HandleDeath (edict_t *killer, edict_t *victim) {
         bot.last_enemy_origin_.clear ();
       }
     }
-    victim_bot->hostages_.clear ();
   }
 
   // did a human kill a bot on his team?
@@ -2041,8 +2040,6 @@ void Bot::NewRound () {
   target_entity_ = nullptr;
   follow_wait_timer_.invalidate ();
 
-  hostages_.clear ();
-
   if (cv_use_hitbox_enemy_targeting) {
     if (hitbox_enumerator_) {
       hitbox_enumerator_->Reset ();
@@ -2122,7 +2119,6 @@ void Bot::NewRound () {
 
   knife_attack_timer_.start (rg (1.3f, 2.6f));
 
-  has_hostage_ = false;
 
   fall_down_timer_.invalidate ();
   shield_check_timer_.invalidate ();
@@ -2137,7 +2133,6 @@ void Bot::NewRound () {
 
   radio_entity_ = nullptr;
   radio_order_ = RadioChat::InvalidSelect;
-  defend_hostage_ = false;
   headed_timer_.invalidate ();
 
   logo_spray_timer_.start (rg (5.0f, 30.0f));

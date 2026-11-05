@@ -137,9 +137,6 @@ struct BehaviorHook {
   static void Hearing (Bot &bot) {
     bot.UpdateHearing ();
   }
-  static bool Hostage (Bot &bot) {
-    return bot.HasHostage ();
-  }
   static void Follow (Bot &bot) {
     bot.DecideFollowUser ();
   }
@@ -154,15 +151,6 @@ struct BehaviorHook {
   }
   static void Conditions (Bot &bot) {
     bot.SetConditions ();
-  }
-  static void PushHostage (Bot &bot, edict_t *ent) {
-    bot.hostages_.push (ent);
-  }
-  static void HostageEscort (Bot &bot) {
-    bot.UpdateHostageEscort ();
-  }
-  static void GiveUpHostageWait (Bot &bot) {
-    bot.hostage_wait_giveup_.start (-1.0f);
   }
   static bool Targeting (Bot &bot, int node) {
     return bot.IsTeammateTargetingNode (node);
@@ -619,12 +607,6 @@ TEST_CASE ("unit/behavior_senses") {
   BehaviorHook::Hearing (*bot);
   CHECK (BehaviorHook::HeardEnemy (*bot) == human2); // 12100 * 0.7 < 40000 * 0.8
 
-  // round helpers stay quiet off their maps
-  cv_ignore_objectives.Set (1);
-  CHECK (!BehaviorHook::Hostage (*bot));
-  cv_ignore_objectives.Set (0);
-  CHECK (!BehaviorHook::Hostage (*bot));
-
   clients[human].team = Team::Terrorist;
 
   // follow needs a visible human teammate, otherwise nothing sticks
@@ -755,7 +737,6 @@ TEST_CASE ("unit/behavior_map") {
   }
   BuildBehaviorGraph ();
 
-  HOST_REQUIRE (game.MapIs (MapFlags::HostageRescue));
   HOST_REQUIRE (game.HasBreakables ());
 
   bots.InitQuota ();
@@ -769,17 +750,6 @@ TEST_CASE ("unit/behavior_map") {
   HOST_REQUIRE (bot != nullptr);
   bot->pev->origin = ystl::Vector (100.0f, 0.0f, 0.0f);
   bot->team_ = Team::Terrorist;
-
-  // live hostages on a rescue map count
-  BehaviorHook::PushHostage (*bot, hos);
-  CHECK (BehaviorHook::Hostage (*bot));
-
-  hos->v.health = 0.0f;
-  bot->pev->origin = ystl::Vector (500.0f, 0.0f, 0.0f); // close enough to care
-  CHECK (BehaviorHook::Hostage (*bot));
-
-  bot->pev->origin = ystl::Vector (2000.0f, 0.0f, 0.0f); // too far from the corpse
-  CHECK (!BehaviorHook::Hostage (*bot));
 
   // explicit touch tracks a breakable straight into the shooting task
   // (past the post-spawn decor grace period, moving at full speed)
@@ -2600,7 +2570,6 @@ TEST_CASE ("unit/behavior_team_awareness") {
   a->pev->origin = ystl::Vector (0.0f, 0.0f, 0.0f);
   a->enemy_ = nullptr;
   a->last_enemy_ = nullptr;
-  a->has_hostage_ = false;
 
   foe->v.origin = ystl::Vector (300.0f, 0.0f, 0.0f);
   foe->v.health = 100.0f;

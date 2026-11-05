@@ -618,7 +618,7 @@ bool Bot::LookupEnemies () {
       return true;
     }
     else {
-      const bool objective_callout = see_enemy_timer_.greater_than (3.0f) && (has_hostage_ || !game.IsNullEntity (target_entity_));
+      const bool objective_callout = see_enemy_timer_.greater_than (3.0f) && (!game.IsNullEntity (target_entity_));
 
       if (objective_callout && bots.TryTeamSpeech (team_, 1.5f, SpeechTopic::Enemy, SpeechPriority::Normal)) {
         if (cv_radio_mode.As<int> () == 2) {

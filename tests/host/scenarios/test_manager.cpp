@@ -1728,13 +1728,10 @@ TEST_CASE ("unit/manager_balance") {
   CHECK (bots.HasCustomCsdmSpawnEntities ());
   game.ClearGameFlag (GameFlags::CSDM);
 
-  // priority: hostage carrier and tasked bots outrank plain bots
+  // priority: tasked bots outrank plain bots
   edict_t *human = CreateHuman ("BalH");
   HOST_REQUIRE (!game.IsNullEntity (human));
   clients.Update ();
-  e->has_hostage_ = true;
-  CHECK (bots.GetPlayerPriority (e->Ent ()) == e->Entindex () + 1024);
-  e->has_hostage_ = false;
   d->StartTask (TaskId::Camp, TaskPri::kMoveTo, kInvalidNodeIndex, 0.0f, true);
   CHECK (bots.GetPlayerPriority (d->Ent ()) == d->Entindex () + 1024);
 

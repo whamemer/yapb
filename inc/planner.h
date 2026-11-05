@@ -54,22 +54,8 @@ public:
   float H (int index, int goal_index) const override;
 };
 
-// shortest path, hostage-aware
-class PlannerHeuristicFastHostage final : public PlannerHeuristic {
-public:
-  float G (Team team, int current_index, int parent_index, int edge_distance) const override;
-  float H (int index, int goal_index) const override;
-};
-
 // least dangerous path
 class PlannerHeuristicOptimal final : public PlannerHeuristic {
-public:
-  float G (Team team, int current_index, int parent_index, int edge_distance) const override;
-  float H (int index, int goal_index) const override;
-};
-
-// least dangerous path, hostage-aware
-class PlannerHeuristicOptimalHostage final : public PlannerHeuristic {
 public:
   float G (Team team, int current_index, int parent_index, int edge_distance) const override;
   float H (int index, int goal_index) const override;
@@ -82,22 +68,12 @@ public:
   float H (int index, int goal_index) const override;
 };
 
-// kill-weighted path, hostage-aware
-class PlannerHeuristicSafeHostage final : public PlannerHeuristic {
-public:
-  float G (Team team, int current_index, int parent_index, int edge_distance) const override;
-  float H (int index, int goal_index) const override;
-};
-
 // built-in heuristic strategy instances
 namespace plannerHeuristics {
 inline const PlannerHeuristicDiversity diversity {};
 inline const PlannerHeuristicFast fast {};
-inline const PlannerHeuristicFastHostage fast_hostage {};
 inline const PlannerHeuristicOptimal optimal {};
-inline const PlannerHeuristicOptimalHostage optimal_hostage {};
 inline const PlannerHeuristicSafe safe {};
-inline const PlannerHeuristicSafeHostage safe_hostage {};
 } // namespace plannerHeuristics
 
 // a* algorithm for bots

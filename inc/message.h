@@ -62,7 +62,6 @@ YSTL_ENABLE_ENUM_FLAGS (TextMsgCache);
 // cache flags for statusicon message
 enum class StatusIconCache : int32_t {
   Escape = ystl::bit (1),
-  Rescue = ystl::bit (2),
   VipSafety = ystl::bit (3)
 };
 YSTL_ENABLE_ENUM_FLAGS (StatusIconCache);

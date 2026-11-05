@@ -23,7 +23,6 @@ enum class DodOrder : int32_t {
 enum class Pickup : int32_t {
   None = 0,
   Weapon,
-  Hostage,
   Button,
   Shield,
   Items,

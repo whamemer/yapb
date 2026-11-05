@@ -1847,7 +1847,6 @@ Noise Config::LookupNoiseFlags (ystl::StringRef value) {
     { "Pickup",     Noise::Pickup     },
     { "Zoom",       Noise::Zoom       },
     { "Ammo",       Noise::Ammo       },
-    { "Hostage",    Noise::Hostage    },
     { "Broke",      Noise::Broke      },
     { "Door",       Noise::Door       },
     { "SGDetonate", Noise::SGDetonate },

@@ -50,7 +50,6 @@ static constexpr SoundTemplate kSoundDatabase[] = {
   { .prefix = "items/9mm",           .flags = Noise::Ammo,       .base_radius = 512.0f,            .duration = 1.00f },
 
   // world interaction
-  { .prefix = "hostage/hos",         .flags = Noise::Hostage,    .base_radius = 1024.0f,           .duration = 5.00f },
   { .prefix = "doors/doorm",         .flags = Noise::Door,       .base_radius = 1024.0f,           .duration = 3.50f },
   { .prefix = "debris/bust",         .flags = Noise::Broke,      .base_radius = 1024.0f,           .duration = 3.00f },
 };

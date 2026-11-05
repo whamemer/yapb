@@ -362,9 +362,6 @@ struct NavigateHook {
   static void SetVip (Bot &bot, bool value) {
     bot.is_vip_ = value;
   }
-  static void SetHasHostage (Bot &bot, bool value) {
-    bot.has_hostage_ = value;
-  }
   static void SetTeam (Bot &bot, Team value) {
     bot.team_ = value;
   }
@@ -398,9 +395,6 @@ struct NavigateHook {
   static void SetCheckTerrain (Bot &bot, bool value) {
     bot.check_terrain_ = value;
   }
-  static void PushHostage (Bot &bot, edict_t *ent) {
-    bot.hostages_.push (ent);
-  }
   static void SetJumpSeq (Bot &bot, bool value) {
     bot.jump_sequence_ = value;
   }
@@ -427,9 +421,6 @@ struct NavigateHook {
   }
   static void SetBaseAggression (Bot &bot, float value) {
     bot.base_agression_level_ = value;
-  }
-  static void ClearHostages (Bot &bot) {
-    bot.hostages_.clear ();
   }
   static void HoldAvoidCommit (Bot &bot, float hold_time) {
     bot.avoid_commit_timer_.start (hold_time);
@@ -3026,7 +3017,6 @@ TEST_CASE ("unit/navigate_routing") {
 
   game.Precache ();
   table.pfnServerActivate (engine.EdictList (), engine.EdictCount (), 16);
-  HOST_REQUIRE (game.MapIs (MapFlags::HostageRescue));
 
   BuildNavGraph ();
   planner.Init ();
@@ -3044,12 +3034,6 @@ TEST_CASE ("unit/navigate_routing") {
   NavigateHook::SyncPath (*bot, 0, 3, FindPathType::Optimal);
   NavigateHook::SyncPath (*bot, 0, 3, FindPathType::Safe);
   NavigateHook::SyncPath (*bot, 0, 3, FindPathType::Diversity);
-
-  NavigateHook::SetHasHostage (*bot, true);
-  NavigateHook::SyncPath (*bot, 0, 3, FindPathType::Fast);
-  NavigateHook::SyncPath (*bot, 0, 3, FindPathType::Optimal);
-  NavigateHook::SyncPath (*bot, 0, 3, FindPathType::Safe);
-  NavigateHook::SetHasHostage (*bot, false);
 
   // ...astar needs 8+ nodes: a 10-chain drives the staging lambda...
   graph.Reset ();
@@ -4474,7 +4458,6 @@ TEST_CASE ("unit/navigate_vanguard") {
 
   game.Precache ();
   table.pfnServerActivate (engine.EdictList (), engine.EdictCount (), 16);
-  HOST_REQUIRE (game.MapIs (MapFlags::HostageRescue));
 
   if (analyzer.IsAnalyzing ()) {
     analyzer.Suspend (); // autostart would block bot creation below
@@ -4582,14 +4565,6 @@ TEST_CASE ("unit/navigate_vanguard") {
   probe_nodes.clear ();
   probe_nodes.push (0);
   CHECK (NavigateHook::NextBestEx (*bot, probe_nodes, false));
-
-  graph.paths_[2].flags |= NodeFlag::NoHostage;
-  bot->has_hostage_ = true;
-  probe_nodes.clear ();
-  probe_nodes.push (2);
-  CHECK (NavigateHook::NextBestEx (*bot, probe_nodes, false));
-  graph.paths_[2].flags &= ~NodeFlag::NoHostage;
-  bot->has_hostage_ = false;
 
   probe_nodes.clear ();
   probe_nodes.push (4);
@@ -4790,7 +4765,6 @@ TEST_CASE ("unit/navigate_summit") {
 
   game.Precache ();
   table.pfnServerActivate (engine.EdictList (), engine.EdictCount (), 16);
-  HOST_REQUIRE (game.MapIs (MapFlags::HostageRescue));
   HOST_REQUIRE (game.MapIs (MapFlags::HasDoors));
 
   if (analyzer.IsAnalyzing ()) {
@@ -4900,12 +4874,6 @@ TEST_CASE ("unit/navigate_summit") {
   CHECK (!NavigateHook::SelectNext (*bot));
   graph.paths_[3].flags &= ~NodeFlag::Ladder;
 
-  graph.paths_[3].flags |= NodeFlag::NoHostage;
-  bot->has_hostage_ = true;
-  CHECK (!NavigateHook::SelectNext (*bot));
-  graph.paths_[3].flags &= ~NodeFlag::NoHostage;
-  bot->has_hostage_ = false;
-
   // ...a free alternative is adopted...
   CHECK (NavigateHook::SelectNext (*bot));
   CHECK (NavigateHook::WalkAt (*bot, 0) == 3);
@@ -4991,19 +4959,6 @@ TEST_CASE ("unit/navigate_summit") {
       slot.flags = 0;
     }
   }
-
-  // ...hostage carriers refuse jumps their charges cannot follow...
-  graph.paths_[2].flags |= NodeFlag::NoHostage;
-  bot->has_hostage_ = true;
-  NavigateHook::ChangeNode (*bot, 0);
-  ystl::Array<int32_t> hostage_walk {};
-  hostage_walk.push (0);
-  hostage_walk.push (2);
-  NavigateHook::SetWalk (*bot, hostage_walk);
-  bot->ClearTasks ();
-  CHECK (NavigateHook::Advance (*bot));
-  graph.paths_[2].flags &= ~NodeFlag::NoHostage;
-  bot->has_hostage_ = false;
 
   // ...a ladder held by a mate pauses the advance...
   graph.paths_[1].flags |= NodeFlag::Ladder;

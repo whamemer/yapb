@@ -288,12 +288,6 @@ TEST_CASE ("unit/message_items") {
 
   msgs.Start (bot->Ent (), kStatusIcon);
   msgs.Collect (int32_t (1));
-  msgs.Collect ("rescue");
-  msgs.Stop ();
-  CHECK (bot->in_rescue_zone_);
-
-  msgs.Start (bot->Ent (), kStatusIcon);
-  msgs.Collect (int32_t (1));
   msgs.Collect ("vipsafety");
   msgs.Stop ();
   CHECK (bot->in_vip_zone_);

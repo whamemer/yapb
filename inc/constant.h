@@ -93,6 +93,5 @@ constexpr auto kNumCollisionResponses = 4;
 constexpr auto kGameMaxPlayers = 32;
 constexpr auto kInvalidNodeIndex = -1;
 constexpr auto kConfigExtension = "cfg";
-constexpr auto kHostageStragglerDistance = 1500.0f; // wait for a trailed hostage up to this far
 
 } // namespace bot

@@ -24,7 +24,6 @@ ystl::StringRef DebugPanel::NoiseName (Noise noise) {
     { Noise::Footstep,   "Footstep"   },
     { Noise::HitFall,    "HitFall"    },
     { Noise::Pickup,     "Pickup"     },
-    { Noise::Hostage,    "Hostage"    },
     { Noise::Door,       "Door"       },
     { Noise::Broke,      "Broke"      },
     { Noise::Ammo,       "Ammo"       },

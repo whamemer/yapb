@@ -54,7 +54,6 @@ YSTL_ENABLE_ENUM_FLAGS (GameFlags);
 enum class MapFlags : int32_t {
   None = 0,
   Assassination = ystl::bit (0),
-  HostageRescue = ystl::bit (1),
   Escape = ystl::bit (3),
   KnifeArena = ystl::bit (4),
   FightYard = ystl::bit (5),
@@ -313,9 +312,6 @@ public:
 
   // check if entity is a item
   bool IsItemEntity (edict_t *ent) const;
-
-  // check if entity is a hostage entity
-  bool IsHostageEntity (edict_t *ent) const;
 
   // check if entity is a door entity
   bool IsDoorEntity (edict_t *ent) const;
@@ -661,7 +657,6 @@ template <typename Kind> struct TrackedEntity {
 
 enum class EntityKind : uint8_t {
   Pickup,
-  Hostage,
   Button,
   Csdm,
   Monster,

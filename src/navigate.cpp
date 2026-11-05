@@ -1403,8 +1403,8 @@ bool Bot::UpdateNavigation () {
   else if (IsDucking () || has_flag (path_flags_, NodeFlag::Goal)) {
     desired_distance_sq = ystl::sqrf (25.0f);
 
-    // on cs_ maps goals are usually hostages, so increase reachability distance for them, they (hostages) picked anyway
-    if (game.MapIs (MapFlags::HostageRescue) && has_flag (path_flags_, NodeFlag::Goal)) {
+    // goal nodes are reached from further out
+    if (has_flag (path_flags_, NodeFlag::Goal)) {
       desired_distance_sq = ystl::sqrf (96.0f);
     }
   }
@@ -1981,11 +1981,6 @@ bool Bot::FindNextBestNodeEx (const ystl::Array<int32_t> &data, bool handle_fail
     }
 
     if (is_recent) {
-      continue;
-    }
-
-    // ct with hostages should avoid nodes marked as nohostage
-    if (game.MapIs (MapFlags::HostageRescue) && team_ == Team::CT && has_flag (node.flags, NodeFlag::NoHostage) && has_hostage_) {
       continue;
     }
 
@@ -2714,11 +2709,6 @@ bool Bot::SelectBestNextNode () {
       continue;
     }
 
-    // ct with hostage cannot take no-hostage alternative links
-    if (game.MapIs (MapFlags::HostageRescue) && has_hostage_ && has_flag (graph[link.index].flags, NodeFlag::NoHostage)) {
-      continue;
-    }
-
     // if not occupied, just set advance
     if (!IsOccupiedNode (link.index)) {
       path_walk_.First () = link.index;
@@ -2783,7 +2773,7 @@ bool Bot::AdvanceMovement () {
 
       // only if we in normal task
       if (tid == TaskId::Normal && game_state.GetRoundMidTime () + 5.0f < game.Time () && time_camping_ + 5.0f < game.Time () &&
-          personality_ != Personality::Rusher && !is_vip_ && !has_hostage_ && !is_creature_ && !ShouldRushEndgameTime ()) {
+          personality_ != Personality::Rusher && !is_vip_ && !is_creature_ && !ShouldRushEndgameTime ()) {
 
         camp_buttons_ = 0;
 
@@ -2883,24 +2873,6 @@ bool Bot::AdvanceMovement () {
             }
             break;
           }
-        }
-
-        // hostage to be rescued - never commit a move the hostage cannot follow (window jumps, no-hostage zones)
-        if (game.MapIs (MapFlags::HostageRescue) && has_hostage_ &&
-            (has_flag (current_travel_flags_, PathFlag::Jump) || has_flag (graph[dest_index].flags, NodeFlag::NoHostage))) {
-          prev_goal_index_ = kInvalidNodeIndex;
-          Task ()->data = kInvalidNodeIndex;
-
-          const int new_goal = FindBestGoal ();
-
-          prev_goal_index_ = new_goal;
-          chosen_goal_index_ = new_goal;
-          Task ()->data = new_goal;
-
-          if (graph.Exists (new_goal) && new_goal != current_node_index_) {
-            FindPath (current_node_index_, new_goal, path_type_);
-          }
-          return true;
         }
 
         // check if bot is going to jump
@@ -3074,10 +3046,9 @@ edict_t *Bot::IsBlockedForward (const ystl::Vector &normal, bool include_doors) 
     }
   }
 
-  // check if entity is a real blockage (not door, not hostage)
+  // check if entity is a real blockage (not a door)
   auto is_blocked = [this, include_doors] (const Trace::Result &result) -> bool {
-    return result.fraction < 1.0f && (include_doors || !(game.MapIs (MapFlags::HasDoors) && game.IsDoorEntity (result.hit))) &&
-           !(team_ == Team::CT && game.IsHostageEntity (result.hit));
+    return result.fraction < 1.0f && (include_doors || !(game.MapIs (MapFlags::HasDoors) && game.IsDoorEntity (result.hit)));
   };
 
   // single hull trace for body check
@@ -3816,28 +3787,13 @@ void Bot::FindPath (int src_index, int dest_index, FindPathType path_type) {
     planner_->SetHeuristic (&plannerHeuristics::diversity);
   }
   else if (path_type == FindPathType::Optimal) {
-    if (game.MapIs (MapFlags::HostageRescue) && has_hostage_) {
-      planner_->SetHeuristic (&plannerHeuristics::optimal_hostage);
-    }
-    else {
-      planner_->SetHeuristic (&plannerHeuristics::optimal);
-    }
+    planner_->SetHeuristic (&plannerHeuristics::optimal);
   }
   else if (path_type == FindPathType::Safe) {
-    if (game.MapIs (MapFlags::HostageRescue) && has_hostage_) {
-      planner_->SetHeuristic (&plannerHeuristics::safe_hostage);
-    }
-    else {
-      planner_->SetHeuristic (&plannerHeuristics::safe);
-    }
+    planner_->SetHeuristic (&plannerHeuristics::safe);
   }
   else {
-    if (game.MapIs (MapFlags::HostageRescue) && has_hostage_) {
-      planner_->SetHeuristic (&plannerHeuristics::fast_hostage);
-    }
-    else {
-      planner_->SetHeuristic (&plannerHeuristics::fast);
-    }
+    planner_->SetHeuristic (&plannerHeuristics::fast);
   }
   staging.ResetForBuild ();
 

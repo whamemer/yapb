@@ -296,17 +296,6 @@ TEST_CASE ("unit/engine_entities") {
   CHECK (game.IsMonsterEntity (zombie));
   CHECK (!game.IsPlayerEntity (zombie));
 
-  edict_t *scientist = engine.SpawnEntity ("monster_scientist");
-  HOST_REQUIRE (scientist != nullptr);
-  scientist->v.flags = FL_MONSTER;
-  CHECK (!game.IsMonsterEntity (scientist)); // hostages are exempt
-  CHECK (game.IsHostageEntity (scientist));
-
-  edict_t *hostage = engine.SpawnEntity ("hostage_entity");
-  HOST_REQUIRE (hostage != nullptr);
-  CHECK (game.IsHostageEntity (hostage));
-  CHECK (!game.IsHostageEntity (zombie));
-
   // plain substring match, null-safe
   edict_t *kit = engine.SpawnEntity ("item_healthkit");
   HOST_REQUIRE (kit != nullptr);
@@ -649,7 +638,6 @@ TEST_CASE ("unit/engine_spawn") {
   // map flags from the scan
   CHECK (game.MapIs (MapFlags::Assassination));
   CHECK (game.MapIs (MapFlags::Escape));
-  CHECK (!game.MapIs (MapFlags::HostageRescue));
   CHECK (game.MapIs (MapFlags::HasDoors));
   CHECK (game.MapIs (MapFlags::HasButtons));
   CHECK (game.HasBreakables ());
@@ -1030,7 +1018,6 @@ TEST_CASE ("unit/engine_probe") {
   CHECK (!sphere_called);
   CHECK (!game.IsMonsterEntity (nullptr));
   CHECK (!game.IsItemEntity (nullptr));
-  CHECK (!game.IsHostageEntity (nullptr));
   CHECK (!game.IsDoorEntity (nullptr));
   edict_t *seedless = engine.SpawnEntity ("func_breakable");
   HOST_REQUIRE (seedless != nullptr);

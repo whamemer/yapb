@@ -135,16 +135,8 @@ void Game::LevelInitialize (edict_t *entities, int max) {
     else if (classname == "func_vip_safetyzone" || classname == "info_vip_safetyzone") {
       map_flags_ |= MapFlags::Assassination; // assassination map
     }
-    else if (IsHostageEntity (ent)) {
-      map_flags_ |= MapFlags::HostageRescue; // rescue map
-    }
     else if (classname == "func_escapezone") {
       map_flags_ |= MapFlags::Escape;
-
-      // strange thing on some es maps, where hostage entity present there
-      if (MapIs (MapFlags::HostageRescue)) {
-        map_flags_ &= ~MapFlags::HostageRescue;
-      }
     }
     else if (IsDoorEntity (ent)) {
       map_flags_ |= MapFlags::HasDoors;
@@ -1550,9 +1542,6 @@ bool Game::IsMonsterEntity (edict_t *ent) const {
     return false;
   }
 
-  if (IsHostageEntity (ent)) {
-    return false;
-  }
   return true;
 }
 
@@ -1581,18 +1570,6 @@ bool Game::IsDoorEntity (edict_t *ent) const {
   constexpr auto kFuncDoorRotating = ystl::StringRef::fnv1a32 ("func_door_rotating");
 
   return class_hash == kFuncDoor || class_hash == kFuncDoorRotating;
-}
-
-bool Game::IsHostageEntity (edict_t *ent) const {
-  if (IsNullEntity (ent)) {
-    return false;
-  }
-  const auto class_hash = ent->v.classname.str ().hash ();
-
-  constexpr auto kHostageEntity = ystl::StringRef::fnv1a32 ("hostage_entity");
-  constexpr auto kMonsterScientist = ystl::StringRef::fnv1a32 ("monster_scientist");
-
-  return class_hash == kHostageEntity || class_hash == kMonsterScientist;
 }
 
 bool Game::IsBreakableEntity (edict_t *ent, bool initial_seed) const {
@@ -2119,11 +2096,6 @@ void GameState::UpdateInterestingEntities () {
     if (classname.starts_with ("weaponbox") || classname.starts_with ("grenade") || classname.starts_with ("weapon_shield") ||
         game.IsItemEntity (e) || classname.starts_with ("armoury")) {
       interesting_entities_.push (InterestingEntity { e, EntityKind::Pickup });
-    }
-
-    // pickup some hostage if on cs_ maps
-    else if (game.MapIs (MapFlags::HostageRescue) && game.IsHostageEntity (e)) {
-      interesting_entities_.push (InterestingEntity { e, EntityKind::Hostage });
     }
 
     // add buttons

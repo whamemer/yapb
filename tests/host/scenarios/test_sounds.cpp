@@ -132,7 +132,6 @@ TEST_CASE ("unit/sounds_classify") {
     { "player/pl_step1.wav",    Noise::Footstep,   1280.0f },
     { "items/gunpickup2.wav",   Noise::Pickup,     768.0f  },
     { "items/9mmclip1.wav",     Noise::Ammo,       512.0f  },
-    { "hostage/hos1.wav",       Noise::Hostage,    1024.0f },
     { "doors/doormove1.wav",    Noise::Door,       1024.0f },
     { "debris/bust1.wav",       Noise::Broke,      1024.0f },
   };

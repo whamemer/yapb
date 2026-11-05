@@ -247,9 +247,6 @@ void MessageDispatch::NetMsgStatusIcon () {
   if (has_flag (cached, StatusIconCache::Escape)) {
     bot_->in_escape_zone_ = (args_[enabled].long_ != 0);
   }
-  else if (has_flag (cached, StatusIconCache::Rescue)) {
-    bot_->in_rescue_zone_ = (args_[enabled].long_ != 0);
-  }
   else if (has_flag (cached, StatusIconCache::VipSafety)) {
     bot_->in_vip_zone_ = (args_[enabled].long_ != 0);
   }
@@ -537,9 +534,7 @@ MessageDispatch::MessageDispatch () {
       { "#CTs_Win", TextMsgCache::CounterWin },
       { "#Terrorists_Win", TextMsgCache::TerroristWin },
       { "#Round_Draw", TextMsgCache::RestartRound },
-      { "#All_Hostages_Rescued", TextMsgCache::CounterWin },
       { "#Target_Saved", TextMsgCache::CounterWin },
-      { "#Hostages_Not_Rescued", TextMsgCache::TerroristWin },
       { "#Terrorists_Not_Escaped", TextMsgCache::CounterWin },
       { "#VIP_Not_Escaped", TextMsgCache::TerroristWin },
       { "#Escaping_Terrorists_Neutralized", TextMsgCache::CounterWin },
@@ -569,7 +564,6 @@ MessageDispatch::MessageDispatch () {
    // register status icon cache
    status_icon_cache_ = { {
       { "escape", StatusIconCache::Escape },
-      { "rescue", StatusIconCache::Rescue },
       { "vipsafety", StatusIconCache::VipSafety }
    } };
 

@@ -2078,7 +2078,6 @@ TEST_CASE ("unit/combat_obscure") {
   cv_attack_monsters.Revert ();
 
   // chatter and teammate alerts fire on fresh contacts
-  bot->has_hostage_ = false;
   bot->enemy_ = nullptr;
   bot->last_enemy_ = nullptr;
   CombatHook::StartSee (*bot);
