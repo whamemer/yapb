@@ -1632,6 +1632,157 @@ void GraphAnalyze::VerifyNodeLinks (int index) {
   }
 }
 
+bool GraphAnalyze::BridgeByWalk (const ystl::Array<int> &starts, int to) {
+  // two pieces of the graph that a standing player walks between along a route that is not a straight line (the stairs of dod_charlie that go up to the platform of the flag, a
+  // corner round a wall): the straight walk of the repair stops at the first step that is in the way. A search over standing positions finds the route from any of the start
+  // nodes to the goal: a step of 48 units in 12 directions, each proven by the walk of the movement code (the steps up, the drops), the closest to the goal first; the positions of
+  // the route become nodes (or join the nodes that are there already), each joined to the next one by the walks that are proven both ways
+  constexpr float kStep = 48.0f;
+  constexpr int kDirections = 12;
+  constexpr int kMaxStates = 400;
+  constexpr int kCallsPerSearch = 1400;
+  constexpr int kCallsTotal = 9000; // for the whole repair: the walks cost traces
+
+  if (!graph.Exists (to) || starts.empty ()) {
+    return false;
+  }
+
+  struct State {
+    ystl::Vector pos {};
+    int parent {};
+    float g {};
+    float f {};
+    bool closed {};
+    int node {}; // the node of the graph a start position is (-1 for the others)
+  };
+  ystl::Array<State> states {};
+
+  const ystl::Vector goal = graph[to].origin;
+
+  for (const auto start : starts) {
+    if (graph.Exists (start) && start != to) {
+      states.push (State { graph[start].origin, -1, 0.0f, graph[start].origin.distance (goal), false, start });
+    }
+  }
+
+  if (states.empty ()) {
+    return false;
+  }
+
+  int calls = 0;
+  int found = -1;
+
+  while (found < 0 && calls < kCallsPerSearch && walk_calls_ < kCallsTotal) {
+    // the open position with the smallest cost
+    int current = -1;
+
+    for (int i = 0; i < states.size<int> (); ++i) {
+      if (!states[static_cast<size_t> (i)].closed && (current < 0 || states[static_cast<size_t> (i)].f < states[static_cast<size_t> (current)].f)) {
+        current = i;
+      }
+    }
+
+    if (current < 0) {
+      break;
+    }
+    states[static_cast<size_t> (current)].closed = true;
+
+    const ystl::Vector pos = states[static_cast<size_t> (current)].pos;
+    const float travelled = states[static_cast<size_t> (current)].g;
+
+    // close enough: the last walk, to the goal itself
+    if (pos.distance2d (goal) <= 160.0f && ystl::abs (pos.z - goal.z) <= 90.0f) {
+      ++calls;
+      ++walk_calls_;
+
+      if (graph.IsWalkable (pos, goal) || graph.IsWalkableClimb (pos, goal)) {
+        found = current;
+        break;
+      }
+    }
+
+    for (int k = 0; k < kDirections && states.size<int> () < kMaxStates; ++k) {
+      const float angle = ystl::deg2rad (static_cast<float> (k) * (360.0f / static_cast<float> (kDirections)));
+      const ystl::Vector toward { pos.x + ystl::cosf (angle) * kStep, pos.y + ystl::sinf (angle) * kStep, pos.z };
+
+      ystl::Vector end {};
+
+      ++calls;
+      ++walk_calls_;
+
+      if (!graph.WalkTowards (pos, toward, end) || end.distance2d (pos) < kStep * 0.6f) {
+        continue;
+      }
+      bool known = false;
+
+      for (const auto &state : states) {
+        if (ystl::abs (state.pos.x - end.x) < 20.0f && ystl::abs (state.pos.y - end.y) < 20.0f && ystl::abs (state.pos.z - end.z) < 28.0f) {
+          known = true;
+          break;
+        }
+      }
+
+      if (known) {
+        continue;
+      }
+      const float g = travelled + pos.distance (end);
+
+      states.push (State { end, current, g, g + end.distance (goal) * 1.2f, false, kInvalidNodeIndex });
+    }
+  }
+
+  if (found < 0) {
+    return false;
+  }
+
+  auto link_walk = [&] (int a, int b) {
+    if (a == b || !graph.Exists (a) || !graph.Exists (b)) {
+      return;
+    }
+    const auto pa = graph[a].origin;
+    const auto pb = graph[b].origin;
+
+    if (!graph.IsConnected (a, b) && (graph.IsWalkable (pa, pb) || graph.IsWalkableClimb (pa, pb))) {
+      graph.AddPath (a, b, pa.distance (pb));
+    }
+
+    if (!graph.IsConnected (b, a) && (graph.IsWalkable (pb, pa) || graph.IsWalkableClimb (pb, pa))) {
+      graph.AddPath (b, a, pa.distance (pb));
+    }
+  };
+
+  // the route from the start it began at: the positions after the start itself
+  ystl::Array<int> chain {};
+
+  int begin = found;
+
+  while (states[static_cast<size_t> (begin)].parent >= 0) {
+    chain.push (begin);
+    begin = states[static_cast<size_t> (begin)].parent;
+  }
+  int previous = states[static_cast<size_t> (begin)].node;
+
+  for (int c = chain.size<int> () - 1; c >= 0; --c) {
+    const ystl::Vector pos = states[static_cast<size_t> (chain[static_cast<size_t> (c)])].pos;
+    int node = graph.GetNearestNoBuckets (pos, 24.0f);
+
+    if (!graph.Exists (node) || ystl::abs (graph[node].origin.z - pos.z) > 30.0f) {
+      const ystl::Vector place { pos.x, pos.y, pos.z + 1.0f };
+
+      graph.Add (NodeAddFlag::Normal, place);
+      node = graph.GetNearestNoBuckets (place, 8.0f);
+    }
+    link_walk (previous, node);
+
+    if (graph.Exists (node)) {
+      previous = node;
+    }
+  }
+  link_walk (previous, to);
+
+  return true;
+}
+
 bool GraphAnalyze::RepairConnectivity () {
   constexpr float kRepairRadius = 250.0f; // same gate as reachability traces use by default
   constexpr int kMaxCandidates = 8; // nearest healthy nodes tried per island node
@@ -1673,6 +1824,7 @@ bool GraphAnalyze::RepairConnectivity () {
   const bool catastrophic = healthy * 2 < n;
 
   int tests = 0;
+  int max_tests = kMaxTests;
   int relinked = 0;
   int erased = 0;
 
@@ -1685,7 +1837,7 @@ bool GraphAnalyze::RepairConnectivity () {
       return false;
     }
 
-    if (++tests > kMaxTests) {
+    if (++tests > max_tests) {
       return false;
     }
 
@@ -1726,6 +1878,216 @@ bool GraphAnalyze::RepairConnectivity () {
     }
     return false;
   };
+
+  // day of defeat: a piece of the graph the bots cannot get into (or cannot leave) is bridged as a whole, the closest pairs first. The per-node loop below spends its budget on the
+  // nodes in the order of their numbers, and the places of the annotation, the nodes most of the pieces are made of, come last: of the pieces a standing player walks into (a link
+  // that is just missing) it left up to 308 nodes cut off (dod_flugplatz), 134 on level ground (dod_donner)
+  int piece_links = 0;
+  int pieces_seen = 0;
+
+  if (dod && !catastrophic) {
+    constexpr int kPieceRounds = 4; // the bridged piece brings in the ones behind it
+    constexpr int kPieceTries = 40; // pairs tried for a piece
+    constexpr int kPiecesPerRound = 40;
+    constexpr float kPieceRadius = 320.0f;
+
+    // a hard cap of its own: a try costs some hundreds of traces when it fails
+    max_tests = 2400;
+    tests = 0;
+    walk_calls_ = 0;
+
+    for (int round = 0; round < kPieceRounds; ++round) {
+      // the search by walking below adds nodes, the tables are made for the graph as it is now
+      n = graph.Length ();
+
+      graph.ComputeReachability (forward, backward);
+
+      // the pieces: the nodes that are not in the main part, joined through the links between them (either way)
+      ystl::Array<int> parent {};
+      parent.resize (static_cast<size_t> (n));
+
+      for (int i = 0; i < n; ++i) {
+        parent[static_cast<size_t> (i)] = i;
+      }
+
+      auto find_root = [&] (int a) {
+        while (parent[static_cast<size_t> (a)] != a) {
+          parent[static_cast<size_t> (a)] = parent[static_cast<size_t> (parent[static_cast<size_t> (a)])];
+          a = parent[static_cast<size_t> (a)];
+        }
+        return a;
+      };
+      auto healthy_node = [&] (int a) {
+        return forward[static_cast<size_t> (a)] && backward[static_cast<size_t> (a)];
+      };
+
+      for (int a = 0; a < n; ++a) {
+        if (!graph.Exists (a) || healthy_node (a)) {
+          continue;
+        }
+
+        for (const auto &link : graph[a].links) {
+          if (graph.Exists (link.index) && !healthy_node (link.index)) {
+            parent[static_cast<size_t> (find_root (a))] = find_root (link.index);
+          }
+        }
+      }
+      ystl::Array<int> sizes {};
+      sizes.resize (static_cast<size_t> (n));
+      ystl::fill (sizes, 0);
+
+      for (int a = 0; a < n; ++a) {
+        if (graph.Exists (a) && !healthy_node (a)) {
+          ++sizes[static_cast<size_t> (find_root (a))];
+        }
+      }
+      bool progress = false;
+
+      // the nodes a route of steps adds are not in the tables of this round (n stays as it is), the next round has them
+      for (int handled = 0; handled < kPiecesPerRound; ++handled) {
+        // the biggest piece that is left
+        int root = kInvalidNodeIndex;
+
+        for (int a = 0; a < n; ++a) {
+          if (sizes[static_cast<size_t> (a)] > 0 && (root == kInvalidNodeIndex || sizes[static_cast<size_t> (a)] > sizes[static_cast<size_t> (root)])) {
+            root = a;
+          }
+        }
+
+        if (root == kInvalidNodeIndex) {
+          break;
+        }
+        sizes[static_cast<size_t> (root)] = 0;
+
+        if (round == 0) {
+          ++pieces_seen;
+        }
+        bool need_in = false, need_out = false;
+
+        struct Pair {
+          float distance {};
+          int node {};
+          int healthy {};
+        };
+        ystl::Array<Pair> pairs {};
+
+        // a node of a graph made before the seeds were checked can lie inside the geometry (nobody stands there): no bridge is made to it
+        auto has_room = [] (const ystl::Vector &origin) {
+          Trace::Result tr {};
+
+          trace.Hull (origin, origin, TraceIgnore::Monsters, human_hull, nullptr, &tr);
+
+          if (!tr.start_solid && ystl::fequal (tr.fraction, 1.0f)) {
+            return true;
+          }
+          trace.Hull (origin - ystl::Vector (0.0f, 0.0f, 18.0f), origin - ystl::Vector (0.0f, 0.0f, 18.0f), TraceIgnore::Monsters, head_hull, nullptr, &tr);
+
+          return !tr.start_solid && ystl::fequal (tr.fraction, 1.0f);
+        };
+
+        for (int a = 0; a < n; ++a) {
+          if (!graph.Exists (a) || healthy_node (a) || find_root (a) != root) {
+            continue;
+          }
+          need_in = need_in || !forward[static_cast<size_t> (a)];
+          need_out = need_out || !backward[static_cast<size_t> (a)];
+
+          if (!has_room (graph[a].origin)) {
+            continue;
+          }
+          const auto cands = graph.GetNearestInRadius (kPieceRadius, graph[a].origin, 24);
+
+          for (const auto &cand : cands) {
+            if (cand == a || cand >= n || !graph.Exists (cand) || !healthy_node (cand) || ystl::abs (graph[cand].origin.z - graph[a].origin.z) > 120.0f) {
+              continue;
+            }
+            pairs.push (Pair { graph[a].origin.distance (graph[cand].origin), a, cand });
+          }
+        }
+
+        Pair closest[3] {};
+        int closest_count = 0;
+
+        for (int tried = 0; tried < kPieceTries && (need_in || need_out) && tests < max_tests; ++tried) {
+          // the closest pair that is left
+          int best = -1;
+
+          for (size_t i = 0; i < pairs.size (); ++i) {
+            if (pairs[i].node >= 0 && (best < 0 || pairs[i].distance < pairs[static_cast<size_t> (best)].distance)) {
+              best = static_cast<int> (i);
+            }
+          }
+
+          if (best < 0) {
+            break;
+          }
+          const Pair pair = pairs[static_cast<size_t> (best)];
+          pairs[static_cast<size_t> (best)].node = -1;
+
+          if (closest_count < 3) {
+            closest[closest_count++] = pair;
+          }
+
+          // a bridge into the piece is made from the main part, a way out of it from the piece
+          if (need_in && try_link (pair.healthy, pair.node)) {
+            need_in = false;
+            progress = true;
+
+            ++piece_links;
+          }
+
+          if (need_out && try_link (pair.node, pair.healthy)) {
+            need_out = false;
+            progress = true;
+
+            ++piece_links;
+          }
+        }
+
+        // no pair of the closest ones is walked straight: a route of steps between the closest pairs (the stairs that turn, a corner), made of new nodes
+        for (int c = 0; c < closest_count && (need_in || need_out); ++c) {
+          if (need_in) {
+            // every healthy node round the goal can start the search: the way in may begin 200 units away (the foot of the stairs)
+            ystl::Array<int> starts {};
+
+            for (const auto cand : graph.GetNearestInRadius (450.0f, graph[closest[c].node].origin, 64)) {
+              if (cand < n && graph.Exists (cand) && healthy_node (cand) && starts.size () < 16) {
+                starts.push (cand);
+              }
+            }
+
+            if (BridgeByWalk (starts, closest[c].node)) {
+              need_in = false;
+              progress = true;
+
+              ++piece_links;
+            }
+          }
+
+          if (need_out) {
+            ystl::Array<int> starts {};
+            starts.push (closest[c].node);
+
+            if (BridgeByWalk (starts, closest[c].healthy)) {
+              need_out = false;
+              progress = true;
+
+              ++piece_links;
+            }
+          }
+        }
+      }
+
+      if (!progress) {
+        break;
+      }
+    }
+    max_tests = kMaxTests;
+    tests = 0;
+  }
+
+  // the nodes the pieces were joined with are part of the graph now
+  n = graph.Length ();
 
   for (int round = 0; round < kMaxRounds && !catastrophic; ++round) {
     graph.ComputeReachability (forward, backward);
@@ -1841,6 +2203,10 @@ bool GraphAnalyze::RepairConnectivity () {
     if (!forward[x] && !(game.Is (GameFlags::DayOfDefeat) && backward[x])) {
       return false; // erase fixpoint guarantees none, safety net
     }
+  }
+
+  if (pieces_seen > 0) {
+    ctrl.Msg ("Graph repair: %d pieces of the graph that the bots could not get into or out of, %d bridges made for them.", pieces_seen, piece_links);
   }
 
   // backward one-way survivors are playable, planners handle directed graphs

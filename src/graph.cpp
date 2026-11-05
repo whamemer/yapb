@@ -3425,16 +3425,68 @@ bool Graph::IsVisited (int index) {
   return false;
 }
 
+namespace {
+
+// the standing hull has to fit at the place of a node: a seed made on the floor under a point (a point of the annotation in a wall, a flag among the props, an object under a table)
+// can lie inside the geometry, the flood does not spread from such a node and it ends up as a piece of the graph nobody can get to (the platform of the flag of dod_charlie
+// was one). The place is moved to the closest one round it where the hull fits on a floor (a ring of 12..48 units, the floor found under each); false when there is none
+bool FindStandingPlace (ystl::Vector &pos) {
+  Trace::Result tr {};
+
+  auto fits = [&] (const ystl::Vector &place) {
+    trace.Hull (place, place, TraceIgnore::Monsters, human_hull, nullptr, &tr);
+
+    return !tr.start_solid && ystl::fequal (tr.fraction, 1.0f);
+  };
+
+  if (fits (pos)) {
+    return true;
+  }
+
+  for (const float radius : { 12.0f, 24.0f, 36.0f, 48.0f }) {
+    for (int k = 0; k < 8; ++k) {
+      const float angle = ystl::deg2rad (static_cast<float> (k) * 45.0f);
+      const float x = pos.x + ystl::cosf (angle) * radius;
+      const float y = pos.y + ystl::sinf (angle) * radius;
+
+      // the floor under the place: from a little higher than the node down
+      trace.Line ({ x, y, pos.z + 40.0f }, { x, y, pos.z - 60.0f }, TraceIgnore::Monsters, nullptr, &tr);
+
+      if (tr.fraction >= 1.0f || tr.start_solid) {
+        continue;
+      }
+      const ystl::Vector place { x, y, tr.end_pos.z + 37.0f };
+
+      if (fits (place)) {
+        pos = place;
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+} // namespace
+
 void Graph::SeedBasicNodes () {
   // this function creates basic node types on map
 
-  auto auto_create_for_entity = [] (NodeAddFlag type, ystl::StringRef classname) {
+  int unplaced = 0; // the seeds the standing hull does not fit at, anywhere round them (day of defeat)
+
+  auto auto_create_for_entity = [&unplaced] (NodeAddFlag type, ystl::StringRef classname) {
     game.SearchEntities ("classname", classname, [&] (edict_t *ent) {
       ystl::Vector pos = game.GetEntityOrigin (ent);
 
       Trace::Result tr {};
       trace.Line (pos, pos - ystl::Vector (0.0f, 0.0f, 999.0f), TraceIgnore::Monsters, nullptr, &tr);
       tr.end_pos.z += 36.0f;
+
+      // day of defeat: not a node inside the geometry
+      if (game.Is (GameFlags::DayOfDefeat) && !FindStandingPlace (tr.end_pos)) {
+        ++unplaced;
+
+        return EntitySearchResult::Continue;
+      }
 
       if (graph.GetNearestNoBuckets (tr.end_pos, 50.0f) == kInvalidNodeIndex) {
         graph.Add (type, tr.end_pos);
@@ -3454,7 +3506,7 @@ void Graph::SeedBasicNodes () {
 
     // the capture areas: the bots stand inside the box, and the flag of the point can be far from it (the satchels of dod_charlie are planted in a room, the flag stands on the roof);
     // the floor under a few places of the box, the heights the box takes (the server touches it with the box of the player)
-    game.SearchEntities ("classname", "dod_capture_area", [] (edict_t *ent) {
+    game.SearchEntities ("classname", "dod_capture_area", [&unplaced] (edict_t *ent) {
       const auto lo = ent->v.absmin;
       const auto hi = ent->v.absmax;
 
@@ -3469,9 +3521,14 @@ void Graph::SeedBasicNodes () {
           if (tr.fraction >= 1.0f || tr.start_solid) {
             continue;
           }
-          const ystl::Vector pos { x, y, tr.end_pos.z + 36.0f };
+          ystl::Vector pos { x, y, tr.end_pos.z + 36.0f };
 
           if (pos.z < lo.z - 36.0f || pos.z > hi.z + 36.0f || graph.GetNearestNoBuckets (pos, 50.0f) != kInvalidNodeIndex) {
+            continue;
+          }
+
+          if (!FindStandingPlace (pos)) {
+            ++unplaced;
             continue;
           }
           graph.Add (NodeAddFlag::Normal, pos);
@@ -3500,6 +3557,11 @@ void Graph::SeedBasicNodes () {
         pos.z += 36.0f;
       }
 
+      if (!FindStandingPlace (pos)) {
+        ++unplaced;
+        continue;
+      }
+
       if (graph.GetNearestNoBuckets (pos, 50.0f) == kInvalidNodeIndex) {
         graph.Add (NodeAddFlag::Normal, pos);
         ++seeded;
@@ -3508,6 +3570,10 @@ void Graph::SeedBasicNodes () {
 
     if (!dod::RawSpots ().empty ()) {
       ctrl.Msg ("Analysis seeds from the annotation of the map: %d spots, %d new nodes.", dod::RawSpots ().size<int> (), seeded);
+    }
+
+    if (unplaced > 0) {
+      ctrl.Msg ("Analysis seeds: %d places have no room for a standing player anywhere within 48 units (in the geometry), no node is made there.", unplaced);
     }
   }
 
