@@ -1948,7 +1948,6 @@ void Bot::NewRound () {
 
   sniper_stop_timer_.invalidate ();
   last_weapon_switch_timer_.invalidate ();
-  grenade_check_timer_.invalidate ();
   is_using_grenade_ = false;
   fire_hurts_friend_ = false;
 
@@ -1958,8 +1957,6 @@ void Bot::NewRound () {
   avoid_flash_ent_ = nullptr;
   jump_time_ = 0.0f;
   jump_finished_ = false;
-  jump_knife_drawn_ = false;
-  jump_knife_restore_timer_.invalidate ();
   stuck_timer_.invalidate ();
 
   say_text_buffer_.time_next_chat = game.Time ();

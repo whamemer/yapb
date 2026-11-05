@@ -247,8 +247,6 @@ protected:
   bool jump_finished_ {}; // has bot finished jumping
   bool check_terrain_ {}; // check for terrain
   bool jump_sequence_ {}; // next path link will be jump link
-  bool jump_knife_drawn_ {}; // navigation drew knife for the jump link, see drawknifeforjump ()
-  ystl::CountdownTimer jump_knife_restore_timer_ {}; // earliest moment to return best weapon after the jump
   bool is_fall_down_ {}; // is it falling?
   bool bot_movement_ {}; // bot movement allowed ?
 

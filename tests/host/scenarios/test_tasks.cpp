@@ -163,9 +163,6 @@ struct TasksHook {
   static ystl::CountdownTimer &SniperStopTimer (Bot &bot) {
     return bot.sniper_stop_timer_;
   }
-  static ystl::CountdownTimer &GrenadeCheckTimer (Bot &bot) {
-    return bot.grenade_check_timer_;
-  }
   static ystl::CountdownTimer &BreakableShootTimer (Bot &bot) {
     return bot.breakable_shoot_timer_;
   }
@@ -1134,81 +1131,6 @@ TEST_CASE ("unit/tasks_covert") {
   bot->StartTask (TaskId::DoubleJump, TaskPri::kDoubleJump, kInvalidNodeIndex, game.Time () + 100.0f, true);
   TasksHook::Execute (*bot);
   CHECK (bot->GetTaskId () == TaskId::DoubleJump);
-
-  bots.Destroy ();
-}
-
-TEST_CASE ("unit/tasks_panic") {
-  testhost::FakeEngine engine;
-  testhost::FakeCSApi cs {};
-
-  BootTasks (engine, cs);
-
-  bots.Addbot ("PnA", Difficulty::Normal, Personality::Normal, Team::Terrorist, Skin::Terror, true);
-  HOST_REQUIRE (testhost::PumpBots (engine, 1));
-
-  Bot *bot = testhost::FindBot ("PnA");
-  HOST_REQUIRE (bot != nullptr);
-  bot->pev->origin = ystl::Vector (100.0f, 0.0f, 0.0f);
-  bot->pev->view_ofs = ystl::Vector (0.0f, 0.0f, 28.0f);
-  bot->pev->v_angle = ystl::Vector (0.0f, 0.0f, 0.0f);
-  bot->team_ = Team::Terrorist;
-  bot->pev->maxspeed = 270.0f;
-
-  edict_t *foe = game.CreateFakeClient ("PnFoe");
-  HOST_REQUIRE (!game.IsNullEntity (foe));
-  foe->v.flags &= ~FL_FAKECLIENT;
-  foe->v.health = 100.0f;
-  foe->v.origin = ystl::Vector (800.0f, 0.0f, 0.0f);
-  foe->v.velocity = ystl::Vector (10.0f, 0.0f, 0.0f);
-  clients.Update ();
-  testhost::SetTeam (foe, Team::CT);
-
-  // seeing foes retarget the toss...
-  TasksHook::SetStates (*bot, Sense::SeeingEnemy);
-  TasksHook::SetEnemy (*bot, foe);
-  TasksHook::SetThrow (*bot, ystl::Vector (150.0f, 0.0f, 0.0f));
-  bot->ClearTasks ();
-  bot->StartTask (TaskId::ThrowExplosive, TaskPri::kThrow, kInvalidNodeIndex, 0.0f, true);
-  TasksHook::Execute (*bot);
-  CHECK (!!(TasksHook::GetAimFlags (*bot) & static_cast<int> (AimFlags::Grenade)));
-
-  // ...grenadier mode skips the self-blast guard...
-
-  // ...owned flashes press the trigger...
-  conf.GetWeaponProp (Weapon::Flashbang).classname = "weapon_flashbang";
-  bot->pev->weapons = ystl::to_underlying (ystl::bit (Weapon::Flashbang));
-  bot->current_weapon_ = Weapon::Flashbang;
-  TasksHook::SetOldButtons (*bot, 0);
-  TasksHook::SetStates (*bot, Sense::Invalid);
-  TasksHook::SetThrow (*bot, ystl::Vector (2000.0f, 0.0f, 0.0f));
-  bot->ClearTasks ();
-  bot->StartTask (TaskId::ThrowFlashbang, TaskPri::kThrow, kInvalidNodeIndex, 0.0f, true);
-  TasksHook::Execute (*bot);
-  CHECK (!!(bot->pev->button & IN_ATTACK));
-  bot->pev->button = 0;
-
-  // ...smokes expire on time...
-  TasksHook::SetThrow (*bot, ystl::Vector (2000.0f, 0.0f, 0.0f));
-  bot->ClearTasks ();
-  bot->StartTask (TaskId::ThrowSmoke, TaskPri::kThrow, kInvalidNodeIndex, game.Time () - 1.0f, true);
-  TasksHook::Execute (*bot);
-  CHECK (bot->GetTaskId () != TaskId::ThrowSmoke);
-
-  // ...kept motion sticks the camp buttons...
-  conf.GetWeaponProp (Weapon::Smoke).classname = "weapon_smokegrenade";
-  bot->pev->weapons = ystl::to_underlying (ystl::bit (Weapon::Smoke));
-  bot->current_weapon_ = Weapon::Smoke;
-  TasksHook::SetOldButtons (*bot, 0);
-  cv_move_during_throw.Set (0);
-  TasksHook::SetThrow (*bot, ystl::Vector (2000.0f, 0.0f, 0.0f));
-  TasksHook::SetCampButtons (*bot, IN_DUCK);
-  bot->ClearTasks ();
-  bot->StartTask (TaskId::ThrowSmoke, TaskPri::kThrow, kInvalidNodeIndex, game.Time () + 100.0f, true);
-  TasksHook::Execute (*bot);
-  CHECK (!!(bot->pev->button & IN_DUCK));
-  bot->pev->button = 0;
-  cv_move_during_throw.Revert ();
 
   bots.Destroy ();
 }

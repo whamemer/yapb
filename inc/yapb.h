@@ -115,9 +115,6 @@ private:
   // get index of best pistol from owned weapons
   int GetBestOwnedPistolIndex () const;
 
-  // get weapon id of best grenade currently carried
-  Weapon GetBestGrenadeCarriedId () const;
-
   // combat and enemy detection
 private:
   // count number of enemies within radius of origin
@@ -150,29 +147,17 @@ private:
   // check if current weapon has ammo in clip
   bool HasAnyAmmoInClip ();
 
-  // check if another weapon (other than the given one) has bullets in its magazine
-  bool HasAnotherWeaponWithAmmoInClip (Weapon except) const;
-
   // check if bot has any ammo for weapons
   bool HasAnyAmmo ();
 
   // check if bot is using knife only mode
   bool IsKnifeMode ();
 
-  // check if weapon is ineffective at given distance
-  bool IsWeaponBadAtDistance (int weapon_index, float distance);
-
   // check if bot should pause firing at distance
   bool NeedToPauseFiring (float distance);
 
-  // check if zoom is needed for target distance
-  bool CheckZoom (float distance);
-
   // lookup and track visible enemies
   bool LookupEnemies ();
-
-  // is the bot currently fighting (sees an enemy, firing or recently hurt)
-  bool IsInCombat () const;
 
   // how threatening an enemy is (closer, shooting, sniper, wounded)
   float EngagementScore (edict_t *enemy) const;
@@ -252,10 +237,6 @@ private:
   void CheckReload ();
 
   // day of defeat weapons (src/dod.cpp): the firing, the choice of the weapon for the distance, the reload
-  void FireWeaponsDod ();
-  void SelectBestWeaponDod ();
-  void SelectWeaponByIdDod (Weapon id);
-  void CheckReloadDod ();
   void DodIdleWeapon ();
   void DodTrackDamage ();
   void DodGrenade ();
@@ -316,12 +297,6 @@ private:
   // avoid incoming grenades by moving away
   void AvoidGrenades ();
 
-  // check if grenades should be thrown at enemy
-  void CheckGrenadesThrow ();
-
-  // check if burst fire mode should be used
-  void CheckBurstMode (float distance);
-
   // check if silencer should be attached/removed
   void CheckSilencer ();
 
@@ -334,26 +309,11 @@ private:
   // execute actual weapon firing logic
   void DoFireWeapons ();
 
-  // handle weapon selection and firing based on distance
-  void HandleWeapons (float distance, int index, Weapon id, int choosen);
-
   // keep aim focused on current enemy
   void FocusEnemy ();
 
   // select best available weapon for current situation
   void SelectBestWeapon ();
-
-  // draw knife before long jump link for extra speed, remembering it was navigation-forced
-  void DrawKnifeForJump (float jump_distance_sq, float height_diff);
-
-  // return to best weapon once the navigation-forced jump knife is no longer needed
-  void RestoreAfterJump ();
-
-  // switch to secondary weapon
-  void SelectSecondary ();
-
-  // switch to weapon by weapon id
-  void SelectWeaponById (Weapon id);
 
   // switch to weapon by inventory index
   void SelectWeaponByIndex (int index);
@@ -373,17 +333,8 @@ private:
   // clear all stored ammo information
   void ClearAmmoInfo ();
 
-  // fix grenade velocity for proper throw trajectory
-  edict_t *SetCorrectGrenadeVelocity (ystl::StringRef model);
-
   // get offset vector for enemy body aiming
   ystl::Vector GetEnemyBodyOffset ();
-
-  // calculate throw trajectory vector
-  ystl::Vector CalcThrow (const ystl::Vector &start, const ystl::Vector &stop);
-
-  // calculate toss arc for grenade
-  ystl::Vector CalcToss (const ystl::Vector &start, const ystl::Vector &stop);
 
   // calculate player jump velocity to reach a node, null if infeasible
   ystl::Vector CalcJumpVelocity (const ystl::Vector &start, const ystl::Vector &stop);
@@ -680,15 +631,6 @@ private:
 
   // follow user task handler
   void TaskFollowUser ();
-
-  // throw explosive grenade task handler
-  void TaskThrowExplosive ();
-
-  // throw flashbang grenade task handler
-  void TaskThrowFlashbang ();
-
-  // throw smoke grenade task handler
-  void TaskThrowSmoke ();
 
   // double jump task handler
   void TaskDoubleJump ();
@@ -1126,12 +1068,9 @@ public:
     return Task ()->id;
   }
 
-  // tasks that must not be disturbed once started (pickups, grenade throws)
+  // tasks that must not be disturbed once started (pickups)
   bool HasUninterruptibleTask () {
-    const auto tid = GetTaskId ();
-
-    return tid == TaskId::PickupItem || tid == TaskId::ThrowExplosive ||
-           tid == TaskId::ThrowFlashbang || tid == TaskId::ThrowSmoke;
+    return GetTaskId () == TaskId::PickupItem;
   }
 
   // is a living teammate already heading to or holding this node (avoid stacking on the same spot)

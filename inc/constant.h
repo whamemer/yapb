@@ -76,7 +76,6 @@ constexpr auto kMinimalConfigVersionMajor = 4;
 constexpr auto kMinimalConfigVersionMinor = 7;
 constexpr auto kBotThinkInterval = 1.0f / 40.0f;
 constexpr auto kBotFullThinkInterval = 1.0f / 10.0f;
-constexpr auto kGrenadeCheckTime = 0.6f;
 constexpr auto kSprayDistance = 272.0f;
 constexpr auto kSprayDistanceX2 = kSprayDistance * 2;
 constexpr auto kGrenadeDamageRadius = 385.0f;

@@ -307,12 +307,8 @@ TEST_CASE ("unit/engine_entities") {
   CHECK (game.IsDoorEntity (door));
   CHECK (!game.IsDoorEntity (seeded));
 
-  // model match skips the 9-char "models/p_" / "models/w_" prefix
   edict_t *gun = engine.SpawnEntity ("weaponbox");
   HOST_REQUIRE (gun != nullptr);
-  gun->v.model = string_t (engine.AllocString ("models/p_ak47.mdl"));
-  CHECK (game.IsEntityModelMatches (gun, "ak47.mdl"));
-  CHECK (!game.IsEntityModelMatches (gun, "m4a1.mdl"));
 
   // origins: explicit origin wins, otherwise the bbox center
   const float gun_pos[3] = { 10.0f, 20.0f, 30.0f };

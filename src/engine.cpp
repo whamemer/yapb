@@ -1414,10 +1414,6 @@ bool Game::IsFakeClientEntity (edict_t *ent) const {
   return bots[ent] != nullptr || (!IsNullEntity (ent) && (ent->v.flags & FL_FAKECLIENT));
 }
 
-bool Game::IsEntityModelMatches (const edict_t *ent, ystl::StringRef model) const {
-  return model.starts_with (ent->v.model.chars (9));
-}
-
 void LightMeasure::InitializeLightstyles () {
   // this function initializes lighting information
 

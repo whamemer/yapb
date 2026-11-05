@@ -133,9 +133,6 @@ ystl::String DebugPanel::SenseName (Sense states) {
     { Sense::HearingEnemy,   "HEAR"    },
     { Sense::SuspectEnemy,   "SUSPECT" },
     { Sense::PickupItem,     "PICKUP"  },
-    { Sense::ThrowExplosive, "HE"      },
-    { Sense::ThrowFlashbang, "FLASH"   },
-    { Sense::ThrowSmoke,     "SMOKE"   },
   };
 
   for (const auto &entry : kNames) {

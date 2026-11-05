@@ -314,7 +314,7 @@ void Bot::SelectDodWeapon (int id) {
   last_weapon_switch_timer_.start ();
 }
 
-void Bot::SelectBestWeaponDod () {
+void Bot::SelectBestWeapon () {
   if (dod_gren_state_ != 0) {
     return; // the grenade is being thrown
   }
@@ -325,11 +325,6 @@ void Bot::SelectBestWeaponDod () {
   if (wanted != 0 && wanted != dod_weapon_ && !last_weapon_switch_timer_.less_than (1.2f)) {
     SelectDodWeapon (wanted);
   }
-}
-
-void Bot::SelectWeaponByIdDod (Weapon) {
-  // the tasks of counter-strike ask for the knife (it runs faster there), the grenades and the bomb by their counter-strike weapons; the
-  // knife gives no speed in day of defeat, the bot draws it only in the face of the enemy (FireWeaponsDod), the rest it does not have
 }
 
 void Bot::DodTrackDamage () {
@@ -457,7 +452,7 @@ void Bot::DodGrenade () {
       if (now >= dod_gren_time_) {
         dod_gren_state_ = 0;
         dod_gren_time_ = now + 9.0f;
-        SelectBestWeaponDod ();
+        SelectBestWeapon ();
       }
       break;
     }
@@ -809,7 +804,7 @@ void Bot::DodIdleWeapon () {
   }
 }
 
-void Bot::CheckReloadDod () {
+void Bot::CheckReload () {
   // reload the weapon in the hands when it is low and the bot is not fighting
 
   reload_data_.check_timer.start (3.0f);
@@ -864,7 +859,7 @@ void Bot::CheckReloadDod () {
   }
 }
 
-void Bot::FireWeaponsDod () {
+void Bot::FireWeapons () {
   // the firing of the bot: the weapon for the distance, the reload of an empty clip and the trigger
 
   if (is_using_grenade_) {

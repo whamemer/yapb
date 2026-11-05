@@ -204,9 +204,7 @@ protected:
   ystl::CountdownTimer sniper_stop_timer_ {}; // bot switched to other weapon
 
   // grenade
-  ystl::CountdownTimer grenade_check_timer_ {}; // time to check grenade usage
   bool is_using_grenade_ {}; // bot currently using grenade
-  ystl::Vector grenade_ {}; // calculated vector for grenades
   ystl::Vector throw_ {}; // origin of node to throw grenades
 
   // ammo pickup

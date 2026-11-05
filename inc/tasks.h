@@ -20,9 +20,6 @@ enum class TaskId : int32_t {
   Attack,
   Hunt,
   SeekCover,
-  ThrowExplosive,
-  ThrowFlashbang,
-  ThrowSmoke,
   DoubleJump,
   ShootBreakable,
   Hide,
@@ -44,7 +41,6 @@ constexpr auto kYield { 89.0f }; // step back to let a player pass on a ladder
 constexpr auto kAttack { 90.0f };
 constexpr auto kSeekCover { 91.0f };
 constexpr auto kHide { 92.0f };
-constexpr auto kThrow { 99.0f };
 constexpr auto kDoubleJump { 99.0f };
 constexpr auto kBlind { 100.0f };
 constexpr auto kShootBreakable { 100.0f };

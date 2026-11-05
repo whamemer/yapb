@@ -898,11 +898,6 @@ void Bot::SetConditions () {
   }
   RefreshEnemyPredict ();
 
-  // check for grenades depending on difficulty
-  if (rg.chance (ystl::max (25, Skill ()))) {
-    CheckGrenadesThrow ();
-  }
-
   // check if there are items needing to be used/collected
   if (item_check_timer_.elapsed () || !game.IsNullEntity (pickup_item_)) {
     UpdatePickups ();

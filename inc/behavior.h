@@ -24,10 +24,7 @@ enum class Sense : uint32_t {
   SeeingEnemy = ystl::bit (0), // seeing an enemy
   HearingEnemy = ystl::bit (1), // hearing an enemy
   SuspectEnemy = ystl::bit (2), // suspect enemy behind obstacle
-  PickupItem = ystl::bit (3), // pickup item nearby
-  ThrowExplosive = ystl::bit (4), // could throw he grenade
-  ThrowFlashbang = ystl::bit (5), // could throw flashbang
-  ThrowSmoke = ystl::bit (6) // could throw smokegrenade
+  PickupItem = ystl::bit (3) // pickup item nearby
 };
 YSTL_ENABLE_ENUM_FLAGS (Sense);
 

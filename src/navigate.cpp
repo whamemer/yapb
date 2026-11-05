@@ -1120,9 +1120,6 @@ bool Bot::UpdateNavigation () {
         check_terrain_ = false;
         desired_velocity_.clear ();
 
-        // keep the knife through the flight, return it a moment after landing
-        jump_knife_restore_timer_.start (rg (0.5f, 1.0f));
-
         if (graph.IsAnalyzed () || analyzer.IsAnalyzed ()) {
           current_travel_flags_ &= ~PathFlag::Jump;
         }
@@ -1135,9 +1132,6 @@ bool Bot::UpdateNavigation () {
       }
     }
   }
-
-  // if knife was drawn by navigation for the jump link, get the best weapon back once the jump is done
-  RestoreAfterJump ();
 
   // special ladder handling
   if (has_flag (path_flags_, NodeFlag::Ladder)) {
@@ -2886,11 +2880,6 @@ bool Bot::AdvanceMovement () {
         // mark as jump sequence, if the current and next paths are jumps
         if (is_current_jump) {
           jump_sequence_ = will_jump && (jump_distance_sq > ystl::sqrf (96.0f) || ystl::abs (dst.z - src.z) > 36.0f);
-        }
-
-        // is there a jump node right ahead? then maybe draw the knife for extra speed
-        if (will_jump) {
-          DrawKnifeForJump (jump_distance_sq, dst.z - src.z);
         }
 
         // bot not already on ladder but will be soon?

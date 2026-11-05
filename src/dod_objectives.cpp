@@ -2173,7 +2173,7 @@ int Bot::DodFindGoal () {
 void Bot::DodObjectivePriority (float &attack, float &hunt, float &pickup) {
   // the control point outranks the fights: the bot does not chase the last enemy or stop for the items, and when the enemy in sight is
   // far, has not hurt the bot and the point is not far, it runs on to the point and shoots only what comes near (the shooting of the
-  // far ones is given up in FireWeaponsDod)
+  // far ones is given up in FireWeapons)
   const auto &points = dod::Points ();
 
   dod_dash_ = false;
@@ -2566,7 +2566,7 @@ bool Bot::DodZoneStep () {
 }
 
 bool Bot::DodDestroyStep () {
-  // the bot that came to the place to shoot a breakable from aims at the middle of it and fires (the launcher is raised and fired by FireWeaponsDod like at an enemy)
+  // the bot that came to the place to shoot a breakable from aims at the middle of it and fires (the launcher is raised and fired by FireWeapons like at an enemy)
   const auto &destroys = dod::Destroys ();
 
   if (dod_destroy_ < 0 || dod_destroy_ >= destroys.size<int> ()) {

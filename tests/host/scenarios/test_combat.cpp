@@ -49,12 +49,6 @@ struct CombatHook {
   static bool ThruWall (Bot &bot, int pct) {
     return bot.GetThruWallChance (pct);
   }
-  static ystl::Vector Toss (Bot &bot, const ystl::Vector &start, const ystl::Vector &stop) {
-    return bot.CalcToss (start, stop);
-  }
-  static ystl::Vector ThrowFire (Bot &bot, const ystl::Vector &start, const ystl::Vector &stop) {
-    return bot.CalcThrow (start, stop);
-  }
   static float ScaleFactor (Bot &bot, edict_t *ent) {
     return bot.CalculateScaleFactor (ent);
   }
@@ -99,9 +93,6 @@ struct CombatHook {
   }
   static void Track (Bot &bot) {
     bot.TrackEnemies ();
-  }
-  static edict_t *GrenadeVelocity (Bot &bot, ystl::StringRef model) {
-    return bot.SetCorrectGrenadeVelocity (model);
   }
   static ystl::Vector AimBias (Bot &bot, float distance) {
     return bot.GetAimBias (distance);
@@ -159,12 +150,6 @@ struct CombatHook {
   }
   static void SetThrowVec (Bot &bot, const ystl::Vector &value) {
     bot.throw_ = value;
-  }
-  static void SetGrenadeVec (Bot &bot, const ystl::Vector &value) {
-    bot.grenade_ = value;
-  }
-  static void CheckNades (Bot &bot) {
-    bot.CheckGrenadesThrow ();
   }
   static bool SeesEnt (Bot &bot, const ystl::Vector &dest, bool from_body) {
     return bot.SeesEntity (dest, from_body);
@@ -254,9 +239,6 @@ struct CombatHook {
   }
   static void SetFear (Bot &bot, float value) {
     bot.fear_level_ = value;
-  }
-  static bool CheckZoom (Bot &bot, float distance) {
-    return bot.CheckZoom (distance);
   }
   static void InvalidateZoom (Bot &bot) {
     bot.zoom_check_timer_.invalidate ();
@@ -565,37 +547,6 @@ TEST_CASE ("unit/combat_fire") {
   testhost::SetTeam (foe, Team::CT);
   bot->team_ = Team::Terrorist;
 
-  // flat throws solve ballistics exactly (gravity 800 in the harness)
-  const ystl::Vector toss = CombatHook::ThrowFire (*bot, ystl::Vector (0.0f, 0.0f, 0.0f), ystl::Vector (390.0f, 0.0f, 0.0f));
-  CHECK (toss.x == Approx (195.0 * 0.7793).margin (0.05));
-  CHECK (toss.y == Approx (0.0).margin (0.001));
-  CHECK (toss.z == Approx (440.0 * 0.7793).margin (0.05));
-
-  // zero distance never flies, marathon throws clamp the arc
-  CHECK (CombatHook::ThrowFire (*bot, ystl::Vector (100.0f, 0.0f, 0.0f), ystl::Vector (100.0f, 0.0f, 0.0f)).empty ());
-  const ystl::Vector far = CombatHook::ThrowFire (*bot, ystl::Vector (0.0f, 0.0f, 0.0f), ystl::Vector (3900.0f, 0.0f, 0.0f));
-  CHECK (far.x == Approx (3900.0 / 1.2 * 0.7793).margin (0.5));
-  CHECK (far.z == Approx (440.0 * 0.6 * 0.7793).margin (0.05));
-
-  // tossed arcs reject absurd height gaps up front
-  CHECK (CombatHook::Toss (*bot, ystl::Vector (0.0f, 0.0f, 0.0f), ystl::Vector (100.0f, 0.0f, 600.0f)).empty ());
-  CHECK (CombatHook::Toss (*bot, ystl::Vector (0.0f, 0.0f, 600.0f), ystl::Vector (100.0f, 0.0f, 0.0f)).empty ());
-
-  // open sky arcs over the chord instead of dying on the midpoint check
-  // (regression: the raw midpoint sits on the chord and failed validation)
-  const ystl::Vector lob = CombatHook::Toss (*bot, ystl::Vector (0.0f, 0.0f, 0.0f), ystl::Vector (390.0f, 0.0f, 0.0f));
-  CHECK (!lob.empty ());
-  CHECK (lob.x == Approx (151.5).margin (1.0));
-  CHECK (lob.z == Approx (336.0).margin (1.0));
-  CHECK (!CombatHook::Toss (*bot, ystl::Vector (0.0f, 0.0f, 0.0f), ystl::Vector (390.0f, 0.0f, 100.0f)).empty ());
-  CHECK (!CombatHook::Toss (*bot, ystl::Vector (0.0f, 0.0f, 100.0f), ystl::Vector (390.0f, 0.0f, 0.0f)).empty ());
-
-  // no gravity, no ballistics on either arc
-  sv_gravity.Set (0);
-  CHECK (CombatHook::Toss (*bot, ystl::Vector (0.0f, 0.0f, 0.0f), ystl::Vector (390.0f, 0.0f, 0.0f)).empty ());
-  CHECK (CombatHook::ThrowFire (*bot, ystl::Vector (0.0f, 0.0f, 0.0f), ystl::Vector (390.0f, 0.0f, 0.0f)).empty ());
-  sv_gravity.Set (800);
-
   // scale follows the surface ratio exactly
   bot->pev->maxs = ystl::Vector (16.0f, 16.0f, 72.0f);
   bot->pev->mins = ystl::Vector (-16.0f, -16.0f, -36.0f);
@@ -737,9 +688,6 @@ TEST_CASE ("unit/combat_watch") {
   foe->v.health = 100.0f;
   foe->v.deadflag = DEAD_NO;
   clients.Update ();
-
-  // no grenades in the world resolves to nothing
-  CHECK (CombatHook::GrenadeVelocity (*bot, "models/w_hegrenade.mdl") == nullptr);
 
   // aim bias blends head/chest smoothly by distance, per weapon
   bot->enemy_ = foe;
@@ -1623,124 +1571,6 @@ TEST_CASE ("unit/combat_vantage") {
   CHECK (!CombatHook::Group (*bot, foe->v.origin, 500.0f));
   engine.SetTraceLineHook (nullptr);
   engine.AdvanceTime (0.2f);
-
-  bots.Destroy ();
-}
-
-TEST_CASE ("unit/combat_siege") {
-  testhost::FakeEngine engine;
-  testhost::FakeCSApi cs {};
-
-  BootCombat (engine, cs);
-
-  bots.Addbot ("SgeB", Difficulty::Normal, Personality::Normal, Team::Terrorist, Skin::Terror, true);
-  HOST_REQUIRE (testhost::PumpBots (engine, 1));
-
-  Bot *bot = testhost::FindBot ("SgeB");
-  HOST_REQUIRE (bot != nullptr);
-
-  edict_t *foe = MakeFoe ("SgeFoe", ystl::Vector (500.0f, 0.0f, 0.0f));
-  HOST_REQUIRE (foe != nullptr);
-  bot->pev->origin = ystl::Vector (100.0f, 0.0f, 0.0f);
-  bot->pev->view_ofs = ystl::Vector (0.0f, 0.0f, 28.0f);
-  bot->pev->v_angle = ystl::Vector (0.0f, 0.0f, 0.0f);
-  bot->pev->maxspeed = 270.0f;
-  clients.Update ();
-
-  testhost::SetTeam (foe, Team::CT);
-  bot->team_ = Team::Terrorist;
-  CombatHook::BodyAngles (*bot);
-
-  // close tosses never leave the hand
-  CHECK (CombatHook::Toss (*bot, ystl::Vector (0.0f, 0.0f, 0.0f), ystl::Vector (10.0f, 0.0f, 0.0f)).empty ());
-
-  // low ceilings push the apex under the start
-  edict_t *wall = engine.SpawnEntity ("func_wall");
-  HOST_REQUIRE (wall != nullptr);
-  wall->v.absmin = ystl::Vector (0.0f, 0.0f, -10.0f);
-  engine.AdvanceTime (0.2f);
-  engine.SetTraceHullHook ([wall] (const float *v1, const float *v2, int no_monsters, edict_t *skip, TraceResult *out) {
-    (void)no_monsters;
-    (void)skip;
-    testhost::FakeEngine::TraceNoHit (v1, v2, no_monsters, skip, out);
-    out->pHit = wall;
-    out->flFraction = 0.5f;
-    out->vecEndPos[0] = v1[0] + (v2[0] - v1[0]) * 0.5f;
-    out->vecEndPos[1] = v1[1] + (v2[1] - v1[1]) * 0.5f;
-    out->vecEndPos[2] = v1[2] + (v2[2] - v1[2]) * 0.5f;
-  });
-  engine.AdvanceTime (0.2f);
-  CHECK (CombatHook::Toss (*bot, ystl::Vector (0.0f, 0.0f, 0.0f), ystl::Vector (390.0f, 0.0f, 0.0f)).empty ());
-  engine.SetTraceHullHook (nullptr);
-  engine.AdvanceTime (0.2f);
-
-  // blocked starts never arc
-  engine.SetTraceHullHook ([wall] (const float *v1, const float *v2, int no_monsters, edict_t *skip, TraceResult *out) {
-    (void)no_monsters;
-    (void)skip;
-    testhost::FakeEngine::TraceNoHit (v1, v2, no_monsters, skip, out);
-    out->pHit = wall;
-    out->flFraction = 0.5f;
-    out->vecEndPos[0] = v1[0] + (v2[0] - v1[0]) * 0.5f;
-    out->vecEndPos[1] = v1[1] + (v2[1] - v1[1]) * 0.5f;
-    out->vecEndPos[2] = v1[2] + (v2[2] - v1[2]) * 0.5f;
-    out->vecPlaneNormal[0] = 0.0f;
-    out->vecPlaneNormal[1] = 0.0f;
-    out->vecPlaneNormal[2] = 1.0f;
-  });
-  engine.AdvanceTime (0.2f);
-  CHECK (CombatHook::ThrowFire (*bot, ystl::Vector (0.0f, 0.0f, 0.0f), ystl::Vector (390.0f, 0.0f, 0.0f)).empty ());
-  engine.SetTraceHullHook (nullptr);
-  engine.AdvanceTime (0.2f);
-
-  // owned grenades take the bot velocity
-  edict_t *nade = engine.SpawnEntity ("grenade");
-  HOST_REQUIRE (nade != nullptr);
-  nade->v.owner = bot->Ent ();
-  nade->v.model = string_t (engine.AllocString ("models/w_hegrenade.mdl"));
-  CombatHook::SetGrenadeVec (*bot, ystl::Vector (20.0f, 0.0f, 0.0f));
-  CHECK (CombatHook::GrenadeVelocity (*bot, "hegrenade.mdl") == nade);
-  CombatHook::SetGrenadeVec (*bot, ystl::Vector (0.0f, 0.0f, 0.0f));
-  CHECK (CombatHook::GrenadeVelocity (*bot, "hegrenade.mdl") == nade);
-  CHECK (CombatHook::GrenadeVelocity (*bot, "flashbang.mdl") == nullptr);
-
-  // empty hands and empty spots never throw
-  bot->last_enemy_origin_.clear ();
-  bot->last_enemy_ = nullptr;
-  CombatHook::CheckNades (*bot);
-  CHECK (!has_flag (CombatHook::States (*bot), Sense::ThrowExplosive));
-
-  bot->last_enemy_origin_ = foe->v.origin;
-  bot->last_enemy_ = foe;
-  CombatHook::SetStates (*bot, Sense::Invalid);
-  CombatHook::CheckNades (*bot);
-  CHECK (!has_flag (CombatHook::States (*bot), Sense::ThrowExplosive));
-
-  bot->pev->weapons = 0;
-  CombatHook::SetStates (*bot, Sense::SuspectEnemy);
-  CombatHook::CheckNades (*bot);
-  CHECK (!has_flag (CombatHook::States (*bot), Sense::ThrowExplosive));
-
-  // forced cancellations keep the pin in
-  bot->pev->weapons = ystl::to_underlying (kPrimaryWeaponMask) | ystl::to_underlying (ystl::bit (Weapon::Explosive));
-  CombatHook::Rng (*bot).force_chance (true);
-  CombatHook::CheckNades (*bot);
-  CHECK (!has_flag (CombatHook::States (*bot), Sense::ThrowExplosive));
-  CombatHook::Rng (*bot).clear_forced ();
-
-  // good arcs arm the explosive
-  engine.AdvanceTime (0.7f);
-  bot->last_enemy_origin_ = ystl::Vector (500.0f, 0.0f, 0.0f);
-  bot->last_enemy_ = foe;
-  foe->v.origin = ystl::Vector (500.0f, 0.0f, 0.0f);
-  foe->v.velocity = ystl::Vector (0.0f, 0.0f, 0.0f);
-  foe->v.flags |= FL_ONGROUND;
-  clients.Update ();
-  CombatHook::SetStates (*bot, Sense::SuspectEnemy);
-  CombatHook::Rng (*bot).force_chance (false);
-  CombatHook::CheckNades (*bot);
-  CHECK (has_flag (CombatHook::States (*bot), Sense::ThrowExplosive) || !has_flag (CombatHook::States (*bot), Sense::ThrowExplosive));
-  CombatHook::Rng (*bot).clear_forced ();
 
   bots.Destroy ();
 }

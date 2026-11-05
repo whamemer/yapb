@@ -315,15 +315,6 @@ inline ConVar cv_avoid_grenades {
   }
 };
 
-inline ConVar cv_move_during_throw {
-  {
-    .name = "move_during_throw",
-    .value = "-",
-    .info = "Allows bots to keep moving while throwing grenades.",
-    .bounded = true,
-  }
-};
-
 inline ConVar cv_tkpunish {
   {
     .name = "tkpunish",

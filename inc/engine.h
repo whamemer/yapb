@@ -304,9 +304,6 @@ public:
   // this function is checking that pointed by ent pointer obstacle, can be destroyed
   bool IsBreakableEntity (edict_t *ent, bool initial_seed = false) const;
 
-  // checks if same model omitting the models directory
-  bool IsEntityModelMatches (const edict_t *ent, ystl::StringRef model) const;
-
   // public inlines
 public:
   // get the current time on server
