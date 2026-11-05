@@ -10,9 +10,6 @@
 namespace bot {
 
 int Bot::NumFriendsNear (const ystl::Vector &origin, const float radius) const {
-  if (game.Is (GameFlags::FreeForAll)) {
-    return 0; // no friends on free for all mode
-  }
   const float radius_sq = ystl::sqrf (radius);
 
   return static_cast<int> (ystl::count_if (clients, [&] (const auto &client) {
@@ -22,11 +19,9 @@ int Bot::NumFriendsNear (const ystl::Vector &origin, const float radius) const {
 
 int Bot::NumEnemiesNear (const ystl::Vector &origin, const float radius) const {
   const float radius_sq = ystl::sqrf (radius);
-  const bool free_for_all = game.Is (GameFlags::FreeForAll);
 
-  // on free-for-all every other player is a hostile
   return static_cast<int> (ystl::count_if (clients, [&] (const auto &client) {
-    return client.IsUsedAndAlive () && client.ent != Ent () && (free_for_all || !client.IsSameTeam (team_)) &&
+    return client.IsUsedAndAlive () && client.ent != Ent () && !client.IsSameTeam (team_) &&
            client.IsInRadius (origin, radius_sq);
   }));
 }
@@ -172,8 +167,8 @@ bool Bot::CheckBodyPartsWithOffsets (edict_t *target) {
   auto spot = target->v.origin;
   auto self = Ent ();
 
-  // creatures can't hurt behind anything
-  const auto ignore_flags = is_creature_ ? TraceIgnore::None : (cv_aim_trace_consider_glass ? TraceIgnore::Monsters : TraceIgnore::Everything);
+  // look through glass only when the cvar allows it
+  const auto ignore_flags = cv_aim_trace_consider_glass ? TraceIgnore::Monsters : TraceIgnore::Everything;
 
   const auto hits_target = [&] () -> bool {
     if (result.hit == target) {
@@ -268,8 +263,8 @@ bool Bot::CheckBodyPartsWithHitboxes (edict_t *target) {
   };
   enemy_parts_ = Visibility::None;
 
-  // creatures can't hurt behind anything
-  const auto ignore_flags = is_creature_ ? TraceIgnore::None : TraceIgnore::Everything;
+  // look through glass only when the cvar allows it
+  const auto ignore_flags = TraceIgnore::Everything;
 
   // get the stomach hitbox
   trace.Line (eyes, hitbox_enumerator_->Get (target, PlayerPart::Stomach, refresh), ignore_flags, self, &result);
@@ -334,13 +329,7 @@ bool Bot::SeesEnemy (edict_t *player) {
   if (game.IsNullEntity (player)) {
     return false;
   }
-  bool ignore_field_of_view = false;
-
-  if (cv_whose_your_daddy && game.IsPlayerEntity (pev->dmg_inflictor) && game.GetPlayerTeam (pev->dmg_inflictor) != team_) {
-    ignore_field_of_view = true;
-  }
-
-  if ((ignore_field_of_view || IsInViewCone (player->v.origin)) && frustum.Check (view_frustum_, player) &&
+  if (IsInViewCone (player->v.origin) && frustum.Check (view_frustum_, player) &&
       !is_behind_smoke_clouds (player->v.origin) && CheckBodyParts (player)) {
     return true;
   }
@@ -530,12 +519,7 @@ bool Bot::LookupEnemies () {
 
       const float distance_sq = player->v.origin.distance_sq (pev->origin);
 
-      // extra skill player can see attacking enemies at extended range
-      const bool extended_range = cv_whose_your_daddy && (player->v.button & (IN_ATTACK | IN_ATTACK2)) && view_distance_ < max_view_distance_;
-
-      const float effective_nearest_sq = extended_range ? ystl::sqrf (max_view_distance_) : nearest_distance_sq;
-
-      if (distance_sq >= effective_nearest_sq) {
+      if (distance_sq >= nearest_distance_sq) {
         continue;
       }
 
@@ -625,7 +609,7 @@ bool Bot::LookupEnemies () {
       }
       target_entity_ = nullptr; // stop following when we see an enemy
 
-      enemy_surprise_timer_.start (cv_whose_your_daddy ? actual_reaction_time_ * 0.5f : actual_reaction_time_);
+      enemy_surprise_timer_.start (actual_reaction_time_);
 
       // zero out reaction time
       actual_reaction_time_ = 0.0f;
@@ -915,7 +899,7 @@ ystl::Vector Bot::GetAimBias (float distance) const {
 
 bool Bot::IsFriendInLineOfFire (float distance) const {
   // bot can't hurt teammates if friendly fire is disabled
-  if (!mp_friendlyfire || game.Is (GameFlags::CSDM)) {
+  if (!mp_friendlyfire) {
     return false;
   }
 
@@ -1025,7 +1009,7 @@ void Bot::AttackMovement () {
   }
 
   // use enemy as dest origin if with knife
-  if (UsesKnife () || is_creature_) {
+  if (UsesKnife ()) {
     dest_origin_ = enemy_->v.origin;
   }
 
@@ -1038,13 +1022,13 @@ void Bot::AttackMovement () {
 
   auto approach = 0;
 
-  if (UsesKnife () || is_creature_) {
+  if (UsesKnife ()) {
     approach = 100;
   }
   else if (has_flag (states_, Sense::SuspectEnemy) && !has_flag (states_, Sense::SeeingEnemy)) {
     approach = 49;
   }
-  else if (reload_data_.is_reloading || infected_enemy_team_) {
+  else if (reload_data_.is_reloading) {
     approach = 29;
   }
   else {
@@ -1058,9 +1042,9 @@ void Bot::AttackMovement () {
   const bool is_enemy_cone = IsInViewCone (enemy_->v.origin);
 
   // only take cover when the enemy can see the bot
-  if (!game.Is (GameFlags::CSDM) && !IsKnifeMode ()) {
+  if (!IsKnifeMode ()) {
     if (has_flag (states_, Sense::SeeingEnemy) && approach < 30 && cover_search_timer_.elapsed () &&
-        (is_enemy_cone || reload_data_.is_reloading || infected_enemy_team_)) {
+        (is_enemy_cone || reload_data_.is_reloading)) {
 
       StartTask (TaskId::SeekCover, TaskPri::kSeekCover, kInvalidNodeIndex, 0.0f, true);
 
@@ -1124,7 +1108,7 @@ void Bot::AttackMovement () {
     if ((IsDucking () || IsInNarrowPlace ()) || (!is_full_view && !fire_hurts_friend_)) {
       fight_style_ = Fight::Stay;
     }
-    const auto pistol_strafe_distance = game.Is (GameFlags::CSDM) ? kSprayDistanceX2 * 3.0f : kSprayDistanceX2;
+    const auto pistol_strafe_distance = kSprayDistanceX2;
 
     // fire hurts friend value here is from previous frame, but acceptable, and saves us alot of cpu cycles
     if (approach < 30 || fire_hurts_friend_ ||
@@ -1138,8 +1122,8 @@ void Bot::AttackMovement () {
     move_speed_ = -MaxSpeed ();
   }
 
-  // knife/creature: always strafe when close to dodge, keep running forward when far
-  if ((UsesKnife () && is_enemy_cone) || is_creature_) {
+  // knife: always strafe when close to dodge, keep running forward when far
+  if ((UsesKnife () && is_enemy_cone)) {
     if (distance_sq < ystl::sqrf (100.0f)) {
       fight_style_ = Fight::Strafe;
     }
@@ -1250,9 +1234,9 @@ void Bot::AttackMovement () {
     }
   }
   else if (fight_style_ == Fight::Stay) {
-    // a knife/creature bot that settled into stay at point-blank range just
+    // a knife bot that settled into stay at point-blank range just
     // stands still next to the enemy, keep closing the gap instead
-    if ((UsesKnife () || is_creature_) && distance_sq < ystl::sqrf (128.0f)) {
+    if ((UsesKnife ()) && distance_sq < ystl::sqrf (128.0f)) {
       move_speed_ = MaxSpeed ();
       strafe_speed_ = 0.0f;
     }
@@ -1314,29 +1298,14 @@ void Bot::AttackMovement () {
 }
 
 bool Bot::IsKnifeMode () {
-  return cv_jasonmode || (UsesKnife () && !HasAnyWeapons ()) || is_creature_ ||
+  return (UsesKnife () && !HasAnyWeapons ()) ||
          (has_flag (states_, Sense::SeeingEnemy) && UsesKnife () && !HasAnyAmmoInClip ());
-}
-
-bool Bot::IsGrenadeWar () {
-  const bool has_some_greandes = GetBestGrenadeCarriedId () != Weapon::Invalid;
-
-  // if has grenade an not other weapons, assume we're in grenade war
-  if (!HasAnyWeapons () && has_some_greandes) {
-    return true;
-  }
-
-  // if we're forced to via cvar
-  if (cv_grenadier_mode) {
-    return true;
-  }
-  return game.MapIs (MapFlags::GrenadeWar); // in case map was flagged
 }
 
 void Bot::UpdateTeamCommands () {
   // prevent spamming
 
-  if (team_order_timer_.remaining_time () > 2.0f || game.Is (GameFlags::FreeForAll) || !cv_radio_mode.As<int> ()) {
+  if (team_order_timer_.remaining_time () > 2.0f || !cv_radio_mode.As<int> ()) {
     return;
   }
 
@@ -1611,17 +1580,14 @@ void Bot::CheckGrenadesThrow () {
     return; // the bits of pev->weapons are the weapons of day of defeat, the grenades of the game are thrown by DodGrenade
   }
   // do not check cancel if we have grenade in out hands
-  const bool is_grenade_mode = IsGrenadeWar ();
 
   auto clear_throw_states = [] (Sense &states) {
     states &= ~(Sense::ThrowExplosive | Sense::ThrowFlashbang | Sense::ThrowSmoke);
   };
 
   // check if throwing a grenade is a good thing to do
-  const auto throwing_condition =
-    is_grenade_mode ? last_enemy_origin_.empty ()
-                    : (IsInNarrowPlace () || cv_ignore_enemies || is_using_grenade_ || reload_data_.is_reloading ||
-                        IsKnifeMode () || !grenade_check_timer_.elapsed () || last_enemy_origin_.empty ());
+  const auto throwing_condition = IsInNarrowPlace () || cv_ignore_enemies || is_using_grenade_ || reload_data_.is_reloading || IsKnifeMode () ||
+                                  !grenade_check_timer_.elapsed () || last_enemy_origin_.empty ();
 
   if (throwing_condition) {
     clear_throw_states (states_);
@@ -1631,9 +1597,7 @@ void Bot::CheckGrenadesThrow () {
   // check again in some seconds
   grenade_check_timer_.start (kGrenadeCheckTime);
 
-  const auto sense_condition = is_grenade_mode ? false : !has_flag (states_, Sense::SuspectEnemy | Sense::HearingEnemy);
-
-  if (!game.IsAliveEntity (last_enemy_) || sense_condition) {
+  if (!game.IsAliveEntity (last_enemy_) || !has_flag (states_, Sense::SuspectEnemy | Sense::HearingEnemy)) {
     clear_throw_states (states_);
     return;
   }
@@ -1648,7 +1612,7 @@ void Bot::CheckGrenadesThrow () {
     clear_throw_states (states_);
     return;
   }
-  else if (!is_grenade_mode) {
+  else {
     int cancel_prob = agression_level_ > fear_level_ ? 5 : 20;
 
     if (grenade_to_throw == Weapon::Flashbang) {
@@ -1682,8 +1646,7 @@ void Bot::CheckGrenadesThrow () {
   }
 
   // special condition if we're have valid current enemy
-  if (!is_grenade_mode &&
-      (has_flag (states_, Sense::SeeingEnemy) && game.IsAliveEntity (enemy_) && ((enemy_->v.button | enemy_->v.oldbuttons) & IN_ATTACK) &&
+  if ((has_flag (states_, Sense::SeeingEnemy) && game.IsAliveEntity (enemy_) && ((enemy_->v.button | enemy_->v.oldbuttons) & IN_ATTACK) &&
         util.IsVisible (pev->origin, enemy_)) &&
       util.IsInViewCone (pev->origin, enemy_)) {
 
@@ -1692,14 +1655,12 @@ void Bot::CheckGrenadesThrow () {
   }
 
   // don't throw away nades if just seen the enemy
-  if (!is_grenade_mode && see_enemy_timer_.less_than (kGrenadeCheckTime * 0.2f)) {
+  if (see_enemy_timer_.less_than (kGrenadeCheckTime * 0.2f)) {
     distance_sq = kInfiniteDistance;
   }
 
   // enemy within a good throw distance?
-  const auto grenade_to_throw_condition = is_grenade_mode                     ? kGrenadeDamageRadius / 4.0f
-                                          : grenade_to_throw == Weapon::Smoke ? 200.0f
-                                                                              : kGrenadeDamageRadius;
+  const auto grenade_to_throw_condition = grenade_to_throw == Weapon::Smoke ? 200.0f : kGrenadeDamageRadius;
 
   if (distance_sq > ystl::sqrf (grenade_to_throw_condition) && distance_sq < ystl::sqrf (kGrenadeDamageRadius * 3.0f)) {
     bool allow_throwing = true;
@@ -1994,16 +1955,6 @@ bool Bot::ReactOnEnemy () {
   if (game.IsNullEntity (enemy_)) {
     is_enemy_reachable_ = false;
     return false;
-  }
-
-  // special case for creatures
-  if (is_creature_) {
-    is_enemy_reachable_ = pev->origin.distance_sq2d (enemy_->v.origin) < ystl::sqrf (128.0f);
-
-    if (is_enemy_reachable_) {
-      nav_timer_.start ();
-    }
-    return is_enemy_reachable_;
   }
 
   if (enemy_reachable_timer_.elapsed ()) {

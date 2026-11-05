@@ -144,21 +144,6 @@ void Game::LevelInitialize (edict_t *entities, int max) {
   }
   breakables.EndSeed ();
 
-  // next maps doesn't have map-specific entities, so determine it by name
-  if (!cv_ignore_map_prefix_game_mode) {
-    ystl::StringRef prefix = GetMapName ();
-
-    if (prefix.starts_with ("fy_")) {
-      map_flags_ |= MapFlags::FightYard;
-    }
-    else if (prefix.starts_with ("ka_")) {
-      map_flags_ |= MapFlags::KnifeArena;
-    }
-    else if (prefix.starts_with ("he_")) {
-      map_flags_ |= MapFlags::GrenadeWar;
-    }
-  }
-
   // reset some timers
   one_second_timer_.invalidate ();
   half_second_timer_.invalidate ();
@@ -1095,107 +1080,6 @@ bool Game::Postload () {
   return false;
 }
 
-void Game::ApplyGameModes () {
-  if (!Is (GameFlags::Metamod | GameFlags::ReGameDLL)) {
-    return;
-  }
-
-  // handle cvar cases
-  switch (cv_csdm_mode.As<int> ()) {
-  default:
-  case 0:
-    break;
-
-    // force csdm mode
-  case 1:
-    game_flags_ |= GameFlags::CSDM;
-    game_flags_ &= ~GameFlags::FreeForAll;
-    return;
-
-    // force csdm ffa mode
-  case 2:
-    game_flags_ |= GameFlags::CSDM | GameFlags::FreeForAll;
-    return;
-
-    // force disable everything
-  case 3:
-    game_flags_ &= ~(GameFlags::CSDM | GameFlags::FreeForAll);
-    return;
-  }
-
-  static ystl::StringRef csdm_active_cvar_name = conf.FetchCustom ("CSDMDetectCvar");
-  static ystl::StringRef zm_active_cvar_name = conf.FetchCustom ("ZMDetectCvar");
-  static ystl::StringRef zm_delay_cvar_name = conf.FetchCustom ("ZMDelayCvar");
-
-  static ConVarRef csdm_active (csdm_active_cvar_name);
-  static ConVarRef csdm_version ("csdm_version");
-  static ConVarRef redm_active ("redm_active");
-  static ConVarRef mp_freeforall ("mp_freeforall");
-
-  // csdm is only with amxx and metamod
-  if (csdm_active.Exists () || redm_active.Exists () || csdm_version.Exists ()) {
-    if (csdm_active.Value () > 0.0f || redm_active.Value () > 0.0f) {
-      game_flags_ |= GameFlags::CSDM;
-    }
-    else if (Is (GameFlags::CSDM)) {
-      game_flags_ &= ~GameFlags::CSDM;
-    }
-  }
-
-  // but this can be provided by regamedll
-  if (mp_freeforall.Exists ()) {
-    if (mp_freeforall.Value () > 0.0f) {
-      game_flags_ |= (GameFlags::FreeForAll | GameFlags::CSDM);
-    }
-    else if (Is (GameFlags::FreeForAll)) {
-      game_flags_ &= ~(GameFlags::FreeForAll | GameFlags::CSDM);
-    }
-  }
-
-  // does zombie mod is in use
-  static ystl::SmallArray<ystl::String> zm_detects {};
-
-  // initialize cvars to check, as different zombie mods are providing different cvars
-  if (zm_detects.empty ()) {
-    for (const auto &name : zm_active_cvar_name.split (",")) {
-      if (!name.empty () && name.find_first_not_of (" \t") != ystl::StringRef::InvalidIndex) {
-        zm_detects.emplace (ystl::String (name).trim ());
-      }
-    }
-  }
-
-  static float zm_scanned_at = -1.0f;
-  static bool zm_active = false;
-
-  const float round_start = game_state.GetRoundStartTime ();
-
-  if (!ystl::fequal (zm_scanned_at, round_start)) {
-    zm_scanned_at = round_start;
-    zm_active = false;
-
-    for (const auto &name : zm_detects) {
-      if (engfuncs.pfnCVarGetPointer (name.chars ())) {
-        zm_active = true;
-        break;
-      }
-    }
-  }
-
-  // do a some little support for zombie plague
-  if (zm_active) {
-    static ConVarRef zm_delay (zm_delay_cvar_name);
-
-    // update our ignore timer if zp_delay exists
-    if (zm_delay.Exists () && zm_delay.Value () > 0.0f) {
-      cv_ignore_enemies_after_spawn_time.Set (zm_delay.Value () + 1.5f);
-    }
-    game_flags_ |= GameFlags::ZombieMod;
-  }
-  else {
-    game_flags_ &= ~GameFlags::ZombieMod;
-  }
-}
-
 void Game::SlowFrame () {
   const auto next_update = ystl::clamp (75.0f * globals->frametime, 0.5f, 1.0f);
 
@@ -1235,9 +1119,6 @@ void Game::SlowFrame () {
   // initialize corridors
   graph.InitNarrowPlaces ();
 
-  // detect csdm
-  ApplyGameModes ();
-
   // check the cvar bounds
   cvars.CheckBounds ();
 
@@ -1246,9 +1127,6 @@ void Game::SlowFrame () {
 
   // kick failed bots
   bots.CheckNeedsToBeKicked ();
-
-  // refresh bot infection (creature) status
-  bots.RefreshCreatureStatus ();
 
   // update client pings
   fakeping.Calculate ();
@@ -2084,11 +1962,6 @@ void GameState::UpdateInterestingEntities () {
     // add buttons
     else if (game.MapIs (MapFlags::HasButtons) && classname.starts_with ("func_button")) {
       interesting_entities_.push (InterestingEntity { e, EntityKind::Button });
-    }
-
-    // pickup some csdm stuff if we're running csdm
-    else if (game.Is (GameFlags::CSDM) && classname.starts_with ("csdm")) {
-      interesting_entities_.push (InterestingEntity { e, EntityKind::Csdm });
     }
 
     else if (cv_attack_monsters && game.IsMonsterEntity (e)) {

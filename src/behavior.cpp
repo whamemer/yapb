@@ -86,13 +86,13 @@ void Bot::AvoidGrenades () {
       const float time_left = pent->v.dmgtime - game.Time ();
 
       if (time_left > 0.0f) {
-        const float window = cv_whose_your_daddy ? 1.0f : 0.2f + 0.45f * (static_cast<float> (Skill ()) / 100.0f);
+        const float window = 0.2f + 0.45f * (static_cast<float> (Skill ()) / 100.0f);
 
         if (time_left <= window && pent->v.origin.distance_sq (pev->origin) < ystl::sqrf (1500.0f)) {
           const bool fresh = pent != avoid_flash_ent_ || !ystl::fequal (pent->v.dmgtime, avoid_flash_dmgtime_);
 
           // even the best never react every time, the cap keeps a human miss rate
-          if (fresh && (cv_whose_your_daddy || rg.chance (40 + Skill () / 2))) {
+          if (fresh && rg.chance (40 + Skill () / 2)) {
             avoid_flash_timer_.start (time_left + 0.3f);
 
             // face directly away from the grenade, level pitch, the aim spring turns smoothly
@@ -174,11 +174,6 @@ void Bot::CheckBreakable (edict_t *touch) {
     return;
   }
 
-  // creatures only smash breakables that actually touch them, not decor ahead
-  if (is_creature_ && game.IsNullEntity (touch)) {
-    return;
-  }
-
   if (game.IsNullEntity (touch)) {
     auto breakable = LookupBreakable ();
 
@@ -214,7 +209,7 @@ void Bot::CheckBreakable (edict_t *touch) {
 }
 
 void Bot::CheckBreakablesAround () {
-  if (is_creature_ || GetTaskId () == TaskId::ShootBreakable || !cv_destroy_breakables_around || UsesKnife () ||
+  if (GetTaskId () == TaskId::ShootBreakable || !cv_destroy_breakables_around || UsesKnife () ||
       UsesSniper () || IsOnLadder () || rg.chance (25) || !game.HasBreakables () || see_enemy_timer_.less_than (4.0f) ||
       !game.IsNullEntity (enemy_) || has_flag (aim_flags_, AimFlags::PredictPath | AimFlags::Danger) || !HasPrimaryWeapon () ||
       !IsBreakableAllowed ()) {
@@ -348,13 +343,6 @@ edict_t *Bot::LookupBreakable () {
 }
 
 void Bot::SetIdealReactionTimers (bool actual) {
-  if (cv_whose_your_daddy) {
-    ideal_reaction_time_ = 0.05f;
-    actual_reaction_time_ = 0.095f;
-
-    return; // zero out reaction times for extreme mode
-  }
-
   if (actual) {
     ideal_reaction_time_ = difficulty_data_->reaction[0];
     actual_reaction_time_ = difficulty_data_->reaction[0];
@@ -441,7 +429,7 @@ void Bot::CheckMsgQueue () {
   const auto state = msg_queue_.pop_front ();
 
   // nothing to do?
-  if (state == Msg::None || (state == Msg::Radio && (is_creature_ || game.Is (GameFlags::FreeForAll)))) {
+  if (state == Msg::None) {
     return;
   }
   float delay_response_time = 0.0f;
@@ -556,7 +544,7 @@ void Bot::UpdateEmotions () {
 void Bot::UpdateTeamAwareness () {
   // lone, un-engaged bots head for the last enemy contact a teammate shared, so the team converges
 
-  if (!is_alive_ || is_creature_ || game.Is (GameFlags::FreeForAll) || game_state.IsRoundOver () || !team_contact_timer_.elapsed () ||
+  if (!is_alive_ || game_state.IsRoundOver () || !team_contact_timer_.elapsed () ||
       !game.IsNullEntity (enemy_) || !game.IsNullEntity (last_enemy_)) {
 
     return;
@@ -626,7 +614,7 @@ void Bot::UpdateTeamAwareness () {
 void Bot::UpdateTeamCohesion () {
   // team players regroup with the nearest living teammate instead of wandering off alone
 
-  if (!is_alive_ || is_creature_ || game.Is (GameFlags::FreeForAll) || game_state.IsRoundOver () || !team_cohesion_timer_.elapsed () ||
+  if (!is_alive_ || game_state.IsRoundOver () || !team_cohesion_timer_.elapsed () ||
       !game.IsNullEntity (enemy_) || !game.IsNullEntity (last_enemy_) || GetTaskId () != TaskId::Normal) {
 
     return;
@@ -745,7 +733,7 @@ void Bot::OverrideConditions () {
         }
       }
     }
-    else if (!is_creature_ && distance_sq2d <= reach_enemy_knife_distance_sq && has_flag (states_, Sense::SeeingEnemy) &&
+    else if (distance_sq2d <= reach_enemy_knife_distance_sq && has_flag (states_, Sense::SeeingEnemy) &&
              tid == TaskId::MoveTo) {
 
       ClearTask (TaskId::MoveTo); // remove any move tasks
@@ -882,10 +870,6 @@ void Bot::UpdatePredictedIndex () {
 }
 
 void Bot::RefreshEnemyPredict () {
-  if (is_creature_) {
-    return;
-  }
-
   // watch a visible spot while the enemy is still a live suspect
   if (has_flag (states_, Sense::SuspectEnemy) && game.IsNullEntity (enemy_) && !game.IsNullEntity (last_enemy_) &&
       !last_enemy_origin_.empty ()) {
@@ -986,7 +970,7 @@ void Bot::SetConditions () {
   RefreshEnemyPredict ();
 
   // check for grenades depending on difficulty
-  if (rg.chance (ystl::max (25, Skill ())) && !is_creature_) {
+  if (rg.chance (ystl::max (25, Skill ()))) {
     CheckGrenadesThrow ();
   }
 
@@ -1037,8 +1021,6 @@ void Bot::SlowFrame () {
 }
 
 void Bot::Update () {
-  const auto tid = GetTaskId ();
-
   // remember the think interval, used by all the prediction code; clamp against hitches
   frame_interval_ = ystl::clamp (game.Time () - previous_think_time_, 0.0f, 0.25f);
   previous_think_time_ = game.Time ();
@@ -1048,8 +1030,6 @@ void Bot::Update () {
   team_ = game.GetPlayerTeam (Ent ());
   health_value_ = ystl::clamp (pev->health, 0.0f, 99999.9f);
 
-  is_creature_ = IsCreature ();
-
   // damage victim action
   if (last_damage_timestamp_ < game.Time () && !ystl::fzero (last_damage_timestamp_)) {
     last_damage_timestamp_ = 0.0f;
@@ -1058,14 +1038,6 @@ void Bot::Update () {
 
   // is bot movement enabled
   bot_movement_ = false;
-
-  // for some unknown reason some bots have speed of 1.0 after respawn on csdm
-  if (game.Is (GameFlags::CSDM) && ystl::fequal (MaxSpeed (), 1.0f) && tid == TaskId::Normal) {
-    static ConVarRef sv_maxspeed ("sv_maxspeed");
-
-    // reset max speed to max value, thus allowing bot movement
-    pev->maxspeed = sv_maxspeed.Value ();
-  }
 
   // day of defeat: a dead bot that has gone through enough deaths in a row asks for another class
   if (game.Is (GameFlags::DayOfDefeat) && !not_started_ && !is_alive_) {
@@ -1312,7 +1284,7 @@ void Bot::Logic () {
   wants_to_fire_ = false;
 
   // avoid flyings grenades, if needed
-  if (cv_avoid_grenades && !is_creature_) {
+  if (cv_avoid_grenades) {
     AvoidGrenades ();
   }
   is_using_grenade_ = false;
@@ -1376,7 +1348,7 @@ void Bot::Logic () {
   CheckFall ();
 
   // check the darkness
-  if (!is_creature_ && cv_check_darkness) {
+  if (cv_check_darkness) {
     CheckDarkness ();
   }
 
@@ -1452,10 +1424,6 @@ void Bot::Spawned () {
     });
   }
 
-  if (game.Is (GameFlags::CSDM | GameFlags::ZombieMod)) {
-    NewRound ();
-    ClearTasks ();
-  }
 }
 
 void Bot::ShowDebugOverlay () {
@@ -1610,25 +1578,7 @@ void Bot::TakeDamage (edict_t *inflictor, int damage, int armor, int bits) {
   last_damage_type_ = bits;
   last_damage_timestamp_ = game.Time ();
 
-  if (is_creature_) {
-    // creatures should remember the direction of damage, even if attacker is not visible
-    if (game.IsPlayerEntity (inflictor) && game.GetRealPlayerTeam (inflictor) != team_ && game.IsNullEntity (enemy_)) {
-      if (SeesEnemy (inflictor)) {
-        enemy_ = inflictor;
-        enemy_origin_ = inflictor->v.origin;
-      }
-      else {
-        last_enemy_ = inflictor;
-        last_enemy_origin_ = inflictor->v.origin;
-        see_enemy_timer_.start ();
-      }
-    }
-    return;
-  }
-
-  if (!game.Is (GameFlags::CSDM)) {
-    practice.UpdateValue (this, damage);
-  }
+  practice.UpdateValue (this, damage);
 
   if (game.IsPlayerEntity (inflictor) || (cv_attack_monsters && game.IsMonsterEntity (inflictor))) {
     const auto inflictor_team = game.GetPlayerTeam (inflictor);
@@ -1678,9 +1628,7 @@ void Bot::TakeDamage (edict_t *inflictor, int damage, int armor, int bits) {
         see_enemy_timer_.start ();
       }
 
-      if (!game.Is (GameFlags::CSDM)) {
-        practice.UpdateDamage (this, inflictor, armor + damage);
-      }
+      practice.UpdateDamage (this, inflictor, armor + damage);
     }
   }
   // hurt by unusual damage like drowning or gas
@@ -1814,7 +1762,7 @@ bool Bot::CanRunHeavyWeight () {
 }
 
 void Bot::UpdateHearing () {
-  if (game.Is (GameFlags::FreeForAll) || !enemy_ignore_timer_.elapsed () || cv_ignore_enemies) {
+  if (!enemy_ignore_timer_.elapsed () || cv_ignore_enemies) {
     return;
   }
   heard_enemy_ = nullptr;
@@ -2040,56 +1988,6 @@ float Bot::GetShiftSpeed () {
     return MaxSpeed ();
   }
   return MaxSpeed () * 0.4f;
-}
-
-void Bot::RefreshCreatureStatus (char *infobuffer) {
-  // if bot is on infected team, assume he is a creature
-  if (game.Is (GameFlags::ZombieMod)) {
-    static ystl::StringRef zm_infected_team (conf.FetchCustom ("ZMInfectedTeam"));
-
-    // by default infected team is terrorists
-    Team infected_team = Team::Terrorist;
-
-    if (zm_infected_team == "CT") {
-      infected_team = Team::CT;
-    }
-
-    // if bot is on infected team, and zombie mode is active, assume bot is a creature/zombie
-    is_on_infected_team_ = game.GetRealPlayerTeam (Ent ()) == infected_team;
-    infected_enemy_team_ = game.GetRealPlayerTeam (enemy_) == infected_team;
-
-    // do not process next if already infected
-    if (is_on_infected_team_ || infected_enemy_team_) {
-      return;
-    }
-  }
-
-  if (infobuffer == nullptr) {
-    infobuffer = engfuncs.pfnGetInfoKeyBuffer (Ent ());
-  }
-  ystl::StringRef model_name = engfuncs.pfnInfoKeyValue (infobuffer, "model");
-
-  // need at least four characters to test model mask
-  if (model_name.size () < 4) {
-    model_mask_ = 0;
-    return;
-  }
-  union ModelTest {
-    char model[4];
-    uint32_t mask;
-    ModelTest (ystl::StringRef m) : model { m[0], m[1], m[2], m[3] } {}
-  } model_test { model_name };
-
-  // assign our model mask (tests against model done every bot update)
-  model_mask_ = model_test.mask;
-}
-
-bool Bot::IsCreature () const {
-  // current creature models are: zombie, chicken
-  constexpr auto kModelMaskZombie = (('b' << 24) + ('m' << 16) + ('o' << 8) + 'z');
-  constexpr auto kModelMaskChicken = (('c' << 24) + ('i' << 16) + ('h' << 8) + 'c');
-
-  return is_on_infected_team_ || model_mask_ == kModelMaskZombie || model_mask_ == kModelMaskChicken;
 }
 
 void Bot::DecideFollowUser () {

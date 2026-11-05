@@ -136,12 +136,6 @@ void Bot::CheckRadioQueue () {
   // this function handling radio and reacting to it
 
   // don't allow bot listen you if bot is busy
-  if (radio_order_ != RadioChat::ReportInTeam &&
-      (is_creature_)) {
-
-    radio_order_ = RadioChat::InvalidSelect;
-    return;
-  }
   float distance_sq = radio_entity_->v.origin.distance_sq (pev->origin);
 
   switch (radio_order_) {
@@ -477,7 +471,7 @@ void Bot::CheckRadioQueue () {
     break;
 
   case RadioChat::GetInPositionAndWaitForGo:
-    if (!is_creature_ && ((game.IsNullEntity (enemy_) && SeesEntity (radio_entity_->v.origin)) || distance_sq < ystl::sqrf (1024.0f))) {
+    if (((game.IsNullEntity (enemy_) && SeesEntity (radio_entity_->v.origin)) || distance_sq < ystl::sqrf (1024.0f))) {
       PushRadioChat (RadioChat::RogerThat);
 
       if (GetTaskId () == TaskId::Camp) {
@@ -726,7 +720,7 @@ void Bot::PushRadioChat (RadioChat message) {
   }
 
   // common early-exit conditions
-  if (is_creature_ || num_friends_left_ == 0) {
+  if (num_friends_left_ == 0) {
     return;
   }
 

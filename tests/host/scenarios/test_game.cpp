@@ -74,11 +74,6 @@ TEST_CASE ("unit/engine_game [modern]") {
   CHECK (game.IsNullEntity (freed));
 
   // flag add/clear roundtrip (restored immediately: flags drive behavior)
-  CHECK (!game.Is (GameFlags::ZombieMod));
-  game.AddGameFlag (GameFlags::ZombieMod);
-  CHECK (game.Is (GameFlags::ZombieMod));
-  game.ClearGameFlag (GameFlags::ZombieMod);
-  CHECK (!game.Is (GameFlags::ZombieMod));
 
   // local entity roundtrip
   CHECK (game.GetLocalEntity () == nullptr);

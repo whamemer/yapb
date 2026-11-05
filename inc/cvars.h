@@ -286,15 +286,6 @@ inline ConVar cv_user_max_followers {
   }
 };
 
-inline ConVar cv_jasonmode {
-  {
-    .name = "jasonmode",
-    .value = "0",
-    .info = "If enabled, all bots will be forced to use only the knife, skipping weapon buying routines.",
-    .bounded = true,
-  }
-};
-
 inline ConVar cv_radio_mode {
   {
     .name = "radio_mode",
@@ -1158,15 +1149,6 @@ inline ConVar cv_max_nodes_for_predict {
   }
 };
 
-inline ConVar cv_whose_your_daddy {
-  {
-    .name = "whose_your_daddy",
-    .value = "0",
-    .info = "Enables or disables extra hard difficulty for bots.",
-    .bounded = true,
-  }
-};
-
 // fakeping
 inline ConVar cv_ping_base_min {
   {
@@ -1237,26 +1219,6 @@ inline ConVar cv_ignore_cvars_on_changelevel {
 };
 
 // engine
-inline ConVar cv_csdm_mode {
-  {
-    .name = "csdm_mode",
-    .value = "0",
-    .info = "Enables or disables CSDM / FFA mode for bots.\nAllowed values: '0', '1', '2', '3'.\nIf '0', CSDM / FFA mode is auto-detected.\nIf '1', CSDM / FFA mode is enabled.\nIf '2', CSDM / FFA mode is disabled.\nIf '3', FFA mode is enabled.",
-    .bounded = true,
-    .min = 0.0f,
-    .max = 3.0f,
-  }
-};
-
-inline ConVar cv_ignore_map_prefix_game_mode {
-  {
-    .name = "ignore_map_prefix_game_mode",
-    .value = "0",
-    .info = "If enabled, bots will not apply game modes based on map name prefix (fy_ and ka_ specifically).",
-    .bounded = true,
-  }
-};
-
 inline ConVar cv_threadpool_workers {
   {
     .name = "threadpool_workers",
@@ -1268,20 +1230,11 @@ inline ConVar cv_threadpool_workers {
   }
 };
 
-inline ConVar cv_grenadier_mode {
-  {
-    .name = "grenadier_mode",
-    .value = "0",
-    .info = "If enabled, bots will not apply throwing conditions on grenades.",
-    .bounded = true,
-  }
-};
-
 inline ConVar cv_ignore_enemies_after_spawn_time {
   {
     .name = "ignore_enemies_after_spawn_time",
     .value = "0",
-    .info = "Makes bots ignore enemies for a specified time in seconds on a new round. Useful for Zombie Plague mods.",
+    .info = "Makes bots ignore enemies for a specified time in seconds on a new round.",
   }
 };
 

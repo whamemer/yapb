@@ -142,15 +142,6 @@ void Bot::UpdateLookAngles () {
 
   direction.clamp_angles ();
 
-  // just force direction
-  if (difficulty_ == Difficulty::Expert && has_flag (aim_flags_, AimFlags::Enemy) && (wants_to_fire_ || UsesSniper ()) && cv_whose_your_daddy) {
-
-    pev->v_angle = direction;
-    pev->v_angle.clamp_angles ();
-
-    UpdateBodyAngles ();
-    return;
-  }
   constexpr float kPitchFactor = 2.0f; // pitch is 2x stiffer (legacy feel)
   constexpr float kYawDampingRatio = 1.0f; // yaw critically damped (no oscillation)
   constexpr float kPitchDampingRatio = 0.8f; // pitch slightly underdamped for faster vertical tracking

@@ -83,9 +83,6 @@ struct TasksHook {
   static void SetDoubleJumpEntity (Bot &bot, edict_t *ent) {
     bot.double_jump_entity_ = ent;
   }
-  static void SetCreature (Bot &bot, bool value) {
-    bot.is_creature_ = value;
-  }
   static void SetCurrentNode (Bot &bot, int index) {
     bot.ChangeNodeIndex (index);
   }
@@ -127,9 +124,6 @@ struct TasksHook {
   }
   static void SetLeader (Bot &bot, bool value) {
     bot.is_leader_ = value;
-  }
-  static void SetInfected (Bot &bot, bool value) {
-    bot.infected_enemy_team_ = value;
   }
   static void SetBreakable (Bot &bot, edict_t *ent, const ystl::Vector &pos) {
     bot.breakable_entity_ = ent;
@@ -409,11 +403,6 @@ TEST_CASE ("unit/tasks_basic") {
   CHECK (bot->GetTaskId () != TaskId::Hide);
 
   // ...camping without a knife ends even faster...
-  cv_jasonmode.Set (1);
-  bot->StartTask (TaskId::Camp, TaskPri::kCamp, kInvalidNodeIndex, game.Time () + 60.0f, true);
-  TasksHook::Execute (*bot);
-  CHECK (bot->GetTaskId () != TaskId::Camp);
-  cv_jasonmode.Set (0);
 
   // ...and so do unfollowed follows and unlit fuses
   bot->StartTask (TaskId::FollowUser, TaskPri::kFollowUser, kInvalidNodeIndex, 0.0f, true);
@@ -776,12 +765,6 @@ TEST_CASE ("unit/tasks_drills") {
   cv_camping_allowed.Set (1);
 
   // ...creatures never hide, blind bots without a node hold still...
-  TasksHook::SetCreature (*bot, true);
-  bot->ClearTasks ();
-  bot->StartTask (TaskId::Hide, TaskPri::kHide, kInvalidNodeIndex, game.Time () + 100.0f, true);
-  TasksHook::Execute (*bot);
-  CHECK (bot->GetTaskId () == TaskId::Normal);
-  TasksHook::SetCreature (*bot, false);
 
   // ...with no enemy to remember, hiding ends at once...
   TasksHook::SetLastEnemyOrigin (*bot, ystl::Vector {});
@@ -888,9 +871,6 @@ TEST_CASE ("unit/tasks_desires") {
   bot->weapon_type_ = WeaponType::Sniper;
   TasksHook::Filter (*bot);
   bot->weapon_type_ = WeaponType::Rifle;
-  TasksHook::SetCreature (*bot, true);
-  TasksHook::Filter (*bot);
-  TasksHook::SetCreature (*bot, false);
 
   // a loose non-button pickup still beats idling once the trail is cold
   bot->ClearTasks ();
@@ -1402,15 +1382,6 @@ TEST_CASE ("unit/tasks_panic") {
   CHECK (!!(TasksHook::GetAimFlags (*bot) & static_cast<int> (AimFlags::Grenade)));
 
   // ...grenadier mode skips the self-blast guard...
-  cv_grenadier_mode.Set (1);
-  TasksHook::SetStates (*bot, Sense::Invalid);
-  TasksHook::SetEnemy (*bot, nullptr);
-  TasksHook::SetThrow (*bot, ystl::Vector (120.0f, 0.0f, 0.0f));
-  bot->ClearTasks ();
-  bot->StartTask (TaskId::ThrowExplosive, TaskPri::kThrow, kInvalidNodeIndex, 0.0f, true);
-  TasksHook::Execute (*bot);
-  CHECK (!!(TasksHook::GetAimFlags (*bot) & static_cast<int> (AimFlags::Grenade)));
-  cv_grenadier_mode.Set (0);
 
   // ...owned flashes press the trigger...
   conf.GetWeaponProp (Weapon::Flashbang).classname = "weapon_flashbang";
@@ -1623,7 +1594,6 @@ TEST_CASE ("unit/tasks_frost") {
   // leaders reorganize on the run...
   bot->ClearTasks ();
   TasksHook::SetLeader (*bot, true);
-  TasksHook::SetInfected (*bot, false);
   bot->StartTask (TaskId::SeekCover, TaskPri::kSeekCover, kInvalidNodeIndex, 0.0f, true);
   CHECK (bot->GetTaskId () == TaskId::SeekCover);
   TasksHook::SetLeader (*bot, false);
@@ -1716,9 +1686,6 @@ TEST_CASE ("unit/tasks_novel") {
   bot->weapon_type_ = WeaponType::Sniper;
   TasksHook::Filter (*bot);
   bot->weapon_type_ = WeaponType::Rifle;
-  TasksHook::SetInfected (*bot, true);
-  TasksHook::Filter (*bot);
-  TasksHook::SetInfected (*bot, false);
   CHECK (bot->GetTaskId () == TaskId::Normal || bot->GetTaskId () == TaskId::SeekCover || bot->GetTaskId () == TaskId::Hunt);
 
   // ...clearing the base task is a safe no-op...

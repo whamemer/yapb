@@ -73,9 +73,6 @@ struct BehaviorHook {
   static edict_t *RadioEntity (Bot &bot) {
     return bot.radio_entity_;
   }
-  static void SetCreature (Bot &bot, bool value) {
-    bot.is_creature_ = value;
-  }
   static void SetCurrent (Bot &bot, int index) {
     bot.current_node_index_ = index;
   }
@@ -195,15 +192,6 @@ struct BehaviorHook {
   }
   static edict_t *Enemy (Bot &bot) {
     return bot.enemy_;
-  }
-  static void RefreshModel (Bot &bot, char *model) {
-    bot.RefreshCreatureStatus (model);
-  }
-  static void SetInfectedTeam (Bot &bot, bool value) {
-    bot.is_on_infected_team_ = value;
-  }
-  static bool IsCreatureBot (Bot &bot) {
-    return bot.IsCreature ();
   }
   static bool MoveToGoalState (Bot &bot) {
     return bot.move_to_goal_;
@@ -464,11 +452,6 @@ TEST_CASE ("unit/behavior_queue") {
   BehaviorHook::CheckQueue (*a);
   CHECK (BehaviorHook::Queue (*a).empty ());
 
-  BehaviorHook::SetCreature (*a, true);
-  a->PushMsgQueue (Msg::Radio);
-  BehaviorHook::CheckQueue (*a);
-  CHECK (BehaviorHook::Queue (*a).empty ());
-  BehaviorHook::SetCreature (*a, false);
 
   bots.Destroy ();
 }
@@ -505,11 +488,6 @@ TEST_CASE ("unit/behavior_senses") {
   CHECK (bot->ideal_reaction_time_ == tweaks->reaction[0]);
   CHECK (bot->actual_reaction_time_ == tweaks->reaction[0]);
 
-  cv_whose_your_daddy.Set (1);
-  BehaviorHook::ReactionTimers (*bot, false);
-  CHECK (bot->ideal_reaction_time_ == 0.05f);
-  CHECK (bot->actual_reaction_time_ == 0.095f);
-  cv_whose_your_daddy.Set (0);
 
   BehaviorHook::ReactionTimers (*bot, false);
   CHECK (bot->ideal_reaction_time_ >= tweaks->reaction[0]);
@@ -822,12 +800,6 @@ TEST_CASE ("unit/behavior_damage") {
   bot->health_value_ = 100.0f;
 
   // every hit is stamped, creatures stop right there on junk inflictors
-  BehaviorHook::SetCreature (*bot, true);
-  BehaviorHook::Damage (*bot, nullptr, 25, 0, 8);
-  CHECK (bot->last_damage_type_ == 8);
-  CHECK (BehaviorHook::DamageTimestamp (*bot) == game.Time ());
-  CHECK (bot->enemy_ == nullptr);
-  BehaviorHook::SetCreature (*bot, false);
 
   // enemy fire feeds aggression, clears camp and remembers the shooter...
   bot->agression_level_ = 0.0f;
@@ -941,17 +913,6 @@ TEST_CASE ("unit/behavior_logic") {
   // ...double jumps name their partner and task...
   BehaviorHook::DoubleJump (*bot, foe);
   CHECK (bot->GetTaskId () == TaskId::DoubleJump);
-
-  // ...empty model info clears the mask, infected team flag rules...
-  CHECK (!BehaviorHook::IsCreatureBot (*bot));
-
-  char *info = engfuncs.pfnGetInfoKeyBuffer (bot->Ent ());
-  BehaviorHook::RefreshModel (*bot, info);
-  CHECK (!BehaviorHook::IsCreatureBot (*bot));
-
-  BehaviorHook::SetInfectedTeam (*bot, true);
-  CHECK (BehaviorHook::IsCreatureBot (*bot));
-  BehaviorHook::SetInfectedTeam (*bot, false);
 
   // ...debug overlay needs an editor watching this bot...
   edict_t *editor = game.CreateFakeClient ("LogEd");
@@ -1296,9 +1257,6 @@ TEST_CASE ("unit/behavior_predict") {
   CHECK (has_flag (BehaviorHook::AimState (*bot), AimFlags::LastEnemy));
 
   // ...creatures skip the whole watch...
-  BehaviorHook::SetCreature (*bot, true);
-  BehaviorHook::RefreshPredict (*bot);
-  BehaviorHook::SetCreature (*bot, false);
 
   bots.Destroy ();
 }
@@ -1583,11 +1541,6 @@ TEST_CASE ("unit/behavior_trauma") {
   CHECK (BehaviorHook::DamageTimestamp (*bot) == game.Time ());
 
   // ...creature bites track visible attackers at once...
-  BehaviorHook::SetCreature (*bot, true);
-  BehaviorHook::ClearEnemy (*bot);
-  BehaviorHook::Damage (*bot, foe, 10, 0, 4);
-  CHECK (BehaviorHook::Enemy (*bot) == foe);
-  BehaviorHook::SetCreature (*bot, false);
 
   // ...unseen bites only leave a last-known trail...
   engine.SetTraceLineHook ([] (const float *v1, const float *v2, int no_monsters, edict_t *skip, TraceResult *out) {
@@ -1597,13 +1550,6 @@ TEST_CASE ("unit/behavior_trauma") {
     out->flFraction = 0.5f; // nothing is visible past halfway
   });
   engine.AdvanceTime (0.2f); // past the 0.1s trace cache TTL
-  BehaviorHook::SetCreature (*bot, true);
-  BehaviorHook::ClearEnemy (*bot);
-  BehaviorHook::ClearLastEnemy (*bot);
-  BehaviorHook::Damage (*bot, foe, 10, 0, 4);
-  CHECK (BehaviorHook::Enemy (*bot) == nullptr);
-  CHECK (BehaviorHook::LastEnemy (*bot) == foe);
-  BehaviorHook::SetCreature (*bot, false);
   engine.SetTraceLineHook (nullptr);
 
   // ...blind experts run for cover picked off the graph...
@@ -2123,24 +2069,6 @@ TEST_CASE ("unit/behavior_breakables") {
   // ...creatures never sweep decor and only react to an actual touch...
   bot->ClearTasks ();
   BehaviorHook::SetBreakable (*bot, nullptr);
-  BehaviorHook::SetCreature (*bot, true);
-
-  BehaviorHook::Rng (*bot).force_chance (false);
-  BehaviorHook::CheckAround (*bot);
-  BehaviorHook::Rng (*bot).clear_forced ();
-  CHECK (bot->GetTaskId () != TaskId::ShootBreakable);
-
-  BehaviorHook::CheckBreakable (*bot, nullptr);
-  CHECK (BehaviorHook::Breakable (*bot) == nullptr);
-
-  // ...while an actual touch still starts the shooting task...
-  BehaviorHook::CheckBreakable (*bot, brk);
-  CHECK (bot->GetTaskId () == TaskId::ShootBreakable);
-  CHECK (BehaviorHook::Breakable (*bot) == brk);
-
-  bot->ClearTasks ();
-  BehaviorHook::SetBreakable (*bot, nullptr);
-  BehaviorHook::SetCreature (*bot, false);
 
   // the engine touch hook maps a breakable touched by the bot to the bot
   bot->ClearTasks ();
@@ -2323,15 +2251,6 @@ TEST_CASE ("unit/behavior_comms") {
   BehaviorHook::Rng (*a).clear_forced ();
   BehaviorHook::CheckQueue (*a);
   CHECK (BehaviorHook::Queue (*a).size () == 1);
-
-  // ...model names feed the creature mask...
-  engine.SetInfoKey ("model", "zombie");
-  BehaviorHook::RefreshModel (*a, nullptr);
-  CHECK (BehaviorHook::IsCreatureBot (*a));
-
-  engine.SetInfoKey ("model", "ab");
-  BehaviorHook::RefreshModel (*a, nullptr);
-  CHECK (!BehaviorHook::IsCreatureBot (*a));
 
   bots.Destroy ();
 }

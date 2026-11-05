@@ -132,7 +132,6 @@ protected:
 
   int old_buttons_ {}; // our old buttons
   int pending_buttons_ {}; // button presses queued for the next movement command
-  uint32_t model_mask_ {}; // model mask bits
 
   float frame_interval_ {}; // bot's frame interval
   ystl::CountdownTimer command_timer_ {}; // next movement command time
@@ -163,9 +162,6 @@ protected:
   float moved_distance_ {}; // bot moved distance
 
   bool is_leader_ {}; // bot is leader of his team
-  bool is_creature_ {}; // bot is not a player, but something else ? zombie ?
-  bool is_on_infected_team_ {}; // bot is zombie (this assumes bot is a creature)
-  bool infected_enemy_team_ {}; // the enemy is a zombie (assumed to be a hostile creature)
 
   edict_t *breakable_entity_ {}; // pointer to breakable entity
   edict_t *last_breakable_ {}; // last acquired breakable

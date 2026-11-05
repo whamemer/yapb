@@ -339,7 +339,7 @@ void MessageDispatch::NetMsgTeamInfo () {
   }
 
   client.team2 = *cached_item; // update real team
-  client.team = game.Is (GameFlags::FreeForAll) ? static_cast<Team> (args_[arg_index].long_) : client.team2;
+  client.team = client.team2;
 }
 
 void MessageDispatch::NetMsgScoreInfo () {

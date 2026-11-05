@@ -634,13 +634,10 @@ TEST_CASE ("unit/engine_spawn") {
   // prefix maps via direct level init
   engine.Globals ().mapname = string_t (engine.AllocString ("fy_test"));
   game.LevelInitialize (engine.EdictList (), engine.EdictCount ());
-  CHECK (game.MapIs (MapFlags::FightYard));
   engine.Globals ().mapname = string_t (engine.AllocString ("ka_test"));
   game.LevelInitialize (engine.EdictList (), engine.EdictCount ());
-  CHECK (game.MapIs (MapFlags::KnifeArena));
   engine.Globals ().mapname = string_t (engine.AllocString ("he_test"));
   game.LevelInitialize (engine.EdictList (), engine.EdictCount ());
-  CHECK (game.MapIs (MapFlags::GrenadeWar));
   engine.Globals ().mapname = string_t (engine.AllocString ("de_test"));
 
   // non-legacy strip is removed
@@ -1047,47 +1044,6 @@ TEST_CASE ("unit/engine_probe") {
   CHECK (wide == 1);
   CHECK (game.HasEntityInGame ("info_target"));
   CHECK (!game.HasEntityInGame ("no_such_xyz"));
-
-  // csdm switch
-  game.AddGameFlag (GameFlags::Metamod);
-  game.AddGameFlag (GameFlags::ReGameDLL);
-  cv_csdm_mode.Set (1);
-  game.ApplyGameModes ();
-  CHECK (game.Is (GameFlags::CSDM));
-  CHECK (!game.Is (GameFlags::FreeForAll));
-  cv_csdm_mode.Set (2);
-  game.ApplyGameModes ();
-  CHECK (game.Is (GameFlags::CSDM | GameFlags::FreeForAll));
-  cv_csdm_mode.Set (3);
-  game.ApplyGameModes ();
-  CHECK (!game.Is (GameFlags::CSDM));
-  CHECK (!game.Is (GameFlags::FreeForAll));
-  cv_csdm_mode.Set (0);
-  engine.SetCvar ("csdm_active", "1");
-  engine.SetCvar ("mp_freeforall", "1");
-  game_state.RoundStart ();
-  game.ApplyGameModes ();
-  CHECK (game.Is (GameFlags::CSDM));
-  CHECK (game.Is (GameFlags::FreeForAll));
-  engine.SetCvar ("csdm_active", "0");
-  engine.SetCvar ("mp_freeforall", "0");
-  // zombie scan with and without delay cvar
-  engine.SetCvar ("zp_delay", "0");
-  game_state.RoundStart ();
-  game.ApplyGameModes ();
-  CHECK (!game.Is (GameFlags::ZombieMod));
-  engine.SetCvar ("zp_delay", "5");
-  engine.AdvanceTime (10.0f);
-  game_state.RoundStart ();
-  game.ApplyGameModes ();
-  CHECK (game.Is (GameFlags::ZombieMod));
-  game.ClearGameFlag (GameFlags::ZombieMod);
-  game.ClearGameFlag (GameFlags::CSDM);
-  game.ClearGameFlag (GameFlags::FreeForAll);
-  cv_csdm_mode.Revert ();
-  cv_ignore_enemies_after_spawn_time.Revert ();
-  game.ClearGameFlag (GameFlags::Metamod);
-  game.ClearGameFlag (GameFlags::ReGameDLL);
 
   // frame without metamod runs ai
   game.Frame ();

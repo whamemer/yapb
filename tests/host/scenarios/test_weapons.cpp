@@ -22,9 +22,6 @@ struct WeaponsHook {
   static void SetStates (Bot &bot, Sense states) {
     bot.states_ = states;
   }
-  static void SetCreature (Bot &bot, bool value) {
-    bot.is_creature_ = value;
-  }
   static void SetReloading (Bot &bot, bool value) {
     bot.reload_data_.is_reloading = value;
   }
@@ -765,10 +762,6 @@ TEST_CASE ("unit/weapons_arms") {
   CHECK (WeaponsHook::ReloadState (*bot) == Reload::None);
 
   // ...knife mode forces the blade, secondaries mask primaries...
-  cv_jasonmode.Set (1);
-  WeaponsHook::SelectBest (*bot);
-  CHECK (bot->current_weapon_ == Weapon::AK47); // commands only, hands stay
-  cv_jasonmode.Set (0);
 
   bot->pev->weapons = ystl::to_underlying (kSecondaryWeaponMask);
   WeaponsHook::SelectSec (*bot);
@@ -888,9 +881,6 @@ TEST_CASE ("unit/weapons_pickup") {
   bot->team_ = Team::Terrorist;
 
   // pickup blocking follows creature, senses, ladder, task and mode...
-  WeaponsHook::SetCreature (*bot, true);
-  CHECK (WeaponsHook::PickupBlocked (*bot));
-  WeaponsHook::SetCreature (*bot, false);
 
   WeaponsHook::SetStates (*bot, Sense::SeeingEnemy);
   CHECK (WeaponsHook::PickupBlocked (*bot));
@@ -900,9 +890,6 @@ TEST_CASE ("unit/weapons_pickup") {
   CHECK (WeaponsHook::PickupBlocked (*bot));
   bot->pev->movetype = MOVETYPE_WALK;
 
-  cv_jasonmode.Set (1);
-  CHECK (WeaponsHook::PickupBlocked (*bot));
-  cv_jasonmode.Set (0);
 
   CHECK (WeaponsHook::PickupBlocked (*bot)); // nothing interesting yet
 
@@ -1679,13 +1666,6 @@ TEST_CASE ("unit/weapons_beacon") {
   WeaponsHook::Handle (*bot, 50.0f, Weapon::Knife, ConfIndexOf (Weapon::Knife));
   CHECK (!!(bot->pev->button & IN_ATTACK2));
   WeaponsHook::Rng (*bot).clear_forced ();
-  WeaponsHook::SetCreature (*bot, true);
-  bot->pev->button = 0;
-  WeaponsHook::Rng (*bot).force_chance (true);
-  WeaponsHook::Handle (*bot, 75.0f, Weapon::Knife, ConfIndexOf (Weapon::Knife));
-  CHECK (!!(bot->pev->button & IN_ATTACK));
-  WeaponsHook::Rng (*bot).clear_forced ();
-  WeaponsHook::SetCreature (*bot, false);
   bot->current_weapon_ = Weapon::AK47;
   bot->weapon_type_ = WeaponType::Rifle;
   bot->pev->button = 0;
@@ -1769,11 +1749,6 @@ TEST_CASE ("unit/weapons_beacon") {
   WeaponsHook::Fire (*bot);
   mp_friendlyfire.Set (0);
 
-  cv_jasonmode.Set (1);
-  bot->pev->button = 0;
-  WeaponsHook::SetLook (*bot, bot->pev->origin + bot->pev->view_ofs + ystl::Vector (50.0f, 0.0f, 0.0f));
-  WeaponsHook::Fire (*bot);
-  cv_jasonmode.Set (0);
 
   bot->pev->weapons = ystl::to_underlying (ystl::bit (Weapon::AK47));
   bot->ammo_in_clip_[static_cast<int> (Weapon::AK47)] = 30;
@@ -1839,7 +1814,6 @@ TEST_CASE ("unit/weapons_beacon") {
   WeaponsHook::Fire (*bot);
 
   mp_friendlyfire.Revert ();
-  cv_jasonmode.Set (0);
   cv_shoots_thru_walls.Set (2);
   engine.SetTraceLineHook (nullptr);
 
@@ -2043,10 +2017,6 @@ TEST_CASE ("unit/weapons_ledger") {
   bot->pev->viewmodel = engine.AllocString ("models/w_ak47.mdl");
 
   // ...blocked pickups clear, existing ones hold...
-  WeaponsHook::SetCreature (*bot, true);
-  WeaponsHook::Pickups (*bot);
-  CHECK (bot->pickup_item_ == nullptr);
-  WeaponsHook::SetCreature (*bot, false);
 
   bots.Destroy ();
 }

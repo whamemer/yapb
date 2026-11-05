@@ -161,9 +161,6 @@ private:
   // check if bot is using knife only mode
   bool IsKnifeMode ();
 
-  // check if server is in grenade war mode
-  bool IsGrenadeWar ();
-
   // check if weapon is ineffective at given distance
   bool IsWeaponBadAtDistance (int weapon_index, float distance);
 
@@ -759,9 +756,6 @@ private:
   // check if bot can run with heavy weight operations
   bool CanRunHeavyWeight ();
 
-  // check if bot is marked as creature
-  bool IsCreature () const;
-
   // check if item should be ignored
   bool IsIgnoredItem (edict_t *ent);
 
@@ -841,9 +835,6 @@ private:
 
   // update team join state machine
   void UpdateTeamJoin ();
-
-  // refresh creature status in infobuffer
-  void RefreshCreatureStatus (char *infobuffer);
 
   // inline helpers
 private:

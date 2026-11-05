@@ -68,9 +68,6 @@ struct NavigateHook {
   }
 
   // state setup
-  static void SetCreature (Bot &bot, bool value) {
-    bot.is_creature_ = value;
-  }
   static void SetEnemyOrigin (Bot &bot, const ystl::Vector &pos) {
     bot.last_enemy_origin_ = pos;
   }
@@ -2675,11 +2672,6 @@ TEST_CASE ("unit/navigate_avoid2") {
   cv_has_team_semiclip.Set (0);
 
   // ...creature under fire with speed resets the collision timers...
-  NavigateHook::SetCreature (*bot, true);
-  NavigateHook::SetLastDamage (*bot, game.Time () + 10.0f);
-  bot->pev->velocity = ystl::Vector (100.0f, 0.0f, 0.0f);
-  CHECK (!NavigateHook::StuckStatus (*bot, ystl::Vector (1.0f, 0.0f, 0.0f)));
-  NavigateHook::SetCreature (*bot, false);
   NavigateHook::SetLastDamage (*bot, 0.0f);
   bot->pev->velocity = ystl::Vector (0.0f, 0.0f, 0.0f);
 
@@ -3498,14 +3490,6 @@ TEST_CASE ("unit/navigate_bastion") {
   CHECK (!NavigateHook::StuckStatus (*mate, ystl::Vector (1.0f, 0.0f, 0.0f)));
 
   // ...creature jump arbitration reads damage, flags and the stuck latch...
-  NavigateHook::SetCreature (*bot, true);
-  NavigateHook::SetLastDamage (*bot, game.Time () + 10.0f);
-  NavigateHook::SetCollIndex (*bot, 0);
-  NavigateHook::SetCollMove (*bot, 0, CollisionState::Jump);
-  bot->pev->button = 0;
-  NavigateHook::ExecuteColl (*bot);
-  CHECK ((bot->pev->button & IN_JUMP) == 0);
-  NavigateHook::SetCreature (*bot, false);
   NavigateHook::SetLastDamage (*bot, 0.0f);
 
   // ...terrain probing honors a held avoidance slide for jump and duck...
@@ -5328,13 +5312,6 @@ TEST_CASE ("unit/navigate_summit") {
   NavigateHook::SetStale (*bot, false);
 
   // ...wounded creatures estimate the same reach...
-  NavigateHook::SetCreature (*bot, true);
-  NavigateHook::SetLastDamage (*bot, game.Time () - 1.0f);
-  NavigateHook::ChangeNode (*bot, 0);
-  NavigateHook::ChangeNode (*bot, 1);
-  engine.AdvanceTime (0.3f);
-  CHECK (NavigateHook::ReachTime (*bot) == 3.5f);
-  NavigateHook::SetCreature (*bot, false);
   NavigateHook::SetLastDamage (*bot, 0.0f);
 
   // ...an occupied route tail refinds the path...

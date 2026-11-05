@@ -1234,7 +1234,6 @@ TEST_CASE ("unit/manager_teams") {
 
   // weapon modes rewrite the tables, knife mode flips jasonmode
   bots.SetWeaponMode (1);
-  CHECK (cv_jasonmode.As<int> () == 1);
   int non_none = 0;
   for (int i = 0; i < kNumWeapons; ++i) {
     if (conf.GetWeapons ()[i].team_standard != WeaponTeam::None) {
@@ -1251,7 +1250,6 @@ TEST_CASE ("unit/manager_teams") {
   }
   CHECK (non_none == 4); // pistols only
   bots.SetWeaponMode (99); // out of range falls back to standard
-  CHECK (cv_jasonmode.As<int> () == 0);
   non_none = 0;
   for (int i = 0; i < kNumWeapons; ++i) {
     if (conf.GetWeapons ()[i].team_standard != WeaponTeam::None) {
@@ -1679,15 +1677,6 @@ TEST_CASE ("unit/manager_balance") {
   CHECK (testhost::CsCalls (cs, "Touch") >= touch_base);
   e->is_alive_ = false;
 
-  // custom csdm spawn check needs the flag and the entity
-  CHECK (!bots.HasCustomCsdmSpawnEntities ());
-  game.AddGameFlag (GameFlags::CSDM);
-  CHECK (!bots.HasCustomCsdmSpawnEntities ());
-  edict_t *view = engine.SpawnEntity ("view_spawn");
-  HOST_REQUIRE (view != nullptr);
-  CHECK (bots.HasCustomCsdmSpawnEntities ());
-  game.ClearGameFlag (GameFlags::CSDM);
-
   // priority: tasked bots outrank plain bots
   edict_t *human = CreateHuman ("BalH");
   HOST_REQUIRE (!game.IsNullEntity (human));
@@ -1726,10 +1715,6 @@ TEST_CASE ("unit/manager_round") {
   clients[b->Ent ()].team2 = Team::CT;
   cv_quota.Set (10);
 
-  // free-for-all skips leader maintenance entirely
-  game.AddGameFlag (GameFlags::FreeForAll);
-  bots.MaintainLeaders ();
-  game.ClearGameFlag (GameFlags::FreeForAll);
 
   // round start plus time passes elects leaders outside map modes
   ystl::rg.force_chance (true);
@@ -1888,16 +1873,6 @@ TEST_CASE ("unit/manager_radio") {
   CHECK (a->is_stale_);
   a->kick_me_from_server_ = false;
 
-  // creature status: plain path returns, zombie path marks aliveness
-  char info[16] = { 'a', 'b', 'c', 'd', 0 };
-  bots.CheckBotModel (b->Ent (), info);
-  bots.CheckBotModel (nullptr, info);
-  bots.RefreshCreatureStatus ();
-  game.AddGameFlag (GameFlags::ZombieMod);
-  b->is_alive_ = true;
-  bots.RefreshCreatureStatus ();
-  game.ClearGameFlag (GameFlags::ZombieMod);
-
   ystl::Array<ystl::String> empty {};
   engine.SetCmdArgs (empty);
   ystl::rg.clear_forced ();
@@ -2007,9 +1982,6 @@ TEST_CASE ("unit/manager_difficulty") {
   cv_quota.Set (10);
 
   // nightmare difficulty disables balancing entirely
-  cv_whose_your_daddy.Set (1);
-  bots.BalanceBotDifficulties ();
-  cv_whose_your_daddy.Set (0);
 
   // auto mode off does nothing even after the interval
   cv_difficulty_auto.Set (0);
@@ -2062,7 +2034,6 @@ TEST_CASE ("unit/manager_difficulty") {
   cv_quota.Revert ();
   cv_difficulty_auto.Revert ();
   cv_difficulty_auto_balance_interval.Revert ();
-  cv_whose_your_daddy.Revert ();
   cv_difficulty_lock.Revert ();
   bots.Destroy ();
 }

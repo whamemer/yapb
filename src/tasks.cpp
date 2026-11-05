@@ -77,7 +77,7 @@ void Bot::FilterTasks () {
   if (game.IsPlayerEntity (last_enemy_) && !last_enemy_origin_.empty ()) {
     const float retreat_level = (pev->max_health - health_value_) * temp_fear; // retreat level depends on bot health
 
-    if (is_creature_ || (num_friends_left_ > 0 && num_enemies_left_ > num_friends_left_ / 2)) {
+    if ((num_friends_left_ > 0 && num_enemies_left_ > num_friends_left_ / 2)) {
       float time_seen = -see_enemy_timer_.elapsed_time ();
       float time_heard = -heard_sound_timer_.elapsed_time ();
       float ratio = 0.0f;
@@ -93,20 +93,11 @@ void Bot::FilterTasks () {
       const bool low_ammo = IsLowOnAmmo (current_weapon_, 0.18f);
       const bool sniping = !sniper_stop_timer_.elapsed () && low_ammo;
 
-      if (is_creature_) {
-        ratio = 0.0f;
-      }
       if (IsStuckState () || UsesKnife ()) {
         ratio /= 3.0f; // reduce the seek cover desire when stuck or with the knife
       }
       else if (reload_data_.is_reloading || (sniping && UsesSniper ())) {
         ratio *= 3.0f; // triple the seek cover desire if bot is reloading
-      }
-      else if (infected_enemy_team_) {
-        ratio *= 3.0f;
-      }
-      else if (game.Is (GameFlags::CSDM)) {
-        ratio = 0.0f;
       }
       else {
         ratio /= 2.0f; // reduce seek cover otherwise
@@ -117,20 +108,17 @@ void Bot::FilterTasks () {
       seek_cover_desire = 0.0f;
     }
 
-    // if half of the round is over, allow hunting (creatures hunt all the time, as soon as they know where to run)
+    // if half of the round is over, allow hunting
     if (game.IsNullEntity (enemy_) &&
-        (is_creature_ || game_state.GetRoundMidTime () < game.Time ()) && !is_using_grenade_ &&
-        current_node_index_ != graph.GetNearest (last_enemy_origin_) && (is_creature_ || personality_ != Personality::Careful) &&
+        (game_state.GetRoundMidTime () < game.Time ()) && !is_using_grenade_ &&
+        current_node_index_ != graph.GetNearest (last_enemy_origin_) && (personality_ != Personality::Careful) &&
         !cv_ignore_enemies) {
 
       float desire_level = 4096.0f - ((1.0f - temp_agression) * last_enemy_origin_.distance (pev->origin));
 
       desire_level = (100.0f * desire_level) / 4096.0f;
 
-      // creatures never fear death, they don't have any ranged weapon to retreat with
-      if (!is_creature_) {
-        desire_level -= retreat_level;
-      }
+      desire_level -= retreat_level;
 
       desire_level = ystl::clamp (desire_level, 0.0f, 89.0f);
       hunt_enemy_desire = desire_level;
@@ -141,12 +129,6 @@ void Bot::FilterTasks () {
   }
   else {
     hunt_enemy_desire = 0.0f;
-    seek_cover_desire = 0.0f;
-  }
-
-  // zombie bots has more hunt desire
-  if (is_creature_ && hunt_enemy_desire > 16.0f) {
-    hunt_enemy_desire = TaskPri::kAttack;
     seek_cover_desire = 0.0f;
   }
 
@@ -425,7 +407,7 @@ void Bot::TaskNormal () {
     }
 
     // reached node is a camp node
-    if (has_flag (path_flags_, NodeFlag::Camp) && !game.Is (GameFlags::CSDM) && cv_camping_allowed && !IsKnifeMode ()) {
+    if (has_flag (path_flags_, NodeFlag::Camp) && cv_camping_allowed && !IsKnifeMode ()) {
       const bool allowed_camp_weapon =
         HasPrimaryWeapon () || HasShield () || (HasSecondaryWeapon () && !HasPrimaryWeapon () && num_friends_left_ > game.MaxClients () / 6);
 
@@ -719,7 +701,7 @@ void Bot::TaskSeekCover () {
       dest_index = Task ()->data;
     }
     else {
-      dest_index = FindCoverNode (infected_enemy_team_ ? 2048.0f : 1024.0f);
+      dest_index = FindCoverNode (1024.0f);
 
       if (dest_index == kInvalidNodeIndex) {
         cover_search_timer_.start (rg (3.0f, 6.0f));
@@ -956,11 +938,6 @@ void Bot::TaskCamp () {
 }
 
 void Bot::TaskHide () {
-  if (is_creature_) {
-    CompleteTask ();
-    return;
-  }
-
   aim_flags_ |= AimFlags::Camp;
   check_terrain_ = false;
   move_to_goal_ = false;
@@ -1060,7 +1037,7 @@ void Bot::TaskMoveTo () {
       Task ()->data = dest_index;
 
       EnsureCurrentNodeIndex ();
-      FindPath (current_node_index_, dest_index, is_creature_ ? FindPathType::Fast : path_type_);
+      FindPath (current_node_index_, dest_index, path_type_);
     }
     else {
       CompleteTask ();
@@ -1182,7 +1159,7 @@ void Bot::TaskThrowExplosive () {
 
   IgnoreCollision ();
 
-  if (!IsGrenadeWar () && pev->origin.distance_sq (dest) < ystl::sqrf (kGrenadeDamageRadius)) {
+  if (pev->origin.distance_sq (dest) < ystl::sqrf (kGrenadeDamageRadius)) {
     // heck, i don't wanna blow up myself
     grenade_check_timer_.start (kGrenadeCheckTime * 2.0f);
 
@@ -1197,7 +1174,7 @@ void Bot::TaskThrowExplosive () {
     grenade_ = CalcToss (pev->origin, dest);
   }
 
-  if (!IsGrenadeWar () && grenade_.length_sq () <= 100.0f) {
+  if (grenade_.length_sq () <= 100.0f) {
     grenade_check_timer_.start (kGrenadeCheckTime * 2.0f);
 
     SelectBestWeapon ();

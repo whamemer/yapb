@@ -25,9 +25,6 @@ struct ChatHook {
   static ystl::Deque<Msg> &MsgQueue (Bot &bot) {
     return bot.msg_queue_;
   }
-  static void SetCreature (Bot &bot, bool value) {
-    bot.is_creature_ = value;
-  }
   static void DrainQueue (Bot &bot) {
     bot.msg_queue_.clear ();
   }
@@ -371,9 +368,6 @@ TEST_CASE ("unit/chatlib_bot") {
 
   // send guards: creatures, empties and muted chat never emit
   const size_t cmds = engine.ClientCommands ().size ();
-  ChatHook::SetCreature (*b, true);
-  b->SendToChat ("hi", false);
-  ChatHook::SetCreature (*b, false);
   b->SendToChat ("", false);
   cv_chat.Set (0);
   b->SendToChat ("hi", false);

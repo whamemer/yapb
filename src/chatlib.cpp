@@ -464,7 +464,7 @@ bool Bot::CheckChatKeywords (ystl::StringRef chat_text, ystl::String &reply) {
 
 bool Bot::IsChatAllowed (ystl::StringRef message, BotChatSource source, bool force) {
   // common guards shared by core and plugin chat
-  if (is_creature_ || message.empty () || chat_mode_ == BotChatMode::Off) {
+  if (message.empty () || chat_mode_ == BotChatMode::Off) {
     return false;
   }
 
@@ -621,7 +621,7 @@ void Bot::PushChatMessage (Chat type, bool is_team_say) {
 void Bot::CheckForChat () {
   // say a text every now and then
 
-  if (chat_mode_ != BotChatMode::Auto || is_alive_ || !cv_chat || game.Is (GameFlags::CSDM)) {
+  if (chat_mode_ != BotChatMode::Auto || is_alive_ || !cv_chat) {
     return;
   }
 

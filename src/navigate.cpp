@@ -89,7 +89,7 @@ void Bot::IgnoreCollision () {
 void Bot::DoPlayerAvoidance (const ystl::Vector &) {
   avoid_in_narrow_ = false;
 
-  if (IsOnLadder () || pev->solid == SOLID_NOT || cv_has_team_semiclip || game.Is (GameFlags::FreeForAll) || HasUninterruptibleTask ()) {
+  if (IsOnLadder () || pev->solid == SOLID_NOT || cv_has_team_semiclip || HasUninterruptibleTask ()) {
     return; // no player avoiding when with semiclip plugin
   }
 
@@ -335,13 +335,6 @@ void Bot::DoPlayerAvoidance (const ystl::Vector &) {
 
 bool Bot::DetectStuckStatus (const ystl::Vector &dir_normal) {
   // determine if bot is stuck
-
-  // special case for creatures taking damage, but only when actually moving under fire
-  if (last_damage_timestamp_ >= game.Time () && is_creature_ && pev->velocity.length_sq2d () > ystl::sqrf (20.0f)) {
-    last_coll_timer_.start (ystl::max (0.0f, last_damage_timestamp_ + 0.2f - game.Time ()));
-    first_collide_timer_.invalidate ();
-    return false;
-  }
 
   // check for ladder path
   const bool is_on_ladder_path = has_flag (path_flags_, NodeFlag::Ladder) && IsPreviousLadder ();
@@ -671,10 +664,7 @@ void Bot::ExecuteCollisionResponse () {
   case CollisionState::Jump:
     // jump once, not every tick: a held IN_JUMP bunny-hops in place and shakes the model
     if ((IsOnFloor () || IsInWater ()) && !IsOnLadder () && jump_time_ + 0.75f < game.Time ()) {
-      if (IsInWater () || !is_creature_ || last_damage_timestamp_ < game.Time () || has_flag (current_travel_flags_, PathFlag::Jump) ||
-          IsStuckState ()) {
-        pev->button |= IN_JUMP;
-      }
+      pev->button |= IN_JUMP;
     }
     break;
 
@@ -2064,10 +2054,6 @@ float Bot::GetEstimatedNodeReachTime () {
     return estimated_time;
   }
 
-  if (last_damage_timestamp_ < game.Time () && !ystl::fzero (last_damage_timestamp_) && !IsStuckState () && is_creature_) {
-    return estimated_time;
-  }
-
   // calculate 'real' time that we need to get from one node to another
   if (graph.Exists (current_node_index_) && graph.Exists (previous_nodes_[0])) {
     const float distance_sq = graph[previous_nodes_[0]].origin.distance_sq (graph[current_node_index_].origin);
@@ -2773,7 +2759,7 @@ bool Bot::AdvanceMovement () {
 
       // only if we in normal task
       if (tid == TaskId::Normal && game_state.GetRoundMidTime () + 5.0f < game.Time () && time_camping_ + 5.0f < game.Time () &&
-          personality_ != Personality::Rusher && !is_creature_ && !ShouldRushEndgameTime ()) {
+          personality_ != Personality::Rusher && !ShouldRushEndgameTime ()) {
 
         camp_buttons_ = 0;
 

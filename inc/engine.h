@@ -36,14 +36,11 @@ enum class GameFlags : int32_t {
   Mobility = ystl::bit (4), // additional flag that bot is running on android (additional flag)
   ReHLDS = ystl::bit (5), // server engine is rehlds (SV_DropClient available)
   Metamod = ystl::bit (6), // game running under meta\mod
-  CSDM = ystl::bit (7), // csdm mod currently in use
-  FreeForAll = ystl::bit (8), // csdm mod with ffa mode
   ReGameDLL = ystl::bit (9), // server dll is a regamedll
   HasFakePings = ystl::bit (10), // on that game version we can fake bots pings
   HasBotVoice = ystl::bit (11), // on that game version we can use chatter
   AnniversaryHL25 = ystl::bit (12), // half-life 25th anniversary engine
   Xash3DLegacy = ystl::bit (13), // old xash3d-branch
-  ZombieMod = ystl::bit (14), // zombie mod is active
   HasStudioModels = ystl::bit (15), // game supports studio models, so we can use hitbox-based aiming
   GoldClient = ystl::bit (16), // game is custom-built goldclient engine
   DayOfDefeat = ystl::bit (17) // day of defeat 1.3 (restored server library, xash3d)
@@ -53,9 +50,6 @@ YSTL_ENABLE_ENUM_FLAGS (GameFlags);
 // defines map type
 enum class MapFlags : int32_t {
   None = 0,
-  KnifeArena = ystl::bit (4),
-  FightYard = ystl::bit (5),
-  GrenadeWar = ystl::bit (6),
   HasDoors = ystl::bit (10), // additional flags
   HasButtons = ystl::bit (11) // map has buttons
 };
@@ -260,9 +254,6 @@ public:
 
   // do post-load stuff
   bool Postload ();
-
-  // detects if csdm mod is in use
-  void ApplyGameModes ();
 
   // executes stuff every 1 second
   void SlowFrame ();
@@ -653,7 +644,6 @@ template <typename Kind> struct TrackedEntity {
 enum class EntityKind : uint8_t {
   Pickup,
   Button,
-  Csdm,
   Monster,
   Breakable
 };

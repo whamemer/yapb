@@ -634,11 +634,6 @@ void Manager::MaintainQuota () {
   }
   auto max_spawn_count = game.GetSpawnCount (Team::Terrorist) + game.GetSpawnCount (Team::CT) - human_players_in_game;
 
-  // if has some custom spawn points, max out spawn point counter
-  if (desired_bot_count >= bots_in_game && HasCustomCsdmSpawnEntities ()) {
-    max_spawn_count = max_clients + 1;
-  }
-
   // disable spawn control
   if (conf.FetchCustom ("DisableSpawnControl").starts_with ("yes")) {
     max_spawn_count = max_clients + 1;
@@ -664,10 +659,6 @@ void Manager::MaintainQuota () {
 }
 
 void Manager::MaintainLeaders () {
-  if (game.Is (GameFlags::FreeForAll)) {
-    return;
-  }
-
   // select leader each team somewhere in round start
   if (game_state.GetRoundStartTime () + ystl::rg (1.5f, 3.0f) < game.Time ()) {
     for (auto team = Team::Terrorist; team < Team::Num; ++team) {
@@ -1114,16 +1105,6 @@ bool Manager::BalancedKickRandom (bool dec_quota) {
   return is_kicked;
 }
 
-bool Manager::HasCustomCsdmSpawnEntities () {
-  if (!game.Is (GameFlags::CSDM | GameFlags::FreeForAll)) {
-    return false;
-  }
-  auto custom_spawn_class = conf.FetchCustom ("CustomCSDMSpawnPoint");
-
-  // check for custom entity
-  return game.HasEntityInGame (custom_spawn_class);
-}
-
 void Manager::SetLastWinner (Team winner) {
   last_winner_ = winner;
   game_state.SetRoundOver (true);
@@ -1145,15 +1126,6 @@ void Manager::SetLastWinner (Team winner) {
   }
 }
 
-void Manager::CheckBotModel (edict_t *ent, char *infobuffer) {
-  for (auto &bot : bots) {
-    if (bot.Ent () == ent) {
-      bot.RefreshCreatureStatus (infobuffer);
-      break;
-    }
-  }
-}
-
 void Manager::CheckNeedsToBeKicked () {
   // kick bots leaving on pathfinding error and hold quota management
 
@@ -1163,18 +1135,6 @@ void Manager::CheckNeedsToBeKicked () {
       add_requests_.clear ();
 
       bot.Kick (); // kick bot from server if requested
-    }
-  }
-}
-
-void Manager::RefreshCreatureStatus () {
-  if (!game.Is (GameFlags::ZombieMod)) {
-    return;
-  }
-
-  for (auto &bot : bots) {
-    if (bot.is_alive_) {
-      bot.RefreshCreatureStatus (nullptr);
     }
   }
 }
@@ -1224,7 +1184,6 @@ void Manager::SetWeaponMode (int selection) {
     tab[i].team_standard = kStdMaps[selection][i];
     tab[i].team_as = kAsMaps[selection][i];
   }
-  cv_jasonmode.Set (selection == 0 ? 1 : 0);
 
   ctrl.Msg ("%s weapon mode selected.", &kModes[selection][0]);
 }
@@ -1362,10 +1321,6 @@ void Manager::BalanceBotDifficulties () {
     bot->SetNewDifficulty (ystl::clamp (bot->difficulty_ + offset, Difficulty::Noob, Difficulty::Expert));
   };
 
-  // with nightmare difficulty, there is no balance
-  if (cv_whose_your_daddy) {
-    return;
-  }
   const int auto_mode = cv_difficulty_auto.As<int> ();
 
   if (auto_mode && difficulty_balance_timer_.elapsed ()) {
@@ -1809,7 +1764,6 @@ void Manager::HandleDeath (edict_t *killer, edict_t *victim) {
     killer_bot->SetLastVictim (victim);
   }
 
-  // mark bot as "spawned", and reset it to new-round state when it dead (for csdm/zombie only)
   if (victim_bot != nullptr) {
     bots.NotifyEvent ({
       .type = BotEventType::Killed,
@@ -2052,7 +2006,6 @@ void Bot::NewRound () {
   repath_timer_.invalidate ();
 
   ystl::fill (chatter_times_, kMaxChatterRepeatInterval);
-  RefreshCreatureStatus (nullptr);
 
   reload_data_.Reset ();
   shoot_time_ = game.Time ();
@@ -2190,12 +2143,6 @@ void Bot::ResetPathSearchType () {
   // if debug goal - set the fastest
   if (cv_debug_goal.As<int> () != kInvalidNodeIndex) {
     path_type_ = FindPathType::Fast;
-  }
-
-  // no need to be safe on csdm
-  if (game.Is (GameFlags::CSDM)) {
-    path_type_ = FindPathType::Fast;
-    return;
   }
 }
 

@@ -36,7 +36,7 @@ struct Client {
   edict_t *ent {}; // pointer to actual edict
   ystl::Vector origin {}; // position in the world
   Team team { Team::Spectator }; // bot team
-  Team team2 { Team::Spectator }; // real bot team in free for all mode (csdm)
+  Team team2 { Team::Spectator }; // real bot team (the team of the game info message)
   ClientFlags flags {}; // client flags
   MenuId MenuId {}; // identifier to opened menu
   RadioChat radio {}; // radio orders

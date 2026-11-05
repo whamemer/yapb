@@ -562,7 +562,7 @@ void Bot::HandleWeapons (float distance, int, Weapon id, int choosen) {
   // need to care for burst fire?
   if ((distance < kSprayDistance && !IsRecoilHigh ()) || !blind_timer_.elapsed () || UsesKnife ()) {
     if (id == Weapon::Knife) {
-      const float min_attack_distance = is_creature_ ? 80.0f : 72.0f;
+      const float min_attack_distance = 72.0f;
 
       if (distance < min_attack_distance) {
         const auto primary_attack_chance = (old_buttons_ & IN_ATTACK2) ? 80 : 40;
@@ -686,7 +686,7 @@ void Bot::FireWeapons () {
   }
 
   // use knife if near and good difficulty (l33t dude!)
-  if (!game.Is (GameFlags::ZombieMod) && cv_stab_close_enemies && rg.chance (ystl::max (25, Skill ())) && health_value_ > 80.0f &&
+  if (cv_stab_close_enemies && rg.chance (ystl::max (25, Skill ())) && health_value_ > 80.0f &&
       !game.IsNullEntity (enemy_) && distance < 100.0f && !IsGroupOfEnemies (pev->origin) && GetTaskId () != TaskId::Camp) {
 
     // the less the enemy is looking at us, the more likely we go for the knife (re-roll on enemy change or after a while, enemy may turn)
@@ -1439,11 +1439,6 @@ void Bot::UpdatePickups () {
 bool Bot::IsPickupBlocked () {
   // check if pickup logic is currently not allowed to run
 
-  // zombie or chickens not allowed to pickup anything
-  if (is_creature_) {
-    return true;
-  }
-
   // seeing enemy now, not good time to pickup anything
   if (has_flag (states_, Sense::SeeingEnemy)) {
     return true;
@@ -1451,11 +1446,6 @@ bool Bot::IsPickupBlocked () {
 
   // bots on ladder don't have to search anything
   if (IsOnLadder ()) {
-    return true;
-  }
-
-  // knife mode is in progress?
-  if (cv_jasonmode) {
     return true;
   }
 
@@ -1513,10 +1503,9 @@ ystl::Twin<bool, Pickup> Bot::ClassifyPickupType (edict_t *ent) {
   auto model = ent->v.model.str (9);
 
   const bool is_weapon_box = classname.starts_with ("weaponbox");
-  const bool is_csdm = game.Is (GameFlags::CSDM);
 
-  // weapons, armoury entities, csdm weapons
-  if ((is_weapon_box || classname.starts_with ("armoury_entity") || (is_csdm && classname.starts_with ("csdm"))) && !is_using_grenade_) {
+  // weapons and armoury entities
+  if ((is_weapon_box || classname.starts_with ("armoury_entity")) && !is_using_grenade_) {
     auto pickup_type = Pickup::Weapon;
 
     if (cv_pickup_ammo_and_kits) {

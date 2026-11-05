@@ -176,15 +176,10 @@ public:
   void DisconnectBot (Bot *bot);
   void HandleDeath (edict_t *killer, edict_t *victim);
   void SetLastWinner (Team winner);
-  void CheckBotModel (edict_t *ent, char *infobuffer);
   void CheckNeedsToBeKicked ();
-  void RefreshCreatureStatus ();
-
   bool IsTeamStacked (Team team);
   bool KickRandom (bool dec_quota = true, Team from_team = Team::Unassigned);
   bool BalancedKickRandom (bool dec_quota);
-  bool HasCustomCsdmSpawnEntities ();
-
 public:
   Team GetLastWinner () const {
     return last_winner_;

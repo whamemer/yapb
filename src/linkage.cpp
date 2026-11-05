@@ -269,7 +269,6 @@ YSTL_EXPORT int GetEntityAPI (gamefuncs_t *table, int interface_version) {
     // team changes, recounting the teams population, etc
 
     bot::ctrl.AssignAdminRights (ent, infobuffer);
-    bot::bots.CheckBotModel (ent, infobuffer);
 
     if (bot::game.Is (bot::GameFlags::Metamod)) {
       RETURN_META (MRES_IGNORED);

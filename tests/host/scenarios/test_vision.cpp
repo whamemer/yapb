@@ -378,13 +378,6 @@ TEST_CASE ("unit/vision_aim") {
 
   // experts with fire orders snap to the solution
   bot->SetNewDifficulty (Difficulty::Expert);
-  cv_whose_your_daddy.Set (1);
-  VisionHook::SetAimFlags (*bot, AimFlags::Enemy);
-  VisionHook::SetWantsFire (*bot, true);
-  VisionHook::SetLookAt (*bot, ystl::Vector (600.0f, 0.0f, 28.0f));
-  VisionHook::LookAngles (*bot);
-  CHECK (bot->pev->v_angle.y == Approx (0.0).margin (0.5));
-  cv_whose_your_daddy.Set (0);
   bot->SetNewDifficulty (Difficulty::Normal);
 
   // low tiers use the same aim mechanics, converging without overshoot

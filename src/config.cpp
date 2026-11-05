@@ -1030,11 +1030,6 @@ void Config::LoadCustomConfig () {
     } kDefaults[] = {
       { "C4ModelName",           "c4.mdl"                             },
       { "AMXParachuteCvar",      "sv_parachute"                       },
-      { "CustomCSDMSpawnPoint",  "view_spawn"                         },
-      { "CSDMDetectCvar",        "csdm_active"                        },
-      { "ZMDetectCvar",          "zp_delay,zp_on"                     },
-      { "ZMDelayCvar",           "zp_delay"                           },
-      { "ZMInfectedTeam",        "T"                                  },
       { "ModeWallClassname",     "test_effect"                        },
       { "EnableFakeBotFeatures", "no"                                 },
       { "DisableLogFile",        "no"                                 },

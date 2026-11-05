@@ -22,9 +22,6 @@ struct CombatHook {
   static void SetStates (Bot &bot, Sense states) {
     bot.states_ = states;
   }
-  static void SetCreature (Bot &bot, bool value) {
-    bot.is_creature_ = value;
-  }
   static int FriendsNear (Bot &bot, const ystl::Vector &origin, float radius) {
     return bot.NumFriendsNear (origin, radius);
   }
@@ -48,9 +45,6 @@ struct CombatHook {
   }
   static bool Knife (Bot &bot) {
     return bot.IsKnifeMode ();
-  }
-  static bool GrenadeWar (Bot &bot) {
-    return bot.IsGrenadeWar ();
   }
   static bool ThruWall (Bot &bot, int pct) {
     return bot.GetThruWallChance (pct);
@@ -285,9 +279,6 @@ struct CombatHook {
   static void StartSniperStop (Bot &bot, float value) {
     bot.sniper_stop_timer_.start (value);
   }
-  static void SetDuty (Bot &bot, bool infected) {
-    bot.infected_enemy_team_ = infected;
-  }
   static Fight FightStyle (Bot &bot) {
     return bot.fight_style_;
   }
@@ -302,9 +293,6 @@ struct CombatHook {
   }
   static bool Reloading (Bot &bot) {
     return bot.reload_data_.is_reloading;
-  }
-  static bool InfectedEnemyTeam (Bot &bot) {
-    return bot.infected_enemy_team_;
   }
   static bool WantsToFire (Bot &bot) {
     return bot.wants_to_fire_;
@@ -544,17 +532,11 @@ TEST_CASE ("unit/combat_senses") {
   CHECK (!CombatHook::Group (*bot, foe_near->v.origin, 5.0f));
 
   // knife mode is jason, bare melee, creature or dry seeing...
-  cv_jasonmode.Set (1);
-  CHECK (CombatHook::Knife (*bot));
-  cv_jasonmode.Set (0);
 
   bot->weapon_type_ = WeaponType::Melee;
   bot->pev->weapons = 0;
   CHECK (CombatHook::Knife (*bot));
 
-  CombatHook::SetCreature (*bot, true);
-  CHECK (CombatHook::Knife (*bot));
-  CombatHook::SetCreature (*bot, false);
 
   CombatHook::SetStates (*bot, Sense::SeeingEnemy);
   CHECK (CombatHook::Knife (*bot));
@@ -563,16 +545,6 @@ TEST_CASE ("unit/combat_senses") {
   bot->weapon_type_ = WeaponType::Rifle;
   bot->pev->weapons = ystl::to_underlying (kPrimaryWeaponMask);
   CHECK (!CombatHook::Knife (*bot));
-
-  // ...grenade war is bare grenades, orders or map flags
-  cv_grenadier_mode.Set (1);
-  CHECK (CombatHook::GrenadeWar (*bot));
-  cv_grenadier_mode.Set (0);
-
-  bot->pev->weapons = ystl::to_underlying (ystl::bit (Weapon::Explosive));
-  CHECK (CombatHook::GrenadeWar (*bot));
-  bot->pev->weapons = 0;
-  CHECK (!CombatHook::GrenadeWar (*bot));
 
   // zeroed thru-wall chance never rolls
   CHECK (!CombatHook::ThruWall (*bot, 0));
@@ -714,14 +686,8 @@ TEST_CASE ("unit/combat_fire") {
   bot->enemy_ = nullptr;
   CHECK (!CombatHook::React (*bot));
 
-  // ...creatures lunge up close...
-  CombatHook::SetCreature (*bot, true);
+  // ...and noticed runners trigger at range (foe still sprinting)
   bot->enemy_ = foe;
-  CHECK (CombatHook::React (*bot));
-  CHECK (CombatHook::NavStarted (*bot));
-  CombatHook::SetCreature (*bot, false);
-
-  // ...and noticed runners trigger at range too (foe still sprinting)
   CHECK (CombatHook::React (*bot));
 
   bots.Destroy ();
@@ -919,10 +885,6 @@ TEST_CASE ("unit/combat_predicates_extra") {
   bot->team_ = Team::Terrorist;
 
   // free-for-all: no friends, every other player counts as hostile
-  game.AddGameFlag (GameFlags::FreeForAll);
-  CHECK (CombatHook::FriendsNear (*bot, bot->pev->origin, 10000.0f) == 0);
-  CHECK (CombatHook::EnemiesNear (*bot, bot->pev->origin, 10000.0f) == 2);
-  game.ClearGameFlag (GameFlags::FreeForAll);
   CHECK (CombatHook::FriendsNear (*bot, bot->pev->origin, 10000.0f) == 1);
   CHECK (CombatHook::EnemiesNear (*bot, bot->pev->origin, 10000.0f) == 1);
 
@@ -1324,11 +1286,6 @@ TEST_CASE ("unit/combat_lurk") {
 
   // null players never count, daddy sees past the cone, backs stay unseen
   CHECK (!CombatHook::Sees (*bot, nullptr));
-  cv_whose_your_daddy.Set (1);
-  bot->pev->dmg_inflictor = foe;
-  CHECK (CombatHook::Sees (*bot, foe));
-  bot->pev->dmg_inflictor = nullptr;
-  cv_whose_your_daddy.Revert ();
 
   foe->v.origin = ystl::Vector (-200.0f, 0.0f, 0.0f);
   clients.Update ();
@@ -1610,7 +1567,6 @@ TEST_CASE ("unit/combat_vantage") {
   bot->pev->weapons = ystl::to_underlying (kPrimaryWeaponMask);
   bot->ammo_in_clip_[static_cast<int> (Weapon::AK47)] = 30;
   CombatHook::SetReloading (*bot, false);
-  CombatHook::SetDuty (*bot, false);
   bot->health_value_ = 100.0f;
   CombatHook::SetAggression (*bot, 1.0f);
   CombatHook::SetStates (*bot, Sense::SuspectEnemy);
@@ -1618,13 +1574,6 @@ TEST_CASE ("unit/combat_vantage") {
   CombatHook::InvalidateCoverSearch (*bot);
   CombatHook::AttackMove (*bot);
   CHECK (CombatHook::MoveSpeed (*bot) == 0.0f);
-
-  CombatHook::SetDuty (*bot, true);
-  CombatHook::SetStates (*bot, Sense::SeeingEnemy);
-  CombatHook::InvalidateFightStyle (*bot);
-  CombatHook::InvalidateCoverSearch (*bot);
-  CombatHook::AttackMove (*bot);
-  CombatHook::SetDuty (*bot, false);
 
   // snipers hold ground, close rifles backpedal
   bot->current_weapon_ = Weapon::AWP;
