@@ -975,10 +975,15 @@ const ystl::Array<DodSpot> &dod::Spots () {
       spot.node = -1;
       spot.gap = 0.0f;
 
-      // a sandbag zone: the node the bot stands on is inside the box of the trigger (the one deepest in it: the bot stops short of a node by a few units), a node
-      // outside the box does not set the weapon up; the nodes up to 12 units outside still touch it with the box of the player
+      // a sandbag zone: the node the bot comes to is the one nearest to the box of the trigger within 100 units of it (the box is thin, 30-40 units, and the nodes are
+      // further apart, so there is often none inside it; the last steps go straight into the box, see DodZoneStep), on the side of the sandbags the player stands on: opposite
+      // to the way the weapon faces
       if (spot.kind == DodSpotKind::Sandbag) {
-        float best_depth = -12.0f;
+        const float radians = ystl::deg2rad (static_cast<float> (spot.yaw));
+        const float heading_x = ystl::cosf (radians);
+        const float heading_y = ystl::sinf (radians);
+
+        float best_cost = 100.0f;
 
         for (int i = 0; i < graph.Length (); ++i) {
           if (!graph.Exists (i)) {
@@ -989,10 +994,13 @@ const ystl::Array<DodSpot> &dod::Spots () {
           if (at.z < spot.lo.z - 30.0f || at.z > spot.hi.z + 30.0f) {
             continue;
           }
-          const float depth = ystl::min (ystl::min (at.x - spot.lo.x, spot.hi.x - at.x), ystl::min (at.y - spot.lo.y, spot.hi.y - at.y));
+          const float out_x = ystl::max (ystl::max (spot.lo.x - at.x, at.x - spot.hi.x), 0.0f);
+          const float out_y = ystl::max (ystl::max (spot.lo.y - at.y, at.y - spot.hi.y), 0.0f);
+          const float front = (at.x - spot.origin.x) * heading_x + (at.y - spot.origin.y) * heading_y;
+          const float cost = ystl::sqrtf (out_x * out_x + out_y * out_y) + (front > 0.0f ? 40.0f : 0.0f);
 
-          if (depth > best_depth) {
-            best_depth = depth;
+          if (cost < best_cost) {
+            best_cost = cost;
 
             spot.node = i;
             spot.gap = spot.origin.distance (at);
@@ -1017,14 +1025,15 @@ const ystl::Array<DodSpot> &dod::Spots () {
   return g_spots;
 }
 
+bool dod::InSandbagBox (const DodSpot &zone, const ystl::Vector &origin) {
+  // the box of the player (16 units round the center, 36 up and down) touches the box of the trigger
+  return origin.x >= zone.lo.x - 16.0f && origin.x <= zone.hi.x + 16.0f && origin.y >= zone.lo.y - 16.0f && origin.y <= zone.hi.y + 16.0f &&
+         origin.z >= zone.lo.z - 36.0f && origin.z <= zone.hi.z + 36.0f;
+}
+
 const DodSpot *dod::SandbagAt (const ystl::Vector &origin) {
   for (const auto &spot : g_spots) {
-    if (spot.kind != DodSpotKind::Sandbag) {
-      continue;
-    }
-
-    if (origin.x >= spot.lo.x - 16.0f && origin.x <= spot.hi.x + 16.0f && origin.y >= spot.lo.y - 16.0f && origin.y <= spot.hi.y + 16.0f &&
-        origin.z >= spot.lo.z - 36.0f && origin.z <= spot.hi.z + 36.0f) {
+    if (spot.kind == DodSpotKind::Sandbag && InSandbagBox (spot, origin)) {
       return &spot;
     }
   }
@@ -2131,8 +2140,7 @@ bool Bot::DodZoneStep () {
   }
   const float now = game.Time ();
   const float radians = ystl::deg2rad (static_cast<float> (zone->yaw));
-
-  look_at_safe_ = GetEyesPos () + ystl::Vector (ystl::cosf (radians), ystl::sinf (radians), 0.0f) * 600.0f;
+  const ystl::Vector face = GetEyesPos () + ystl::Vector (ystl::cosf (radians), ystl::sinf (radians), 0.0f) * 600.0f;
 
   // the server takes the zone for a machine gun in the hands only: a pistol or a knife is put away for the gun
   const auto *held = dod::FindWeapon (dod_weapon_, pev->playerclass);
@@ -2145,18 +2153,40 @@ bool Bot::DodZoneStep () {
     }
   }
 
+  // the zone is taken (or the weapon is already on the sandbags): the bot holds the place and the face
   if (IsDodMgDeployed () || ystl::fequal (pev->vuser1.x, kDodSandbagZone)) {
+    look_at_safe_ = face;
     dod_zone_time_ = now;
 
     return false;
   }
 
-  if (now - dod_zone_time_ > 4.0f) {
+  // the zone is not taken in five seconds (the way to the box is blocked, the weapon is not a machine gun): another spot is chosen
+  if (now - dod_zone_time_ > 5.0f) {
     dod_zone_time_ = now;
     CompleteTask ();
 
     return true;
   }
+
+  // the bot stopped short of the box: the last steps go straight to the middle of it (the sandbags stop the bot at the edge of the box, where the box of the player
+  // touches it); the zone is taken only when the player looks within the range of the yaw, so the face turns after the bot is in the box
+  if (!dod::InSandbagBox (*zone, pev->origin)) {
+    dest_origin_ = ystl::Vector (zone->origin.x, zone->origin.y, pev->origin.z);
+
+    aim_flags_ |= AimFlags::Nav;
+    move_to_goal_ = false;
+    check_terrain_ = false;
+
+    nav_timer_.start ();
+
+    move_speed_ = GetShiftSpeed ();
+    strafe_speed_ = 0.0f;
+
+    return true;
+  }
+  look_at_safe_ = face;
+
   return false;
 }
 

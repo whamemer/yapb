@@ -243,6 +243,7 @@ const ystl::Array<DodSpot> &RawSpots ();
 
 // the sandbag zone whose box a player standing at the origin touches (the box of the player is 16 units round the center), nullptr when there is none
 const DodSpot *SandbagAt (const ystl::Vector &origin);
+bool InSandbagBox (const DodSpot &zone, const ystl::Vector &origin);
 
 // the guard spot of the annotation closest to the point for the side, nullptr when there is none near
 const DodSpot *FindGuardSpot (int side, const DodPoint &point);
