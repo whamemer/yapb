@@ -242,9 +242,6 @@ private:
   // how long the bot keeps tracking an enemy after losing sight
   float EnemyMemorySpan () const;
 
-  // check if bomb timer is about to expire
-  bool IsOutOfBombTimer ();
-
   // check if body parts are visible for aiming
   bool CheckBodyParts (edict_t *target);
 
@@ -428,9 +425,6 @@ private:
   // farthest node fallback that skips parts sealed off by mode walls
   int FindFarestNode (const ystl::Vector &origin, float range = 32.0f);
 
-  // find node closest to bomb site
-  int FindBombNode ();
-
   // find node for taking cover
   int FindCoverNode (float max_distance);
 
@@ -439,15 +433,6 @@ private:
 
   // find best goal node for current task
   int FindBestGoal ();
-
-  // find best goal when bomb actions are needed
-  int FindBestGoalWhenBombAction ();
-
-  // find best goal when hostage actions are needed
-  int FindBestGoalWhenHostageAction (ystl::SmallArray<int32_t> *defensive, ystl::SmallArray<int32_t> *offensive);
-
-  // find goal node based on tactic type
-  int FindGoalPost (GoalTactic tactic, ystl::SmallArray<int32_t> *defensive, ystl::SmallArray<int32_t> *offensive);
 
   // check if bot should rush the objective at the end of the round (personality/health/aggression gated)
   bool ShouldRushEndgameTime () const;
@@ -497,20 +482,6 @@ private:
   // advance movement along path to goal
   bool AdvanceMovement ();
 
-  // check if bomb is currently being defused
-  bool IsBombDefusing (const ystl::Vector &bomb_origin) const;
-
-  // check if an enemy is currently defusing the bomb
-  bool IsEnemyDefusingBomb (const ystl::Vector &bomb_origin) const;
-
-  // update what this bot personally knows about the planted bomb
-  void UpdateBombKnowledge ();
-
-  // has this bot learned the bomb is planted
-  bool KnowsBombPlanted () const {
-    return bomb_known_;
-  }
-
   // check if node is occupied by other bot
   bool IsOccupiedNode (int index, bool need_zero_velocity = false);
 
@@ -540,9 +511,6 @@ private:
 
   // select camp buttons based on node properties
   void SelectCampButtons (int index);
-
-  // post process goal array into result
-  void PostProcessGoals (const ystl::SmallArray<int32_t> &goals, int result[]);
 
   // check terrain for walkable surface
   void CheckTerrain (const ystl::Vector &dir_normal);
@@ -662,9 +630,6 @@ private:
   // check if bot can see item classname at dest
   bool SeesItem (const ystl::Vector &dest, ystl::StringRef classname);
 
-  // check if bot can see planted/dropped c4 at dest
-  bool SeesC4 (const ystl::Vector &dest);
-
   // set aim direction for look angles
   void SetAimDirection ();
 
@@ -682,9 +647,6 @@ private:
 
   // refresh enemy prediction data
   void RefreshEnemyPredict ();
-
-  // check if bomb planting sound is audible
-  ystl::Vector IsBombAudible ();
 
   // tasks and behavior states
 private:
@@ -727,12 +689,6 @@ private:
   // move to position task handler
   void TaskMoveTo ();
 
-  // plant bomb task handler
-  void TaskPlantBomb ();
-
-  // defuse bomb task handler
-  void TaskDefuseBomb ();
-
   // follow user task handler
   void TaskFollowUser ();
 
@@ -747,9 +703,6 @@ private:
 
   // double jump task handler
   void TaskDoubleJump ();
-
-  // escape from bomb task handler
-  void TaskEscapeFromBomb ();
 
   // pickup item task handler
   void TaskPickupItem ();
@@ -827,17 +780,8 @@ private:
   // handle terrorist hostage pickup logic
   bool HandleTerroristHostagePickup (edict_t *ent, const ystl::Vector &origin);
 
-  // handle terrorist bomb pickup logic
-  bool HandleTerroristBombPickup (const ystl::Vector &origin);
-
   // handle ct hostage pickup logic
   bool HandleCtHostagePickup (edict_t *ent);
-
-  // handle ct bomb pickup logic
-  bool HandleCtBombPickup (const ystl::Vector &origin);
-
-  // handle ct dropped c4 pickup logic
-  bool HandleCtDroppedC4 (edict_t *ent, const ystl::Vector &origin);
 
   // classify entity as pickup type
   ystl::Twin<bool, Pickup> ClassifyPickupType (edict_t *ent);
@@ -889,9 +833,6 @@ private:
   // main frame update handler
   void SlowFrame ();
 
-  // cheat teleport to planted bomb sealed off by mode walls (official bots walk through, so do we)
-  bool TryTeleportToSealedBomb ();
-
   // set bot condition flags
   void SetConditions ();
 
@@ -907,9 +848,6 @@ private:
   // regroup with nearby teammates when idling alone
   void UpdateTeamCohesion ();
 
-  // cover the teammate who is defusing the planted bomb
-  void UpdateBombGuard ();
-
   // brief halt so a trailed hostage can catch up to its rescuer
   void UpdateHostageEscort ();
 
@@ -918,9 +856,6 @@ private:
 
   // refresh creature status in infobuffer
   void RefreshCreatureStatus (char *infobuffer);
-
-  // donate c4 to human teammate
-  void DonateC4ToHuman ();
 
   // inline helpers
 private:
@@ -1017,7 +952,6 @@ public:
 
   bool not_started_ {}; // team/class not chosen yet
   bool hud_initialized_ {}; // the game has sent the reset of the hud, so it has announced the new player to everybody
-  bool in_bomb_zone_ {}; // bot in the bomb zone or not
   bool in_escape_zone_ {}; // bot currently in escape zone
   bool in_rescue_zone_ {}; // bot currently in rescue zone
   bool in_vip_zone_ {}; // bot in the vip safety zone
@@ -1132,9 +1066,6 @@ public:
   // clear search nodes for path finding
   void ClearSearchNodes ();
 
-  // mark the whole bombsite around a goal node as searched
-  void MarkBombSiteVisited (int node);
-
   // check breakable entity on touch
   void CheckBreakable (edict_t *touch);
 
@@ -1226,9 +1157,6 @@ public:
   // get ammo count for weapon id
   int GetAmmo (Weapon id) const;
 
-  // get nearest node to planted bomb
-  int GetNearestToPlantedBomb ();
-
   // get connection time in seconds
   float GetConnectionTime ();
 
@@ -1264,19 +1192,12 @@ public:
     return Task ()->id;
   }
 
-  // tasks that must not be disturbed once started (plant/defuse, pickups, grenade throws)
+  // tasks that must not be disturbed once started (pickups, grenade throws)
   bool HasUninterruptibleTask () {
     const auto tid = GetTaskId ();
 
-    return tid == TaskId::PlantBomb || tid == TaskId::DefuseBomb || tid == TaskId::PickupItem || tid == TaskId::ThrowExplosive ||
+    return tid == TaskId::PickupItem || tid == TaskId::ThrowExplosive ||
            tid == TaskId::ThrowFlashbang || tid == TaskId::ThrowSmoke;
-  }
-
-  // bomb handling tasks (plant/defuse pair)
-  bool HasBombTask () {
-    const auto tid = GetTaskId ();
-
-    return tid == TaskId::PlantBomb || tid == TaskId::DefuseBomb;
   }
 
   // is a living teammate already heading to or holding this node (avoid stacking on the same spot)

@@ -610,21 +610,13 @@ TEST_CASE ("unit/graph_edit") {
   ResetEdit ();
   edict_t *dm = engine.SpawnEntity ("info_player_deathmatch");
   edict_t *ct = engine.SpawnEntity ("info_player_start");
-  edict_t *bomb = engine.SpawnEntity ("func_bomb_target");
-  HOST_REQUIRE (dm != nullptr && ct != nullptr && bomb != nullptr);
+  HOST_REQUIRE (dm != nullptr && ct != nullptr);
   dm->v.origin = ystl::Vector (0.0f, 0.0f, 0.0f);
   ct->v.origin = ystl::Vector (1000.0f, 0.0f, 0.0f);
-  bomb->v.origin = ystl::Vector (2000.0f, 0.0f, 0.0f);
 
   const int basics_before = graph.Length ();
   graph.SeedBasicNodes ();
-  CHECK (graph.Length () >= basics_before + 3);
-
-  bool saw_goal = false;
-  for (const auto &path : graph.paths_) {
-    saw_goal = saw_goal || has_flag (path.flags, NodeFlag::Goal);
-  }
-  CHECK (saw_goal);
+  CHECK (graph.Length () >= basics_before + 2);
 
   // stats and file info print without crashing
   graph.ShowStats ();

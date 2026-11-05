@@ -14,7 +14,6 @@ Manager::Manager () {
 
   for (auto &td : team_data_) {
     td.leader_choosen = false;
-    td.bomb_known = false;
     td.last_radio_slot = RadioChat::Invalid;
     td.last_radio_timestamp = 0.0f;
 
@@ -712,10 +711,6 @@ void Manager::MaintainAutoKill () {
   }
   int alive_bots = 0;
 
-  // do not interrupt bomb-defuse scenario
-  if (game.MapIs (MapFlags::Demolition) && game_state.IsBombPlanted ()) {
-    return;
-  }
   const int total_humans = GetHumansCount (true); // we're ignore spectators intentionally
 
   // if we're have no humans in teams do not bother to proceed
@@ -742,9 +737,7 @@ void Manager::MaintainAutoKill () {
 }
 
 void Manager::Reset () {
-  plant_search_update_timer_.invalidate ();
   last_chat_timer_.invalidate ();
-  bomb_say_status_ = BombPlantedSay::ChatSay | BombPlantedSay::Chatter;
 }
 
 void Manager::ReportTeamContact (Team team, edict_t *enemy, const ystl::Vector &origin, int count) {
@@ -1704,7 +1697,7 @@ int Manager::GetPlayerPriority (edict_t *ent) {
   }
 
   // give bots some priority
-  if (bot->has_c4_ || bot->is_vip_ || bot->has_hostage_ || has_flag (bot->current_travel_flags_, PathFlag::Jump)) {
+  if (bot->is_vip_ || bot->has_hostage_ || has_flag (bot->current_travel_flags_, PathFlag::Jump)) {
     return bot->Entindex () + kHighPriority;
   }
   const auto task = bot->GetTaskId ();
@@ -1919,15 +1912,7 @@ void Bot::NewRound () {
   dod_nest_version_ = dod::NestVersion ();
   dod_spot_since_ = 0.0f;
   dod_spot_contact_ = 0.0f;
-  loosed_bomb_node_index_ = kInvalidNodeIndex;
-  planted_bomb_node_index_ = kInvalidNodeIndex;
 
-  move_to_c4_ = false;
-  defuse_notified_ = false;
-  duck_defuse_ = false;
-  duck_defuse_check_timer_.invalidate ();
-  near_bomb_timer_.invalidate ();
-  defuse_watch_timer_.invalidate ();
   debug_update_timer_.invalidate ();
   last_damage_timestamp_ = 0.0f;
 
@@ -2086,7 +2071,6 @@ void Bot::NewRound () {
   last_weapon_switch_timer_.invalidate ();
   grenade_check_timer_.invalidate ();
   is_using_grenade_ = false;
-  bomb_search_overridden_ = false;
   fire_hurts_friend_ = false;
 
   blind_button_ = 0;
@@ -2138,8 +2122,6 @@ void Bot::NewRound () {
 
   knife_attack_timer_.start (rg (1.3f, 2.6f));
 
-  in_bomb_zone_ = false;
-  has_c4_ = false;
   has_hostage_ = false;
 
   fall_down_timer_.invalidate ();
@@ -2155,8 +2137,6 @@ void Bot::NewRound () {
 
   radio_entity_ = nullptr;
   radio_order_ = RadioChat::InvalidSelect;
-  defended_bomb_ = false;
-  escaped_from_bomb_ = false;
   defend_hostage_ = false;
   headed_timer_.invalidate ();
 
@@ -2519,29 +2499,6 @@ void Manager::CaptureChatRadio (ystl::StringRef cmd, ystl::StringRef arg, edict_
   }
 }
 
-void Manager::NotifyBombDefuse () {
-  // notify all terrorists that ct is starting bomb defusing
-
-  const auto &bomb_pos = game_state.GetBombOrigin ();
-
-  for (auto &bot : bots) {
-    const auto task = bot.GetTaskId ();
-
-    if (!bot.defuse_notified_ && bot.is_alive_ && task != TaskId::MoveTo && task != TaskId::DefuseBomb && task != TaskId::EscapeFromBomb) {
-
-      if (bot.team_ == Team::Terrorist && bot.pev->origin.distance_sq (bomb_pos) < ystl::sqrf (1024.0f)) {
-        bot.ClearSearchNodes ();
-
-        bot.path_type_ = FindPathType::Fast;
-        bot.position_ = bomb_pos;
-        bot.defuse_notified_ = true;
-
-        bot.StartTask (TaskId::MoveTo, TaskPri::kMoveTo, kInvalidNodeIndex, 0.0f, true);
-      }
-    }
-  }
-}
-
 void Manager::SelectLeaders (Team team, bool reset) {
   auto &leader_choosen = team_data_[team].leader_choosen;
 
@@ -2553,82 +2510,16 @@ void Manager::SelectLeaders (Team team, bool reset) {
   if (leader_choosen) {
     return;
   }
-  auto &leader_choosen_t = team_data_[Team::Terrorist].leader_choosen;
-  auto &leader_choosen_ct = team_data_[Team::CT].leader_choosen;
+  auto bot = bots.FindHighestFragBot (team);
 
-  if (game.MapIs (MapFlags::Assassination)) {
-    if (team == Team::CT && !leader_choosen_ct) {
-      for (auto &bot : bots_) {
-        if (bot.is_vip_) {
-          bot.is_leader_ = true; // vip bot is the leader
+  // the bot with the most frags leads the team
+  if (bot) {
+    bot->is_leader_ = true;
 
-          if (ystl::rg.chance (50)) {
-            bot.PushRadioChat (RadioChat::FollowMe);
-            bot.camp_buttons_ = 0;
-          }
-        }
-      }
-      leader_choosen_ct = true;
+    if (ystl::rg.chance (team == Team::Terrorist ? 30 : 40)) {
+      bot->PushRadioChat (RadioChat::FollowMe);
     }
-    else if (team == Team::Terrorist && !leader_choosen_t) {
-      auto bot = bots.FindHighestFragBot (team);
-
-      if (bot != nullptr && bot->is_alive_) {
-        bot->is_leader_ = true;
-
-        if (ystl::rg.chance (45)) {
-          bot->PushRadioChat (RadioChat::FollowMe);
-        }
-      }
-      leader_choosen_t = true;
-    }
-  }
-  else if (game.MapIs (MapFlags::Demolition)) {
-    if (team == Team::Terrorist && !leader_choosen_t) {
-      for (auto &bot : bots_) {
-        if (bot.has_c4_) {
-          // bot carrying the bomb is the leader
-          bot.is_leader_ = true;
-
-          // terrorist carrying a bomb needs to have some company
-          if (ystl::rg.chance (75)) {
-            if (cv_radio_mode.As<int> () == 2) {
-              bot.PushRadioChat (RadioChat::GoingToPlantBomb);
-            }
-            else {
-              bot.PushRadioChat (RadioChat::FollowMe);
-            }
-            bot.camp_buttons_ = 0;
-          }
-        }
-      }
-      leader_choosen_t = true;
-    }
-    else if (!leader_choosen_ct) {
-      if (auto bot = bots.FindHighestFragBot (team)) {
-        bot->is_leader_ = true;
-
-        if (ystl::rg.chance (30)) {
-          bot->PushRadioChat (RadioChat::FollowMe);
-        }
-      }
-      leader_choosen_ct = true;
-    }
-  }
-  else {
-    auto bot = bots.FindHighestFragBot (team);
-
-    if (!leader_choosen && bot) {
-      bot->is_leader_ = true;
-
-      const int follow_chance =
-        game.MapIs (MapFlags::Escape | MapFlags::KnifeArena | MapFlags::FightYard) ? 30 : (team == Team::Terrorist ? 30 : 40);
-
-      if (ystl::rg.chance (follow_chance)) {
-        bot->PushRadioChat (RadioChat::FollowMe);
-      }
-      leader_choosen = true;
-    }
+    leader_choosen = true;
   }
 }
 
@@ -2641,7 +2532,6 @@ void Manager::InitRound () {
 
     team_data_[team].last_radio_timestamp = 0.0f;
     team_data_[team].last_speech_time = 0.0f;
-    team_data_[team].bomb_known = false; // bomb knowledge does not survive a round
     team_data_[team].contacts = {}; // contacts do not survive a round
 
     for (auto &topic_time : team_data_[team].last_topic_time) {
@@ -2666,8 +2556,6 @@ void Manager::InitRound () {
   }
   graph.ClearVisited ();
 
-  bomb_say_status_ = BombPlantedSay::ChatSay | BombPlantedSay::Chatter;
-  plant_search_update_timer_.invalidate ();
   auto_kill_timer_.invalidate ();
   enemy_spotted_ = false;
 

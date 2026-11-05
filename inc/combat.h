@@ -54,7 +54,6 @@ protected:
   ystl::IntervalTimer last_victim_timer_ {}; // time when bot killed an enemy
   float kills_interval_ {}; // interval between kills
 
-  bool defuse_notified_ {}; // bot is notified about bomb defusion
 
   Visibility enemy_parts_ {}; // visibility flags
   Fight fight_style_ {}; // combat style to use

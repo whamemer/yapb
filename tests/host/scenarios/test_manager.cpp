@@ -1195,9 +1195,6 @@ TEST_CASE ("unit/manager_teams") {
 
   // priority: humans top, carriers and tasked bots above the rest
   CHECK (bots.GetPlayerPriority (h1) == game.IndexOfEntity (h1) + 2048);
-  a->has_c4_ = true;
-  CHECK (bots.GetPlayerPriority (a->Ent ()) == a->Entindex () + 1024);
-  a->has_c4_ = false;
   a->StartTask (TaskId::MoveTo, TaskPri::kMoveTo, kInvalidNodeIndex, 0.0f, true);
   CHECK (a->GetTaskId () == TaskId::MoveTo);
   CHECK (bots.GetPlayerPriority (a->Ent ()) == a->Entindex () + 1024);
@@ -1288,20 +1285,11 @@ TEST_CASE ("unit/manager_teams") {
   CHECK (bots.GetLastRadioTimestamp (Team::CT) == 12.5f);
   bots.SetLastRadio (Team::CT, RadioChat::FollowMe);
   CHECK (bots.GetLastRadio (Team::CT) == RadioChat::FollowMe);
-  CHECK (!bots.HasPlantedBombSearchCooldown ());
-  bots.SetPlantedBombSearchCooldown (10.0f);
-  CHECK (bots.HasPlantedBombSearchCooldown ());
-  engine.AdvanceTime (11.0f);
-  CHECK (!bots.HasPlantedBombSearchCooldown ());
   bots.MarkLastChatTime ();
   CHECK (bots.GetLastChatElapsedTime () >= 0.0f);
   bots.SetEnemySpotted (true);
   CHECK (bots.EnemySpotted ());
-  CHECK (bots.HasBombSay (BombPlantedSay::ChatSay));
-  bots.ClearBombSay (BombPlantedSay::ChatSay);
-  CHECK (!bots.HasBombSay (BombPlantedSay::ChatSay));
   bots.Reset ();
-  CHECK (bots.HasBombSay (BombPlantedSay::ChatSay));
 
   // death: killer remembers the victim, victim drops, watchers forget
   cv_radio_mode.Set (0);
@@ -1459,38 +1447,6 @@ TEST_CASE ("unit/manager_leaders_as") {
   bots.SelectLeaders (Team::CT, true);
   bots.SelectLeaders (Team::CT, false);
   CHECK (ManagerHook::Leader (*v));
-
-  bots.Destroy ();
-}
-
-TEST_CASE ("unit/manager_leaders_de") {
-  testhost::FakeEngine engine;
-  testhost::FakeCSApi cs {};
-
-  BootManagerMap (engine, cs, "func_bomb_target");
-  HOST_REQUIRE (game.MapIs (MapFlags::Demolition));
-
-  bots.Addbot ("DeT", Difficulty::Normal, Personality::Normal, Team::Terrorist, Skin::Terror, true);
-  bots.Addbot ("DeC", Difficulty::Normal, Personality::Normal, Team::CT, Skin::Urban, true);
-  HOST_REQUIRE (testhost::PumpBots (engine, 2));
-
-  Bot *t = testhost::FindBot ("DeT");
-  Bot *c = testhost::FindBot ("DeC");
-  HOST_REQUIRE (t != nullptr && c != nullptr);
-
-  t->is_alive_ = true;
-  t->has_c4_ = true;
-  c->is_alive_ = true;
-  c->pev->frags = 5.0f;
-  clients.Update ();
-  clients[t->Ent ()].team2 = Team::Terrorist;
-  clients[c->Ent ()].team2 = Team::CT;
-
-  // carrier leads terrorists, fragger leads counter-terrorists
-  bots.SelectLeaders (Team::Terrorist, false);
-  CHECK (ManagerHook::Leader (*t));
-  bots.SelectLeaders (Team::CT, false);
-  CHECK (ManagerHook::Leader (*c));
 
   bots.Destroy ();
 }
@@ -1867,7 +1823,6 @@ TEST_CASE ("unit/manager_endgame") {
 
   // separate lifecycle: the defuse map needs its target before activate
   BootManagerMap (engine, cs, "func_bomb_target");
-  HOST_REQUIRE (game.MapIs (MapFlags::Demolition));
   ystl::rg.seed (1234);
 
   bots.Addbot ("RndT", Difficulty::Normal, Personality::Normal, Team::Terrorist, Skin::Terror, true);
@@ -1880,12 +1835,6 @@ TEST_CASE ("unit/manager_endgame") {
   clients.Update ();
   bots.InitQuota ();
   cv_quota.Set (10);
-
-  // bomb defuse notify drives nearby terrorists to the bomb
-  game_state.SetBombPlanted (true);
-  game_state.SetBombOrigin (false, ystl::Vector (100.0f, 0.0f, 0.0f));
-  bots.NotifyBombDefuse ();
-  game_state.SetBombPlanted (false);
 
   // winner notify with radio mode 2 pings the winning alive bot
   bots.Addbot ("RndW", Difficulty::Normal, Personality::Normal, Team::CT, Skin::Urban, true);
@@ -2503,14 +2452,6 @@ TEST_CASE ("unit/manager_teamwork") {
   CHECK (!bots.IsTeamCalloutRecent (Team::Invalid, RadioChat::SniperWarning, 4.0f));
   engine.AdvanceTime (5.0f);
   CHECK (!bots.IsTeamCalloutRecent (Team::CT, RadioChat::SniperWarning, 4.0f));
-
-  // per-team bomb knowledge, wiped when the round restarts
-  CHECK (!bots.IsBombKnown (Team::CT));
-  bots.SetBombKnown (Team::CT);
-  CHECK (bots.IsBombKnown (Team::CT));
-  CHECK (!bots.IsBombKnown (Team::Terrorist));
-  bots.InitRound ();
-  CHECK (!bots.IsBombKnown (Team::CT));
 
   bots.Destroy ();
 }

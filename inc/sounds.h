@@ -18,7 +18,6 @@ enum class Noise : int32_t {
   Hostage = ystl::bit (4),
   Broke = ystl::bit (5),
   Door = ystl::bit (6),
-  Defuse = ystl::bit (7),
   SGDetonate = ystl::bit (8),
   WeaponFire = ystl::bit (9),
   Footstep = ystl::bit (10),

@@ -197,7 +197,6 @@ void BootAnalyze (testhost::FakeEngine &engine, testhost::FakeCSApi &cs) {
   if (analyzer.IsAnalyzing ()) {
     analyzer.Suspend ();
   }
-  HOST_REQUIRE (game.MapIs (MapFlags::Demolition));
 
   // no installEngineTables here: GiveFnptrsToDll already bound the
   // tables, a second copy would alias the hooked pfnCreateNamedEntity
@@ -558,15 +557,10 @@ TEST_CASE ("unit/analyze_finish") {
   BuildAnaChain (8, 100.0f);
   AnalyzeHook::ClearOptimized ();
 
-  edict_t *bomb = engine.SpawnEntity ("func_bomb_target");
-  HOST_REQUIRE (bomb != nullptr);
-  bomb->v.absmin = ystl::Vector (150.0f, -50.0f, -50.0f);
-  bomb->v.absmax = ystl::Vector (250.0f, 50.0f, 50.0f);
-
+  // no bomb sites in day of defeat: the goals pass marks nothing
   cv_graph_analyze_on_finish.Set ("goals");
   AnalyzeHook::MarkGoals ();
-  CHECK (CountAnaFlag (NodeFlag::Goal) == 1);
-  CHECK (has_flag (graph.paths_[2].flags, NodeFlag::Goal));
+  CHECK (CountAnaFlag (NodeFlag::Goal) == 0);
 
   edict_t *spawn = engine.SpawnEntity ("info_player_deathmatch");
   HOST_REQUIRE (spawn != nullptr);
@@ -575,7 +569,7 @@ TEST_CASE ("unit/analyze_finish") {
 
   cv_graph_analyze_on_finish.Set ("teams");
   AnalyzeHook::MarkTeams ();
-  CHECK (CountAnaFlag (NodeFlag::CTOnly) == 3);
+  CHECK (CountAnaFlag (NodeFlag::CTOnly) == 0); // no attackers and defenders without a bomb, a hostage or a vip on the map
   CHECK (CountAnaFlag (NodeFlag::TerroristOnly) == 0);
   cv_graph_analyze_on_finish.Set ("all");
 

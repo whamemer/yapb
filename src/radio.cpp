@@ -137,7 +137,7 @@ void Bot::CheckRadioQueue () {
 
   // don't allow bot listen you if bot is busy
   if (radio_order_ != RadioChat::ReportInTeam &&
-      (GetTaskId () == TaskId::DefuseBomb || GetTaskId () == TaskId::PlantBomb || has_hostage_ || has_c4_ || is_creature_)) {
+      (has_hostage_ || is_creature_)) {
 
     radio_order_ = RadioChat::InvalidSelect;
     return;
@@ -148,7 +148,6 @@ void Bot::CheckRadioQueue () {
   case RadioChat::CoverMe:
   case RadioChat::FollowMe:
   case RadioChat::StickTogetherTeam:
-  case RadioChat::GoingToPlantBomb:
     // check if line of sight to object is not blocked (i.e. visible)
     if (SeesEntity (radio_entity_->v.origin) || radio_order_ == RadioChat::StickTogetherTeam) {
       if (game.IsNullEntity (target_entity_) && game.IsNullEntity (enemy_) && rg.chance (radio_percent_)) {
@@ -164,10 +163,6 @@ void Bot::CheckRadioQueue () {
           }
         }
         int allowed_followers = cv_user_max_followers.As<int> ();
-
-        if (has_flag (radio_entity_->v.weapons, ystl::bit (Weapon::C4))) {
-          allowed_followers = 1;
-        }
 
         if (num_followers < allowed_followers) {
           PushRadioChat (RadioChat::RogerThat);
@@ -195,11 +190,11 @@ void Bot::CheckRadioQueue () {
             }
           }
         }
-        else if (radio_order_ != RadioChat::GoingToPlantBomb && rg.chance (radio_percent_)) {
+        else if (rg.chance (radio_percent_)) {
           PushRadioChat (RadioChat::Negative);
         }
       }
-      else if (radio_order_ != RadioChat::GoingToPlantBomb && rg.chance (radio_percent_)) {
+      else if (rg.chance (radio_percent_)) {
         PushRadioChat (RadioChat::Negative);
       }
     }
@@ -259,7 +254,7 @@ void Bot::CheckRadioQueue () {
   case RadioChat::TooManyEnemies:
   case RadioChat::ScaredEmotion:
   case RadioChat::PinnedDown:
-    if (((game.IsNullEntity (enemy_) && SeesEntity (radio_entity_->v.origin)) || distance_sq < ystl::sqrf (2048.0f) || !move_to_c4_) &&
+    if (((game.IsNullEntity (enemy_) && SeesEntity (radio_entity_->v.origin)) || distance_sq < ystl::sqrf (2048.0f)) &&
         rg.chance (radio_percent_) && see_enemy_timer_.greater_than (4.0f)) {
 
       fear_level_ -= 0.1f;
@@ -324,34 +319,6 @@ void Bot::CheckRadioQueue () {
     }
     else if (rg.chance (radio_percent_)) {
       PushRadioChat (RadioChat::Negative);
-    }
-    break;
-
-  case RadioChat::ShesGonnaBlow:
-    if (game.IsNullEntity (enemy_) && distance_sq < ystl::sqrf (2048.0f) && game_state.IsBombPlanted () && team_ == Team::Terrorist) {
-      PushRadioChat (RadioChat::RogerThat);
-
-      if (GetTaskId () == TaskId::Camp) {
-        ClearTask (TaskId::Camp);
-      }
-      target_entity_ = nullptr;
-      StartTask (TaskId::EscapeFromBomb, TaskPri::kEscapeFromBomb, kInvalidNodeIndex, 0.0f, true);
-    }
-    else if (rg.chance (radio_percent_)) {
-      PushRadioChat (RadioChat::Negative);
-    }
-    break;
-
-  case RadioChat::RegroupTeam:
-    // if no more enemies found and bomb planted, switch to knife to get to bombplace faster
-    if (team_ == Team::CT && !UsesKnife () && num_enemies_left_ == 0 && game_state.IsBombPlanted () && GetTaskId () != TaskId::DefuseBomb) {
-      SelectWeaponById (Weapon::Knife);
-      ClearSearchNodes ();
-
-      position_ = game_state.GetBombOrigin ();
-      StartTask (TaskId::MoveTo, TaskPri::kMoveTo, kInvalidNodeIndex, 0.0f, true);
-
-      PushRadioChat (RadioChat::RogerThat);
     }
     break;
 
@@ -443,12 +410,7 @@ void Bot::CheckRadioQueue () {
         const auto &path = graph[Task ()->data];
 
         if (has_flag (path.flags, NodeFlag::Goal)) {
-          if (has_c4_) {
-            PushRadioChat (RadioChat::GoingToPlantBomb);
-          }
-          else {
-            PushRadioChat (RadioChat::Nothing);
-          }
+          PushRadioChat (RadioChat::Nothing);
         }
         else if (has_hostage_) {
           PushRadioChat (RadioChat::RescuingHostages);
@@ -473,10 +435,7 @@ void Bot::CheckRadioQueue () {
 
     case TaskId::Camp:
       if (rg.chance (radio_percent_)) {
-        if (game_state.IsBombPlanted () && team_ == Team::Terrorist) {
-          PushRadioChat (RadioChat::GuardingPlantedC4);
-        }
-        else if (in_escape_zone_ && team_ == Team::CT) {
+        if (in_escape_zone_ && team_ == Team::CT) {
           PushRadioChat (RadioChat::GuardingEscapeZone);
         }
         else if (in_vip_zone_ && team_ == Team::Terrorist) {
@@ -486,14 +445,6 @@ void Bot::CheckRadioQueue () {
           PushRadioChat (RadioChat::Camping);
         }
       }
-      break;
-
-    case TaskId::PlantBomb:
-      PushRadioChat (RadioChat::PlantingBomb);
-      break;
-
-    case TaskId::DefuseBomb:
-      PushRadioChat (RadioChat::DefusingBomb);
       break;
 
     case TaskId::Attack:
@@ -533,46 +484,6 @@ void Bot::CheckRadioQueue () {
         PushRadioChat (RadioChat::Nothing);
       }
       break;
-    }
-    break;
-
-  case RadioChat::SectorClear:
-    // is bomb planted and it's a ct
-    if (!game_state.IsBombPlanted ()) {
-      break;
-    }
-
-    // check if it's a ct command
-    if (game.GetPlayerTeam (radio_entity_) == Team::CT && team_ == Team::CT && game.IsFakeClientEntity (radio_entity_) &&
-        !bots.HasPlantedBombSearchCooldown ()) {
-
-      float nearest_distance_sq = kInfiniteDistance;
-      int bomb_point = kInvalidNodeIndex;
-
-      // find nearest bomb node to player
-      for (const auto &point : graph.GetPoints (PointType::Goal)) {
-        distance_sq = graph[point].origin.distance_sq (radio_entity_->v.origin);
-
-        if (distance_sq < nearest_distance_sq) {
-          nearest_distance_sq = distance_sq;
-          bomb_point = point;
-        }
-      }
-
-      // mark this node as restricted point
-      if (bomb_point != kInvalidNodeIndex && !graph.IsVisited (bomb_point)) {
-        // does this bot want to defuse?
-        if (GetTaskId () == TaskId::Normal && graph.Exists (Task ()->data)) {
-          // is he approaching the reported site (not just the exact node)?
-          if (Task ()->data == bomb_point ||
-              graph[Task ()->data].origin.distance_sq (graph[bomb_point].origin) < ystl::sqrf (kBombSiteGoalRadius)) {
-            Task ()->data = kInvalidNodeIndex;
-            PushRadioChat (RadioChat::RogerThat);
-          }
-        }
-        MarkBombSiteVisited (bomb_point);
-      }
-      bots.SetPlantedBombSearchCooldown (0.5f);
     }
     break;
 
@@ -650,9 +561,6 @@ void Bot::HandleChatterTaskChange (TaskId tid) {
     if (tid == TaskId::Blind) {
       PushRadioChat (RadioChat::Blind);
     }
-    else if (tid == TaskId::PlantBomb) {
-      PushRadioChat (RadioChat::PlantingBomb);
-    }
   }
 
   if (tid != TaskId::Camp) {
@@ -675,13 +583,8 @@ void Bot::HandleChatterTaskChange (TaskId tid) {
     return;
   }
 
-  if (rg.chance (25)) {
-    if (game.MapIs (MapFlags::Demolition) && game_state.IsBombPlanted ()) {
-      PushRadioChat (RadioChat::GuardingPlantedC4);
-    }
-    else if (rg.chance (radio_percent_) && bots.TryTeamSpeech (team_, 1.5f, SpeechTopic::Objective, SpeechPriority::Social)) {
-      PushRadioChat (RadioChat::GoingToCamp);
-    }
+  if (rg.chance (25) && rg.chance (radio_percent_) && bots.TryTeamSpeech (team_, 1.5f, SpeechTopic::Objective, SpeechPriority::Social)) {
+    PushRadioChat (RadioChat::GoingToCamp);
   }
 }
 
@@ -748,16 +651,6 @@ void Bot::HandleChatterOnPlayerKill (bool is_team_kill) {
     }
     else {
       kills_count_ = 0;
-    }
-  }
-
-  // if no more enemies found and bomb planted, switch to knife to get to bomb place faster
-  if (team_ == Team::CT && !UsesKnife () && num_enemies_left_ == 0 && game_state.IsBombPlanted ()) {
-    SelectWeaponById (Weapon::Knife);
-    planted_bomb_node_index_ = GetNearestToPlantedBomb ();
-
-    if (IsOccupiedNode (planted_bomb_node_index_)) {
-      PushRadioChat (RadioChat::BombsiteSecured);
     }
   }
 }
@@ -830,20 +723,12 @@ void Bot::ExecuteChatterFrameEvents () {
       PushRadioChat (RadioChat::PinnedDown);
     }
   }
-
-  // if bomb planted warn players, but only a ct that actually knows about it
-  if (bots.HasBombSay (BombPlantedSay::Chatter) && game_state.IsBombPlanted () && team_ == Team::CT && bomb_known_ &&
-      bots.TryTeamSpeech (team_, 1.0f, SpeechTopic::Bomb, SpeechPriority::Critical)) {
-    PushRadioChat (RadioChat::GottaFindC4);
-    bots.SetBombKnown (Team::CT); // whatever a ct learns is shared with the team
-    bots.ClearBombSay (BombPlantedSay::Chatter);
-  }
 }
 
 void Bot::TryHeadTowardRadioMessage () {
   const auto tid = GetTaskId ();
 
-  if (tid == TaskId::MoveTo || headed_timer_.greater_than (15.0f) || !game.IsAliveEntity (radio_entity_) || has_c4_) {
+  if (tid == TaskId::MoveTo || headed_timer_.greater_than (15.0f) || !game.IsAliveEntity (radio_entity_)) {
     return;
   }
 

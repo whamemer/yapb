@@ -249,7 +249,6 @@ TEST_CASE ("unit/engine_entities") {
 
   table.pfnServerActivate (engine.EdictList (), engine.EdictCount (), 16);
 
-  CHECK (game.MapIs (MapFlags::Demolition));
   CHECK (game.MapIs (MapFlags::Assassination));
   CHECK (game.HasBreakables ());
   CHECK (game.IsBreakableValid (seeded));
@@ -419,18 +418,6 @@ TEST_CASE ("unit/engine_entities") {
   pushable->v.spawnflags = SF_BREAK_TRIGGER_ONLY;
   CHECK (!game.IsBreakableEntity (pushable, true));
 
-  // planted bomb: weaponbox branch is config-independent
-  edict_t *c4box = engine.SpawnEntity ("weaponbox");
-  HOST_REQUIRE (c4box != nullptr);
-  c4box->v.model = string_t (engine.AllocString ("models/p_backpack.mdl"));
-  CHECK (game.IsBombEntity (c4box));
-
-  // ... while the grenade branch needs the C4ModelName custom, absent here
-  edict_t *nade = engine.SpawnEntity ("grenade");
-  HOST_REQUIRE (nade != nullptr);
-  nade->v.model = string_t (engine.AllocString ("models/p_backpack.mdl"));
-  CHECK (!game.IsBombEntity (nade));
-  CHECK (!game.IsBombEntity (zombie));
 
   // vip status comes from the player model infokey
   engine.SetInfoKey ("model", "vip");
@@ -520,32 +507,9 @@ TEST_CASE ("unit/engine_round") {
   CHECK (game_state.IsEarlyRound (5.0f));
   CHECK (!game_state.IsEarlyRound (-100.0f));
 
-  // no bomb, no time left
-  CHECK (!game_state.IsBombPlanted ());
-  CHECK (game_state.GetBombTimeLeft () == 0.0f);
-  CHECK (game_state.GetBombOrigin ().empty ());
-
-  game_state.SetBombPlanted (true);
-  CHECK (game_state.IsBombPlanted ());
-  CHECK (game_state.GetTimeBombPlanted () == 1.0f);
-  engine.AdvanceTime (10.0f);
-  CHECK (game_state.GetBombTimeLeft () == 25.0f); // planted at t=1, c4timer 35
-
   // round end is far on a fresh round: low only against wide thresholds
   CHECK (game_state.IsRoundTimeLow (1000.0f));
   CHECK (!game_state.IsRoundTimeLow (10.0f));
-
-  game_state.SetBombPlanted (false);
-  CHECK (game_state.GetBombTimeLeft () == 0.0f);
-
-  // no demolition map here: origin tracking stays a no-op
-  CHECK (game_state.GetBombEntity () == nullptr);
-  game_state.SetBombOrigin (true);
-  CHECK (game_state.GetBombEntity () == nullptr);
-
-  const ystl::Vector some_pos (50.0f, 60.0f, 70.0f);
-  game_state.SetBombOrigin (false, some_pos);
-  CHECK (game_state.GetBombEntity () == nullptr);
 
   testhost::CloseFakeCs (cs);
 }
@@ -688,7 +652,6 @@ TEST_CASE ("unit/engine_spawn") {
   CHECK (!game.MapIs (MapFlags::HostageRescue));
   CHECK (game.MapIs (MapFlags::HasDoors));
   CHECK (game.MapIs (MapFlags::HasButtons));
-  CHECK (game.MapIs (MapFlags::Demolition));
   CHECK (game.HasBreakables ());
 
   // prefix maps via direct level init
@@ -741,110 +704,6 @@ TEST_CASE ("unit/engine_spawn") {
   table.pfnSpawn (axis_spawn);
   CHECK (game.GetSpawnCount (Team::CT) == 2);
   CHECK (game.GetSpawnCount (Team::Terrorist) == 2);
-
-  table.pfnServerDeactivate ();
-  testhost::CloseFakeCs (cs);
-  bots.Destroy ();
-}
-
-TEST_CASE ("unit/engine_bomb") {
-  // demolition search + grenade kinds, full prefix
-  testhost::FakeEngine engine;
-  engine.Initialise (YAPB_TEST_GAMEDIR "/cstrike");
-  edict_t *bomb_target = engine.SpawnEntity ("func_bomb_target");
-  HOST_REQUIRE (bomb_target != nullptr);
-  // early false before demolition is known
-  edict_t *early_box = engine.SpawnEntity ("weaponbox");
-  HOST_REQUIRE (early_box != nullptr);
-  early_box->v.model = string_t (engine.AllocString ("models/p_backpack.mdl"));
-  testhost::InstallEngineTables (engine);
-  CHECK (!game.IsBombEntity (early_box));
-  CHECK (!game.IsBombEntity (nullptr));
-
-  testhost::FakeCSApi cs {};
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_CSDLL, cs));
-  cs.reset ();
-  GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
-  HOST_REQUIRE (cs.entered () != 0);
-  game.Precache ();
-  gamefuncs_t table {};
-  HOST_REQUIRE (GetEntityAPI (&table, 140) != 0);
-  table.pfnServerActivate (engine.EdictList (), engine.EdictCount (), 16);
-  CHECK (game.MapIs (MapFlags::Demolition));
-
-  // weaponbox backpack still counts
-  CHECK (game.IsBombEntity (early_box));
-  // grenade needs the c4 model name, non-zero origin avoids empty vector
-  const float c4pos[3] = { 10.0f, 20.0f, 30.0f };
-  edict_t *c4 = engine.SpawnEntity ("grenade", c4pos);
-  HOST_REQUIRE (c4 != nullptr);
-  c4->v.model = string_t (engine.AllocString ("models/p_c4.mdl"));
-  CHECK (game.IsBombEntity (c4));
-  edict_t *he = engine.SpawnEntity ("grenade");
-  HOST_REQUIRE (he != nullptr);
-  he->v.model = string_t (engine.AllocString ("models/p_hegrenade.mdl"));
-  CHECK (!game.IsBombEntity (he));
-
-  // bomb origin search finds the c4
-  game_state.RoundStart ();
-  game_state.SetBombPlanted (true);
-  game_state.SetBombOrigin (false);
-  CHECK (game_state.GetBombEntity () == c4);
-  CHECK (!game_state.GetBombOrigin ().empty ());
-
-  // explicit pos pins without search
-  const ystl::Vector pinned (11.0f, 22.0f, 33.0f);
-  game_state.SetBombOrigin (false, pinned);
-  CHECK (game_state.GetBombEntity () == nullptr);
-  CHECK (game_state.GetBombOrigin ().x == 11.0f);
-
-  // losing the grenade clears the plant
-  engine.Funcs ().pfnRemoveEntity (c4);
-  game_state.SetBombPlanted (true);
-  game_state.SetBombOrigin (false);
-  CHECK (!game_state.IsBombPlanted ());
-  CHECK (game_state.GetBombEntity () == nullptr);
-  CHECK (game_state.GetBombOrigin ().empty ());
-
-  // reset clears too
-  game_state.SetBombPlanted (true);
-  game_state.SetBombOrigin (true);
-  CHECK (!game_state.IsBombPlanted ());
-
-  // active grenade kinds, freed bomb stays out
-  edict_t *flash = engine.SpawnEntity ("grenade");
-  HOST_REQUIRE (flash != nullptr);
-  flash->v.model = string_t (engine.AllocString ("models/p_flashbang.mdl"));
-  edict_t *smoke = engine.SpawnEntity ("grenade");
-  HOST_REQUIRE (smoke != nullptr);
-  smoke->v.model = string_t (engine.AllocString ("models/p_smokegrenade.mdl"));
-  edict_t *other = engine.SpawnEntity ("grenade");
-  HOST_REQUIRE (other != nullptr);
-  other->v.model = string_t (engine.AllocString ("models/p_unknown.mdl"));
-  game_state.RoundStart ();
-  engine.AdvanceTime (0.6f);
-  game_state.UpdateActiveGrenade ();
-  CHECK (game_state.HasActiveGrenades ());
-  bool saw_flash = false;
-  bool saw_he = false;
-  bool saw_smoke = false;
-  bool saw_other = false;
-  for (const auto &g : game_state.GetActiveGrenades ()) {
-    if (g.ent == flash && g.kind == GrenadeKind::Flash) {
-      saw_flash = true;
-    }
-    if (g.ent == he && g.kind == GrenadeKind::Explosive) {
-      saw_he = true;
-    }
-    if (g.ent == smoke && g.kind == GrenadeKind::Smoke) {
-      saw_smoke = true;
-    }
-    if (g.ent == other && g.kind == GrenadeKind::Other) {
-      saw_other = true;
-    }
-    CHECK (!game.IsBombEntity (g.ent));
-  }
-  CHECK (saw_flash && saw_he && saw_smoke && saw_other);
 
   table.pfnServerDeactivate ();
   testhost::CloseFakeCs (cs);
@@ -1169,7 +1028,6 @@ TEST_CASE ("unit/engine_probe") {
     return EntitySearchResult::Continue;
   });
   CHECK (!sphere_called);
-  CHECK (!game.IsBombEntity (nullptr));
   CHECK (!game.IsMonsterEntity (nullptr));
   CHECK (!game.IsItemEntity (nullptr));
   CHECK (!game.IsHostageEntity (nullptr));

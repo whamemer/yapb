@@ -1356,16 +1356,6 @@ inline ConVar cv_bots_kill_on_endround {
 };
 
 // game console variables (references to game/mod cvars)
-inline ConVar mp_c4timer {
-  {
-    .name = "mp_c4timer",
-    .value = nullptr,
-    .type = Var::GameRef,
-    .reg_missing = true, // no bomb in day of defeat
-    .reg_val = "45",
-  }
-};
-
 inline ConVar mp_footsteps {
   {
     .name = "mp_footsteps",

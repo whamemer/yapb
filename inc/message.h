@@ -53,7 +53,6 @@ enum class TextMsgCache : int32_t {
   TerroristWin = ystl::bit (0),
   CounterWin = ystl::bit (1),
   Commencing = ystl::bit (2),
-  BombPlanted = ystl::bit (3),
   RestartRound = ystl::bit (4),
   BurstOn = ystl::bit (5),
   BurstOff = ystl::bit (6)
@@ -64,9 +63,7 @@ YSTL_ENABLE_ENUM_FLAGS (TextMsgCache);
 enum class StatusIconCache : int32_t {
   Escape = ystl::bit (1),
   Rescue = ystl::bit (2),
-  VipSafety = ystl::bit (3),
-  C4 = ystl::bit (4),
-  Defuser = ystl::bit (5)
+  VipSafety = ystl::bit (3)
 };
 YSTL_ENABLE_ENUM_FLAGS (StatusIconCache);
 
@@ -117,9 +114,9 @@ private:
   };
 
 private:
-  ystl::FixedArray<StringKeyPair<TextMsgCache>, 21> text_msg_cache_ {};
+  ystl::FixedArray<StringKeyPair<TextMsgCache>, 18> text_msg_cache_ {};
   ystl::FixedArray<StringKeyPair<Msg>, 8> show_menu_cache_ {};
-  ystl::FixedArray<StringKeyPair<StatusIconCache>, 6> status_icon_cache_ {};
+  ystl::FixedArray<StringKeyPair<StatusIconCache>, 3> status_icon_cache_ {};
   ystl::FixedArray<StringKeyPair<Team>, 4> team_info_cache_ {};
 
 private:

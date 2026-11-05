@@ -46,16 +46,6 @@ bool Bot::SeesItem (const ystl::Vector &destination, ystl::StringRef classname) 
   return tr.fraction >= 0.95f;
 }
 
-bool Bot::SeesC4 (const ystl::Vector &destination) {
-  Trace::Result tr {};
-
-  // trace a line from bot's eyes to destination
-  trace.Line (GetEyesPos (), destination, TraceIgnore::Monsters, Ent (), &tr);
-
-  // c4 is non-solid and its origin hugs the surface it rests on, so tolerate mostly-clear line of sight
-  return !tr.start_solid && tr.fraction >= 0.80f;
-}
-
 bool Bot::SeesEntity (const ystl::Vector &dest, bool from_body) {
   Trace::Result tr {};
 

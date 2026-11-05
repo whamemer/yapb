@@ -51,7 +51,6 @@ public:
     bool same_team = false; // only teammates of origin
     bool alive = false; // only alive players
     bool visible = false; // skip EF_NODRAW entities
-    bool skip_c4 = false; // skip players carrying the c4
   };
 
   // finds the nearest player matching the query, empty when nobody matches

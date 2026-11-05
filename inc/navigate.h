@@ -29,15 +29,6 @@ enum class CollisionProbe : uint32_t {
 };
 YSTL_ENABLE_ENUM_FLAGS (CollisionProbe);
 
-// goal tactic
-enum class GoalTactic : int32_t {
-  Defensive = 0,
-  Camp,
-  Offensive,
-  Goal,
-  RescueHostage
-};
-
 // ladder move direction
 enum class LadderDir : int32_t {
   Down,
@@ -223,8 +214,6 @@ protected:
   uint32_t coll_state_index_ {}; // index into collide moves
   PathFlag current_travel_flags_ {}; // connection flags like jumping
 
-  int loosed_bomb_node_index_ {}; // nearest to loosed bomb node
-  int planted_bomb_node_index_ {}; // nearest to planted bomb node
   int current_node_index_ {}; // current node index
   int travel_start_index_ {}; // travel start index to double jump action
   ystl::FixedArray<int32_t, 5> previous_nodes_ {}; // previous node indexes from node find
@@ -257,7 +246,6 @@ protected:
   ystl::CountdownTimer stuck_timer_ {}; // latched stuck state, no flap frame to frame
   bool jump_finished_ {}; // has bot finished jumping
   bool check_terrain_ {}; // check for terrain
-  bool bomb_search_overridden_ {}; // use normal node if applicable when near the bomb
   bool jump_sequence_ {}; // next path link will be jump link
   bool jump_knife_drawn_ {}; // navigation drew knife for the jump link, see drawknifeforjump ()
   ystl::CountdownTimer jump_knife_restore_timer_ {}; // earliest moment to return best weapon after the jump

@@ -47,7 +47,7 @@ void Bot::FilterTasks () {
   }
 
   // bot found some item to use?
-  if (!game.IsNullEntity (pickup_item_) && GetTaskId () != TaskId::EscapeFromBomb) {
+  if (!game.IsNullEntity (pickup_item_)) {
     states_ |= Sense::PickupItem;
 
     if (pickup_type_ == Pickup::Button) {
@@ -74,7 +74,7 @@ void Bot::FilterTasks () {
   float &blinded_desire = blind.desire;
 
   // calculate desires to seek cover or hunt
-  if (game.IsPlayerEntity (last_enemy_) && !last_enemy_origin_.empty () && !has_c4_) {
+  if (game.IsPlayerEntity (last_enemy_) && !last_enemy_origin_.empty ()) {
     const float retreat_level = (pev->max_health - health_value_) * temp_fear; // retreat level depends on bot health
 
     if (is_creature_ || (num_friends_left_ > 0 && num_enemies_left_ > num_friends_left_ / 2)) {
@@ -96,8 +96,8 @@ void Bot::FilterTasks () {
       if (is_creature_) {
         ratio = 0.0f;
       }
-      if (game_state.IsBombPlanted () || IsStuckState () || UsesKnife ()) {
-        ratio /= 3.0f; // reduce the seek cover desire if bomb is planted
+      if (IsStuckState () || UsesKnife ()) {
+        ratio /= 3.0f; // reduce the seek cover desire when stuck or with the knife
       }
       else if (is_vip_ || reload_data_.is_reloading || (sniping && UsesSniper ())) {
         ratio *= 3.0f; // triple the seek cover desire if bot is vip or reloading
@@ -118,7 +118,7 @@ void Bot::FilterTasks () {
     }
 
     // if half of the round is over, allow hunting (creatures hunt all the time, as soon as they know where to run)
-    if (GetTaskId () != TaskId::EscapeFromBomb && game.IsNullEntity (enemy_) && !is_vip_ &&
+    if (game.IsNullEntity (enemy_) && !is_vip_ &&
         (is_creature_ || game_state.GetRoundMidTime () < game.Time ()) && !has_hostage_ && !is_using_grenade_ &&
         current_node_index_ != graph.GetNearest (last_enemy_origin_) && (is_creature_ || personality_ != Personality::Careful) &&
         !cv_ignore_enemies) {
@@ -411,18 +411,10 @@ void Bot::TaskNormal () {
     reload_data_.state = Reload::Primary;
   }
 
-  // if bomb planted and it's a ct calculate new path to bomb point if he's not already heading for
-  if (!bomb_search_overridden_ && game_state.IsBombPlanted () && team_ == Team::CT && graph.Exists (Task ()->data) &&
-      !has_flag (graph[Task ()->data].flags, NodeFlag::Goal) && GetTaskId () != TaskId::EscapeFromBomb) {
-
-    ClearSearchNodes ();
-    Task ()->data = kInvalidNodeIndex;
-  }
-
   // reached the destination (goal) node?
   if (UpdateNavigation ()) {
     // if we're reached the goal, and there is not enemies, notify the team
-    if (!game_state.IsBombPlanted () && current_node_index_ != kInvalidNodeIndex && has_flag (path_flags_, NodeFlag::Goal) && rg.chance (15) &&
+    if (current_node_index_ != kInvalidNodeIndex && has_flag (path_flags_, NodeFlag::Goal) && rg.chance (15) &&
         NumEnemiesNear (pev->origin, 650.0f) == 0) {
 
       PushRadioChat (RadioChat::SectorClear);
@@ -441,9 +433,7 @@ void Bot::TaskNormal () {
         reload_data_.state == Reload::None && logo_spray_timer_.elapsed () && rg (1, 100) < cv_spraypaints.As<int> () &&
         pev->groundentity == game.GetStartEntity () && move_speed_ >= GetShiftSpeed () && game.IsNullEntity (pickup_item_)) {
 
-      if (!(game.MapIs (MapFlags::Demolition) && game_state.IsBombPlanted () && team_ == Team::CT)) {
-        StartTask (TaskId::Spraypaint, TaskPri::kSpraypaint, kInvalidNodeIndex, game.Time () + 1.0f, false);
-      }
+      StartTask (TaskId::Spraypaint, TaskPri::kSpraypaint, kInvalidNodeIndex, game.Time () + 1.0f, false);
     }
 
     // reached node is a camp node
@@ -465,11 +455,6 @@ void Bot::TaskNormal () {
           if (has_flag (path_flags_, NodeFlag::TerroristOnly)) {
             camping_allowed = false;
           }
-        }
-
-        // don't allow vip on as_ maps to camp + don't allow terrorist carrying c4 to camp
-        if (is_vip_ || (game.MapIs (MapFlags::Demolition) && team_ == Team::Terrorist && !game_state.IsBombPlanted () && has_c4_)) {
-          camping_allowed = false;
         }
 
         // check if another bot is already camping here
@@ -514,74 +499,16 @@ void Bot::TaskNormal () {
         }
       }
     }
-    else {
-      // some goal nodes are map dependent so check it out
-      if (game.MapIs (MapFlags::HostageRescue)) {
-        // ct bot has some hostages following?
-        if (team_ == Team::CT && has_hostage_) {
-
-          // and reached a rescue point?
-          if (in_rescue_zone_ && has_flag (path_flags_, NodeFlag::Rescue)) {
-            hostages_.clear ();
-          }
-        }
-        else if (team_ == Team::Terrorist && rg.chance (75) && !game.MapIs (MapFlags::Demolition)) {
-          const int index = FindDefendNode (path_->origin);
-
-          StartTask (TaskId::Camp, TaskPri::kCamp, kInvalidNodeIndex, game.Time () + rg (60.0f, 120.0f), true); // add/update camp task
-          StartTask (TaskId::MoveTo, TaskPri::kMoveTo, index, game.Time () + rg (5.0f, 10.0f), true); // add/update move task
-
-          // decide to duck or not to duck
-          SelectCampButtons (index);
-        }
-      }
-
-      // was elseif here but brokes csde_ scenario
-      if (game.MapIs (MapFlags::Demolition) && has_flag (path_flags_, NodeFlag::Goal) && in_bomb_zone_) {
-        // is it a terrorist carrying the bomb?
-        if (has_c4_) {
-          if (has_flag (states_, Sense::SeeingEnemy) && NumFriendsNear (pev->origin, 768.0f) == 0) {
-            // request an help also
-            PushRadioChat (RadioChat::NeedBackup);
-            PushRadioChat (RadioChat::ScaredEmotion);
-
-            StartTask (TaskId::Camp, TaskPri::kCamp, kInvalidNodeIndex, game.Time () + rg (4.0f, 8.0f), true);
-          }
-          else {
-            StartTask (TaskId::PlantBomb, TaskPri::kPlantBomb, kInvalidNodeIndex, 0.0f, true);
-          }
-        }
-        else if (team_ == Team::CT) {
-          if (!game_state.IsBombPlanted () && NumFriendsNear (pev->origin, 210.0f) < 4) {
-            const int index = FindDefendNode (path_->origin);
-            float camp_time = rg (25.0f, 40.0f);
-
-            // rusher bots don't like to camp too much
-            if (personality_ == Personality::Rusher) {
-              camp_time *= 0.5f;
-            }
-            StartTask (TaskId::Camp, TaskPri::kCamp, kInvalidNodeIndex, game.Time () + camp_time, true); // add/update camp task
-            StartTask (TaskId::MoveTo, TaskPri::kMoveTo, index, game.Time () + rg (5.0f, 11.0f), true); // add/update move task
-
-            // decide to duck or not to duck
-            SelectCampButtons (index);
-
-            PushRadioChat (RadioChat::DefendingBombsite); // play info about that
-          }
-        }
-      }
-    }
   }
-  // no more nodes to follow - search new ones (or we have a bomb)
+  // no more nodes to follow - search new ones
   else if (!HasActiveGoal ()) {
     IgnoreCollision ();
 
     // did we already decide about a goal before?
     const auto curr_index = Task ()->data;
 
-    // respect debug goal even for c4/vip bots
-    auto dest_index =
-      graph.Exists (debug_goal) ? debug_goal : (graph.Exists (curr_index) && !has_c4_ && !is_vip_ ? curr_index : FindBestGoal ());
+    // respect debug goal
+    auto dest_index = graph.Exists (debug_goal) ? debug_goal : (graph.Exists (curr_index) && !is_vip_ ? curr_index : FindBestGoal ());
 
     // check for existence (this is fail over, for i.e
     if (!graph.Exists (dest_index)) {
@@ -592,17 +519,11 @@ void Bot::TaskNormal () {
     // remember index
     Task ()->data = dest_index;
 
-    auto pst = path_type_;
-
-    // override with fast path
-    if (game.MapIs (MapFlags::Demolition) && game_state.IsBombPlanted ()) {
-      pst = rg.chance (80) ? FindPathType::Fast : FindPathType::Optimal;
-    }
     EnsureCurrentNodeIndex ();
 
     // do pathfinding if it's not the current
     if (dest_index != current_node_index_) {
-      FindPath (current_node_index_, dest_index, pst);
+      FindPath (current_node_index_, dest_index, path_type_);
     }
   }
   else {
@@ -614,7 +535,7 @@ void Bot::TaskNormal () {
 
   if ((!ystl::fzero (move_speed_) && move_speed_ > shift_speed) && (cv_walking_allowed && mp_footsteps) &&
       rg.chance (ystl::max (25, Skill ())) && (heard_sound_timer_.less_than (6.0f) || has_flag (states_, Sense::HearingEnemy)) &&
-      NumEnemiesNear (pev->origin, 1024.0f) >= 1 && !IsKnifeMode () && !game_state.IsBombPlanted ()) {
+      NumEnemiesNear (pev->origin, 1024.0f) >= 1 && !IsKnifeMode ()) {
 
     move_speed_ = shift_speed;
   }
@@ -965,16 +886,6 @@ void Bot::TaskCamp () {
   check_terrain_ = false;
   move_to_goal_ = false;
 
-  if (team_ == Team::CT && game_state.IsBombPlanted () && !IsBombDefusing (game_state.GetBombOrigin ())) {
-    const bool bomb_far_away = pev->origin.distance_sq (game_state.GetBombOrigin ()) > ystl::sqrf (kBombHearDistance);
-    const bool last_chance = (num_friends_left_ == 0 || num_enemies_left_ == 0) && !IsOutOfBombTimer ();
-
-    if (bomb_far_away || (defended_bomb_ && !IsOutOfBombTimer ()) || last_chance) {
-      defended_bomb_ = false;
-      CompleteTask ();
-      return;
-    }
-  }
   IgnoreCollision ();
 
   // half the reaction time if camping because you're more aware of enemies if camping
@@ -1084,7 +995,7 @@ void Bot::TaskHide () {
   }
 
   // if we see an enemy and aren't at a good camping point leave the spot
-  if (has_flag (states_, Sense::SeeingEnemy) || in_bomb_zone_) {
+  if (has_flag (states_, Sense::SeeingEnemy)) {
     if (!has_flag (path_flags_, NodeFlag::Camp)) {
       CompleteTask ();
 
@@ -1166,288 +1077,6 @@ void Bot::TaskMoveTo () {
     else {
       CompleteTask ();
     }
-  }
-}
-
-void Bot::TaskPlantBomb () {
-  aim_flags_ |= AimFlags::Camp;
-
-  // we're still got the c4?
-  if (has_c4_ && !IsKnifeMode ()) {
-    if (current_weapon_ != Weapon::C4) {
-      SelectWeaponById (Weapon::C4);
-    }
-
-    if (game.IsAliveEntity (enemy_) || !in_bomb_zone_) {
-      if (!has_progress_bar_) {
-        CompleteTask ();
-      }
-    }
-    else {
-      move_to_goal_ = false;
-      check_terrain_ = false;
-      nav_timer_.start ();
-
-      // hold crouch while planting so the engine does not try to stand up
-      if (IsDucking () || has_flag (path_flags_, NodeFlag::Crouch)) {
-        pev->button |= (IN_ATTACK | IN_DUCK);
-      }
-      else {
-        pev->button |= IN_ATTACK;
-      }
-      move_speed_ = 0.0f;
-      strafe_speed_ = 0.0f;
-    }
-    IgnoreCollision ();
-  }
-
-  // done with planting
-  else {
-    CompleteTask ();
-
-    // tell teammates to move over here
-    if (NumFriendsNear (pev->origin, 1200.0f) > 0) {
-      PushRadioChat (RadioChat::NeedBackup);
-    }
-    const auto index = FindDefendNode (pev->origin);
-    const auto guard_time = mp_c4timer.As<float> () * 0.5f + mp_c4timer.As<float> () * 0.25f;
-
-    // add/update camp task
-    StartTask (TaskId::Camp, TaskPri::kCamp, kInvalidNodeIndex, game.Time () + guard_time, true);
-
-    // add/update move task
-    StartTask (TaskId::MoveTo, TaskPri::kMoveTo, index, game.Time () + guard_time, true);
-
-    // decide to duck or not to duck
-    SelectCampButtons (index);
-  }
-}
-
-void Bot::TaskDefuseBomb () {
-  const float full_defuse_time = has_defuser_ ? 7.0f : 12.0f;
-  const float time_to_blow_up = game_state.GetBombTimeLeft ();
-
-  float defuse_remaining_time = full_defuse_time;
-
-  if (has_progress_bar_) {
-    if (ystl::fzero (Task ()->time)) {
-      Task ()->time = game.Time ();
-    }
-    defuse_remaining_time = full_defuse_time - (game.Time () - Task ()->time);
-  }
-
-  const auto &bomb_pos = game_state.GetBombOrigin ();
-  bool defuse_error = false;
-
-  // exception: bomb has been defused
-  if (bomb_pos.empty ()) {
-    defuse_watch_timer_.invalidate ();
-    CompleteTask ();
-
-    // defused bomb is gone: drop the stale pursuit so it can't keep pulling the bot back
-    entity_.clear ();
-    pickup_item_ = nullptr;
-    pickup_type_ = Pickup::None;
-
-    for (auto &bot : bots) {
-      if (&bot == this || bot.team_ != team_ || !bot.is_alive_) {
-        continue;
-      }
-      auto defend_point = bot.FindFarestNode (bot.pev->origin);
-
-      bot.StartTask (TaskId::Camp, TaskPri::kCamp, kInvalidNodeIndex, game.Time () + rg (30.0f, 60.0f), true); // add/update camp task
-      bot.StartTask (TaskId::MoveTo, TaskPri::kMoveTo, defend_point, game.Time () + rg (3.0f, 6.0f), true); // add/update move task
-    }
-    game_state.SetBombOrigin (true);
-
-    if (num_friends_left_ != 0 && rg.chance (50)) {
-      if (time_to_blow_up <= 3.0f) {
-        if (cv_radio_mode.As<int> () == 2) {
-          PushRadioChat (RadioChat::BarelyDefused);
-        }
-        else if (cv_radio_mode.As<int> () == 1) {
-          PushRadioChat (RadioChat::SectorClear);
-        }
-      }
-      else {
-        PushRadioChat (RadioChat::SectorClear);
-      }
-    }
-    return;
-  }
-  else if (defuse_remaining_time > time_to_blow_up) {
-    defuse_error = true;
-  }
-  else if (has_flag (states_, Sense::SeeingEnemy)) {
-    const int friends = NumFriendsNear (pev->origin, 768.0f);
-
-    if (friends < 2 && defuse_remaining_time < time_to_blow_up) {
-      defuse_error = true;
-
-      if (defuse_remaining_time + 2.0f > time_to_blow_up) {
-        defuse_error = false;
-      }
-
-      if (num_enemies_left_ > 0 && num_friends_left_ > friends) {
-        PushRadioChat (RadioChat::NeedBackup);
-      }
-    }
-  }
-
-  // one of exceptions is thrown. finish task
-  if (defuse_error) {
-    defuse_watch_timer_.invalidate ();
-
-    entity_.clear ();
-
-    pickup_item_ = nullptr;
-    pickup_type_ = Pickup::None;
-
-    SelectBestWeapon ();
-    ResetCollision ();
-
-    CompleteTask ();
-
-    return;
-  }
-
-  // if the defuse hasn't actually started within a reasonable time (i.e
-  if (!has_progress_bar_) {
-    if (!defuse_watch_timer_.started ()) {
-      defuse_watch_timer_.start (rg (4.0f, 6.0f));
-    }
-    else if (defuse_watch_timer_.elapsed ()) {
-      defuse_watch_timer_.invalidate ();
-
-      entity_.clear ();
-
-      pickup_item_ = nullptr;
-      pickup_type_ = Pickup::None;
-
-      SelectBestWeapon ();
-      ResetCollision ();
-
-      CompleteTask ();
-
-      return;
-    }
-  }
-  else {
-    defuse_watch_timer_.invalidate ();
-  }
-
-  // to revert from pause after reload  ting && just to be sure
-  move_to_goal_ = false;
-
-  // keep terrain checks until the defuse actually starts
-  check_terrain_ = !has_progress_bar_;
-
-  move_speed_ = MaxSpeed ();
-  strafe_speed_ = 0.0f;
-
-  // bot is reloading and we close enough to start defusing
-  if (reload_data_.is_reloading && bomb_pos.distance_sq2d (pev->origin) < ystl::sqrf (80.0f)) {
-    if (num_enemies_left_ == 0 || time_to_blow_up < full_defuse_time + 7.0f ||
-        ((GetAmmoInClip () > 8 && reload_data_.state == Reload::Primary) || (GetAmmoInClip () > 5 && reload_data_.state == Reload::Secondary))) {
-
-      const int weapon_index = GetBestOwnedWeaponIndex ();
-
-      // just select knife and then select weapon
-      SelectWeaponById (Weapon::Knife);
-
-      if (weapon_index > 0 && weapon_index < kNumWeapons) {
-        SelectWeaponByIndex (weapon_index);
-      }
-      reload_data_.is_reloading = false;
-    }
-    else {
-      move_speed_ = 0.0f;
-      strafe_speed_ = 0.0f;
-    }
-  }
-
-  // head to bomb and press use button
-  aim_flags_ |= AimFlags::Entity;
-
-  dest_origin_ = bomb_pos;
-  entity_ = bomb_pos;
-
-  // prefer the carried bomb, fall back to the tracked bomb entity
-  auto bomb_entity = pickup_item_;
-
-  if (game.IsNullEntity (bomb_entity)) {
-    bomb_entity = game_state.GetBombEntity ();
-  }
-
-  const bool bomb_close = !game.IsNullEntity (bomb_entity) && game.GetEntityOrigin (bomb_entity).distance_sq (pev->origin) < ystl::sqrf (96.0f);
-
-  pev->button |= IN_USE;
-
-  // if defusing is not already started, maybe crouch before
-  if (!has_progress_bar_ && duck_defuse_check_timer_.elapsed ()) {
-    ystl::Vector bot_duck_origin {}, bot_stand_origin {};
-
-    if (pev->button & IN_DUCK) {
-      bot_duck_origin = pev->origin;
-      bot_stand_origin = pev->origin + ystl::Vector (0.0f, 0.0f, 18.0f);
-    }
-    else {
-      bot_duck_origin = pev->origin - ystl::Vector (0.0f, 0.0f, 18.0f);
-      bot_stand_origin = pev->origin;
-    }
-
-    const float duck_distance_sq = entity_.distance_sq (bot_duck_origin);
-    const float stand_distance_sq = entity_.distance_sq (bot_stand_origin);
-
-    if (duck_distance_sq > ystl::sqrf (75.0f) || stand_distance_sq > ystl::sqrf (75.0f)) {
-      if (stand_distance_sq < duck_distance_sq) {
-        duck_defuse_ = false; // stand
-      }
-      else {
-        duck_defuse_ = num_enemies_left_ != 0 && rg.chance (Skill ()); // duck
-      }
-    }
-    duck_defuse_check_timer_.start (5.0f);
-  }
-
-  // press duck button
-  if (duck_defuse_ || (old_buttons_ & IN_DUCK)) {
-    pev->button |= IN_DUCK;
-  }
-  else {
-    pev->button &= ~IN_DUCK;
-  }
-
-  // we are defusing bomb
-  if (has_progress_bar_ || (old_buttons_ & IN_USE) || !game.IsNullEntity (pickup_item_) || bomb_close) {
-    pev->button |= IN_USE;
-
-    if (bomb_close) {
-      MDLL_Use (bomb_entity, Ent ());
-    }
-
-    // defusing cancels any reload intent
-    reload_data_.state = Reload::None;
-    nav_timer_.start ();
-
-    // don't move when defusing
-    move_to_goal_ = false;
-    check_terrain_ = false;
-
-    move_speed_ = 0.0f;
-    strafe_speed_ = 0.0f;
-
-    // notify team
-    if (num_friends_left_ > 0) {
-      PushRadioChat (RadioChat::DefusingBomb);
-
-      if (num_enemies_left_ > 0 && NumFriendsNear (pev->origin, 512.0f) < 2) {
-        PushRadioChat (RadioChat::NeedBackup);
-      }
-    }
-  }
-  else {
-    CompleteTask ();
   }
 }
 
@@ -1810,76 +1439,6 @@ void Bot::TaskDoubleJump () {
   }
 }
 
-void Bot::TaskEscapeFromBomb () {
-  aim_flags_ |= AimFlags::Nav;
-
-  // once committed to escaping, stay committed until the round ends
-  escaped_from_bomb_ = true;
-
-  if (!game_state.IsBombPlanted ()) {
-    CompleteTask ();
-    return;
-  }
-
-  if (IsShieldDrawn ()) {
-    pev->button |= IN_ATTACK2;
-  }
-
-  if (!UsesKnife () && game.IsNullEntity (enemy_) && !game.IsAliveEntity (last_enemy_)) {
-    SelectWeaponById (Weapon::Knife);
-  }
-
-  // reached destination?
-  if (UpdateNavigation ()) {
-    CompleteTask (); // we're done
-
-    // press duck button if we still have some enemies
-    if (num_enemies_left_ > 0) {
-      camp_buttons_ = IN_DUCK;
-    }
-
-    // we're reached destination point so just sit down and camp
-    StartTask (TaskId::Camp, TaskPri::kCamp, kInvalidNodeIndex, game.Time () + 10.0f, true);
-  }
-
-  // didn't choose goal node yet?
-  else if (!HasActiveGoal ()) {
-    int best_index = kInvalidNodeIndex;
-
-    const float safe_radius = rg (1513.0f, 2048.0f);
-    float nearest_distance_sq = kInfiniteDistance;
-
-    for (const auto &path : graph) {
-      if (path.origin.distance_sq (game_state.GetBombOrigin ()) < ystl::sqrf (safe_radius) || IsOccupiedNode (path.number)) {
-        continue;
-      }
-      const float distance_sq = pev->origin.distance_sq (path.origin);
-
-      if (nearest_distance_sq > distance_sq) {
-        nearest_distance_sq = distance_sq;
-        best_index = path.number;
-      }
-    }
-
-    if (best_index < 0) {
-      best_index = FindFarestNode (pev->origin, safe_radius);
-    }
-
-    // still no luck?
-    if (best_index < 0) {
-      CompleteTask (); // we're done
-
-      // we have no destination point, so just sit down and camp
-      StartTask (TaskId::Camp, TaskPri::kCamp, kInvalidNodeIndex, game.Time () + 10.0f, true);
-      return;
-    }
-    prev_goal_index_ = best_index;
-    Task ()->data = best_index;
-
-    FindPath (current_node_index_, best_index, FindPathType::Fast);
-  }
-}
-
 void Bot::TaskShootBreakable () {
   // yield only to a visible enemy, not a suspect thru-wall one
   const bool has_visible_enemy = !game.IsNullEntity (enemy_) && has_flag (states_, Sense::SeeingEnemy);
@@ -1998,7 +1557,6 @@ void Bot::TaskPickupItem () {
   const float item_distance_sq = dest.distance_sq (pev->origin);
 
   switch (pickup_type_) {
-  case Pickup::DroppedC4:
   case Pickup::None:
   case Pickup::Items:
     break;
@@ -2092,26 +1650,6 @@ void Bot::TaskPickupItem () {
     }
     break;
 
-  case Pickup::PlantedC4:
-    aim_flags_ |= AimFlags::Entity;
-
-    if (team_ == Team::CT && item_distance_sq < ystl::sqrf (80.0f)) {
-      PushRadioChat (RadioChat::DefusingBomb);
-
-      // notify team of defusing
-      if (num_enemies_left_ > 0 && num_friends_left_ < 3 && rg.chance (90)) {
-        PushRadioChat (RadioChat::NeedBackup);
-      }
-      move_to_goal_ = false;
-      check_terrain_ = false;
-
-      move_speed_ = 0.0f;
-      strafe_speed_ = 0.0f;
-
-      StartTask (TaskId::DefuseBomb, TaskPri::kDefuseBomb, kInvalidNodeIndex, 0.0f, true);
-    }
-    break;
-
   case Pickup::Hostage:
     aim_flags_ |= AimFlags::Entity;
 
@@ -2192,15 +1730,6 @@ void Bot::TaskPickupItem () {
         }
       }
       IgnoreCollision (); // also don't consider being stuck
-    }
-    break;
-
-  case Pickup::DefusalKit:
-    aim_flags_ |= AimFlags::Nav;
-
-    if (has_defuser_) {
-      pickup_item_ = nullptr;
-      pickup_type_ = Pickup::None;
     }
     break;
 
@@ -2287,8 +1816,6 @@ const ystl::Tuple<Task::Function, bool, ystl::StringRef> &Bot::TaskInfo (TaskId 
     { &Bot::TaskFollowUser,     true,  "FollowUser"     },
     { &Bot::TaskPickupItem,     true,  "PickupItem"     },
     { &Bot::TaskCamp,           true,  "Camp"           },
-    { &Bot::TaskPlantBomb,      false, "PlantBomb"      },
-    { &Bot::TaskDefuseBomb,     false, "DefuseBomb"     },
     { &Bot::TaskAttack,         false, "Attack"         },
     { &Bot::TaskHunt,           false, "Hunt"           },
     { &Bot::TaskSeekCover,      true,  "SeekCover"      },
@@ -2296,7 +1823,6 @@ const ystl::Tuple<Task::Function, bool, ystl::StringRef> &Bot::TaskInfo (TaskId 
     { &Bot::TaskThrowFlashbang, false, "ThrowFlashbang" },
     { &Bot::TaskThrowSmoke,     false, "ThrowSmoke"     },
     { &Bot::TaskDoubleJump,     false, "DoubleJump"     },
-    { &Bot::TaskEscapeFromBomb, false, "EscapeFromBomb" },
     { &Bot::TaskShootBreakable, false, "ShootBreakable" },
     { &Bot::TaskHide,           false, "Hide"           },
     { &Bot::TaskBlind,          false, "Blind"          },

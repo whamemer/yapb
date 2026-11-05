@@ -19,7 +19,6 @@ ystl::StringRef DebugPanel::NoiseName (Noise noise) {
   static constexpr NoiseName kNames[] {
     { Noise::WeaponFire, "WeaponFire" },
     { Noise::Explosion,  "Explosion"  },
-    { Noise::Defuse,     "Defuse"     },
     { Noise::SGDetonate, "SGDetonate" },
     { Noise::Ricochet,   "Ricochet"   },
     { Noise::Footstep,   "Footstep"   },

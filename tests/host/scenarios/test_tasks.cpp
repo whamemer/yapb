@@ -131,15 +131,6 @@ struct TasksHook {
   static void SetInfected (Bot &bot, bool value) {
     bot.infected_enemy_team_ = value;
   }
-  static void SetDefended (Bot &bot, bool value) {
-    bot.defended_bomb_ = value;
-  }
-  static void SetEscaped (Bot &bot, bool value) {
-    bot.escaped_from_bomb_ = value;
-  }
-  static void SetDuckDefuse (Bot &bot, bool value) {
-    bot.duck_defuse_ = value;
-  }
   static void SetBreakable (Bot &bot, edict_t *ent, const ystl::Vector &pos) {
     bot.breakable_entity_ = ent;
     bot.breakable_origin_ = pos;
@@ -183,12 +174,6 @@ struct TasksHook {
   }
   static ystl::CountdownTimer &SniperStopTimer (Bot &bot) {
     return bot.sniper_stop_timer_;
-  }
-  static ystl::CountdownTimer &DefuseWatchTimer (Bot &bot) {
-    return bot.defuse_watch_timer_;
-  }
-  static ystl::CountdownTimer &DuckCheckTimer (Bot &bot) {
-    return bot.duck_defuse_check_timer_;
   }
   static ystl::CountdownTimer &GrenadeCheckTimer (Bot &bot) {
     return bot.grenade_check_timer_;
@@ -430,11 +415,7 @@ TEST_CASE ("unit/tasks_basic") {
   CHECK (bot->GetTaskId () != TaskId::Camp);
   cv_jasonmode.Set (0);
 
-  // ...and so do unplanted escapes, unfollowed follows and unlit fuses
-  bot->StartTask (TaskId::EscapeFromBomb, TaskPri::kEscapeFromBomb, kInvalidNodeIndex, 0.0f, true);
-  TasksHook::Execute (*bot);
-  CHECK (bot->GetTaskId () != TaskId::EscapeFromBomb);
-
+  // ...and so do unfollowed follows and unlit fuses
   bot->StartTask (TaskId::FollowUser, TaskPri::kFollowUser, kInvalidNodeIndex, 0.0f, true);
   TasksHook::Execute (*bot);
   CHECK (bot->GetTaskId () != TaskId::FollowUser);
@@ -478,8 +459,6 @@ TEST_CASE ("unit/tasks_duty") {
   }
   BuildTasksGraph ();
 
-  HOST_REQUIRE (game.MapIs (MapFlags::Demolition));
-
   bots.InitQuota ();
   cv_quota.Set (10);
   practice.Load ();
@@ -502,47 +481,11 @@ TEST_CASE ("unit/tasks_duty") {
   clients.Update ();
   clients[human].team = Team::Terrorist;
 
-  // planting without the bomb shelves the task and posts guards...
+  // an empty stack keeps normal...
   TasksHook::Execute (*bot); // empty stack keeps normal
   CHECK (bot->GetTaskId () == TaskId::Normal);
 
-  bot->StartTask (TaskId::PlantBomb, TaskPri::kPlantBomb, kInvalidNodeIndex, 0.0f, true);
-  TasksHook::Execute (*bot);
-  CHECK (bot->GetTaskId () == TaskId::MoveTo);
-
-  // ...while carrying it in the zone holds attack down on the spot
-  bot->ClearTasks ();
-  bot->has_c4_ = true;
-  bot->in_bomb_zone_ = true;
-  bot->StartTask (TaskId::PlantBomb, TaskPri::kPlantBomb, kInvalidNodeIndex, 0.0f, true);
-  TasksHook::Execute (*bot);
-  CHECK (bot->GetTaskId () == TaskId::PlantBomb);
-  CHECK (!!(bot->pev->button & IN_ATTACK));
-  CHECK (TasksHook::MoveSpeed (*bot) == 0.0f);
-  bot->has_c4_ = false;
-  bot->in_bomb_zone_ = false;
-
-  // defusing thin air ends at once...
-  bot->ClearTasks ();
-  bot->StartTask (TaskId::DefuseBomb, TaskPri::kDefuseBomb, kInvalidNodeIndex, 0.0f, true);
-  TasksHook::Execute (*bot);
-  CHECK (bot->GetTaskId () != TaskId::DefuseBomb);
-
-  // ...defusing with the bar up holds use on the bomb...
-  game_state.SetBombPlanted (true);
-  game_state.SetBombOrigin (false, ystl::Vector (500.0f, 0.0f, 0.0f));
-  bot->team_ = Team::CT;
-  bot->has_progress_bar_ = true;
-  bot->ClearTasks ();
-  bot->StartTask (TaskId::DefuseBomb, TaskPri::kDefuseBomb, kInvalidNodeIndex, game.Time (), true);
-  TasksHook::Execute (*bot);
-  CHECK (bot->GetTaskId () == TaskId::DefuseBomb);
-  CHECK (!!(bot->pev->button & IN_USE));
-  CHECK (TasksHook::MoveSpeed (*bot) == 0.0f);
-
   // ...unfollowed follows and itemless pickups end at once
-  bot->has_progress_bar_ = false;
-  game_state.SetBombPlanted (false);
   bot->team_ = Team::Terrorist;
   bot->ClearTasks ();
   bot->StartTask (TaskId::FollowUser, TaskPri::kFollowUser, kInvalidNodeIndex, 0.0f, true);
@@ -823,11 +766,7 @@ TEST_CASE ("unit/tasks_drills") {
   TasksHook::Execute (*bot);
   CHECK (bot->GetTaskId () != TaskId::DoubleJump);
 
-  // ...no bomb planted, nothing to pick up...
-  bot->StartTask (TaskId::EscapeFromBomb, TaskPri::kEscapeFromBomb, kInvalidNodeIndex, 0.0f, true);
-  TasksHook::Execute (*bot);
-  CHECK (bot->GetTaskId () != TaskId::EscapeFromBomb);
-
+  // ...nothing to pick up...
   bot->StartTask (TaskId::PickupItem, TaskPri::kNormal, kInvalidNodeIndex, 0.0f, true);
   TasksHook::Execute (*bot);
   CHECK (bot->GetTaskId () == TaskId::Normal);
@@ -904,100 +843,6 @@ TEST_CASE ("unit/tasks_drills") {
   bot->ClearTask (TaskId::Hunt);
   CHECK (bot->GetTaskId () == TaskId::Camp);
 
-  // ...a defuse with no bomb is a no-op...
-  bot->ClearTasks ();
-  bot->StartTask (TaskId::DefuseBomb, TaskPri::kDefuseBomb, kInvalidNodeIndex, 0.0f, true);
-  TasksHook::Execute (*bot);
-  CHECK (bot->GetTaskId () != TaskId::DefuseBomb);
-
-  bots.Destroy ();
-}
-
-TEST_CASE ("unit/tasks_defuse_cleanup") {
-  testhost::FakeEngine engine;
-  testhost::FakeCSApi cs {};
-
-  engine.Initialise (YAPB_TEST_GAMEDIR "/cstrike");
-
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_CSDLL, cs));
-  cs.reset ();
-
-  GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
-  HOST_REQUIRE (cs.entered () != 0);
-
-  gamefuncs_t table {};
-  HOST_REQUIRE (GetEntityAPI (&table, 140) != 0);
-
-  game.Precache ();
-  HOST_REQUIRE (engine.SpawnEntity ("func_bomb_target") != nullptr);
-  table.pfnServerActivate (engine.EdictList (), engine.EdictCount (), 16);
-
-  if (analyzer.IsAnalyzing ()) {
-    analyzer.Suspend ();
-  }
-  BuildTasksGraph ();
-  HOST_REQUIRE (game.MapIs (MapFlags::Demolition));
-
-  bots.InitQuota ();
-  cv_quota.Set (10);
-  practice.Load ();
-
-  bots.Addbot ("DefA", Difficulty::Normal, Personality::Normal, Team::CT, Skin::Urban, true);
-  bots.Addbot ("DefB", Difficulty::Normal, Personality::Normal, Team::CT, Skin::Urban, true);
-  HOST_REQUIRE (testhost::PumpBots (engine, 2));
-
-  Bot *defuser = testhost::FindBot ("DefA");
-  Bot *teammate = testhost::FindBot ("DefB");
-  HOST_REQUIRE (defuser != nullptr && teammate != nullptr);
-
-  defuser->pev->origin = ystl::Vector (100.0f, 0.0f, 0.0f);
-  teammate->pev->origin = ystl::Vector (200.0f, 0.0f, 0.0f);
-  defuser->team_ = Team::CT;
-  teammate->team_ = Team::CT;
-  defuser->is_alive_ = true;
-  teammate->is_alive_ = true;
-
-  game_state.SetBombPlanted (true);
-  game_state.SetBombOrigin (false, ystl::Vector (100.0f, 0.0f, 0.0f));
-
-  edict_t *c4 = engine.SpawnEntity ("grenade");
-  HOST_REQUIRE (c4 != nullptr);
-  c4->v.model = string_t (engine.AllocString ("models/w_c4.mdl"));
-
-  defuser->has_progress_bar_ = true;
-  defuser->pickup_item_ = c4;
-  defuser->pickup_type_ = Pickup::PlantedC4;
-
-  defuser->ClearTasks ();
-  defuser->StartTask (TaskId::DefuseBomb, TaskPri::kDefuseBomb, kInvalidNodeIndex, game.Time (), true);
-  TasksHook::Execute (*defuser);
-  HOST_REQUIRE (defuser->GetTaskId () == TaskId::DefuseBomb);
-
-  // bomb is gone: it has just been defused
-  game_state.SetBombOrigin (true);
-  HOST_REQUIRE (game_state.GetBombOrigin ().empty ());
-
-  TasksHook::Execute (*defuser);
-
-  // the defuser drops the bomb and returns to normal play...
-  CHECK (defuser->GetTaskId () != TaskId::DefuseBomb);
-  CHECK (defuser->pickup_item_ == nullptr);
-  CHECK (defuser->pickup_type_ == Pickup::None);
-
-  // ...and must not be pushed to a far camp/move (that made it pace back and forth)
-  for (const auto &task : defuser->tasks_) {
-    CHECK (task.id != TaskId::MoveTo);
-    CHECK (task.id != TaskId::Camp);
-  }
-
-  // the rest of the team still regroups
-  bool teammate_regroups = false;
-
-  for (const auto &task : teammate->tasks_) {
-    teammate_regroups = teammate_regroups || (task.id == TaskId::Camp || task.id == TaskId::MoveTo);
-  }
-  CHECK (teammate_regroups);
-
   bots.Destroy ();
 }
 
@@ -1037,7 +882,6 @@ TEST_CASE ("unit/tasks_desires") {
   bot->agression_level_ = 1.0f;
   bot->num_friends_left_ = 0;
   bot->num_enemies_left_ = 0;
-  bot->has_c4_ = false;
   bot->has_hostage_ = false;
   bot->is_vip_ = false;
   bot->enemy_ = nullptr;
@@ -1292,19 +1136,6 @@ TEST_CASE ("unit/tasks_guard") {
   TasksHook::Execute (*bot);
   CHECK (bot->GetTaskId () == TaskId::Normal);
 
-  // planted bombs retarget cts away from plain goals...
-  game_state.SetBombPlanted (true);
-  game_state.SetBombOrigin (false, ystl::Vector (600.0f, 0.0f, 0.0f));
-  bot->team_ = Team::CT;
-  bot->ClearTasks ();
-  bot->StartTask (TaskId::Normal, TaskPri::kNormal, 1, 0.0f, true);
-  TasksHook::SetCurrentNode (*bot, 1);
-  TasksHook::FindValid (*bot);
-  TasksHook::Execute (*bot);
-  CHECK (bot->GetTaskId () == TaskId::Normal);
-  game_state.SetBombPlanted (false);
-  bot->team_ = Team::Terrorist;
-
   // camped walls fall back to a random direction...
   bot->ClearTasks ();
   TasksHook::SetCurrentNode (*bot, 1);
@@ -1427,34 +1258,6 @@ TEST_CASE ("unit/tasks_shelter") {
   bot->blind_timer_.invalidate ();
   bot->ClearTasks ();
 
-  // escapees draw the knife and head for the far side...
-  game_state.SetBombPlanted (true);
-  game_state.SetBombOrigin (false, ystl::Vector (3000.0f, 0.0f, 0.0f));
-  bot->weapon_type_ = WeaponType::Rifle;
-  bot->current_weapon_ = Weapon::AK47;
-  TasksHook::SetEnemy (*bot, nullptr);
-  TasksHook::SetLastEnemy (*bot, nullptr);
-  TasksHook::SetCurrentNode (*bot, 1);
-  TasksHook::FindValid (*bot);
-  TasksHook::Rng (*bot).force_float (1600.0f);
-  bot->ClearTasks ();
-  bot->StartTask (TaskId::EscapeFromBomb, TaskPri::kEscapeFromBomb, kInvalidNodeIndex, 0.0f, true);
-  TasksHook::Execute (*bot);
-  CHECK ((bot->GetTaskId () == TaskId::EscapeFromBomb || bot->GetTaskId () == TaskId::Camp));
-  TasksHook::Rng (*bot).clear_forced ();
-
-  // ...reaching the far side camps the spot...
-  const int escape_index = bot->Task ()->data;
-
-  if (graph.Exists (escape_index)) {
-    TasksHook::SetCurrentNode (*bot, escape_index);
-    TasksHook::FindValid (*bot);
-    bot->pev->origin = graph[escape_index].origin;
-    TasksHook::Rng (*bot).force_float (1600.0f);
-    TasksHook::Execute (*bot);
-    TasksHook::Rng (*bot).clear_forced ();
-  }
-  game_state.SetBombPlanted (false);
 
   bots.Destroy ();
 }
@@ -1575,122 +1378,6 @@ TEST_CASE ("unit/tasks_covert") {
   bot->StartTask (TaskId::DoubleJump, TaskPri::kDoubleJump, kInvalidNodeIndex, game.Time () + 100.0f, true);
   TasksHook::Execute (*bot);
   CHECK (bot->GetTaskId () == TaskId::DoubleJump);
-
-  bots.Destroy ();
-}
-
-TEST_CASE ("unit/tasks_vault") {
-  testhost::FakeEngine engine;
-  testhost::FakeCSApi cs {};
-
-  engine.Initialise (YAPB_TEST_GAMEDIR "/cstrike");
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_CSDLL, cs));
-  cs.reset ();
-  GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
-  HOST_REQUIRE (cs.entered () != 0);
-  gamefuncs_t table {};
-  HOST_REQUIRE (GetEntityAPI (&table, 140) != 0);
-  game.Precache ();
-  HOST_REQUIRE (engine.SpawnEntity ("func_bomb_target") != nullptr);
-  table.pfnServerActivate (engine.EdictList (), engine.EdictCount (), 16);
-  if (analyzer.IsAnalyzing ()) {
-    analyzer.Suspend ();
-  }
-  BuildTasksGraph ();
-  HOST_REQUIRE (game.MapIs (MapFlags::Demolition));
-  bots.InitQuota ();
-  cv_quota.Set (10);
-  practice.Load ();
-
-  bots.Addbot ("VlA", Difficulty::Normal, Personality::Normal, Team::Terrorist, Skin::Terror, true);
-  HOST_REQUIRE (testhost::PumpBots (engine, 1));
-
-  Bot *bot = testhost::FindBot ("VlA");
-  HOST_REQUIRE (bot != nullptr);
-  bot->pev->origin = ystl::Vector (100.0f, 0.0f, 0.0f);
-  bot->pev->view_ofs = ystl::Vector (0.0f, 0.0f, 28.0f);
-  bot->pev->v_angle = ystl::Vector (0.0f, 0.0f, 0.0f);
-  bot->team_ = Team::Terrorist;
-  bot->pev->maxspeed = 270.0f;
-
-  // planting without the bomb guards the site...
-  bot->has_c4_ = false;
-  bot->ClearTasks ();
-  bot->StartTask (TaskId::PlantBomb, TaskPri::kPlantBomb, kInvalidNodeIndex, 0.0f, true);
-  TasksHook::Execute (*bot);
-  CHECK (bot->GetTaskId () != TaskId::PlantBomb);
-
-  // ...live foes stall the plant...
-  bot->has_c4_ = true;
-  bot->in_bomb_zone_ = true;
-  bot->current_weapon_ = Weapon::C4;
-  bot->weapon_type_ = WeaponType::Pistol;
-  edict_t *foe = game.CreateFakeClient ("VlFoe");
-  HOST_REQUIRE (!game.IsNullEntity (foe));
-  foe->v.flags &= ~FL_FAKECLIENT;
-  foe->v.health = 100.0f;
-  foe->v.origin = ystl::Vector (200.0f, 0.0f, 0.0f);
-  clients.Update ();
-  clients[foe].team = Team::CT;
-  TasksHook::SetEnemy (*bot, foe);
-  bot->has_progress_bar_ = false;
-  bot->ClearTasks ();
-  bot->StartTask (TaskId::PlantBomb, TaskPri::kPlantBomb, kInvalidNodeIndex, 0.0f, true);
-  TasksHook::Execute (*bot);
-  CHECK (bot->GetTaskId () != TaskId::PlantBomb);
-
-  // ...ducked planters hold both buttons...
-  TasksHook::SetEnemy (*bot, nullptr);
-  bot->pev->flags |= FL_DUCKING;
-  bot->ClearTasks ();
-  bot->StartTask (TaskId::PlantBomb, TaskPri::kPlantBomb, kInvalidNodeIndex, 0.0f, true);
-  TasksHook::Execute (*bot);
-  CHECK (!!(bot->pev->button & IN_ATTACK));
-  CHECK (!!(bot->pev->button & IN_DUCK));
-  bot->pev->button = 0;
-  bot->pev->flags &= ~FL_DUCKING;
-  bot->has_c4_ = false;
-  bot->in_bomb_zone_ = false;
-
-  // hopeless defuses hold the line when the use is held...
-  mp_c4timer.Set (35);
-  game_state.SetBombPlanted (true);
-  game_state.SetBombOrigin (false, ystl::Vector (500.0f, 0.0f, 0.0f));
-  bot->team_ = Team::CT;
-  bot->has_defuser_ = false;
-  bot->has_progress_bar_ = false;
-  TasksHook::SetOldButtons (*bot, IN_USE);
-  TasksHook::Rng (*bot).force_float (4.0f);
-  TasksHook::DefuseWatchTimer (*bot).invalidate ();
-  bot->ClearTasks ();
-  bot->StartTask (TaskId::DefuseBomb, TaskPri::kDefuseBomb, kInvalidNodeIndex, 0.0f, true);
-  TasksHook::Execute (*bot);
-  CHECK (bot->GetTaskId () == TaskId::DefuseBomb);
-
-  // ...stalled approaches give up after the watch lapses...
-  engine.AdvanceTime (5.0f);
-  TasksHook::Execute (*bot);
-  TasksHook::Execute (*bot);
-  CHECK (bot->GetTaskId () != TaskId::DefuseBomb);
-  TasksHook::Rng (*bot).clear_forced ();
-  TasksHook::SetOldButtons (*bot, 0);
-
-  // ...close defuses hold use and duck...
-  game_state.SetBombPlanted (true);
-  game_state.SetBombOrigin (false, ystl::Vector (120.0f, 0.0f, 0.0f));
-  bot->pev->origin = ystl::Vector (100.0f, 0.0f, 0.0f);
-  bot->has_progress_bar_ = true;
-  bot->ClearTasks ();
-  bot->StartTask (TaskId::DefuseBomb, TaskPri::kDefuseBomb, kInvalidNodeIndex, 0.0f, true);
-  engine.AdvanceTime (0.1f);
-  TasksHook::SetDuckDefuse (*bot, true);
-  TasksHook::Execute (*bot);
-  CHECK (!!(bot->pev->button & IN_USE));
-  CHECK (!!(bot->pev->button & IN_DUCK));
-  bot->pev->button = 0;
-  bot->has_progress_bar_ = false;
-  game_state.SetBombPlanted (false);
-  mp_c4timer.Revert ();
 
   bots.Destroy ();
 }
@@ -1821,25 +1508,6 @@ TEST_CASE ("unit/tasks_flame") {
   TasksHook::Execute (*bot);
   CHECK (bot->pickup_item_ == nullptr || bot->GetTaskId () == TaskId::PickupItem);
 
-  // ...planted bombs become defuses up close...
-  game_state.SetBombPlanted (false);
-  edict_t *c4 = engine.SpawnEntity ("grenade");
-  HOST_REQUIRE (c4 != nullptr);
-  c4->v.model = string_t (engine.AllocString ("models/w_c4.mdl"));
-  const float c4_pos[3] = { 110.0f, 0.0f, 0.0f };
-  engine.Funcs ().pfnSetOrigin (c4, c4_pos);
-  bot->team_ = Team::CT;
-  bot->num_enemies_left_ = 0;
-  bot->num_friends_left_ = 0;
-  bot->pickup_item_ = c4;
-  bot->pickup_type_ = Pickup::PlantedC4;
-  bot->ClearTasks ();
-  bot->StartTask (TaskId::PickupItem, 50.0f, kInvalidNodeIndex, 0.0f, true);
-  TasksHook::Execute (*bot);
-  CHECK (bot->GetTaskId () == TaskId::DefuseBomb || bot->GetTaskId () == TaskId::PickupItem);
-  bot->team_ = Team::Terrorist;
-  bot->ClearTasks ();
-
   // ...live hostages are used face to face...
   edict_t *hos = engine.SpawnEntity ("hostage_entity");
   HOST_REQUIRE (hos != nullptr);
@@ -1854,20 +1522,6 @@ TEST_CASE ("unit/tasks_flame") {
   TasksHook::Execute (*bot);
   TasksHook::Rng (*bot).clear_forced ();
   CHECK (bot->pickup_item_ == nullptr || bot->GetTaskId () != TaskId::PickupItem);
-
-  // ...carried kits skip the pickup...
-  edict_t *kit = engine.SpawnEntity ("weaponbox");
-  HOST_REQUIRE (kit != nullptr);
-  const float kit_pos[3] = { 110.0f, 0.0f, 0.0f };
-  engine.Funcs ().pfnSetOrigin (kit, kit_pos);
-  bot->has_defuser_ = true;
-  bot->pickup_item_ = kit;
-  bot->pickup_type_ = Pickup::DefusalKit;
-  bot->ClearTasks ();
-  bot->StartTask (TaskId::PickupItem, 50.0f, kInvalidNodeIndex, 0.0f, true);
-  TasksHook::Execute (*bot);
-  CHECK (bot->pickup_item_ == nullptr);
-  bot->has_defuser_ = false;
 
   // ...close buttons are pressed face to face...
   edict_t *btn = engine.SpawnEntity ("func_button");
@@ -2086,7 +1740,6 @@ TEST_CASE ("unit/tasks_novel") {
   bot->agression_level_ = 1.0f;
   bot->num_friends_left_ = 2;
   bot->num_enemies_left_ = 1;
-  bot->has_c4_ = false;
   TasksHook::SetLastEnemy (*bot, foe);
   TasksHook::SetLastEnemyOrigin (*bot, ystl::Vector (500.0f, 0.0f, 0.0f));
   TasksHook::SetStates (*bot, Sense::Invalid);

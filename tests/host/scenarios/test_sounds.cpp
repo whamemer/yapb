@@ -110,21 +110,11 @@ TEST_CASE ("unit/sounds_classify") {
   CHECK (bclient.noise.pos == ystl::Vector (100.0f, 0.0f, 0.0f));
   CHECK (bclient.noise.last == game.Time () + 2.0f);
 
-  // ordering beats the catch-all: planted c4 is Defuse, not fire
-  sounds.Acquire (bot->Ent (), "weapons/c4_explode1.wav", 1.0f, 1.0f);
-  CHECK (bclient.noise.type == Noise::Defuse);
-  CHECK (bclient.noise.dist == 4096.0f * 0.8f);
-
-  // flashbangs count as explosions, beeps keep their own radius
+  // flashbangs count as explosions
   // (active louder noise wins, so each probe starts isolated)
   bclient.noise = ClientNoise {};
   sounds.Acquire (bot->Ent (), "weapons/flashbang-1.wav", 1.0f, 1.0f);
   CHECK (bclient.noise.type == Noise::Explosion);
-
-  bclient.noise = ClientNoise {};
-  sounds.Acquire (bot->Ent (), "weapons/c4_beep1.wav", 1.0f, 1.0f);
-  CHECK (bclient.noise.type == Noise::Defuse);
-  CHECK (bclient.noise.dist == kBombHearDistance * 0.8f);
 
   // signature samples across the whole database
   struct Expect {

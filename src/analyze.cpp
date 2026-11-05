@@ -2452,11 +2452,7 @@ void GraphAnalyze::MarkGoals () {
     });
   };
 
-  if (game.MapIs (MapFlags::Demolition)) {
-    update_node_flags (NodeFlag::Goal, "func_bomb_target"); // bombspot zone
-    update_node_flags (NodeFlag::Goal, "info_bomb_target"); // bombspot zone (same as above)
-  }
-  else if (game.MapIs (MapFlags::HostageRescue)) {
+  if (game.MapIs (MapFlags::HostageRescue)) {
     update_node_flags (NodeFlag::Rescue, "func_hostage_rescue"); // hostage rescue zone
     update_node_flags (NodeFlag::Rescue, "info_hostage_rescue"); // hostage rescue zone (same as above)
     update_node_flags (NodeFlag::Rescue, "info_player_start"); // then add ct spawnpoints
@@ -2597,11 +2593,7 @@ void GraphAnalyze::MarkTeamSides () {
   // defenders guard the objective, attackers work the routes (podbot canon)
   Team defenders = Team::Invalid, attackers = Team::Invalid;
 
-  if (game.MapIs (MapFlags::Demolition)) {
-    defenders = Team::CT;
-    attackers = Team::Terrorist;
-  }
-  else if (game.MapIs (MapFlags::HostageRescue)) {
+  if (game.MapIs (MapFlags::HostageRescue)) {
     defenders = Team::Terrorist;
     attackers = Team::CT;
   }

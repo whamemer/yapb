@@ -138,9 +138,6 @@ void Game::LevelInitialize (edict_t *entities, int max) {
     else if (IsHostageEntity (ent)) {
       map_flags_ |= MapFlags::HostageRescue; // rescue map
     }
-    else if (classname == "func_bomb_target" || classname == "info_bomb_target") {
-      map_flags_ |= MapFlags::Demolition; // defusion map
-    }
     else if (classname == "func_escapezone") {
       map_flags_ |= MapFlags::Escape;
 
@@ -1219,9 +1216,6 @@ void Game::SlowFrame () {
   // run something that is should run more
   if (half_second_timer_.elapsed ()) {
 
-    // refresh bomb origin in case some plugin moved it out
-    game_state.SetBombOrigin ();
-
     // rescan mode 2x2 walls
     mode_walls.Frame ();
 
@@ -1545,17 +1539,6 @@ bool Game::IsPlayerEntity (edict_t *ent) const {
     return !ystl::strings.is_empty (ent->v.netname.chars ());
   }
   return false;
-}
-
-bool Game::IsBombEntity (edict_t *ent) const {
-  if (!game.MapIs (MapFlags::Demolition) || IsNullEntity (ent)) {
-    return false;
-  }
-  const auto classname = ent->v.classname.str ();
-  const auto model = ent->v.model.str (9);
-
-  return (classname.starts_with ("grenade") && conf.GetBombModelName () == model) ||
-         (classname.starts_with ("weaponbox") && model == "backpack.mdl");
 }
 
 bool Game::IsMonsterEntity (edict_t *ent) const {
@@ -2047,56 +2030,11 @@ void PlayerHitboxEnumerator::Reset () {
   }
 }
 
-void GameState::SetBombOrigin (bool reset, const ystl::Vector &pos) {
-  // this function stores the bomb position as a vector
-
-  if (!game.MapIs (MapFlags::Demolition) || !game_state.IsBombPlanted ()) {
-    return;
-  }
-
-  if (reset) {
-    bomb_origin_.clear ();
-    bomb_entity_ = nullptr;
-    SetBombPlanted (false);
-
-    return;
-  }
-
-  if (!pos.empty ()) {
-    bomb_origin_ = pos;
-    bomb_entity_ = nullptr;
-    return;
-  }
-  bool was_found = false;
-  auto bomb_model = conf.GetBombModelName ();
-
-  game.SearchEntities ("classname", "grenade", [&] (edict_t *ent) {
-    if (game.IsEntityModelMatches (ent, bomb_model)) {
-      bomb_origin_ = game.GetEntityOrigin (ent);
-      bomb_entity_ = ent;
-
-      was_found = true;
-
-      return EntitySearchResult::Break;
-    }
-    return EntitySearchResult::Continue;
-  });
-
-  if (!was_found) {
-    bomb_origin_.clear ();
-    bomb_entity_ = nullptr;
-
-    SetBombPlanted (false);
-  }
-}
-
 void GameState::RoundStart () {
   round_over_ = false;
-  time_bomb_planted_ = 0.0f;
 
   // tell the bots
   bots.InitRound ();
-  SetBombOrigin (true);
 
   // calculate the round mid/end in world time
   time_round_start_ = game.Time () + mp_freezetime.As<float> ();
@@ -2117,25 +2055,6 @@ bool GameState::IsEarlyRound (const float timestamp) const {
   return time_round_start_ + mp_freezetime.As<float> () + timestamp > game.Time ();
 }
 
-float GameState::GetBombTimeLeft () const {
-  if (!bomb_planted_) {
-    return 0.0f;
-  }
-  return ystl::max (time_bomb_planted_ + mp_c4timer.As<float> () - game.Time (), 0.0f);
-}
-
-void GameState::SetBombPlanted (bool is_planted) {
-  if (cv_ignore_objectives) {
-    bomb_planted_ = false;
-    return;
-  }
-
-  if (is_planted) {
-    time_bomb_planted_ = game.Time ();
-  }
-  bomb_planted_ = is_planted;
-}
-
 void GameState::UpdateActiveGrenade () {
   constexpr auto kUpdateTime = 0.25f;
 
@@ -2144,35 +2063,29 @@ void GameState::UpdateActiveGrenade () {
   }
   active_grenades_.clear (); // clear previously stored grenades
 
-  // need to ignore bomb model in active grenades
-  auto bomb_model = conf.GetBombModelName ();
-
   // search the map for any type of grenade
   game.SearchEntities ("classname", "grenade", [&] (edict_t *e) {
-    // do not count c4 as a grenade
-    if (!game.IsEntityModelMatches (e, bomb_model)) {
-      const auto model = e->v.model.str (9);
+    const auto model = e->v.model.str (9);
 
-      auto kind = GrenadeKind::Other;
+    auto kind = GrenadeKind::Other;
 
-      if (model == kFlashbangModelName) {
-        kind = GrenadeKind::Flash;
-      }
-      else if (model == kExplosiveModelName || (game.Is (GameFlags::DayOfDefeat) && (model == "grenade.mdl" || model == "stick.mdl" || model == "mills.mdl"))) {
-        kind = GrenadeKind::Explosive;
-      }
-      else if (model == kSmokeModelName) {
-        kind = GrenadeKind::Smoke;
-      }
-
-      // attach the frozen detonation point once the smoke has popped
-      ystl::Vector origin {};
-
-      if (smoke_detonations_.exists (e)) {
-        origin = smoke_detonations_[e];
-      }
-      active_grenades_.push (ActiveGrenade { e, kind, origin });
+    if (model == kFlashbangModelName) {
+      kind = GrenadeKind::Flash;
     }
+    else if (model == kExplosiveModelName || (game.Is (GameFlags::DayOfDefeat) && (model == "grenade.mdl" || model == "stick.mdl" || model == "mills.mdl"))) {
+      kind = GrenadeKind::Explosive;
+    }
+    else if (model == kSmokeModelName) {
+      kind = GrenadeKind::Smoke;
+    }
+
+    // attach the frozen detonation point once the smoke has popped
+    ystl::Vector origin {};
+
+    if (smoke_detonations_.exists (e)) {
+      origin = smoke_detonations_[e];
+    }
+    active_grenades_.push (ActiveGrenade { e, kind, origin });
     return EntitySearchResult::Continue; // continue iteration
   });
   active_grenades_update_time_.start ();

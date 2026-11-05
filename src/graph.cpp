@@ -3634,8 +3634,6 @@ void Graph::SeedBasicNodes () {
   auto_create_for_entity (NodeAddFlag::Rescue, "func_hostage_rescue"); // hostage rescue zone
   auto_create_for_entity (NodeAddFlag::Rescue, "info_hostage_rescue"); // hostage rescue zone (same as above)
 
-  auto_create_for_entity (NodeAddFlag::Goal, "func_bomb_target"); // bombspot zone
-  auto_create_for_entity (NodeAddFlag::Goal, "info_bomb_target"); // bombspot zone (same as above)
 
   auto_create_for_entity (NodeAddFlag::Goal, "hostage_entity"); // hostage entities
   auto_create_for_entity (NodeAddFlag::Goal, "monster_scientist"); // hostage entities (same as above)

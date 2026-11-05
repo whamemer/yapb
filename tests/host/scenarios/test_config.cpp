@@ -201,7 +201,6 @@ TEST_CASE ("unit/config_lookups") {
   // ...custom values fall back to defaults, then to empty...
   conf.LoadCustomConfig ();
   CHECK (conf.FetchCustom ("C4ModelName") == "c4.mdl");
-  CHECK (conf.GetBombModelName () == "c4.mdl");
   CHECK (conf.FetchCustom ("NoSuchKey") == "");
   CHECK (conf.GetRandomAvatar () == "");
 

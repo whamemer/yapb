@@ -17,8 +17,6 @@ enum class TaskId : int32_t {
   FollowUser,
   PickupItem,
   Camp,
-  PlantBomb,
-  DefuseBomb,
   Attack,
   Hunt,
   SeekCover,
@@ -26,7 +24,6 @@ enum class TaskId : int32_t {
   ThrowFlashbang,
   ThrowSmoke,
   DoubleJump,
-  EscapeFromBomb,
   ShootBreakable,
   Hide,
   Blind,
@@ -45,8 +42,7 @@ constexpr auto kSpraypaint { 38.0f };
 constexpr auto kFollowUser { 39.0f };
 constexpr auto kMoveTo { 50.0f };
 constexpr auto kButton { 51.0f };
-constexpr auto kDefuseBomb { 88.0f };
-constexpr auto kPlantBomb { 89.0f };
+constexpr auto kYield { 89.0f }; // step back to let a player pass on a ladder
 constexpr auto kAttack { 90.0f };
 constexpr auto kSeekCover { 91.0f };
 constexpr auto kHide { 92.0f };
@@ -54,7 +50,6 @@ constexpr auto kThrow { 99.0f };
 constexpr auto kDoubleJump { 99.0f };
 constexpr auto kBlind { 100.0f };
 constexpr auto kShootBreakable { 100.0f };
-constexpr auto kEscapeFromBomb { 100.0f };
 }
 
 // tasks definition

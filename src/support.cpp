@@ -181,7 +181,7 @@ edict_t *Support::FindNearest (const NearestPlayerQuery &query, bool bots_only) 
     }
 
     if ((query.same_team && client.team != game.GetPlayerTeam (query.origin)) || (query.alive && !client.IsUsedAndAlive ()) ||
-        (query.visible && (client.ent->v.effects & EF_NODRAW)) || (query.skip_c4 && has_flag (client.ent->v.weapons, Weapon::C4))) {
+        (query.visible && (client.ent->v.effects & EF_NODRAW))) {
 
       continue; // filter players with parameters
     }

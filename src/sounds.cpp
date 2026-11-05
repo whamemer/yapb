@@ -11,12 +11,6 @@
 namespace bot {
 
 static constexpr SoundTemplate kSoundDatabase[] = {
-  // c4 / bomb
-  { .prefix = "weapons/c4_d",        .flags = Noise::Defuse,     .base_radius = 2048.0f,           .duration = 3.00f },
-  { .prefix = "weapons/c4_beep",     .flags = Noise::Defuse,     .base_radius = kBombHearDistance, .duration = 2.00f },
-  { .prefix = "weapons/c4_explode",  .flags = Noise::Defuse,     .base_radius = 4096.0f,           .duration = 4.00f },
-  { .prefix = "weapons/c4_p",        .flags = Noise::Defuse,     .base_radius = 1024.0f,           .duration = 1.50f },
-
   // smoke grenade
   { .prefix = "weapons/sg_explode",  .flags = Noise::SGDetonate, .base_radius = 1024.0f,           .duration = 2.00f },
 

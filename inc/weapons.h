@@ -23,12 +23,9 @@ enum class DodOrder : int32_t {
 enum class Pickup : int32_t {
   None = 0,
   Weapon,
-  DroppedC4,
-  PlantedC4,
   Hostage,
   Button,
   Shield,
-  DefusalKit,
   Items,
   AmmoAndKits
 };
@@ -308,10 +305,8 @@ public:
   ystl::IntervalTimer last_fired_timer_ {}; // time to last firing
 
   // equipment
-  bool has_defuser_ {}; // does bot has defuser
   bool has_nvg_ {}; // does bot has nightvision goggles
   bool uses_nvg_ {}; // does nightvision goggles turned on
-  bool has_c4_ {}; // does bot has c4 bomb
 };
 
 } // namespace bot

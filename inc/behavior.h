@@ -145,9 +145,6 @@ protected:
   float prev_speed_ {}; // speed some frames before
   float previous_think_time_ {}; // time bot last thinked
   ystl::CountdownTimer knife_attack_timer_ {}; // time to rush with knife (at the beginning of the round)
-  ystl::CountdownTimer duck_defuse_check_timer_ {}; // time to check for ducking for defuse
-  ystl::CountdownTimer near_bomb_timer_ {}; // falls back to direct defuse after hanging around the bomb
-  ystl::CountdownTimer defuse_watch_timer_ {}; // gives up the defuse if the bomb can't actually be reached
   ystl::CountdownTimer cover_search_timer_ {}; // cooldown before next seek cover attempt
   ystl::CountdownTimer logo_spray_timer_ {}; // time bot last spray logo
   ystl::CountdownTimer sound_update_timer_ {}; // time to update the sound
@@ -165,13 +162,8 @@ protected:
   float last_damage_timestamp_ {}; // last damage from take damage fn
   float moved_distance_ {}; // bot moved distance
 
-  bool defended_bomb_ {}; // defend action issued
-  bool escaped_from_bomb_ {}; // already ran away from the ticking bomb, don't re-enter
-  bool bomb_known_ {}; // bot has learned the bomb is planted (sight, beep, noise or teammate)
   bool defend_hostage_ {}; // defend action issued
-  bool duck_defuse_ {}; // should or not bot duck to defuse bomb
   bool is_leader_ {}; // bot is leader of his team
-  bool move_to_c4_ {}; // ct is moving to bomb
   bool is_creature_ {}; // bot is not a player, but something else ? zombie ?
   bool is_on_infected_team_ {}; // bot is zombie (this assumes bot is a creature)
   bool infected_enemy_team_ {}; // the enemy is a zombie (assumed to be a hostile creature)
@@ -217,7 +209,6 @@ public:
   ystl::CountdownTimer emotion_update_timer_ {}; // next time to sanitize emotions
   ystl::CountdownTimer team_contact_timer_ {}; // cooldown before reacting to a shared contact again
   ystl::CountdownTimer team_cohesion_timer_ {}; // cooldown before regrouping with teammates again
-  ystl::CountdownTimer bomb_guard_timer_ {}; // cooldown before covering the bomb defuser again
   ystl::CountdownTimer target_switch_timer_ {}; // cooldown before focusing a teammate's target again
   ystl::CountdownTimer hostage_wait_giveup_ {}; // stop waiting for a hostage that never catches up
 

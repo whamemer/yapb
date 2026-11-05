@@ -618,7 +618,7 @@ bool Bot::LookupEnemies () {
       return true;
     }
     else {
-      const bool objective_callout = see_enemy_timer_.greater_than (3.0f) && (has_c4_ || has_hostage_ || !game.IsNullEntity (target_entity_));
+      const bool objective_callout = see_enemy_timer_.greater_than (3.0f) && (has_hostage_ || !game.IsNullEntity (target_entity_));
 
       if (objective_callout && bots.TryTeamSpeech (team_, 1.5f, SpeechTopic::Enemy, SpeechPriority::Normal)) {
         if (cv_radio_mode.As<int> () == 2) {
@@ -742,8 +742,7 @@ bool Bot::LookupEnemies () {
 
   // check if bots should reload
   if ((aim_flags_ <= AimFlags::PredictPath && see_enemy_timer_.greater_than (3.0f) && game.IsNullEntity (last_enemy_) &&
-        game.IsNullEntity (enemy_) && GetTaskId () != TaskId::ShootBreakable && GetTaskId () != TaskId::PlantBomb &&
-        GetTaskId () != TaskId::DefuseBomb) ||
+        game.IsNullEntity (enemy_) && GetTaskId () != TaskId::ShootBreakable) ||
       game_state.IsRoundOver ()) {
 
     if (reload_data_.state == Reload::None) {
@@ -1063,9 +1062,9 @@ void Bot::AttackMovement () {
   }
   const bool is_enemy_cone = IsInViewCone (enemy_->v.origin);
 
-  // only take cover when bomb is not planted and enemy can see the bot or the bot is vip
+  // only take cover when the enemy can see the bot or the bot is vip
   if (!game.Is (GameFlags::CSDM) && !IsKnifeMode ()) {
-    if (has_flag (states_, Sense::SeeingEnemy) && approach < 30 && !game_state.IsBombPlanted () && cover_search_timer_.elapsed () &&
+    if (has_flag (states_, Sense::SeeingEnemy) && approach < 30 && cover_search_timer_.elapsed () &&
         (is_enemy_cone || is_vip_ || reload_data_.is_reloading || infected_enemy_team_)) {
 
       StartTask (TaskId::SeekCover, TaskPri::kSeekCover, kInvalidNodeIndex, 0.0f, true);
@@ -1617,7 +1616,6 @@ void Bot::CheckGrenadesThrow () {
     return; // the bits of pev->weapons are the weapons of day of defeat, the grenades of the game are thrown by DodGrenade
   }
   // do not check cancel if we have grenade in out hands
-  const bool preventible_tasks = HasBombTask ();
   const bool is_grenade_mode = IsGrenadeWar ();
 
   auto clear_throw_states = [] (Sense &states) {
@@ -1627,8 +1625,8 @@ void Bot::CheckGrenadesThrow () {
   // check if throwing a grenade is a good thing to do
   const auto throwing_condition =
     is_grenade_mode ? last_enemy_origin_.empty ()
-                    : (preventible_tasks || IsInNarrowPlace () || cv_ignore_enemies || is_using_grenade_ || reload_data_.is_reloading ||
-                        (IsKnifeMode () && !game_state.IsBombPlanted ()) || !grenade_check_timer_.elapsed () || last_enemy_origin_.empty ());
+                    : (IsInNarrowPlace () || cv_ignore_enemies || is_using_grenade_ || reload_data_.is_reloading ||
+                        IsKnifeMode () || !grenade_check_timer_.elapsed () || last_enemy_origin_.empty ());
 
   if (throwing_condition) {
     clear_throw_states (states_);
@@ -1664,7 +1662,7 @@ void Bot::CheckGrenadesThrow () {
     }
     else if (grenade_to_throw == Weapon::Smoke) {
       // reduce cancel chance in tactical situations
-      if (in_bomb_zone_ || health_value_ < 50.0f || has_flag (last_enemy_->v.weapons, kSniperWeaponMask)) {
+      if (health_value_ < 50.0f || has_flag (last_enemy_->v.weapons, kSniperWeaponMask)) {
         cancel_prob = difficulty_ >= Difficulty::Normal ? 15 : 25;
       }
       else {
@@ -1817,12 +1815,7 @@ void Bot::CheckGrenadesThrow () {
         const float distance_to_enemy = last_enemy_->v.origin.distance (pev->origin);
 
         // context-aware smoke placement
-        if (in_bomb_zone_ && (has_c4_ || GetTaskId () == TaskId::PlantBomb)) {
-          // planting: smoke closer to bot for cover (30-40% distance)
-          const float smoke_distance = distance_to_enemy * rg (0.3f, 0.4f);
-          smoke_target = pev->origin + to_enemy * smoke_distance;
-        }
-        else if (health_value_ < 50.0f || reload_data_.is_reloading) {
+        if (health_value_ < 50.0f || reload_data_.is_reloading) {
           // retreating/low hp: smoke closer for escape cover (25-35% distance)
           const float smoke_distance = distance_to_enemy * rg (0.25f, 0.35f);
           smoke_target = pev->origin + to_enemy * smoke_distance;

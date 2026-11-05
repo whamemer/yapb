@@ -28,43 +28,14 @@ void MessageDispatch::NetMsgTextMsg () {
   }
   const auto cached = *cached_item;
 
-  // reset bomb position for all the bots
-  const auto reset_bomb_position = [] () -> void {
-    if (game.MapIs (MapFlags::Demolition)) {
-      game_state.SetBombOrigin (true);
-    }
-  };
-
   if (has_flag (cached, TextMsgCache::Commencing)) {
     util.SetNeedForWelcome (true);
   }
   else if (has_flag (cached, TextMsgCache::CounterWin)) {
     bots.SetLastWinner (Team::CT); // update last winner
-    reset_bomb_position ();
-  }
-  else if (has_flag (cached, TextMsgCache::RestartRound)) {
-    reset_bomb_position ();
   }
   else if (has_flag (cached, TextMsgCache::TerroristWin)) {
     bots.SetLastWinner (Team::Terrorist); // update last winner
-    reset_bomb_position ();
-  }
-  else if (has_flag (cached, TextMsgCache::BombPlanted) && !game_state.IsBombPlanted ()) {
-    game_state.SetBombPlanted (true);
-
-    for (auto &notify : bots) {
-      if (notify.is_alive_) {
-        notify.ClearSearchNodes ();
-
-        // clear only camp tasks
-        notify.ClearTask (TaskId::Camp);
-
-        if (cv_radio_mode.As<int> () == 2 && ystl::rg.chance (55) && notify.team_ == Team::CT) {
-          notify.PushRadioChat (RadioChat::WhereIsTheC4);
-        }
-      }
-    }
-    game_state.SetBombOrigin ();
   }
 
   // check for burst fire message
@@ -282,12 +253,6 @@ void MessageDispatch::NetMsgStatusIcon () {
   else if (has_flag (cached, StatusIconCache::VipSafety)) {
     bot_->in_vip_zone_ = (args_[enabled].long_ != 0);
   }
-  else if (has_flag (cached, StatusIconCache::C4)) {
-    bot_->in_bomb_zone_ = (args_[enabled].long_ == 2);
-  }
-  else if (has_flag (cached, StatusIconCache::Defuser)) {
-    bot_->has_defuser_ = (args_[enabled].long_ != 0);
-  }
 }
 
 void MessageDispatch::NetMsgDeathMsg () {
@@ -471,11 +436,6 @@ void MessageDispatch::NetMsgBarTime () {
   // check if has progress bar
   if (args_[enabled].long_ > 0) {
     bot_->has_progress_bar_ = true; // the progress bar on a hud
-
-    // notify bots about defusing has started
-    if (game.MapIs (MapFlags::Demolition) && game_state.IsBombPlanted () && bot_->team_ == Team::CT) {
-      bots.NotifyBombDefuse ();
-    }
   }
   else {
     bot_->has_progress_bar_ = false; // no progress bar or disappeared
@@ -495,7 +455,6 @@ void MessageDispatch::NetMsgItemStatus () {
   const auto mask = args_[value].long_;
 
   bot_->has_nvg_ = has_flag (mask, ItemStatus::Nightvision);
-  bot_->has_defuser_ = has_flag (mask, ItemStatus::DefusalKit);
 }
 
 void MessageDispatch::NetMsgNvgToggle () {
@@ -576,8 +535,6 @@ MessageDispatch::MessageDispatch () {
   // clang-format off
    text_msg_cache_ = { {
       { "#CTs_Win", TextMsgCache::CounterWin },
-      { "#Bomb_Defused", TextMsgCache::CounterWin },
-      { "#Bomb_Planted", TextMsgCache::BombPlanted },
       { "#Terrorists_Win", TextMsgCache::TerroristWin },
       { "#Round_Draw", TextMsgCache::RestartRound },
       { "#All_Hostages_Rescued", TextMsgCache::CounterWin },
@@ -590,7 +547,6 @@ MessageDispatch::MessageDispatch () {
       { "#VIP_Escaped", TextMsgCache::CounterWin },
       { "#Terrorists_Escaped", TextMsgCache::TerroristWin },
       { "#CTs_PreventEscape", TextMsgCache::CounterWin },
-      { "#Target_Bombed", TextMsgCache::TerroristWin },
       { "#Game_Commencing", TextMsgCache::Commencing },
       { "#Game_will_restart_in", TextMsgCache::RestartRound },
       { "#Switch_To_BurstFire", TextMsgCache::BurstOn },
@@ -614,9 +570,7 @@ MessageDispatch::MessageDispatch () {
    status_icon_cache_ = { {
       { "escape", StatusIconCache::Escape },
       { "rescue", StatusIconCache::Rescue },
-      { "vipsafety", StatusIconCache::VipSafety },
-      { "c4", StatusIconCache::C4 },
-      { "defuser", StatusIconCache::Defuser }
+      { "vipsafety", StatusIconCache::VipSafety }
    } };
 
    // register team info cache

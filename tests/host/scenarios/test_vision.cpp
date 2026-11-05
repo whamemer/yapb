@@ -67,9 +67,6 @@ struct VisionHook {
   static bool SeesItem (Bot &bot, const ystl::Vector &dest, ystl::StringRef classname) {
     return bot.SeesItem (dest, classname);
   }
-  static bool SeesC4 (Bot &bot, const ystl::Vector &dest) {
-    return bot.SeesC4 (dest);
-  }
   static bool SeesEnt (Bot &bot, const ystl::Vector &dest, bool from_body) {
     return bot.SeesEntity (dest, from_body);
   }
@@ -271,7 +268,6 @@ TEST_CASE ("unit/vision_sees") {
 
   // clear world: everything resolves
   CHECK (VisionHook::SeesItem (*bot, ystl::Vector (400.0f, 0.0f, 0.0f), "func_button"));
-  CHECK (VisionHook::SeesC4 (*bot, ystl::Vector (400.0f, 0.0f, 0.0f)));
   CHECK (VisionHook::SeesEnt (*bot, ystl::Vector (400.0f, 0.0f, 0.0f), false));
   CHECK (VisionHook::SeesEnt (*bot, ystl::Vector (400.0f, 0.0f, 0.0f), true));
 
@@ -289,7 +285,6 @@ TEST_CASE ("unit/vision_sees") {
   });
   CHECK (VisionHook::SeesItem (*bot, ystl::Vector (400.0f, 0.0f, 0.0f), "func_button"));
   CHECK (!VisionHook::SeesItem (*bot, ystl::Vector (400.0f, 0.0f, 0.0f), "func_door"));
-  CHECK (!VisionHook::SeesC4 (*bot, ystl::Vector (400.0f, 0.0f, 0.0f)));
 
   engine.AdvanceTime (0.2f);
   engine.SetTraceLineHook ([btn] (const float *, const float *, int, edict_t *, TraceResult *out) {
@@ -304,7 +299,6 @@ TEST_CASE ("unit/vision_sees") {
     out->fStartSolid = 1;
   });
   CHECK (!VisionHook::SeesItem (*bot, ystl::Vector (400.0f, 0.0f, 0.0f), "func_button"));
-  CHECK (!VisionHook::SeesC4 (*bot, ystl::Vector (400.0f, 0.0f, 0.0f)));
 
   // darkness guards on timers, nodes and invalid light...
   CHECK (bot->pev->impulse == 0);

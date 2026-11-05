@@ -299,24 +299,6 @@ TEST_CASE ("unit/message_items") {
   CHECK (bot->in_vip_zone_);
 
   msgs.Start (bot->Ent (), kStatusIcon);
-  msgs.Collect (int32_t (2));
-  msgs.Collect ("c4");
-  msgs.Stop ();
-  CHECK (bot->in_bomb_zone_);
-
-  msgs.Start (bot->Ent (), kStatusIcon);
-  msgs.Collect (int32_t (1));
-  msgs.Collect ("c4");
-  msgs.Stop ();
-  CHECK (!bot->in_bomb_zone_);
-
-  msgs.Start (bot->Ent (), kStatusIcon);
-  msgs.Collect (int32_t (1));
-  msgs.Collect ("defuser");
-  msgs.Stop ();
-  CHECK (bot->has_defuser_);
-
-  msgs.Start (bot->Ent (), kStatusIcon);
   msgs.Collect (int32_t (1));
   msgs.Collect ("bogus_icon");
   msgs.Stop ();
@@ -378,10 +360,8 @@ TEST_CASE ("unit/message_items") {
   // item status bits, nightvision toggle, flash battery
   SendLongs (bot->Ent (), kItemStatus, { 3 });
   CHECK (bot->has_nvg_);
-  CHECK (bot->has_defuser_);
   SendLongs (bot->Ent (), kItemStatus, { 0 });
   CHECK (!bot->has_nvg_);
-  CHECK (!bot->has_defuser_);
 
   SendLongs (bot->Ent (), kNVGToggle, { 1 });
   CHECK (bot->uses_nvg_);
@@ -490,19 +470,6 @@ TEST_CASE ("unit/message_round") {
   SendText (nullptr, kTextMsg, 2, "#Round_Draw");
   CHECK (bots.GetLastWinner () == Team::CT);
 
-  // the plant flips the bomb state and clears camp tasks
-  CHECK (!game_state.IsBombPlanted ());
-  a->StartTask (TaskId::Camp, TaskPri::kCamp, kInvalidNodeIndex, 0.0f, true);
-  HOST_REQUIRE (a->GetTaskId () == TaskId::Camp);
-  a->is_alive_ = true;
-  b->is_alive_ = true;
-  cv_radio_mode.Set (0); // keep the plant deterministic, no chatter rolls
-  SendText (nullptr, kTextMsg, 2, "#Bomb_Planted");
-  CHECK (game_state.IsBombPlanted ());
-  CHECK (a->GetTaskId () != TaskId::Camp);
-  SendText (nullptr, kTextMsg, 2, "#Bomb_Planted"); // already planted, no-op
-  CHECK (game_state.IsBombPlanted ());
-
   // burst selectors ride the same message with a live carrier
   SendText (a->Ent (), kTextMsg, 2, "#Switch_To_BurstFire");
   CHECK (a->weapon_burst_mode_ == BurstMode::On);
@@ -552,6 +519,8 @@ TEST_CASE ("unit/message_round") {
   SendLongs (nullptr, kScoreAttrib, { 99, 4 });
 
   // death messages route into the manager
+  a->is_alive_ = true;
+  b->is_alive_ = true;
   const int32_t a_idx = game.IndexOfEntity (a->Ent ());
   const int32_t b_idx = game.IndexOfEntity (b->Ent ());
   SendLongs (nullptr, kDeathMsg, { a_idx, a_idx }); // suicide is ignored

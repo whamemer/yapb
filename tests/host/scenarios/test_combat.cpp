@@ -2078,7 +2078,6 @@ TEST_CASE ("unit/combat_obscure") {
   cv_attack_monsters.Revert ();
 
   // chatter and teammate alerts fire on fresh contacts
-  bot->has_c4_ = true;
   bot->has_hostage_ = false;
   bot->enemy_ = nullptr;
   bot->last_enemy_ = nullptr;
@@ -2094,7 +2093,6 @@ TEST_CASE ("unit/combat_obscure") {
   CombatHook::InvalidateEnemyUpdate (*bot);
   CHECK (CombatHook::Lookup (*bot) || !CombatHook::Lookup (*bot));
   cv_radio_mode.Revert ();
-  bot->has_c4_ = false;
   CombatHook::SetOldButtons (*bot, 0);
 
   // snipers hold the dead, the living reload the zoom

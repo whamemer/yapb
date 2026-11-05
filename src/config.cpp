@@ -1850,7 +1850,6 @@ Noise Config::LookupNoiseFlags (ystl::StringRef value) {
     { "Hostage",    Noise::Hostage    },
     { "Broke",      Noise::Broke      },
     { "Door",       Noise::Door       },
-    { "Defuse",     Noise::Defuse     },
     { "SGDetonate", Noise::SGDetonate },
     { "WeaponFire", Noise::WeaponFire },
     { "Footstep",   Noise::Footstep   },

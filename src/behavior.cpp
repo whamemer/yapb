@@ -556,7 +556,7 @@ void Bot::UpdateEmotions () {
 void Bot::UpdateTeamAwareness () {
   // lone, un-engaged bots head for the last enemy contact a teammate shared, so the team converges
 
-  if (!is_alive_ || is_creature_ || game.Is (GameFlags::FreeForAll) || game_state.IsRoundOver () || !team_contact_timer_.elapsed () || has_c4_ ||
+  if (!is_alive_ || is_creature_ || game.Is (GameFlags::FreeForAll) || game_state.IsRoundOver () || !team_contact_timer_.elapsed () ||
       has_hostage_ || !game.IsNullEntity (enemy_) || !game.IsNullEntity (last_enemy_)) {
 
     return;
@@ -627,7 +627,7 @@ void Bot::UpdateTeamCohesion () {
   // team players regroup with the nearest living teammate instead of wandering off alone
 
   if (!is_alive_ || is_creature_ || game.Is (GameFlags::FreeForAll) || game_state.IsRoundOver () || !team_cohesion_timer_.elapsed () ||
-      has_c4_ || has_hostage_ || !game.IsNullEntity (enemy_) || !game.IsNullEntity (last_enemy_) || GetTaskId () != TaskId::Normal) {
+      has_hostage_ || !game.IsNullEntity (enemy_) || !game.IsNullEntity (last_enemy_) || GetTaskId () != TaskId::Normal) {
 
     return;
   }
@@ -653,8 +653,8 @@ void Bot::UpdateTeamCohesion () {
       leader = &mate;
     }
 
-    // escort whoever carries the objective (c4 / vip)
-    if (escort == nullptr && (mate.has_c4_ || mate.is_vip_)) {
+    // escort whoever carries the objective (the vip)
+    if (escort == nullptr && mate.is_vip_) {
       escort = &mate;
     }
     if (distance_sq < nearest_distance_sq) {
@@ -682,62 +682,6 @@ void Bot::UpdateTeamCohesion () {
   StartTask (TaskId::MoveTo, TaskPri::kMoveTo, kInvalidNodeIndex, 0.0f, true);
 
   team_cohesion_timer_.start (rg (4.0f, 8.0f));
-}
-
-void Bot::UpdateBombGuard () {
-  // idle bots respond to the planted bomb: CTs cover the defuser, Ts hold it or rush a defuser
-
-  if ((team_ != Team::CT && team_ != Team::Terrorist) || !is_alive_ || is_creature_ || !game_state.IsBombPlanted () ||
-      (team_ == Team::CT && !bomb_known_) || !bomb_guard_timer_.elapsed () || !game.IsNullEntity (enemy_) ||
-      has_flag (states_, Sense::SeeingEnemy)) {
-
-    return;
-  }
-
-  const auto bomb_origin = game_state.GetBombOrigin ();
-
-  // stopping a defuse is critical: converge on the bomb even from a roam goal
-  if (team_ == Team::Terrorist && IsEnemyDefusingBomb (bomb_origin)) {
-    if (GetTaskId () != TaskId::MoveTo) {
-      position_ = bomb_origin;
-      ClearSearchNodes ();
-      StartTask (TaskId::MoveTo, TaskPri::kMoveTo, kInvalidNodeIndex, 0.0f, true);
-    }
-    bomb_guard_timer_.start (rg (2.0f, 4.0f));
-
-    return;
-  }
-
-  const auto tid = GetTaskId ();
-
-  if (tid != TaskId::Normal && tid != TaskId::Pause) {
-    return;
-  }
-
-  // stay within reach of the bomb, otherwise keep doing what we were doing
-  if (bomb_origin.distance_sq (pev->origin) > ystl::sqrf (1024.0f)) {
-    return;
-  }
-
-  // for CTs it only matters once a teammate is actually working on the bomb
-  if (team_ == Team::CT && !IsBombDefusing (bomb_origin)) {
-    return;
-  }
-
-  const int index = FindDefendNode (bomb_origin);
-
-  // a teammate already covers that spot, don't double up
-  if (index == kInvalidNodeIndex || IsTeammateTargetingNode (index)) {
-    return;
-  }
-
-  // hold a nearby spot and watch the approach instead of stacking on the bomb
-  // (carry the node in the camp task too, so the claim survives after the move completes)
-  StartTask (TaskId::Camp, TaskPri::kCamp, index, game.Time () + rg (8.0f, 16.0f), true);
-  StartTask (TaskId::MoveTo, TaskPri::kMoveTo, index, 0.0f, true);
-  SelectCampButtons (index);
-
-  bomb_guard_timer_.start (rg (5.0f, 10.0f));
 }
 
 void Bot::UpdateHostageEscort () {
@@ -809,15 +753,6 @@ bool Bot::IsTeammateTargetingNode (int node) {
 void Bot::OverrideConditions () {
   const auto tid = GetTaskId ();
 
-  // check if we need to escape from bomb
-  if ((tid == TaskId::Normal || tid == TaskId::MoveTo) && game.MapIs (MapFlags::Demolition) && game_state.IsBombPlanted () && is_alive_ &&
-      IsOutOfBombTimer ()) {
-
-    CompleteTask (); // complete current task
-
-    // then start escape from bomb immediate
-    StartTask (TaskId::EscapeFromBomb, TaskPri::kEscapeFromBomb, kInvalidNodeIndex, 0.0f, true);
-  }
   float reach_enemy_knife_distance_sq = ystl::sqrf (128.0f);
 
   // special handling, if we have a knife in our hands
@@ -1118,184 +1053,7 @@ void Bot::CheckParachute () {
   }
 }
 
-bool Bot::TryTeleportToSealedBomb () {
-  // sometime bots sometimes walk onto a plant sealed by mode walls, so we cheat back:
-  // if the planted bomb is sealed off, teleport the bot inside instead of wandering outside
-
-  if (!mode_walls.HasWalls ()) {
-    return false;
-  }
-
-  if (!game.MapIs (MapFlags::Demolition) || !is_alive_) {
-    return false;
-  }
-
-  if (!game_state.IsBombPlanted () || has_progress_bar_) {
-    return false;
-  }
-
-  if (GetTaskId () == TaskId::EscapeFromBomb) {
-    return false;
-  }
-
-  if (team_ != Team::CT && team_ != Team::Terrorist) {
-    return false;
-  }
-  const auto &bomb_origin = game_state.GetBombOrigin ();
-
-  if (bomb_origin.empty ()) {
-    return false;
-  }
-
-  // not sealed - normal pathfinding handles it
-  if (!mode_walls.IsNodeBlocked (bomb_origin) && !mode_walls.IsSegmentBlocked (pev->origin, bomb_origin)) {
-    return false;
-  }
-
-  // sealed off, but we're already standing on the plant (e.g. inner partition) - nothing to cheat
-  if (pev->origin.distance_sq (bomb_origin) < ystl::sqrf (48.0f)) {
-    return false;
-  }
-
-  // find a free spot near the bomb (within defuse reach)
-  ystl::Vector dest {};
-  bool found = false;
-  float best_dist_sq = kInfiniteDistance;
-
-  for (const auto &node : graph) {
-    if (bomb_origin.distance_sq (node.origin) > ystl::sqrf (256.0f)) {
-      continue;
-    }
-
-    if (mode_walls.IsNodeBlocked (node.origin)) {
-      continue;
-    }
-
-    if (mode_walls.IsSegmentBlocked (node.origin, bomb_origin)) {
-      continue;
-    }
-    const float d = bomb_origin.distance_sq (node.origin);
-
-    if (d < best_dist_sq) {
-      best_dist_sq = d;
-      dest = node.origin;
-      found = true;
-    }
-  }
-
-  // no free graph node nearby - try radial offsets around the bomb
-  if (!found) {
-    constexpr float radii[] = { 48.0f, 96.0f, 144.0f };
-
-    for (const float r : radii) {
-      for (int dx = -1; dx <= 1 && !found; ++dx) {
-        for (int dy = -1; dy <= 1 && !found; ++dy) {
-          if (dx == 0 && dy == 0) {
-            continue;
-          }
-          ystl::Vector cand = bomb_origin + ystl::Vector (static_cast<float> (dx) * r, static_cast<float> (dy) * r, 16.0f);
-
-          if (mode_walls.IsNodeBlocked (cand)) {
-            continue;
-          }
-
-          if (mode_walls.IsSegmentBlocked (cand, bomb_origin)) {
-            continue;
-          }
-          dest = cand;
-          found = true;
-        }
-      }
-
-      if (found) {
-        break;
-      }
-    }
-  }
-
-  // last resort - bomb itself, if not inside a wall box
-  if (!found) {
-    if (mode_walls.IsNodeBlocked (bomb_origin)) {
-      return false;
-    }
-    dest = bomb_origin + ystl::Vector (0.0f, 0.0f, 16.0f);
-    found = true;
-  }
-
-  // jitter so the whole team doesn't stack on a single spot
-  const ystl::Vector base = dest;
-  dest.x += rg (-24.0f, 24.0f);
-  dest.y += rg (-24.0f, 24.0f);
-
-  if (mode_walls.IsNodeBlocked (dest) || mode_walls.IsSegmentBlocked (dest, bomb_origin)) {
-    dest = base;
-  }
-
-  engfuncs.pfnSetOrigin (Ent (), dest);
-  pev->velocity.clear ();
-
-  ClearSearchNodes ();
-  ChangeNodeIndex (graph.GetNearest (dest)); // node with path context, no-op when far from graph
-  prev_origin_ = dest;
-  dest_origin_ = dest;
-  stuck_timer_.invalidate ();
-  nav_timer_.reset ();
-
-  // force repath to the bomb on next think instead of keeping the outside fallback goal
-  Task ()->data = kInvalidNodeIndex;
-  chosen_goal_index_ = kInvalidNodeIndex;
-  bomb_search_overridden_ = false;
-
-  DebugMsg ("cheated via teleport to sealed bomb (walls up).");
-
-  return true;
-}
-
 void Bot::SlowFrame () {
-  TryTeleportToSealedBomb ();
-
-  if (game_state.IsBombPlanted () && team_ == Team::CT && is_alive_) {
-    const auto &bomb_position = game_state.GetBombOrigin ();
-    const bool force_bomb = num_friends_left_ == 0 || num_enemies_left_ == 0;
-
-    if (!has_progress_bar_ && GetTaskId () != TaskId::EscapeFromBomb &&
-        (force_bomb || pev->origin.distance_sq (bomb_position) < ystl::sqrf (1540.0f)) && !IsBombDefusing (bomb_position)) {
-
-      ignored_items_.clear ();
-      item_check_timer_.start (0.0f);
-
-      const auto tid = GetTaskId ();
-
-      if (tid == TaskId::Camp) {
-        ClearTask (GetTaskId ());
-      }
-
-      if (tid != TaskId::DefuseBomb) {
-        if (bomb_position.distance_sq (pev->origin) >= ystl::sqrf (96.0f)) {
-          near_bomb_timer_.invalidate ();
-
-          if ((bomb_known_ || force_bomb) && game.IsNullEntity (enemy_) && !has_flag (states_, Sense::SeeingEnemy) &&
-              (GetTaskId () != TaskId::MoveTo || position_.distance_sq (bomb_position) > ystl::sqrf (64.0f))) {
-            position_ = bomb_position;
-            ClearSearchNodes ();
-            StartTask (TaskId::MoveTo, TaskPri::kMoveTo, kInvalidNodeIndex, 0.0f, true);
-          }
-        }
-        else if (!near_bomb_timer_.started ()) {
-          near_bomb_timer_.start (rg (2.0f, 4.0f));
-        }
-        else if (near_bomb_timer_.elapsed ()) {
-          StartTask (TaskId::DefuseBomb, TaskPri::kDefuseBomb, kInvalidNodeIndex, 0.0f, true);
-        }
-      }
-      else {
-        near_bomb_timer_.invalidate ();
-      }
-    }
-  }
-  UpdateBombGuard ();
-  UpdateBombKnowledge ();
-
   CheckSpawnConditions ();
   CheckForChat ();
   CheckBreakablesAround ();
@@ -1326,17 +1084,7 @@ void Bot::Update () {
   team_ = game.GetPlayerTeam (Ent ());
   health_value_ = ystl::clamp (pev->health, 0.0f, 99999.9f);
 
-  if (team_ == Team::Terrorist && game.MapIs (MapFlags::Demolition)) {
-    has_c4_ = has_flag (pev->weapons, ystl::bit (Weapon::C4));
-
-    if (has_c4_ && (cv_ignore_objectives || cv_jasonmode)) {
-      if (cv_ignore_objectives) {
-        DonateC4ToHuman ();
-      }
-      has_c4_ = false;
-    }
-  }
-  else if (team_ == Team::CT && game.MapIs (MapFlags::HostageRescue)) {
+  if (team_ == Team::CT && game.MapIs (MapFlags::HostageRescue)) {
     has_hostage_ = HasHostage ();
   }
   UpdateHostageEscort ();
@@ -1392,7 +1140,7 @@ void Bot::Update () {
       vote_map_ = 0;
     }
   }
-  else if (IsMoveAllowed () && !(MaxSpeed () < 10.0f && !HasBombTask ()) && !cv_freeze_bots && !graph.HasChanged ()) {
+  else if (IsMoveAllowed () && MaxSpeed () >= 10.0f && !cv_freeze_bots && !graph.HasChanged ()) {
 
     bot_movement_ = true;
   }
@@ -1495,7 +1243,7 @@ void Bot::CheckSpawnConditions () {
 
     // keep an active reload, only a pending scan may be interrupted
     if (difficulty_ >= Difficulty::Normal && !reload_data_.is_reloading &&
-        game.MapIs (MapFlags::HostageRescue | MapFlags::Demolition | MapFlags::Escape | MapFlags::Assassination)) {
+        game.MapIs (MapFlags::HostageRescue | MapFlags::Escape | MapFlags::Assassination)) {
 
       // 10% chance to switch to he grenade if bot has one
       if (rg.chance (10) && has_flag (pev->weapons, ystl::bit (Weapon::Explosive))) {
@@ -1514,7 +1262,7 @@ void Bot::CheckSpawnConditions () {
     // day of defeat: the bot goes for the control points, the following of a player will come with the squads
     const bool has_points = game.Is (GameFlags::DayOfDefeat) && !dod::Points ().empty ();
 
-    if (!has_points && rg.chance (cv_user_follow_percent.As<int> ()) && game.IsNullEntity (target_entity_) && !is_leader_ && !has_c4_ && rg.chance (50)) {
+    if (!has_points && rg.chance (cv_user_follow_percent.As<int> ()) && game.IsNullEntity (target_entity_) && !is_leader_ && rg.chance (50)) {
       DecideFollowUser ();
     }
   }
@@ -2135,61 +1883,6 @@ void Bot::DebugMsgInternal (ystl::StringRef str) {
   }
 }
 
-ystl::Vector Bot::IsBombAudible () {
-  // fallback bomb detection: used when the c4 beep sound hook hasn't registered
-
-  if (!game_state.IsBombPlanted () || GetTaskId () == TaskId::EscapeFromBomb) {
-    return nullptr;
-  }
-  const auto &bomb_origin = game_state.GetBombOrigin ();
-
-  // check if bot already has a recent sound memory entry from the c4 beep hook
-  for (int i = 0; i < kSoundMemorySize; ++i) {
-    const auto &mem = sound_memory_[i];
-
-    if (mem.source == nullptr || mem.time + 5.0f < game.Time ()) {
-      continue;
-    }
-    if (has_flag (mem.type, Noise::Defuse) && mem.pos.distance_sq (bomb_origin) < ystl::sqrf (256.0f)) {
-      return bomb_origin; // sound hook already providing c4 position
-    }
-  }
-
-  // fallback ticking check with wider panic radius when blast is near
-  float desired_radius = kBombHearDistance;
-
-  const float time_elapsed = ((game.Time () - game_state.GetTimeBombPlanted ()) / mp_c4timer.As<float> ()) * 100.0f;
-
-  if (time_elapsed > 85.0f) {
-    desired_radius = kBombPanicHearDistance;
-  }
-
-  if (pev->origin.distance_sq2d (bomb_origin) < ystl::sqrf (desired_radius)) {
-    return bomb_origin;
-  }
-  return nullptr;
-}
-
-void Bot::UpdateBombKnowledge () {
-  // per-bot (not global) knowledge of the planted bomb
-  if (!game_state.IsBombPlanted ()) {
-    bomb_known_ = false;
-    return;
-  }
-
-  // terrorists always know about their own plant
-  if (team_ == Team::Terrorist) {
-    bomb_known_ = true;
-    return;
-  }
-
-  // ct learns by hearing the tick, or when a teammate already spread the word
-  if (bomb_known_ || bots.IsBombKnown (Team::CT) || !IsBombAudible ().empty ()) {
-    bomb_known_ = true;
-    bots.SetBombKnown (Team::CT);
-  }
-}
-
 bool Bot::CanRunHeavyWeight () {
   if (heavy_timer_.elapsed ()) {
     heavy_timer_.start (full_think_interval_);
@@ -2197,53 +1890,6 @@ bool Bot::CanRunHeavyWeight () {
     return true;
   }
   return false;
-}
-
-bool Bot::IsOutOfBombTimer () {
-  if (!game.MapIs (MapFlags::Demolition)) {
-    return false;
-  }
-
-  if (current_node_index_ == kInvalidNodeIndex || escaped_from_bomb_ || (has_progress_bar_ || GetTaskId () == TaskId::EscapeFromBomb)) {
-    return false; // if ct bot already start defusing, or already escaping, return false
-  }
-
-  // calculate left time
-  const float time_left = game_state.GetBombTimeLeft ();
-
-  // if time left greater than 13, no need to do other checks
-  if (time_left > 13.0f) {
-    return false;
-  }
-  const auto &bomb_origin = game_state.GetBombOrigin ();
-
-  // for terrorist, if timer is lower than 13 seconds, return true
-  if (time_left < 13.0f && team_ == Team::Terrorist && bomb_origin.distance_sq (pev->origin) < ystl::sqrf (964.0f)) {
-    return true;
-  }
-  bool has_teammates_with_defuser_kit = false;
-
-  // check if our players has defusal kit
-  for (const auto &bot : bots) {
-    // search players with defuse kit
-    if (&bot != this && bot.team_ == Team::CT && bot.has_defuser_ && bomb_origin.distance_sq (bot.pev->origin) < ystl::sqrf (512.0f)) {
-      has_teammates_with_defuser_kit = true;
-      break;
-    }
-  }
-
-  // add reach time to left time
-  const float reach_time = graph.CalculateTravelTime (MaxSpeed (), path_origin_, bomb_origin);
-
-  // for counter-terrorist check alos is we have time to reach position plus average defuse time
-  if ((time_left < reach_time + 8.0f && !has_defuser_ && !has_teammates_with_defuser_kit) || (time_left < reach_time + 4.0f && has_defuser_)) {
-    return true;
-  }
-
-  if (has_progress_bar_ && IsOnFloor () && ((has_defuser_ ? 10.0f : 15.0f) > game_state.GetBombTimeLeft ())) {
-    return true;
-  }
-  return false; // return false otherwise
 }
 
 void Bot::UpdateHearing () {
@@ -2297,9 +1943,6 @@ void Bot::UpdateHearing () {
     if (has_flag (client.noise.type, Noise::WeaponFire)) {
       score *= 0.8f; // weapon fire is most attention-grabbing
     }
-    else if (has_flag (client.noise.type, Noise::Defuse)) {
-      score *= 0.5f; // defuse is critically important
-    }
     else if (has_flag (client.noise.type, Noise::Explosion)) {
       score *= 0.7f;
     }
@@ -2321,9 +1964,9 @@ void Bot::UpdateHearing () {
 
   // did the bot hear someone ?
   if (game.IsPlayerEntity (heard_enemy_)) {
-    // change to best weapon for high-priority sounds (weapon fire, explosions, defuse)
+    // change to best weapon for high-priority sounds (weapon fire, explosions)
     const bool high_priority_sound =
-      has_flag (best_sound_type, Noise::WeaponFire) || has_flag (best_sound_type, Noise::Defuse) || has_flag (best_sound_type, Noise::Explosion);
+      has_flag (best_sound_type, Noise::WeaponFire) || has_flag (best_sound_type, Noise::Explosion);
 
     // close movement noise means enemy is near, draw the weapon at once
     const bool close_movement_noise = nearest_distance_sq < ystl::sqrf (650.0f) && !has_flag (best_sound_type, Noise::Zoom);
@@ -2440,95 +2083,6 @@ void Bot::SelectCampButtons (int index) {
   }
 }
 
-bool Bot::IsBombDefusing (const ystl::Vector &bomb_origin) const {
-  // this function finds if somebody currently defusing the bomb
-
-  constexpr auto kDistanceToBomb = ystl::sqrf (165.0f);
-  constexpr auto kApproachDistance = ystl::sqrf (512.0f); // detect approaching bots
-
-  if (!game_state.IsBombPlanted ()) {
-    return false;
-  }
-
-  for (const auto &client : clients) {
-    if (!client.IsUsedAndAlive () || client.ent == Ent ()) {
-      continue;
-    }
-
-    auto bot = bots[client.ent];
-    const auto bomb_distance_sq = client.origin.distance_sq (bomb_origin);
-
-    if (bot && bot->is_alive_ && bot->team_ == team_) {
-      const auto task_id = bot->GetTaskId ();
-
-      // already defusing at bomb
-      if (bomb_distance_sq < kDistanceToBomb && (task_id == TaskId::DefuseBomb || bot->has_progress_bar_)) {
-        return true;
-      }
-
-      // approaching to defuse
-      if (bomb_distance_sq < kApproachDistance && task_id == TaskId::DefuseBomb) {
-        return true;
-      }
-
-      // has plantedc4 pickup task
-      if (bomb_distance_sq < kApproachDistance && bot->pickup_type_ == Pickup::PlantedC4) {
-        return true;
-      }
-
-      // has goal near bomb
-      if (bomb_distance_sq < kApproachDistance && task_id == TaskId::MoveTo && bot->Task ()->data != kInvalidNodeIndex) {
-
-        const auto &goal_origin = graph[bot->Task ()->data].origin;
-        if (goal_origin.distance_sq (bomb_origin) < kApproachDistance) {
-          return true;
-        }
-      }
-      continue;
-    }
-
-    // check human teammates
-    if (!bot && client.team == team_) {
-      if (bomb_distance_sq < kDistanceToBomb && ((client.ent->v.button | client.ent->v.oldbuttons) & IN_USE)) {
-        return true;
-      }
-    }
-  }
-  return false;
-}
-
-bool Bot::IsEnemyDefusingBomb (const ystl::Vector &bomb_origin) const {
-  // this function finds if an enemy is currently defusing the planted bomb
-
-  constexpr auto kDistanceToBomb = ystl::sqrf (165.0f);
-
-  for (const auto &client : clients) {
-    if (!client.IsUsedAndAlive () || client.IsSameTeam (team_)) {
-      continue;
-    }
-
-    if (client.origin.distance_sq (bomb_origin) > kDistanceToBomb) {
-      continue;
-    }
-
-    // enemy bot working on the bomb
-    auto enemy_bot = bots[client.ent];
-
-    if (enemy_bot != nullptr) {
-      if (enemy_bot->is_alive_ && (enemy_bot->GetTaskId () == TaskId::DefuseBomb || enemy_bot->has_progress_bar_)) {
-        return true;
-      }
-      continue;
-    }
-
-    // human enemy holding use at the bomb
-    if ((client.ent->v.button | client.ent->v.oldbuttons) & IN_USE) {
-      return true;
-    }
-  }
-  return false;
-}
-
 float Bot::MaxSpeed () const {
   if (!game.Is (GameFlags::DayOfDefeat)) {
     return pev->maxspeed;
@@ -2615,65 +2169,6 @@ bool Bot::IsCreature () const {
   constexpr auto kModelMaskChicken = (('c' << 24) + ('i' << 16) + ('h' << 8) + 'c');
 
   return is_on_infected_team_ || model_mask_ == kModelMaskZombie || model_mask_ == kModelMaskChicken;
-}
-
-void Bot::DonateC4ToHuman () {
-  edict_t *recipient = nullptr;
-
-  if (!has_c4_) {
-    return;
-  }
-  const float radius_sq = ystl::sqrf (1024.0f);
-
-  for (const auto &client : clients) {
-    if (!client.IsTeammate (team_, Ent ())) {
-      continue;
-    }
-
-    // skip the bots
-    if (bots[client.ent]) {
-      continue;
-    }
-
-    if (client.IsInRadius (pev->origin, radius_sq)) {
-      recipient = client.ent;
-      break;
-    }
-  }
-
-  if (game.IsNullEntity (recipient)) {
-    return;
-  }
-  item_check_timer_.start (1.0f);
-
-  // select the bomb
-  if (current_weapon_ != Weapon::C4) {
-    SelectWeaponById (Weapon::C4);
-  }
-  DropCurrentWeapon ();
-
-  // bomb on the ground entity
-  edict_t *bomb = nullptr;
-
-  // search world for just dropped bomb
-  game.SearchEntities ("classname", "weaponbox", [&] (edict_t *ent) {
-    if (game.IsEntityModelMatches (ent, "backpack.mdl")) {
-      bomb = ent;
-
-      if (!game.IsNullEntity (bomb)) {
-        return EntitySearchResult::Break;
-      }
-    }
-    return EntitySearchResult::Continue;
-  });
-
-  // got c4 backpack
-  if (!game.IsNullEntity (bomb)) {
-    bomb->v.flags |= FL_ONGROUND;
-
-    // make recipient friend "pickup" it
-    MDLL_Touch (bomb, recipient);
-  }
 }
 
 void Bot::DecideFollowUser () {

@@ -423,11 +423,6 @@ public:
     return "";
   }
 
-  // simple accessors to c4 model name
-  ystl::StringRef GetBombModelName () {
-    return FetchCustom ("C4ModelName");
-  }
-
   // is the client command blocked for bots (custom.cfg: BlockedClientCommands)
   bool IsClientCommandBlocked (ystl::StringRef command) const {
     for (const auto &blocked : blocked_client_commands_) {

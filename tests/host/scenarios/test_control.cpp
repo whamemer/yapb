@@ -1746,11 +1746,6 @@ TEST_CASE ("unit/control_menuflow") {
   RunCmdAs (engine, one, { "yb", "menu", "cmd" });
   CHECK (clients[one].MenuId == MenuId::Commands);
 
-  cmd_bot->has_c4_ = true;
-  CHECK (pick (one, "1")); // c4 carrier skips the double jump
-  CHECK (clients[one].MenuId == MenuId::Commands);
-  cmd_bot->has_c4_ = false;
-
   CHECK (pick (one, "1"));
   CHECK (clients[one].MenuId == MenuId::Commands);
   CHECK (pick (one, "2"));

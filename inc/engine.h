@@ -55,7 +55,6 @@ enum class MapFlags : int32_t {
   None = 0,
   Assassination = ystl::bit (0),
   HostageRescue = ystl::bit (1),
-  Demolition = ystl::bit (2),
   Escape = ystl::bit (3),
   KnifeArena = ystl::bit (4),
   FightYard = ystl::bit (5),
@@ -320,9 +319,6 @@ public:
 
   // check if entity is a door entity
   bool IsDoorEntity (edict_t *ent) const;
-
-  // check if entity is planted or dropped c4
-  bool IsBombEntity (edict_t *ent) const;
 
   // this function is checking that pointed by ent pointer obstacle, can be destroyed
   bool IsBreakableEntity (edict_t *ent, bool initial_seed = false) const;
@@ -697,17 +693,13 @@ struct EdictHash {
 // offload bot manager class from things it shouldn't do
 class GameState final : public ystl::Singleton<GameState> {
 private:
-  bool bomb_planted_ {}; // is bomb planted ?
   bool round_over_ {}; // well, round is over>
   bool reset_hud_ {}; // reset hud is called for some one
 
-  float time_bomb_planted_ {}; // time the bomb were planted
   float time_round_start_ {}; // time round has started
   float time_round_end_ {}; // time round ended
   float time_round_mid_ {}; // middle point timestamp of a round
 
-  ystl::Vector bomb_origin_ {}; // stored bomb origin
-  edict_t *bomb_entity_ {}; // stored bomb entity
 
   ystl::Array<ActiveGrenade> active_grenades_ {}; // holds currently active grenades on the map
   ystl::Array<InterestingEntity> interesting_entities_ {}; // holds currently interesting entities on the map
@@ -723,22 +715,6 @@ public:
   ~GameState () = default;
 
 public:
-  const ystl::Vector &GetBombOrigin () const {
-    return bomb_origin_;
-  }
-
-  edict_t *GetBombEntity () const {
-    return bomb_entity_;
-  }
-
-  bool IsBombPlanted () const {
-    return bomb_planted_;
-  }
-
-  float GetTimeBombPlanted () const {
-    return time_bomb_planted_;
-  }
-
   float GetRoundStartTime () const {
     return time_round_start_;
   }
@@ -792,10 +768,6 @@ public:
   }
 
 public:
-  float GetBombTimeLeft () const;
-
-  void SetBombPlanted (bool is_planted);
-  void SetBombOrigin (bool reset = false, const ystl::Vector &pos = nullptr);
   void RoundStart ();
   void UpdateActiveGrenade ();
   void UpdateInterestingEntities ();

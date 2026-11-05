@@ -7,14 +7,7 @@
 
 #pragma once
 
-// bomb say string
 namespace bot {
-
-enum class BombPlantedSay : int32_t {
-  ChatSay = ystl::bit (1),
-  Chatter = ystl::bit (2)
-};
-YSTL_ENABLE_ENUM_FLAGS (BombPlantedSay);
 
 // bot create status
 enum class CreateResult : int32_t {
@@ -38,7 +31,6 @@ struct TeamContact {
 // shared team data for bot
 struct TeamData {
   bool leader_choosen {}; // is team leader choose thees round
-  bool bomb_known {}; // has the team learned the bomb is planted
   float last_radio_timestamp {}; // global radio time
   float last_speech_time {}; // last time any teammate used a team-wide shout
   float last_topic_time[ystl::to_underlying (SpeechTopic::Count)] {}; // per-topic shout stamps
@@ -78,12 +70,10 @@ private:
   ystl::CountdownTimer auto_kill_timer_ {}; // time to kill all the bots ?
   ystl::CountdownTimer maintain_timer_ {}; // time to maintain bot creation
   ystl::CountdownTimer quota_maintain_timer_ {}; // time to maintain bot quota
-  ystl::CountdownTimer plant_search_update_timer_ {}; // time to update for searching planted bomb
   ystl::IntervalTimer last_chat_timer_ {}; // global chat time timestamp
 
   Team last_winner_ { Team::Invalid }; // the team who won previous round
   Difficulty last_difficulty_ {}; // last bots difficulty
-  BombPlantedSay bomb_say_status_ {}; // some bot is issued whine about bomb
   int num_previous_players_ {}; // number of players in game im previous player check
 
   bool enemy_spotted_ {}; // any bot has spotted an enemy this round ?
@@ -181,7 +171,6 @@ public:
   void BalanceBotDifficulties ();
   void Reset ();
   void CaptureChatRadio (ystl::StringRef cmd, ystl::StringRef arg, edict_t *ent);
-  void NotifyBombDefuse ();
   void ExecGameEntity (edict_t *ent);
   void ForEach (ForEachBot handler);
   void DisconnectBot (Bot *bot);
@@ -217,22 +206,6 @@ public:
     enemy_spotted_ = spotted;
   }
 
-  bool HasBombSay (BombPlantedSay type) const {
-    return has_flag (bomb_say_status_, type);
-  }
-
-  void ClearBombSay (BombPlantedSay type) {
-    bomb_say_status_ &= ~type;
-  }
-
-  void SetPlantedBombSearchCooldown (const float duration) {
-    plant_search_update_timer_.start (duration);
-  }
-
-  bool HasPlantedBombSearchCooldown () const {
-    return !plant_search_update_timer_.elapsed ();
-  }
-
   void SetLastRadioTimestamp (const Team team, const float timestamp) {
     if (team == Team::CT || team == Team::Terrorist) {
       team_data_[team].last_radio_timestamp = timestamp;
@@ -256,16 +229,6 @@ public:
 
   // true when the team already shouted this exact callout within the gap (suppresses redundant meme)
   bool IsTeamCalloutRecent (Team team, RadioChat message, float gap) const;
-
-  void SetBombKnown (const Team team) {
-    if (team == Team::CT || team == Team::Terrorist) {
-      team_data_[team].bomb_known = true;
-    }
-  }
-
-  bool IsBombKnown (const Team team) const {
-    return team_data_[team].bomb_known;
-  }
 
   // reports an enemy contact seen by a bot, so idle teammates can converge on it
   void ReportTeamContact (Team team, edict_t *enemy, const ystl::Vector &origin, int count);

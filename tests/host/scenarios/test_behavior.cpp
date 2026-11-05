@@ -140,15 +140,6 @@ struct BehaviorHook {
   static bool Hostage (Bot &bot) {
     return bot.HasHostage ();
   }
-  static bool BombTimer (Bot &bot) {
-    return bot.IsOutOfBombTimer ();
-  }
-  static void SetEscapedFromBomb (Bot &bot, bool value) {
-    bot.escaped_from_bomb_ = value;
-  }
-  static void Donate (Bot &bot) {
-    bot.DonateC4ToHuman ();
-  }
   static void Follow (Bot &bot) {
     bot.DecideFollowUser ();
   }
@@ -226,9 +217,6 @@ struct BehaviorHook {
   static bool IsCreatureBot (Bot &bot) {
     return bot.IsCreature ();
   }
-  static bool IsDefusing (Bot &bot, const ystl::Vector &pos) {
-    return bot.IsBombDefusing (pos);
-  }
   static bool MoveToGoalState (Bot &bot) {
     return bot.move_to_goal_;
   }
@@ -257,9 +245,6 @@ struct BehaviorHook {
   }
   static void Slow (Bot &bot) {
     bot.SlowFrame ();
-  }
-  static bool Teleport (Bot &bot) {
-    return bot.TryTeleportToSealedBomb ();
   }
   static int NeedAvoid (Bot &bot) {
     return bot.need_avoid_grenade_;
@@ -306,9 +291,6 @@ struct BehaviorHook {
   static bool HasTask (Bot &bot, TaskId id) {
     return bot.tasks_.Find (id) != nullptr;
   }
-  static bool Audible (Bot &bot) {
-    return !bot.IsBombAudible ().empty ();
-  }
   static void Victim (Bot &bot, edict_t *ent) {
     bot.SetLastVictim (ent);
   }
@@ -335,9 +317,6 @@ struct BehaviorHook {
   }
   static float Strafe (Bot &bot) {
     return bot.strafe_speed_;
-  }
-  static void SetDefuser (Bot &bot, bool value) {
-    bot.has_defuser_ = value;
   }
   static void ExpireStay (Bot &bot) {
     bot.stay_timer_.start (0.0f);
@@ -635,29 +614,18 @@ TEST_CASE ("unit/behavior_senses") {
   hclient2.noise.last = game.Time () + 10.0f;
   hclient2.noise.start = game.Time ();
   hclient2.noise.pos = human2->v.origin;
-  hclient2.noise.type = Noise::Defuse;
+  hclient2.noise.type = Noise::Explosion;
 
   BehaviorHook::Hearing (*bot);
-  CHECK (BehaviorHook::HeardEnemy (*bot) == human2); // 12100 * 0.5 < 40000 * 0.8
+  CHECK (BehaviorHook::HeardEnemy (*bot) == human2); // 12100 * 0.7 < 40000 * 0.8
 
   // round helpers stay quiet off their maps
   cv_ignore_objectives.Set (1);
   CHECK (!BehaviorHook::Hostage (*bot));
   cv_ignore_objectives.Set (0);
   CHECK (!BehaviorHook::Hostage (*bot));
-  CHECK (!BehaviorHook::BombTimer (*bot));
 
-  // c4 goes to a nearby human teammate when carried
   clients[human].team = Team::Terrorist;
-  bot->has_c4_ = false;
-  CHECK (!BehaviorHook::BuyTimerStarted (*bot));
-  BehaviorHook::Donate (*bot);
-  CHECK (!BehaviorHook::BuyTimerStarted (*bot));
-
-  bot->has_c4_ = true;
-  BehaviorHook::Donate (*bot);
-  CHECK (BehaviorHook::BuyTimerStarted (*bot));
-  bot->has_c4_ = false;
 
   // follow needs a visible human teammate, otherwise nothing sticks
   clients[human].team = Team::CT;
@@ -787,7 +755,6 @@ TEST_CASE ("unit/behavior_map") {
   }
   BuildBehaviorGraph ();
 
-  HOST_REQUIRE (game.MapIs (MapFlags::Demolition));
   HOST_REQUIRE (game.MapIs (MapFlags::HostageRescue));
   HOST_REQUIRE (game.HasBreakables ());
 
@@ -827,29 +794,6 @@ TEST_CASE ("unit/behavior_map") {
   BehaviorHook::SetBreakable (*bot, nullptr);
   BehaviorHook::CheckBreakable (*bot, nullptr);
   CHECK (bot->GetTaskId () != TaskId::ShootBreakable);
-
-  // planted bomb with a blown timer sends holders running (non-empty
-  // origin, or the lookup misses the bomb entity and unplants it)
-  game_state.SetBombPlanted (true);
-  game_state.SetBombOrigin (false, ystl::Vector (10.0f, 0.0f, 0.0f));
-  engine.AdvanceTime (25.0f);
-  BehaviorHook::SetCurrent (*bot, 1);
-  bot->is_alive_ = true;
-  bot->pev->origin = ystl::Vector (0.0f, 0.0f, 0.0f);
-  CHECK (BehaviorHook::BombTimer (*bot));
-
-  bot->StartTask (TaskId::Normal, TaskPri::kNormal, kInvalidNodeIndex, 0.0f, true);
-  BehaviorHook::Override (*bot);
-  CHECK (bot->GetTaskId () == TaskId::EscapeFromBomb);
-
-  // once the bot has escaped, the ticking bomb must not pull it back in
-  BehaviorHook::SetEscapedFromBomb (*bot, true);
-  CHECK (!BehaviorHook::BombTimer (*bot));
-
-  bot->ClearTasks ();
-  bot->StartTask (TaskId::Normal, TaskPri::kNormal, kInvalidNodeIndex, 0.0f, true);
-  BehaviorHook::Override (*bot);
-  CHECK (bot->GetTaskId () == TaskId::Normal);
 
   bots.Destroy ();
 }
@@ -991,11 +935,6 @@ TEST_CASE ("unit/behavior_logic") {
   bot->pev->v_angle = ystl::Vector (0.0f, 0.0f, 0.0f);
   bot->team_ = Team::Terrorist;
 
-  // ...c4 goes nowhere without the flag, and somewhere with a human...
-  bot->has_c4_ = false;
-  BehaviorHook::Donate (*bot);
-  CHECK (!BehaviorHook::ItemTimerStarted (*bot));
-
   edict_t *human = game.CreateFakeClient ("LogHuman");
   HOST_REQUIRE (!game.IsNullEntity (human));
   human->v.health = 100.0f;
@@ -1005,10 +944,6 @@ TEST_CASE ("unit/behavior_logic") {
   human->v.origin = ystl::Vector (150.0f, 0.0f, 0.0f);
   clients.Update ();
   clients[human].team = Team::Terrorist;
-
-  bot->has_c4_ = true;
-  BehaviorHook::Donate (*bot);
-  CHECK (BehaviorHook::ItemTimerStarted (*bot));
 
   // a single frame sets the movement contract and reaction clamps...
   BehaviorHook::Logic (*bot);
@@ -1063,27 +998,6 @@ TEST_CASE ("unit/behavior_logic") {
   BehaviorHook::Sync (*bot, 0, 7);
   BehaviorHook::ShowOverlay (*bot);
   graph.SetEditor (nullptr);
-
-  // ...no bomb planted, nobody is defusing...
-  CHECK (!BehaviorHook::IsDefusing (*bot, ystl::Vector (10.0f, 0.0f, 0.0f)));
-
-  // ...a planted bomb with a teammate on it reads defusing...
-  game_state.SetBombPlanted (true);
-  game_state.SetBombOrigin (false, ystl::Vector (10.0f, 0.0f, 0.0f));
-
-  other->is_alive_ = true;
-  other->team_ = Team::Terrorist; // pumped bots join as spectators
-  other->pev->health = 100.0f;
-  other->pev->deadflag = DEAD_NO;
-  other->pev->movetype = MOVETYPE_WALK;
-  other->pev->origin = ystl::Vector (50.0f, 0.0f, 0.0f);
-  other->StartTask (TaskId::DefuseBomb, TaskPri::kDefuseBomb, kInvalidNodeIndex, 0.0f, true);
-  clients.Update ();
-
-  CHECK (BehaviorHook::IsDefusing (*bot, ystl::Vector (10.0f, 0.0f, 0.0f)));
-
-  game_state.SetBombPlanted (false);
-  game_state.SetBombOrigin (true);
 
   // ...clear sight falls back to an empty camp direction...
   CHECK (BehaviorHook::CampDir (*bot, ystl::Vector (500.0f, 0.0f, 0.0f)).empty ());
@@ -1269,95 +1183,6 @@ TEST_CASE ("unit/behavior_flash_avoid") {
   bots.Destroy ();
 }
 
-TEST_CASE ("unit/behavior_c4_approach") {
-  testhost::FakeEngine engine;
-  testhost::FakeCSApi cs {};
-
-  engine.Initialise (YAPB_TEST_GAMEDIR "/cstrike");
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_CSDLL, cs));
-  cs.reset ();
-
-  // demolition flag needs the target present before activate
-  edict_t *target = engine.SpawnEntity ("func_bomb_target");
-  HOST_REQUIRE (target != nullptr);
-
-  GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
-  HOST_REQUIRE (cs.entered () != 0);
-
-  gamefuncs_t table {};
-  HOST_REQUIRE (GetEntityAPI (&table, 140) != 0);
-
-  game.Precache ();
-  table.pfnServerActivate (engine.EdictList (), engine.EdictCount (), 16);
-
-  if (analyzer.IsAnalyzing ()) {
-    analyzer.Suspend ();
-  }
-  BuildBehaviorGraph ();
-  HOST_REQUIRE (game.MapIs (MapFlags::Demolition));
-
-  bots.InitQuota ();
-  cv_quota.Set (10);
-  practice.Load ();
-
-  bots.Addbot ("C4B", Difficulty::Normal, Personality::Normal, Team::Terrorist, Skin::Terror, true);
-  HOST_REQUIRE (testhost::PumpBots (engine, 1));
-  cv_quota.Set (1);
-
-  Bot *bot = testhost::FindBot ("C4B");
-  HOST_REQUIRE (bot != nullptr);
-  bot->is_alive_ = true;
-  bot->pev->health = 100.0f;
-  bot->pev->maxspeed = 250.0f; // the gamedll owns this on live servers
-  bot->pev->movetype = MOVETYPE_WALK; // the fake engine only integrates walk/step/fly
-  bot->pev->flags |= FL_ONGROUND;
-  bot->pev->origin = ystl::Vector (0.0f, 0.0f, 0.0f);
-  bot->pev->velocity = ystl::Vector (0.0f, 0.0f, 0.0f);
-  bot->team_ = Team::Terrorist;
-  clients.Update ();
-  clients[bot->Ent ()].team = Team::Terrorist;
-  clients[bot->Ent ()].team2 = Team::Terrorist;
-  tickmgr.OnBotRound (bot); // start think/command timers like a round start does
-  BehaviorHook::ForceStarted (*bot);
-
-  edict_t *bomb = engine.SpawnEntity ("weaponbox");
-  HOST_REQUIRE (bomb != nullptr);
-  bomb->v.model = string_t (engine.AllocString ("models/w_backpack.mdl"));
-  const float bomb_pos[3] = { 175.0f, 0.0f, 18.0f };
-  engine.Funcs ().pfnSetOrigin (bomb, bomb_pos);
-
-  // past freezetime
-  for (int i = 0; i < 40; ++i) {
-    engine.AdvanceTime (0.2f);
-    game_state.UpdateInterestingEntities ();
-    bots.Frame ();
-  }
-
-  // dropped bomb straight ahead on open ground: the bot must walk onto the
-  // spot instead of stalling with a vertical move pitch once it gets there
-  float min_dist_2d = 1e9f;
-  float max_move_pitch = 0.0f;
-
-  for (int i = 0; i < 100; ++i) {
-    engine.AdvanceTime (0.1f);
-    game_state.UpdateInterestingEntities ();
-    bots.Frame ();
-    BehaviorHook::Update (*bot);
-    BehaviorHook::IntegrateWalk (*bot);
-
-    const float dist_2d = bot->pev->origin.distance2d (game.GetEntityOrigin (bomb));
-    min_dist_2d = ystl::min (min_dist_2d, dist_2d);
-
-    if (bot->GetTaskId () == TaskId::PickupItem) {
-      max_move_pitch = ystl::max (max_move_pitch, ystl::abs (BehaviorHook::MoveAngles (*bot).x));
-    }
-  }
-  CHECK (min_dist_2d < 30.0f); // walks onto the bomb spot, drive survives the vertical goal
-  CHECK (max_move_pitch <= 45.01f); // movement pitch never goes vertical on the ground
-
-  bots.Destroy ();
-}
-
 TEST_CASE ("unit/behavior_predict") {
   testhost::FakeEngine engine;
   testhost::FakeCSApi cs {};
@@ -1504,253 +1329,6 @@ TEST_CASE ("unit/behavior_predict") {
   BehaviorHook::SetCreature (*bot, true);
   BehaviorHook::RefreshPredict (*bot);
   BehaviorHook::SetCreature (*bot, false);
-
-  bots.Destroy ();
-}
-
-TEST_CASE ("unit/behavior_siege") {
-  testhost::FakeEngine engine;
-  testhost::FakeCSApi cs {};
-
-  engine.Initialise (YAPB_TEST_GAMEDIR "/cstrike");
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_CSDLL, cs));
-  cs.reset ();
-
-  // demolition + rescue flags need their entities before activate
-  edict_t *target = engine.SpawnEntity ("func_bomb_target");
-  HOST_REQUIRE (target != nullptr);
-
-  edict_t *hos = engine.SpawnEntity ("hostage_entity");
-  HOST_REQUIRE (hos != nullptr);
-  hos->v.health = 100.0f;
-  hos->v.origin = ystl::Vector (500.0f, 0.0f, 0.0f);
-
-  GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
-  HOST_REQUIRE (cs.entered () != 0);
-
-  gamefuncs_t table {};
-  HOST_REQUIRE (GetEntityAPI (&table, 140) != 0);
-
-  game.Precache ();
-  table.pfnServerActivate (engine.EdictList (), engine.EdictCount (), 16);
-
-  if (analyzer.IsAnalyzing ()) {
-    analyzer.Suspend ();
-  }
-  BuildBehaviorGraph ();
-  HOST_REQUIRE (game.MapIs (MapFlags::Demolition));
-
-  bots.InitQuota ();
-  cv_quota.Set (10);
-  practice.Load ();
-
-  bots.Addbot ("SiegeT", Difficulty::Normal, Personality::Normal, Team::Terrorist, Skin::Terror, true);
-  bots.Addbot ("SiegeC", Difficulty::Normal, Personality::Normal, Team::CT, Skin::Urban, true);
-  HOST_REQUIRE (testhost::PumpBots (engine, 2));
-
-  Bot *ter = testhost::FindBot ("SiegeT");
-  Bot *ct = testhost::FindBot ("SiegeC");
-  HOST_REQUIRE (ter != nullptr && ct != nullptr);
-  ter->team_ = Team::Terrorist;
-  ct->team_ = Team::CT;
-  ter->is_alive_ = true;
-  ct->is_alive_ = true;
-  ter->pev->health = 100.0f;
-  ct->pev->health = 100.0f;
-  ter->pev->origin = ystl::Vector (0.0f, 0.0f, 0.0f);
-  ct->pev->origin = ystl::Vector (2000.0f, 0.0f, 0.0f);
-  ct->pev->maxspeed = 250.0f;
-  clients.Update ();
-  clients[ter->Ent ()].team = Team::Terrorist;
-  clients[ct->Ent ()].team = Team::CT;
-
-  // ...quiet bomb, nobody is out of time...
-  CHECK (!BehaviorHook::BombTimer (*ct));
-  CHECK (!BehaviorHook::Audible (*ct));
-
-  // ...planted bomb near a CT starts the defuse approach...
-  game_state.SetBombPlanted (true);
-  game_state.SetBombOrigin (false, ystl::Vector (2010.0f, 0.0f, 0.0f));
-  ct->StartTask (TaskId::Camp, TaskPri::kCamp, kInvalidNodeIndex, 0.0f, true);
-
-  // ...holders far from the plant reset the approach timer...
-  ct->pev->origin = ystl::Vector (1500.0f, 0.0f, 0.0f);
-  BehaviorHook::Slow (*ct);
-  CHECK (ct->GetTaskId () != TaskId::Camp);
-  ct->pev->origin = ystl::Vector (2000.0f, 0.0f, 0.0f);
-
-  BehaviorHook::Slow (*ct);
-  CHECK (ct->GetTaskId () != TaskId::Camp);
-
-  // ...lingering by the bomb turns into a defuse task...
-  engine.AdvanceTime (5.0f);
-  BehaviorHook::Slow (*ct);
-  CHECK (ct->GetTaskId () == TaskId::DefuseBomb);
-
-  // ...defusing bots invalidate the approach timer...
-  BehaviorHook::Slow (*ct);
-  CHECK (ct->GetTaskId () == TaskId::DefuseBomb);
-
-  // ...fresh timer with plenty left keeps holders calm...
-  game_state.SetBombPlanted (true);
-  game_state.SetBombOrigin (false, ystl::Vector (10.0f, 0.0f, 0.0f));
-  ter->pev->origin = ystl::Vector (0.0f, 0.0f, 0.0f);
-  BehaviorHook::SetCurrent (*ter, 1);
-  BehaviorHook::SetEscapedFromBomb (*ter, false);
-  CHECK (!BehaviorHook::BombTimer (*ter));
-
-  // ...blown timer sends nearby terrorists running...
-  engine.AdvanceTime (25.0f);
-  CHECK (BehaviorHook::BombTimer (*ter));
-
-  // ...escaped bots stay out...
-  BehaviorHook::SetEscapedFromBomb (*ter, true);
-  CHECK (!BehaviorHook::BombTimer (*ter));
-  BehaviorHook::SetEscapedFromBomb (*ter, false);
-
-  // ...counter-terrorists with a kit and a short walk go too...
-  engine.AdvanceTime (10.0f); // run the clock out so reach math always fits
-  ct->pev->origin = ystl::Vector (1500.0f, 0.0f, 0.0f);
-  ct->has_defuser_ = true;
-  BehaviorHook::SetCurrent (*ct, 5);
-  CHECK (BehaviorHook::BombTimer (*ct));
-
-  // ...but a covered teammate with a kit waves the others off...
-  ct->has_defuser_ = false;
-  ter->team_ = Team::CT;
-  ter->has_defuser_ = true;
-  ter->pev->origin = ystl::Vector (50.0f, 0.0f, 0.0f);
-  clients.Update ();
-  ct->pev->origin = ystl::Vector (1500.0f, 0.0f, 0.0f);
-  CHECK (!BehaviorHook::BombTimer (*ct));
-  ter->team_ = Team::Terrorist;
-  ter->has_defuser_ = false;
-
-  // ...defusing bots sit the timer out (the early guard owns them)...
-  ct->has_progress_bar_ = true;
-  ct->pev->flags |= FL_ONGROUND;
-  ct->pev->origin = ystl::Vector (2000.0f, 0.0f, 0.0f);
-  CHECK (!BehaviorHook::BombTimer (*ct));
-  ct->has_progress_bar_ = false;
-
-  // ...teammate vectors route through every defuse witness...
-  ter->team_ = Team::CT;
-  ct->StartTask (TaskId::DefuseBomb, TaskPri::kDefuseBomb, kInvalidNodeIndex, 0.0f, true);
-  ct->pev->origin = ystl::Vector (2010.0f, 0.0f, 0.0f);
-  CHECK (BehaviorHook::IsDefusing (*ter, ystl::Vector (2010.0f, 0.0f, 0.0f)));
-
-  ct->ClearTasks ();
-  ct->StartTask (TaskId::MoveTo, TaskPri::kHide, 7, 0.0f, true);
-  ct->pev->origin = ystl::Vector (700.0f, 0.0f, 0.0f);
-  game_state.SetBombOrigin (false, ystl::Vector (710.0f, 0.0f, 0.0f));
-  clients.Update ();
-  CHECK (BehaviorHook::IsDefusing (*ter, ystl::Vector (710.0f, 0.0f, 0.0f)));
-
-  ct->ClearTasks ();
-  BehaviorHook::SetPickupType (*ct, Pickup::PlantedC4);
-  CHECK (BehaviorHook::IsDefusing (*ter, ystl::Vector (710.0f, 0.0f, 0.0f)));
-  BehaviorHook::SetPickupType (*ct, Pickup::None);
-
-  edict_t *human = game.CreateFakeClient ("SiegeHuman");
-  HOST_REQUIRE (!game.IsNullEntity (human));
-  human->v.flags &= ~FL_FAKECLIENT;
-  human->v.health = 100.0f;
-  human->v.deadflag = DEAD_NO;
-  human->v.origin = ystl::Vector (700.0f, 0.0f, 0.0f);
-  human->v.button |= IN_USE;
-  clients.Update ();
-  clients[human].team = Team::CT;
-  CHECK (BehaviorHook::IsDefusing (*ter, ystl::Vector (710.0f, 0.0f, 0.0f)));
-  human->v.button &= ~IN_USE;
-
-  // ...c4 beeps in memory short-circuit the audible fallback...
-  ter->team_ = Team::Terrorist;
-  Client &hclient = clients[human];
-  hclient.noise.dist = 5000.0f;
-  hclient.noise.last = game.Time () + 10.0f;
-  hclient.noise.start = game.Time ();
-  hclient.noise.pos = ystl::Vector (710.0f, 0.0f, 0.0f);
-  hclient.noise.type = Noise::Defuse;
-  BehaviorHook::Hearing (*ter);
-  CHECK (BehaviorHook::Audible (*ter));
-
-  // ...stale beeps fall back to the blast radius...
-  engine.AdvanceTime (6.0f);
-  ter->pev->origin = ystl::Vector (900.0f, 0.0f, 0.0f);
-  CHECK (BehaviorHook::Audible (*ter));
-  ter->pev->origin = ystl::Vector (5000.0f, 0.0f, 0.0f);
-  CHECK (!BehaviorHook::Audible (*ter));
-  ter->pev->origin = ystl::Vector (900.0f, 0.0f, 0.0f);
-
-  // ...spawn checks hand out spray work, grenades and followers...
-  // (...live enemies skip the spawn chores entirely...)
-  BehaviorHook::SetEnemy (*ter, human);
-  BehaviorHook::CheckSpawn (*ter);
-  BehaviorHook::ClearEnemy (*ter);
-  BehaviorHook::SetKnifeCheck (*ter, true);
-  engine.AdvanceTime (8.0f);
-  ter->pev->groundentity = game.GetStartEntity ();
-  cv_spraypaints.Set (100);
-  BehaviorHook::Rng (*ter).force_int (50);
-  BehaviorHook::Rng (*ter).force_chance (true);
-  BehaviorHook::CheckSpawn (*ter);
-  BehaviorHook::Rng (*ter).clear_forced ();
-  CHECK (BehaviorHook::HasTask (*ter, TaskId::Spraypaint));
-  cv_spraypaints.Set (0);
-
-  ter->ClearTasks ();
-  ter->pev->weapons |= ystl::bit (Weapon::Explosive);
-  BehaviorHook::SetKnifeCheck (*ter, true);
-  BehaviorHook::Rng (*ter).force_chance (true);
-  BehaviorHook::CheckSpawn (*ter);
-  BehaviorHook::Rng (*ter).clear_forced ();
-  CHECK (ter->GetTaskId () == TaskId::Normal);
-
-  clients[human].team = Team::Terrorist;
-  human->v.origin = ystl::Vector (950.0f, 0.0f, 0.0f);
-  ter->pev->origin = ystl::Vector (900.0f, 0.0f, 0.0f);
-  clients.Update ();
-  cv_user_follow_percent.Set (100);
-  BehaviorHook::SetKnifeCheck (*ter, true);
-  BehaviorHook::Rng (*ter).force_chance (true);
-  BehaviorHook::CheckSpawn (*ter);
-  BehaviorHook::Rng (*ter).clear_forced ();
-  CHECK (ter->GetTaskId () == TaskId::FollowUser);
-  cv_user_follow_percent.Set (0);
-
-  // ...weapon switches rack silenced pistols and burst toggles...
-  engine.AdvanceTime (5.0f);
-  ter->ClearTasks ();
-  BehaviorHook::SetWeaponCheck (*ter, true);
-  ter->current_weapon_ = Weapon::M4A1;
-  BehaviorHook::CheckSpawn (*ter);
-  BehaviorHook::SetWeaponCheck (*ter, true);
-  ter->current_weapon_ = Weapon::Famas;
-  ter->pev->button = 0;
-  BehaviorHook::Rng (*ter).force_chance (true);
-  BehaviorHook::CheckSpawn (*ter);
-  BehaviorHook::Rng (*ter).clear_forced ();
-  CHECK (!!(ter->pev->button & IN_ATTACK2));
-
-  // ...knifers drop the rifle without a second thought...
-  ter->ClearTasks ();
-  BehaviorHook::SetKnifeCheck (*ter, true);
-  cv_jasonmode.Set (1);
-  BehaviorHook::CheckSpawn (*ter);
-  cv_jasonmode.Set (0);
-
-  // ...carriers hand the pack over instead of shopping...
-  ter->pev->weapons |= ystl::bit (Weapon::C4);
-  cv_ignore_objectives.Set (1);
-  BehaviorHook::Update (*ter);
-  cv_ignore_objectives.Set (0);
-  CHECK (!ter->has_c4_);
-
-  ter->pev->weapons |= ystl::bit (Weapon::C4);
-  cv_jasonmode.Set (1);
-  BehaviorHook::Update (*ter);
-  cv_jasonmode.Set (0);
-  CHECK (!ter->has_c4_);
 
   bots.Destroy ();
 }
@@ -2088,19 +1666,6 @@ TEST_CASE ("unit/behavior_trauma") {
   // ...spent flashes with no hold return at once...
   BehaviorHook::Blind (*bot, 100);
 
-  // ...c4 finds a human carrier and the dropped pack changes hands...
-  edict_t *pack = engine.SpawnEntity ("weaponbox");
-  HOST_REQUIRE (pack != nullptr);
-  pack->v.model = string_t (engine.AllocString ("models/w_backpack.mdl"));
-  pack->v.origin = ystl::Vector (120.0f, 0.0f, 0.0f);
-
-  user->v.origin = ystl::Vector (150.0f, 0.0f, 0.0f);
-  clients.Update ();
-  bot->has_c4_ = true;
-  BehaviorHook::Donate (*bot);
-  CHECK (BehaviorHook::ItemTimerStarted (*bot));
-  bot->has_c4_ = false;
-
   // ...far victims arm the forget timer...
   foe->v.origin = ystl::Vector (2000.0f, 0.0f, 0.0f);
   BehaviorHook::Victim (*bot, foe);
@@ -2113,68 +1678,6 @@ TEST_CASE ("unit/behavior_trauma") {
   engine.AdvanceTime (0.5f);
   BehaviorHook::Update (*bot);
   CHECK (BehaviorHook::DamageTimestamp (*bot) == 0.0f);
-
-  bots.Destroy ();
-}
-
-TEST_CASE ("unit/behavior_donate2") {
-  testhost::FakeEngine engine;
-  testhost::FakeCSApi cs {};
-
-  BootBehavior (engine, cs);
-
-  bots.Addbot ("Don2", Difficulty::Normal, Personality::Normal, Team::Terrorist, Skin::Terror, true);
-  bots.Addbot ("DonM", Difficulty::Normal, Personality::Normal, Team::Terrorist, Skin::Terror, true);
-  HOST_REQUIRE (testhost::PumpBots (engine, 2));
-
-  Bot *bot = testhost::FindBot ("Don2");
-  Bot *mate = testhost::FindBot ("DonM");
-  HOST_REQUIRE (bot != nullptr && mate != nullptr);
-  bot->team_ = Team::Terrorist;
-  mate->team_ = Team::Terrorist;
-  bot->pev->origin = ystl::Vector (100.0f, 0.0f, 0.0f);
-  mate->is_alive_ = true;
-  mate->pev->health = 100.0f;
-  mate->pev->deadflag = DEAD_NO;
-  clients.Update ();
-  clients[bot->Ent ()].team = Team::Terrorist;
-  clients[mate->Ent ()].team = Team::Terrorist;
-
-  edict_t *human = game.CreateFakeClient ("DonHuman");
-  HOST_REQUIRE (!game.IsNullEntity (human));
-  human->v.flags &= ~FL_FAKECLIENT;
-  human->v.health = 100.0f;
-  human->v.deadflag = DEAD_NO;
-  human->v.origin = ystl::Vector (150.0f, 0.0f, 0.0f);
-  clients.Update ();
-  clients[human].team = Team::Terrorist;
-
-  // ...with nobody around the pack stays on the back...
-  bot->has_c4_ = true;
-  human->v.origin = ystl::Vector (5000.0f, 0.0f, 0.0f);
-  clients.Update ();
-  BehaviorHook::Donate (*bot);
-  CHECK (!BehaviorHook::BuyTimerStarted (*bot));
-  bot->has_c4_ = false;
-
-  // ...bot mates sit the handoff out, decoys fall through...
-  edict_t *decoy = engine.SpawnEntity ("weaponbox");
-  HOST_REQUIRE (decoy != nullptr);
-  decoy->v.model = string_t (engine.AllocString ("models/w_ak47.mdl"));
-  decoy->v.origin = ystl::Vector (120.0f, 0.0f, 0.0f);
-
-  edict_t *pack = engine.SpawnEntity ("weaponbox");
-  HOST_REQUIRE (pack != nullptr);
-  pack->v.model = string_t (engine.AllocString ("models/w_backpack.mdl"));
-  pack->v.origin = ystl::Vector (130.0f, 0.0f, 0.0f);
-
-  human->v.origin = ystl::Vector (150.0f, 0.0f, 0.0f);
-  clients.Update ();
-  bot->has_c4_ = true;
-  bot->current_weapon_ = Weapon::AK47;
-  BehaviorHook::Donate (*bot);
-  CHECK (BehaviorHook::BuyTimerStarted (*bot));
-  bot->has_c4_ = false;
 
   bots.Destroy ();
 }
@@ -2809,205 +2312,6 @@ TEST_CASE ("unit/behavior_breakables") {
   bots.Destroy ();
 }
 
-TEST_CASE ("unit/behavior_teleport") {
-  testhost::FakeEngine engine;
-  testhost::FakeCSApi cs {};
-
-  engine.Initialise (YAPB_TEST_GAMEDIR "/cstrike");
-
-  // demolition + rescue flags need their entities before activate
-  edict_t *target = engine.SpawnEntity ("func_bomb_target");
-  HOST_REQUIRE (target != nullptr);
-
-  edict_t *telhos = engine.SpawnEntity ("hostage_entity");
-  HOST_REQUIRE (telhos != nullptr);
-  telhos->v.health = 100.0f;
-  telhos->v.origin = ystl::Vector (500.0f, 0.0f, 0.0f);
-
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_CSDLL, cs));
-  cs.reset ();
-
-  GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
-  HOST_REQUIRE (cs.entered () != 0);
-
-  gamefuncs_t table {};
-  HOST_REQUIRE (GetEntityAPI (&table, 140) != 0);
-
-  game.Precache ();
-
-  // worldspawn grounds the null-entity checks behind the wall scan
-  edict_t *world = engine.SpawnEntity ("worldspawn");
-  HOST_REQUIRE (world != nullptr);
-  game.OnSpawnEntity (world);
-
-  table.pfnServerActivate (engine.EdictList (), engine.EdictCount (), 16);
-
-  if (analyzer.IsAnalyzing ()) {
-    analyzer.Suspend ();
-  }
-  BuildBehaviorGraph ();
-  HOST_REQUIRE (game.MapIs (MapFlags::Demolition));
-
-  bots.InitQuota ();
-  cv_quota.Set (10);
-  practice.Load ();
-
-  bots.Addbot ("TelB", Difficulty::Normal, Personality::Normal, Team::CT, Skin::Urban, true);
-  HOST_REQUIRE (testhost::PumpBots (engine, 1));
-
-  Bot *bot = testhost::FindBot ("TelB");
-  HOST_REQUIRE (bot != nullptr);
-  bot->team_ = Team::CT;
-  bot->is_alive_ = true;
-  bot->pev->health = 100.0f;
-  bot->pev->maxspeed = 250.0f;
-  bot->pev->origin = ystl::Vector (0.0f, 0.0f, 0.0f);
-  clients.Update ();
-  clients[bot->Ent ()].team = Team::CT;
-
-  // ...no walls, no cheat...
-  game_state.SetBombPlanted (true); // planted with no origin lookup yet
-  CHECK (!BehaviorHook::Teleport (*bot));
-
-  game_state.SetBombOrigin (false, ystl::Vector (600.0f, 0.0f, 0.0f));
-  mode_walls.Reset ();
-  CHECK (!BehaviorHook::Teleport (*bot));
-
-  // ...a walled partition between bot and plant pulls the bot inside...
-  // (the wall must not cover the plant itself, or no free spot exists)
-  edict_t *wall = engine.SpawnEntity ("test_effect");
-  HOST_REQUIRE (wall != nullptr);
-  wall->v.solid = SOLID_BBOX;
-  wall->v.absmin = ystl::Vector (250.0f, -100.0f, -100.0f);
-  wall->v.absmax = ystl::Vector (350.0f, 100.0f, 100.0f);
-
-  // thin slab between the node row and the second plant: graph nodes stay
-  // free but every node-to-plant segment crosses it, forcing radial search
-  edict_t *slab = engine.SpawnEntity ("test_effect");
-  HOST_REQUIRE (slab != nullptr);
-  slab->v.solid = SOLID_BBOX;
-  slab->v.absmin = ystl::Vector (550.0f, 20.0f, -100.0f);
-  slab->v.absmax = ystl::Vector (650.0f, 130.0f, 100.0f);
-
-  // low cover over a neighboring node: the graph scan skips it,
-  // the plant stays reachable through the other nodes
-  edict_t *cover = engine.SpawnEntity ("test_effect");
-  HOST_REQUIRE (cover != nullptr);
-  cover->v.solid = SOLID_BBOX;
-  cover->v.absmin = ystl::Vector (480.0f, -30.0f, -100.0f);
-  cover->v.absmax = ystl::Vector (520.0f, 30.0f, 100.0f);
-
-  mode_walls.OnRoundStart ();
-  HOST_REQUIRE (mode_walls.HasWalls ());
-
-  // ...dead, unplanted, escaping, stray-team and origin-less states stay out...
-  bot->is_alive_ = false;
-  CHECK (!BehaviorHook::Teleport (*bot));
-  bot->is_alive_ = true;
-
-  game_state.SetBombPlanted (false);
-  CHECK (!BehaviorHook::Teleport (*bot));
-  game_state.SetBombPlanted (true);
-  game_state.SetBombOrigin (false, ystl::Vector (600.0f, 0.0f, 0.0f));
-
-  bot->StartTask (TaskId::EscapeFromBomb, TaskPri::kEscapeFromBomb, kInvalidNodeIndex, 0.0f, true);
-  CHECK (!BehaviorHook::Teleport (*bot));
-  bot->ClearTasks ();
-
-  bot->team_ = Team::Spectator;
-  CHECK (!BehaviorHook::Teleport (*bot));
-  bot->team_ = Team::CT;
-
-  game_state.SetBombOrigin (true); // reset drops the plant too
-  game_state.SetBombPlanted (true); // planted with no origin lookup yet
-  CHECK (!BehaviorHook::Teleport (*bot));
-  game_state.SetBombOrigin (false, ystl::Vector (600.0f, 0.0f, 0.0f));
-
-  bot->StartTask (TaskId::Normal, TaskPri::kNormal, kInvalidNodeIndex, 0.0f, true);
-  CHECK (BehaviorHook::Teleport (*bot));
-  CHECK (bot->pev->origin.distance_sq (ystl::Vector (600.0f, 0.0f, 0.0f)) < ystl::sqrf (300.0f));
-
-  // ...standing on the plant needs no cheat...
-  bot->pev->origin = ystl::Vector (600.0f, 0.0f, 0.0f);
-  CHECK (!BehaviorHook::Teleport (*bot));
-
-  // ...sitters within arm's reach stay put too...
-  bot->pev->origin = ystl::Vector (600.0f, 40.0f, 0.0f);
-  CHECK (!BehaviorHook::Teleport (*bot));
-
-  // ...escaping bots walk out on their own...
-  bot->pev->origin = ystl::Vector (0.0f, 0.0f, 0.0f);
-  bot->StartTask (TaskId::EscapeFromBomb, TaskPri::kEscapeFromBomb, kInvalidNodeIndex, 0.0f, true);
-  CHECK (!BehaviorHook::Teleport (*bot));
-
-  // ...a plant behind the slab misses every graph node and lands radial...
-  game_state.SetBombPlanted (true);
-  game_state.SetBombOrigin (false, ystl::Vector (600.0f, 150.0f, 0.0f));
-  bot->ClearTasks ();
-  bot->StartTask (TaskId::Normal, TaskPri::kNormal, kInvalidNodeIndex, 0.0f, true);
-  CHECK (BehaviorHook::Teleport (*bot));
-  CHECK (bot->pev->origin.distance_sq (ystl::Vector (600.0f, 150.0f, 0.0f)) < ystl::sqrf (150.0f));
-
-  // ...a plant sealed on all sides waves the cheat off...
-  game_state.SetBombPlanted (true);
-  game_state.SetBombOrigin (false, ystl::Vector (500.0f, 0.0f, 0.0f));
-  bot->pev->origin = ystl::Vector (0.0f, 0.0f, 0.0f);
-  bot->ClearTasks ();
-  bot->StartTask (TaskId::Normal, TaskPri::kNormal, kInvalidNodeIndex, 0.0f, true);
-  CHECK (!BehaviorHook::Teleport (*bot));
-
-  // ...rescuers count their hostages on the way out...
-  BehaviorHook::PushHostage (*bot, telhos);
-  BehaviorHook::Update (*bot);
-  CHECK (bot->has_hostage_);
-
-  // ...a trailed hostage makes the rescuer halt so it can catch up...
-  telhos->v.health = 100.0f;
-  telhos->v.origin = ystl::Vector (100.0f, 0.0f, 0.0f);
-  bot->pev->origin = ystl::Vector (1100.0f, 0.0f, 0.0f); // inside straggler range, past follow range
-  bot->has_hostage_ = false;
-  bot->enemy_ = nullptr;
-  bot->agression_level_ = 0.0f; // keep the endgame-rush path out of the way
-  BehaviorHook::SetStates (*bot, Sense::Invalid);
-  bot->ClearTasks ();
-  BehaviorHook::HostageEscort (*bot);
-  CHECK (bot->GetTaskId () == TaskId::Pause);
-
-  // ...a hostage that truly fell behind is left alone...
-  bot->pev->origin = ystl::Vector (4200.0f, 0.0f, 0.0f);
-  bot->ClearTasks ();
-  BehaviorHook::HostageEscort (*bot);
-  CHECK (bot->GetTaskId () != TaskId::Pause);
-
-  // ...and halting while an enemy is in sight is never an option...
-  bot->pev->origin = ystl::Vector (1100.0f, 0.0f, 0.0f);
-  bot->enemy_ = game.CreateFakeClient ("EscortFoe");
-  bot->ClearTasks ();
-  BehaviorHook::HostageEscort (*bot);
-  CHECK (bot->GetTaskId () != TaskId::Pause);
-  bot->enemy_ = nullptr;
-
-  // ...a hostage that never catches up is eventually abandoned...
-  bot->ClearTasks ();
-  BehaviorHook::GiveUpHostageWait (*bot);
-  BehaviorHook::HostageEscort (*bot);
-  CHECK (bot->GetTaskId () != TaskId::Pause);
-
-  // ...overstayed bots rotate out through the slow frame...
-  cv_rotate_bots.Set (1);
-  BehaviorHook::ExpireStay (*bot);
-  engine.AdvanceTime (0.1f); // let the stay timer lapse
-  BehaviorHook::Slow (*bot);
-  cv_rotate_bots.Set (0);
-  CHECK (bot->kicked_by_rotation_);
-
-  mode_walls.Reset ();
-  game_state.SetBombPlanted (false);
-  game_state.SetBombOrigin (true);
-
-  bots.Destroy ();
-}
-
 TEST_CASE ("unit/behavior_comms") {
   testhost::FakeEngine engine;
   testhost::FakeCSApi cs {};
@@ -3108,7 +2412,7 @@ TEST_CASE ("unit/behavior_hearing2") {
   };
 
   edict_t *h1 = make_noise ("Hear1", ystl::Vector (300.0f, 0.0f, 0.0f), Noise::WeaponFire, 5000.0f);
-  edict_t *h2 = make_noise ("Hear2", ystl::Vector (210.0f, 0.0f, 0.0f), Noise::Defuse, 5000.0f);
+  edict_t *h2 = make_noise ("Hear2", ystl::Vector (210.0f, 0.0f, 0.0f), Noise::Explosion, 5000.0f);
   edict_t *h3 = make_noise ("Hear3", ystl::Vector (2000.0f, 0.0f, 0.0f), Noise::WeaponFire, 5000.0f);
   HOST_REQUIRE (h1 != nullptr && h2 != nullptr && h3 != nullptr);
 
@@ -3158,7 +2462,7 @@ TEST_CASE ("unit/behavior_hearing2") {
   BehaviorHook::Hearing (*bot);
   CHECK (BehaviorHook::HeardEnemy (*bot) != nullptr);
   clients[h1].noise.type = Noise::WeaponFire;
-  clients[h2].noise.type = Noise::Defuse;
+  clients[h2].noise.type = Noise::Explosion;
 
   // ...seen suspects short-circuit the refresh...
   BehaviorHook::SetStates (*bot, Sense::SeeingEnemy);
@@ -3296,7 +2600,6 @@ TEST_CASE ("unit/behavior_team_awareness") {
   a->pev->origin = ystl::Vector (0.0f, 0.0f, 0.0f);
   a->enemy_ = nullptr;
   a->last_enemy_ = nullptr;
-  a->has_c4_ = false;
   a->has_hostage_ = false;
 
   foe->v.origin = ystl::Vector (300.0f, 0.0f, 0.0f);

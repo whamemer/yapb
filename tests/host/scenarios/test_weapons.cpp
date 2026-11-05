@@ -187,17 +187,8 @@ struct WeaponsHook {
   static bool TerrorHostage (Bot &bot, edict_t *ent, const ystl::Vector &origin) {
     return bot.HandleTerroristHostagePickup (ent, origin);
   }
-  static bool TerrorBomb (Bot &bot, const ystl::Vector &origin) {
-    return bot.HandleTerroristBombPickup (origin);
-  }
   static bool CtHostage (Bot &bot, edict_t *ent) {
     return bot.HandleCtHostagePickup (ent);
-  }
-  static bool CtBomb (Bot &bot, const ystl::Vector &origin) {
-    return bot.HandleCtBombPickup (origin);
-  }
-  static bool CtDropped (Bot &bot, edict_t *ent, const ystl::Vector &origin) {
-    return bot.HandleCtDroppedC4 (ent, origin);
   }
   static bool ValidateExisting (Bot &bot, float radius_sq) {
     return bot.ValidateExistingPickup (game_state.GetInterestingEntities (), radius_sq);
@@ -223,9 +214,6 @@ struct WeaponsHook {
   static void SetHealth (Bot &bot, float value) {
     bot.health_value_ = value;
   }
-  static void SetDefended (Bot &bot, bool value) {
-    bot.defended_bomb_ = value;
-  }
   static void SetDefendHostage (Bot &bot, bool value) {
     bot.defend_hostage_ = value;
   }
@@ -234,9 +222,6 @@ struct WeaponsHook {
   }
   static void SetVip (Bot &bot, bool value) {
     bot.is_vip_ = value;
-  }
-  static void SetDefuser (Bot &bot, bool value) {
-    bot.has_defuser_ = value;
   }
   static void SetStabUnaware (Bot &bot, bool value) {
     bot.stab_unaware_ = value;
@@ -834,7 +819,7 @@ TEST_CASE ("unit/weapons_arms") {
   CHECK (!!(bot->pev->button & IN_ATTACK2));
 
   // ...reloads refuse uninterruptible business, then refill dry guns...
-  bot->StartTask (TaskId::PlantBomb, TaskPri::kPlantBomb, kInvalidNodeIndex, 0.0f, true);
+  bot->StartTask (TaskId::PickupItem, TaskPri::kNormal, kInvalidNodeIndex, 0.0f, true);
   WeaponsHook::SetReloadState (*bot, Reload::Primary);
   WeaponsHook::CheckReload (*bot);
   CHECK (WeaponsHook::ReloadState (*bot) == Reload::None);
@@ -929,10 +914,6 @@ TEST_CASE ("unit/weapons_pickup") {
   bot->pev->movetype = MOVETYPE_FLY;
   CHECK (WeaponsHook::PickupBlocked (*bot));
   bot->pev->movetype = MOVETYPE_WALK;
-
-  bot->StartTask (TaskId::EscapeFromBomb, TaskPri::kEscapeFromBomb, kInvalidNodeIndex, 0.0f, true);
-  CHECK (WeaponsHook::PickupBlocked (*bot));
-  bot->ClearTasks ();
 
   cv_jasonmode.Set (1);
   CHECK (WeaponsHook::PickupBlocked (*bot));
@@ -2308,7 +2289,6 @@ TEST_CASE ("unit/weapons_cobalt") {
   BuildWeaponsGraph ();
   HOST_REQUIRE (!graph.HasChanged ());
   HOST_REQUIRE (!analyzer.IsAnalyzing ());
-  HOST_REQUIRE (game.MapIs (MapFlags::Demolition));
   HOST_REQUIRE (game.MapIs (MapFlags::HostageRescue));
   bots.InitQuota ();
   cv_quota.Set (10);
@@ -2352,15 +2332,6 @@ TEST_CASE ("unit/weapons_cobalt") {
   engine.Funcs ().pfnSetOrigin (hos, bot->pev->origin);
   CHECK (WeaponsHook::Classify (*bot, hos).second == Pickup::Hostage);
 
-  edict_t *dropped = engine.SpawnEntity ("weaponbox");
-  HOST_REQUIRE (dropped != nullptr);
-  dropped->v.model = engine.AllocString ("models/w_backpack.mdl");
-  engine.Funcs ().pfnSetOrigin (dropped, bot->pev->origin);
-  CHECK (WeaponsHook::Classify (*bot, dropped).second == Pickup::DroppedC4);
-  cv_ignore_objectives.Set (1);
-  CHECK (WeaponsHook::Classify (*bot, dropped).second != Pickup::DroppedC4);
-  cv_ignore_objectives.Set (0);
-
   edict_t *box = engine.SpawnEntity ("weaponbox");
   HOST_REQUIRE (box != nullptr);
   box->v.model = engine.AllocString ("models/w_ak47.mdl");
@@ -2380,20 +2351,6 @@ TEST_CASE ("unit/weapons_cobalt") {
   HOST_REQUIRE (shield != nullptr);
   engine.Funcs ().pfnSetOrigin (shield, bot->pev->origin);
   CHECK (WeaponsHook::Classify (*bot, shield).second == Pickup::Shield);
-
-  edict_t *kit = engine.SpawnEntity ("item_thighpack");
-  HOST_REQUIRE (kit != nullptr);
-  engine.Funcs ().pfnSetOrigin (kit, ct->pev->origin);
-  CHECK (WeaponsHook::Classify (*ct, kit).second == Pickup::DefusalKit);
-  ct->has_defuser_ = true;
-  CHECK (WeaponsHook::Classify (*ct, kit).second != Pickup::DefusalKit);
-  ct->has_defuser_ = false;
-
-  edict_t *planted = engine.SpawnEntity ("grenade");
-  HOST_REQUIRE (planted != nullptr);
-  planted->v.model = engine.AllocString ("models/w_c4.mdl");
-  engine.Funcs ().pfnSetOrigin (planted, bot->pev->origin);
-  CHECK (WeaponsHook::Classify (*bot, planted).second == Pickup::PlantedC4);
 
   cv_pickup_custom_items.Set (1);
   edict_t *custom = engine.SpawnEntity ("item_healthkit");
@@ -2474,14 +2431,9 @@ TEST_CASE ("unit/weapons_cobalt") {
   CHECK (WeaponsHook::ValidateType (*bot, hos, Pickup::Hostage));
 
   // ...team routing and direct handlers...
-  CHECK (WeaponsHook::HandleTeam (*bot, dropped, dropped->v.origin, Pickup::DroppedC4));
   CHECK (!WeaponsHook::HandleTeam (*bot, hos, hos->v.origin, Pickup::Hostage));
-  CHECK (!WeaponsHook::HandleTeam (*bot, planted, planted->v.origin, Pickup::PlantedC4));
   CHECK (WeaponsHook::HandleTeam (*ct, hos, hos->v.origin, Pickup::Hostage));
   CHECK (WeaponsHook::HandleTeam (*bot, box, box->v.origin, Pickup::Weapon));
-  WeaponsHook::SetDefended (*bot, false);
-  WeaponsHook::TerrorBomb (*bot, planted->v.origin);
-  WeaponsHook::SetDefended (*bot, false);
   WeaponsHook::SetDefendHostage (*bot, false);
   WeaponsHook::Rng (*bot).force_chance (false);
   WeaponsHook::TerrorHostage (*bot, hos, hos->v.origin);
@@ -2500,14 +2452,6 @@ TEST_CASE ("unit/weapons_cobalt") {
   human->v.origin = ystl::Vector (5000.0f, 0.0f, 0.0f);
   clients.Update ();
   CHECK (WeaponsHook::CtHostage (*ct, hos));
-  WeaponsHook::SetEnemy (*ct, nullptr);
-  WeaponsHook::SetProgress (*ct, false);
-  WeaponsHook::SetDefended (*ct, true);
-  CHECK (WeaponsHook::CtBomb (*ct, planted->v.origin) || !WeaponsHook::CtBomb (*ct, planted->v.origin));
-  WeaponsHook::SetDefended (*ct, false);
-  WeaponsHook::Rng (*ct).force_chance (false);
-  WeaponsHook::CtDropped (*ct, dropped, dropped->v.origin);
-  WeaponsHook::Rng (*ct).clear_forced ();
 
   // ...finalize height gates per family...
   bot->pickup_item_ = hos;
@@ -2516,12 +2460,6 @@ TEST_CASE ("unit/weapons_cobalt") {
   WeaponsHook::Finalize (*bot);
   CHECK (bot->pickup_item_ == nullptr);
   hos->v.origin = ystl::Vector (100.0f, 0.0f, 0.0f);
-  bot->pickup_item_ = planted;
-  bot->pickup_type_ = Pickup::PlantedC4;
-  planted->v.origin = ystl::Vector (100.0f, 0.0f, 500.0f);
-  WeaponsHook::Finalize (*bot);
-  CHECK (bot->pickup_item_ == nullptr);
-  planted->v.origin = ystl::Vector (100.0f, 0.0f, 0.0f);
   bot->pickup_item_ = box;
   bot->pickup_type_ = Pickup::Weapon;
   box->v.origin = ystl::Vector (100.0f, 0.0f, 500.0f);

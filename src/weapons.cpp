@@ -1129,7 +1129,7 @@ void Bot::RestoreAfterJump () {
     return;
   }
 
-  if (!IsKnifeMode () && HasAnyAmmo () && GetTaskId () != TaskId::EscapeFromBomb) {
+  if (!IsKnifeMode () && HasAnyAmmo ()) {
     SelectBestWeapon ();
   }
 }
@@ -1395,10 +1395,9 @@ void Bot::UpdatePickups () {
       continue;
     }
     const ystl::Vector origin = game.GetEntityOrigin (ent);
-    const bool is_bomb = game.IsBombEntity (ent);
 
     // skip invalid or ignored items
-    if ((ent->v.effects & EF_NODRAW) || IsIgnoredItem (ent) || ystl::abs (origin.z - pev->origin.z) > (is_bomb ? 160.0f : 96.0f)) {
+    if ((ent->v.effects & EF_NODRAW) || IsIgnoredItem (ent) || ystl::abs (origin.z - pev->origin.z) > 96.0f) {
       continue;
     }
 
@@ -1408,7 +1407,7 @@ void Bot::UpdatePickups () {
     }
 
     // check if line of sight to object is not blocked (i.e. visible)
-    if (!(is_bomb ? SeesC4 (origin) : SeesItem (origin, ent->v.classname.str ()))) {
+    if (!SeesItem (origin, ent->v.classname.str ())) {
       continue;
     }
 
@@ -1460,11 +1459,6 @@ bool Bot::IsPickupBlocked () {
     return true;
   }
 
-  // we're escaping from the bomb, don't bother!
-  if (GetTaskId () == TaskId::EscapeFromBomb) {
-    return true;
-  }
-
   // knife mode is in progress?
   if (cv_jasonmode) {
     return true;
@@ -1504,7 +1498,7 @@ bool Bot::ValidateExistingPickup (const ystl::Array<InterestingEntity> &interest
       continue;
     }
 
-    if (ent == pickup_item && (game.IsBombEntity (ent) || SeesItem (origin, ent->v.classname.str ()))) {
+    if (ent == pickup_item && SeesItem (origin, ent->v.classname.str ())) {
       // item still exists and is visible
       return true;
     }
@@ -1524,18 +1518,12 @@ ystl::Twin<bool, Pickup> Bot::ClassifyPickupType (edict_t *ent) {
   auto model = ent->v.model.str (9);
 
   const bool is_weapon_box = classname.starts_with ("weaponbox");
-  const bool is_demolition_map = game.MapIs (MapFlags::Demolition);
   const bool is_hostage_rescue_map = game.MapIs (MapFlags::HostageRescue);
   const bool is_csdm = game.Is (GameFlags::CSDM);
 
   // hostages on rescue maps
   if (is_hostage_rescue_map && game.IsHostageEntity (ent)) {
     return { true, Pickup::Hostage };
-  }
-
-  // dropped c4 on demolition maps
-  if (is_demolition_map && is_weapon_box && model == "backpack.mdl" && !cv_ignore_objectives) {
-    return { true, Pickup::DroppedC4 };
   }
 
   // weapons, armoury entities, csdm weapons
@@ -1559,16 +1547,6 @@ ystl::Twin<bool, Pickup> Bot::ClassifyPickupType (edict_t *ent) {
       return { false, Pickup::None };
     }
     return { true, Pickup::Shield };
-  }
-
-  // defusal kit for ct on demolition
-  if (is_demolition_map && team_ == Team::CT && !has_defuser_ && classname.starts_with ("item_thighpack")) {
-    return { true, Pickup::DefusalKit };
-  }
-
-  // planted c4
-  if (is_demolition_map && classname.starts_with ("grenade") && conf.GetBombModelName () == model) {
-    return { true, Pickup::PlantedC4 };
   }
 
   // custom items
@@ -1691,21 +1669,8 @@ bool Bot::HandleTeamSpecificPickups (edict_t *ent, const ystl::Vector &origin, P
 
   // terrorist team specific
   if (team_ == Team::Terrorist) {
-    if (pickup_type == Pickup::DroppedC4) {
-      dest_origin_ = origin; // ensure we reached dropped bomb
-
-      PushRadioChat (RadioChat::FoundC4);
-      ClearSearchNodes ();
-
-      return true;
-    }
-
     if (pickup_type == Pickup::Hostage) {
       return HandleTerroristHostagePickup (ent, origin);
-    }
-
-    if (pickup_type == Pickup::PlantedC4) {
-      return HandleTerroristBombPickup (origin);
     }
   }
 
@@ -1713,14 +1678,6 @@ bool Bot::HandleTeamSpecificPickups (edict_t *ent, const ystl::Vector &origin, P
   if (team_ == Team::CT) {
     if (pickup_type == Pickup::Hostage) {
       return HandleCtHostagePickup (ent);
-    }
-
-    if (pickup_type == Pickup::PlantedC4) {
-      return HandleCtBombPickup (origin);
-    }
-
-    if (pickup_type == Pickup::DroppedC4) {
-      return HandleCtDroppedC4 (ent, origin);
     }
   }
   return true;
@@ -1746,37 +1703,6 @@ bool Bot::HandleTerroristHostagePickup (edict_t *ent, const ystl::Vector &origin
     PushRadioChat (RadioChat::GoingToGuardHostages);
   }
   return false; // don't pickup hostage as terrorist
-}
-
-bool Bot::HandleTerroristBombPickup (const ystl::Vector &origin) {
-  // handle planted c4 pickup logic for terrorist team
-
-  if (!defended_bomb_) {
-    defended_bomb_ = true;
-
-    const int index = FindDefendNode (origin);
-    const auto &path = graph[index];
-
-    const float bomb_timer = mp_c4timer.As<float> ();
-    const float time_mid_blowup = game_state.GetTimeBombPlanted () + (bomb_timer * 0.5f + bomb_timer * 0.25f) -
-                                  graph.CalculateTravelTime (MaxSpeed (), pev->origin, path.origin);
-
-    if (time_mid_blowup > game.Time ()) {
-      ClearTask (TaskId::MoveTo);
-      StartTask (TaskId::Camp, TaskPri::kCamp, kInvalidNodeIndex, time_mid_blowup, true);
-      StartTask (TaskId::MoveTo, TaskPri::kMoveTo, index, time_mid_blowup, true);
-
-      SelectCampButtons (index);
-
-      if (rg.chance (85) && NumEnemiesNear (pev->origin, 768.0f) < 4) {
-        PushRadioChat (RadioChat::DefendingBombsite);
-      }
-    }
-    else {
-      PushRadioChat (RadioChat::ShesGonnaBlow);
-    }
-  }
-  return false; // don't pickup planted c4 as terrorist
 }
 
 bool Bot::HandleCtHostagePickup (edict_t *ent) {
@@ -1806,65 +1732,6 @@ bool Bot::HandleCtHostagePickup (edict_t *ent) {
   return true;
 }
 
-bool Bot::HandleCtBombPickup (const ystl::Vector &origin) {
-  // handle planted c4 pickup logic for ct team
-
-  if (game.IsAliveEntity (enemy_)) {
-    return false;
-  }
-
-  if (IsOutOfBombTimer ()) {
-    CompleteTask ();
-    StartTask (TaskId::EscapeFromBomb, TaskPri::kEscapeFromBomb, kInvalidNodeIndex, 0.0f, true);
-
-    return false;
-  }
-
-  if (rg.chance (70)) {
-    PushRadioChat (RadioChat::FoundC4Plant);
-  }
-  bool allow_pickup = !IsBombDefusing (origin) || has_progress_bar_;
-
-  if (!defended_bomb_ && !allow_pickup) {
-    defended_bomb_ = true;
-
-    const int index = FindDefendNode (origin);
-    const auto &path = graph[index];
-
-    const float time_to_explode =
-      game_state.GetTimeBombPlanted () + mp_c4timer.As<float> () - graph.CalculateTravelTime (MaxSpeed (), pev->origin, path.origin);
-
-    ClearTask (TaskId::MoveTo);
-    StartTask (TaskId::Camp, TaskPri::kCamp, kInvalidNodeIndex, time_to_explode, true);
-    StartTask (TaskId::MoveTo, TaskPri::kMoveTo, index, time_to_explode, true);
-
-    SelectCampButtons (index);
-
-    if (rg.chance (85)) {
-      PushRadioChat (RadioChat::DefendingBombsite);
-    }
-  }
-  return allow_pickup;
-}
-
-bool Bot::HandleCtDroppedC4 (edict_t *ent, const ystl::Vector &origin) {
-  // handle dropped c4 pickup logic for ct team
-  if (!defended_bomb_ && rg.chance (25 + Skill () / 2)) {
-    const int index = FindDefendNode (origin);
-
-    StartTask (TaskId::Camp, TaskPri::kCamp, kInvalidNodeIndex,
-      game.Time () + rg (cv_camping_time_min.As<float> (), cv_camping_time_max.As<float> ()), true);
-    StartTask (TaskId::MoveTo, TaskPri::kMoveTo, index, game.Time () + rg (10.0f, 30.0f), true);
-
-    SelectCampButtons (index);
-    defended_bomb_ = true;
-
-    ignored_items_.push (ent);
-    PushRadioChat (RadioChat::GoingToGuardDroppedC4);
-  }
-  return false; // don't pickup dropped c4 as ct
-}
-
 void Bot::FinalizePickup () {
   // finalize pickup selection by checking conflicts and reachability
 
@@ -1887,9 +1754,6 @@ void Bot::FinalizePickup () {
 
   if (pickup_type_ == Pickup::Hostage) {
     high_offset = 50.0f;
-  }
-  else if (pickup_type_ == Pickup::PlantedC4 || pickup_type_ == Pickup::DroppedC4) {
-    high_offset = 72.0f; // bomb can rest on top of a prop, bot defuses near it, not on it
   }
   else if (pickup_type_ == Pickup::Weapon || pickup_type_ == Pickup::AmmoAndKits) {
     high_offset = 48.0f;

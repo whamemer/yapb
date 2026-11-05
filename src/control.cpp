@@ -2417,7 +2417,7 @@ CommandResult Control::MenuCommands (int item) {
     if (const auto found = util.FindNearestBot ({ .origin = ent_, .distance = 600.0f, .same_team = true, .alive = true, .visible = true })) {
       djump_ = *found;
 
-      if (!djump_->has_c4_ && !djump_->has_hostage_) {
+      if (!djump_->has_hostage_) {
         if (item == 1) {
           djump_->StartDoubleJump (ent_);
         }
