@@ -580,6 +580,18 @@ TEST_CASE ("unit/manager_voice_orders") {
   CHECK (ManagerHook::Order (*far_bot) == DodOrder::None);
   CHECK (ManagerHook::Order (*a) == DodOrder::None);
 
+  // a bot that carries out the order of a player is not taken by the call of a bot
+  bots.OnPlayerVoice ("voice_sticktogether", "", human);
+  CHECK (ManagerHook::Order (*b) == DodOrder::Follow);
+  CHECK (ManagerHook::Order (*c) == DodOrder::Follow);
+
+  bots.CallBackup (a);
+
+  CHECK (ManagerHook::Order (*b) == DodOrder::Follow);
+  CHECK (ManagerHook::OrderOwner (*b) == human);
+  CHECK (ManagerHook::Order (*c) == DodOrder::Follow);
+  CHECK (ManagerHook::OrderOwner (*c) == human);
+
   game.ClearGameFlag (GameFlags::DayOfDefeat);
   bots.Destroy ();
 }

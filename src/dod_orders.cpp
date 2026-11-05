@@ -201,7 +201,8 @@ void Manager::CallBackup (Bot *caller) {
   ystl::Array<Heard> heard {};
 
   for (auto &bot : bots_) {
-    if (&bot == caller || !bot.is_alive_ || bot.team_ != caller->team_ || !bot.DodCanTakeOrder ()) {
+    // (a bot that carries out the order of a player does not leave it for the call of a bot)
+    if (&bot == caller || !bot.is_alive_ || bot.team_ != caller->team_ || bot.dod_order_ != DodOrder::None || !bot.DodCanTakeOrder ()) {
       continue;
     }
     const float distance = bot.pev->origin.distance (caller->pev->origin);
@@ -328,9 +329,15 @@ void Bot::DodOrderTick () {
 
   // a new order or the end of one: the walk and the hold the bot was in are dropped, the goal is chosen again
   if (dod_order_fresh_) {
+    const auto task = GetTaskId ();
+
+    // a bot in a fight (or in any task that is not a walk or a hold) finishes it first: the flag stays and the order takes the bot at the next think that is free
+    if (task != TaskId::Normal && task != TaskId::MoveTo && task != TaskId::Camp) {
+      return;
+    }
     dod_order_fresh_ = false;
 
-    if (GetTaskId () == TaskId::Camp) {
+    if (task == TaskId::Camp) {
       CompleteTask ();
     }
     ClearSearchNodes ();
