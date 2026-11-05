@@ -86,6 +86,13 @@ struct AnalyzeHook {
   static bool Fix () {
     return analyzer.Repair ();
   }
+  static void BackupLinks () {
+    analyzer.verify_backup_.clear ();
+    analyzer.verify_backup_.extend (graph.paths_);
+  }
+  static int RestoreLinks () {
+    return analyzer.RestoreNeededLinks ();
+  }
   static void Sanity () {
     analyzer.LogSanityBreakdown ();
   }
@@ -593,6 +600,52 @@ TEST_CASE ("unit/analyze_finish") {
   analyzer.Update ();
   CHECK (!analyzer.IsAnalyzing ());
   cv_graph_analyze_auto_start.Set (1);
+}
+
+TEST_CASE ("unit/analyze_restore") {
+  // the link check of day of defeat takes out the links a standing player cannot walk; the ones that are the only way between parts of the graph are put back, and only they
+  testhost::FakeEngine engine;
+  testhost::FakeCSApi cs {};
+
+  BootAnalyze (engine, cs);
+  graph.Reset ();
+
+  // a chain 0-1-2-3-4 with a longer shortcut 1-3, every link both ways
+  BuildAnaChain (5, 50.0f);
+
+  LinkAna (1, 3);
+  LinkAna (3, 1);
+
+  AnalyzeHook::BackupLinks ();
+
+  auto cut = [] (int from, int to) {
+    const int slot = FindAnaSlot (from, to);
+
+    HOST_REQUIRE (slot != kInvalidNodeIndex);
+
+    graph.paths_[from].links[slot] = PathLink {};
+    graph.paths_[from].links[slot].index = kInvalidNodeIndex;
+  };
+
+  // the link between 2 and 3 is taken out, the shortcut still joins the parts: nothing has to come back
+  cut (2, 3);
+  cut (3, 2);
+
+  CHECK (AnalyzeHook::RestoreLinks () == 0);
+  CHECK (FindAnaSlot (2, 3) == kInvalidNodeIndex);
+
+  // the shortcut goes as well: 3 and 4 are cut off, and the shorter pair comes back (one link each way), the longer one stays out
+  cut (1, 3);
+  cut (3, 1);
+
+  CHECK (AnalyzeHook::RestoreLinks () == 2);
+  CHECK (FindAnaSlot (2, 3) != kInvalidNodeIndex);
+  CHECK (FindAnaSlot (3, 2) != kInvalidNodeIndex);
+  CHECK (FindAnaSlot (1, 3) == kInvalidNodeIndex);
+  CHECK (FindAnaSlot (3, 1) == kInvalidNodeIndex);
+
+  // nothing is left to put back
+  CHECK (AnalyzeHook::RestoreLinks () == 0);
 }
 
 } // namespace bot

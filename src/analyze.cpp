@@ -591,19 +591,27 @@ void GraphAnalyze::RunFinishSlice () {
   case FinishStage::Verify:
     while (SliceLeft ()) {
       if (verify_cursor_ >= graph.Length ()) {
-        const int connected = CountConnected ();
+        int connected = CountConnected ();
+        int restored = 0;
 
-        // the check must not break the graph: the links that cut corners go, the rest has to stay as connected as it was
+        // the check must not break the graph: the links that cut corners go, the rest has to stay as connected as it was; the removed links that are the only way between
+        // parts of the graph are put back (and only they), the whole check is undone only when that does not help
+        if (connected < verify_before_ && verify_removed_ > 0) {
+          restored = RestoreNeededLinks ();
+          connected = CountConnected ();
+        }
+
         if (connected + ystl::max (5, verify_before_ / 50) < verify_before_) {
           graph.paths_.clear ();
           graph.paths_.extend (verify_backup_);
 
-          ctrl.Msg ("Link check: %d links that a player cannot walk were found, but taking them out leaves %d nodes connected of %d, the graph is kept as it was (%d links are walked crouching).",
-            verify_removed_, connected, verify_before_, verify_crouch_);
+          ctrl.Msg ("Link check: %d links that a player cannot walk were found, but taking them out leaves %d nodes connected of %d (%d put back), the graph is kept as it was (%d links are walked crouching).",
+            verify_removed_, connected, verify_before_, restored, verify_crouch_);
         }
         else {
-          ctrl.Msg ("Link check: %d links that a player can neither walk nor jump were taken out (%d nodes connected of %d), %d links lost the mark of a jump (a player walks them), %d links are walked crouching.",
-            verify_removed_, connected, verify_before_, verify_unflagged_, verify_crouch_);
+          ctrl.Msg ("Link check: %d links that a player can neither walk nor jump were found, %d of them are put back as the only way between parts of the graph, %d are taken out "
+                    "(%d nodes connected of %d), %d links lost the mark of a jump (a player walks them), %d links are walked crouching.",
+            verify_removed_, restored, verify_removed_ - restored, connected, verify_before_, verify_unflagged_, verify_crouch_);
         }
         verify_backup_.clear ();
         EnterCamps ();
@@ -1360,6 +1368,196 @@ void GraphAnalyze::BridgeAuthorRoutes () {
   }
   ctrl.Msg ("Annotation bridges: %d places of the annotation in %d pieces of the graph, %d pairs of different pieces within reach, %d joined by a walk, %d by a jump, %d could not be joined.",
     seeds.size<int> (), pieces, examined, walked, jumped, failed);
+}
+
+int GraphAnalyze::RestoreNeededLinks () {
+  // the link check took out the links a standing player cannot walk; some of them are the only way between two parts of the graph (a ledge, a gap the way is made across),
+  // and without them the part is cut off from the rest. Those are put back, nothing else: the main part (the largest strongly connected piece) is found, and a removed link
+  // goes back when it leads out of the part that is reachable from the main one to a node that is not (or from a node that cannot reach the main one into the part that can);
+  // the shortest links first, and the reach is carried on from the node it brought in, so one link is put back for a cut-off part, not one for each of its nodes
+  const int n = graph.Length ();
+
+  if (n < 2 || verify_backup_.size () != graph.paths_.size ()) {
+    return 0;
+  }
+
+  struct Removed {
+    int from {};
+    int slot {};
+    int to {};
+    int length {};
+    bool done {};
+  };
+  ystl::Array<Removed> removed {};
+
+  for (int i = 0; i < n; ++i) {
+    for (int k = 0; k < kMaxNodeLinks; ++k) {
+      const auto &old = verify_backup_[static_cast<size_t> (i)].links[k];
+
+      if (old.index != kInvalidNodeIndex && graph.paths_[static_cast<size_t> (i)].links[k].index == kInvalidNodeIndex && graph.Exists (old.index)) {
+        removed.push (Removed { i, k, old.index, old.distance, false });
+      }
+    }
+  }
+
+  if (removed.empty ()) {
+    return 0;
+  }
+
+  // the shortest first (insertion sort: a few hundred links)
+  for (size_t i = 1; i < removed.size (); ++i) {
+    const Removed item = removed[i];
+
+    size_t at = i;
+
+    while (at > 0 && removed[at - 1].length > item.length) {
+      removed[at] = removed[at - 1];
+      --at;
+    }
+    removed[at] = item;
+  }
+
+  int restored = 0;
+
+  ystl::Array<int> queue {};
+  queue.resize (static_cast<size_t> (n));
+
+  for (int round = 0; round < 6; ++round) {
+    const int root = graph.MainRoot ();
+
+    if (!graph.Exists (root)) {
+      break;
+    }
+    ystl::Array<bool> forward {}, backward {};
+
+    forward.resize (static_cast<size_t> (n));
+    backward.resize (static_cast<size_t> (n));
+
+    ystl::fill (forward, false);
+    ystl::fill (backward, false);
+
+    // the incoming links of the graph as it is now (the links put back during the round are kept in "extra")
+    ystl::Array<int> in_start {}, in_list {}, in_fill {};
+
+    in_start.resize (static_cast<size_t> (n) + 1);
+    ystl::fill (in_start, 0);
+
+    for (int i = 0; i < n; ++i) {
+      for (const auto &link : graph.paths_[static_cast<size_t> (i)].links) {
+        if (graph.Exists (link.index)) {
+          ++in_start[static_cast<size_t> (link.index) + 1];
+        }
+      }
+    }
+
+    for (int i = 0; i < n; ++i) {
+      in_start[static_cast<size_t> (i) + 1] += in_start[static_cast<size_t> (i)];
+    }
+    in_list.resize (static_cast<size_t> (in_start[static_cast<size_t> (n)]) + 1);
+    in_fill.resize (static_cast<size_t> (n));
+
+    for (int i = 0; i < n; ++i) {
+      in_fill[static_cast<size_t> (i)] = in_start[static_cast<size_t> (i)];
+    }
+
+    for (int i = 0; i < n; ++i) {
+      for (const auto &link : graph.paths_[static_cast<size_t> (i)].links) {
+        if (graph.Exists (link.index)) {
+          in_list[static_cast<size_t> (in_fill[static_cast<size_t> (link.index)]++)] = i;
+        }
+      }
+    }
+
+    struct Extra {
+      int from {};
+      int to {};
+    };
+    ystl::Array<Extra> extra {};
+
+    auto extend_forward = [&] (int start) {
+      int head = 0, tail = 0;
+
+      queue[static_cast<size_t> (tail++)] = start;
+
+      while (head < tail) {
+        const int u = queue[static_cast<size_t> (head++)];
+
+        for (const auto &link : graph.paths_[static_cast<size_t> (u)].links) {
+          if (graph.Exists (link.index) && !forward[static_cast<size_t> (link.index)]) {
+            forward[static_cast<size_t> (link.index)] = true;
+            queue[static_cast<size_t> (tail++)] = link.index;
+          }
+        }
+      }
+    };
+
+    auto extend_backward = [&] (int start) {
+      int head = 0, tail = 0;
+
+      queue[static_cast<size_t> (tail++)] = start;
+
+      while (head < tail) {
+        const int u = queue[static_cast<size_t> (head++)];
+
+        for (int p = in_start[static_cast<size_t> (u)]; p < in_start[static_cast<size_t> (u) + 1]; ++p) {
+          const int from = in_list[static_cast<size_t> (p)];
+
+          if (!backward[static_cast<size_t> (from)]) {
+            backward[static_cast<size_t> (from)] = true;
+            queue[static_cast<size_t> (tail++)] = from;
+          }
+        }
+
+        for (const auto &link : extra) {
+          if (link.to == u && !backward[static_cast<size_t> (link.from)]) {
+            backward[static_cast<size_t> (link.from)] = true;
+            queue[static_cast<size_t> (tail++)] = link.from;
+          }
+        }
+      }
+    };
+    forward[static_cast<size_t> (root)] = true;
+    extend_forward (root);
+
+    backward[static_cast<size_t> (root)] = true;
+    extend_backward (root);
+
+    bool progress = false;
+
+    for (auto &item : removed) {
+      if (item.done) {
+        continue;
+      }
+      const bool helps_forward = forward[static_cast<size_t> (item.from)] && !forward[static_cast<size_t> (item.to)];
+      const bool helps_backward = backward[static_cast<size_t> (item.to)] && !backward[static_cast<size_t> (item.from)];
+
+      if (!helps_forward && !helps_backward) {
+        continue;
+      }
+      graph.paths_[static_cast<size_t> (item.from)].links[item.slot] = verify_backup_[static_cast<size_t> (item.from)].links[item.slot];
+
+      item.done = true;
+      progress = true;
+
+      ++restored;
+      extra.push (Extra { item.from, item.to });
+
+      if (helps_forward) {
+        forward[static_cast<size_t> (item.to)] = true;
+        extend_forward (item.to);
+      }
+
+      if (helps_backward) {
+        backward[static_cast<size_t> (item.from)] = true;
+        extend_backward (item.from);
+      }
+    }
+
+    if (!progress) {
+      break;
+    }
+  }
+  return restored;
 }
 
 int GraphAnalyze::CountConnected () const {

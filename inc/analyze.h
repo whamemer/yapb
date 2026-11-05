@@ -228,6 +228,7 @@ private:
   bool RepairConnectivity ();
   void BridgeAuthorRoutes ();
   void VerifyNodeLinks (int index);
+  int RestoreNeededLinks ();
   int CountConnected () const;
 
   // per-class sanity failure counts, mirrors checkNodes verdict
