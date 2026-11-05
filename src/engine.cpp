@@ -132,12 +132,6 @@ void Game::LevelInitialize (edict_t *entities, int max) {
       ent->v.renderamt = 127; // set its transparency amount
       ent->v.effects |= EF_NODRAW;
     }
-    else if (classname == "func_vip_safetyzone" || classname == "info_vip_safetyzone") {
-      map_flags_ |= MapFlags::Assassination; // assassination map
-    }
-    else if (classname == "func_escapezone") {
-      map_flags_ |= MapFlags::Escape;
-    }
     else if (IsDoorEntity (ent)) {
       map_flags_ |= MapFlags::HasDoors;
     }
@@ -1547,17 +1541,6 @@ bool Game::IsMonsterEntity (edict_t *ent) const {
 
 bool Game::IsItemEntity (edict_t *ent) const {
   return !IsNullEntity (ent) && ent->v.classname.str ().contains ("item_");
-}
-
-bool Game::IsPlayerVip (edict_t *ent) const {
-  if (!MapIs (MapFlags::Assassination)) {
-    return false;
-  }
-
-  if (!IsPlayerEntity (ent)) {
-    return false;
-  }
-  return *(engfuncs.pfnInfoKeyValue (engfuncs.pfnGetInfoKeyBuffer (ent), "model")) == 'v';
 }
 
 bool Game::IsDoorEntity (edict_t *ent) const {

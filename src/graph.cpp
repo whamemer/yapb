@@ -3624,8 +3624,6 @@ void Graph::SeedBasicNodes () {
 
   auto_create_for_entity (NodeAddFlag::Normal, "armoury_entity"); // weapons on the map ?
 
-  auto_create_for_entity (NodeAddFlag::Goal, "func_vip_safetyzone"); // vip rescue (safety) zone
-  auto_create_for_entity (NodeAddFlag::Goal, "func_escapezone"); // terrorist escape zone
 }
 
 void Graph::StartLearnJump () {

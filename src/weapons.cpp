@@ -1565,7 +1565,7 @@ Pickup Bot::CheckAmmoAndKitsPickup (ystl::StringRef model) {
   }
 
   // check primary ammo types
-  if (!is_vip_ && primary_weapon_carried >= kPrimaryWeaponMinIndex &&
+  if (primary_weapon_carried >= kPrimaryWeaponMinIndex &&
       (static_cast<float> (GetAmmo (primary.id)) > 0.3f * static_cast<float> (primary_prop.ammo1_max)) && !is_using_grenade_ && !HasShield ()) {
 
     auto weapon_type = conf.GetWeaponType (primary.id);
@@ -1611,10 +1611,6 @@ bool Bot::ValidatePickupByType (edict_t *ent, Pickup pickup_type) {
 
   // weapon or ammo/kits pickup
   if (pickup_type == Pickup::Weapon || pickup_type == Pickup::AmmoAndKits) {
-    if (is_vip_) {
-      return false;
-    }
-
     if (!no_ammo_pickup_timer_.elapsed ()) {
       return false; // cooldown after ammo-motivated pickup to prevent repick loops
     }
@@ -1641,7 +1637,7 @@ bool Bot::ValidatePickupByType (edict_t *ent, Pickup pickup_type) {
 
   // shield pickup
   if (pickup_type == Pickup::Shield) {
-    if (has_flag (pev->weapons, ystl::bit (Weapon::Elite)) || HasShield () || is_vip_) {
+    if (has_flag (pev->weapons, ystl::bit (Weapon::Elite)) || HasShield ()) {
       return false;
     }
 

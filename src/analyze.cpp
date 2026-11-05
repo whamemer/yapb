@@ -342,14 +342,8 @@ int GraphAnalyze::FinishFlags () {
       else if (token == "clean") {
         flags |= ystl::to_underlying (AnalyzeFinish::CleanPaths);
       }
-      else if (token == "goals") {
-        flags |= ystl::to_underlying (AnalyzeFinish::MarkGoals);
-      }
       else if (token == "camps") {
         flags |= ystl::to_underlying (AnalyzeFinish::MarkCamps);
-      }
-      else if (token == "teams") {
-        flags |= ystl::to_underlying (AnalyzeFinish::MarkTeams);
       }
       else if (token == "all") {
         flags = ystl::to_underlying (AnalyzeFinish::All);
@@ -489,7 +483,6 @@ void GraphAnalyze::Suspend () {
 void GraphAnalyze::BeginFinish () {
   // optimizer disabled means raw flood output, skip passes and cleanup
   if (!has_flag (FinishFlags (), AnalyzeFinish::OptimizeNodes)) {
-    MarkGoals ();
     EnterCamps ();
     return;
   }
@@ -524,7 +517,6 @@ void GraphAnalyze::RunFinishSlice () {
         Cleanup ();
 
         LogGraphStats ("post-cleanup");
-        MarkGoals ();
 
         finish_stage_ = FinishStage::Clear;
         break;
@@ -624,7 +616,6 @@ void GraphAnalyze::RunFinishSlice () {
 
   case FinishStage::Camps:
     if (MarkCampsSlice ()) {
-      MarkTeamSides ();
       finish_stage_ = FinishStage::Finalize;
     }
     break;
@@ -2423,41 +2414,6 @@ void GraphAnalyze::FloodClimb (int from, const ystl::Vector &next, float range) 
   LinkNodes (from, graph.GetNearestNoBuckets (next_pos, 8.0f));
 }
 
-void GraphAnalyze::MarkGoals () {
-  if (!has_flag (FinishFlags (), AnalyzeFinish::MarkGoals)) {
-    return;
-  }
-
-  // goals on unreachable nodes are useless and trip the repair guard
-  ystl::Array<bool> forward {}, backward {};
-  graph.ComputeReachability (forward, backward);
-
-  auto update_node_flags = [&] (NodeFlag type, ystl::StringRef classname) {
-    game.SearchEntities ("classname", classname, [&] (edict_t *ent) {
-      for (int i = 0; i < graph.Length (); ++i) {
-        auto &path = graph[i];
-
-        // numbering itself is validated by checkNodes, never trust it blindly
-        if (path.number != i || !forward[i] || !backward[i]) {
-          continue;
-        }
-        const ystl::Vector bb = path.origin + ystl::Vector (1.0f, 1.0f, 1.0f);
-
-        if (!ystl::Vector::bbox_contains_point2_d (bb, ent->v.absmin, ent->v.absmax)) {
-          continue;
-        }
-        path.flags |= type;
-      }
-      return EntitySearchResult::Continue;
-    });
-  };
-
-  if (game.MapIs (MapFlags::Assassination)) {
-    update_node_flags (NodeFlag::Goal, "func_vip_safetyzone"); // vip rescue (safety) zone
-    update_node_flags (NodeFlag::Goal, "func_escapezone"); // terrorist escape zone
-  }
-}
-
 bool GraphAnalyze::MarkCampsSlice () {
   if (!has_flag (FinishFlags (), AnalyzeFinish::MarkCamps)) {
     return true;
@@ -2567,122 +2523,6 @@ bool GraphAnalyze::MarkCampsSlice () {
     ctrl.Msg ("Marked %d corner camp spots.", camps_marked_);
   }
   return done;
-}
-
-void GraphAnalyze::MarkTeamSides () {
-  if (!has_flag (FinishFlags (), AnalyzeFinish::MarkTeams)) {
-    return;
-  }
-  constexpr float kDefendRadius = 700.0f; // defenders cluster around the objective
-  constexpr float kDefendSpacing = 250.0f; // min distance between defensive nodes
-  constexpr int kMaxDefend = 48; // defensive cap
-  constexpr float kAttackHomeRadius = 800.0f; // attackers start beyond own spawn
-  constexpr float kAttackGoalRadius = 500.0f; // ...and away from the objective
-  constexpr float kAttackSpacing = 500.0f; // min distance between offensive nodes
-  constexpr int kMaxAttack = 32; // offensive cap, attackers need few sparse spots
-  constexpr auto kSkip = NodeFlag::Goal | NodeFlag::Rescue | NodeFlag::Ladder | NodeFlag::Camp | NodeFlag::Button;
-
-  // defenders guard the objective, attackers work the routes (podbot canon)
-  Team defenders = Team::Invalid, attackers = Team::Invalid;
-
-  if (game.MapIs (MapFlags::Assassination)) {
-    defenders = Team::Terrorist;
-    attackers = Team::CT;
-  }
-  else if (game.MapIs (MapFlags::Escape)) {
-    defenders = Team::CT;
-    attackers = Team::Terrorist;
-  }
-  else {
-    return; // unknown type, no anchors to mark against
-  }
-
-  // objective origins anchor both roles
-  ystl::SmallArray<ystl::Vector> goals {};
-
-  for (int i = 0; i < graph.Length (); ++i) {
-    if (graph.Exists (i) && has_flag (graph[i].flags, NodeFlag::Goal)) {
-      goals.push (graph[i].origin);
-    }
-  }
-
-  if (goals.empty ()) {
-    return;
-  }
-
-  // own spawn origins fence the attackers off their home
-  ystl::SmallArray<ystl::Vector> own_spawns {};
-  const ystl::StringRef own_spawn_class = attackers == Team::Terrorist ? "info_player_deathmatch" : "info_player_start";
-
-  game.SearchEntities ("classname", own_spawn_class, [&] (edict_t *ent) {
-    own_spawns.push (game.GetEntityOrigin (ent));
-    return EntitySearchResult::Continue;
-  });
-
-  // spread check against same-role picks
-  auto crowded = [] (const ystl::SmallArray<ystl::Vector> &accepted, const ystl::Vector &origin, float spacing) {
-    for (const auto &at : accepted) {
-      if (origin.distance_sq (at) < ystl::sqrf (spacing)) {
-        return true;
-      }
-    }
-    return false;
-  };
-  auto flag_side = [] (Path &path, Team team) {
-    path.flags |= NodeFlag::Crossing;
-
-    if (team == Team::Terrorist) {
-      path.flags |= NodeFlag::TerroristOnly;
-    }
-    else {
-      path.flags |= NodeFlag::CTOnly;
-    }
-  };
-  ystl::SmallArray<ystl::Vector> accepted_def {}, accepted_att {};
-  int marked_t = 0, marked_c = 0;
-
-  auto count_side = [&] (Team team) {
-    if (team == Team::Terrorist) {
-      ++marked_t;
-    }
-    else {
-      ++marked_c;
-    }
-  };
-  const auto n = graph.Length ();
-
-  for (int i = 0; i < n; ++i) {
-    if (!graph.Exists (i) || has_flag (graph[i].flags, kSkip)) {
-      continue;
-    }
-    auto &path = graph[i];
-    float goal_dist = kInfiniteDistance, own_dist = kInfiniteDistance;
-
-    for (const auto &goal : goals) {
-      goal_dist = ystl::min (goal_dist, path.origin.distance2d (goal));
-    }
-
-    for (const auto &spawn : own_spawns) {
-      own_dist = ystl::min (own_dist, path.origin.distance2d (spawn));
-    }
-
-    if (goal_dist <= kDefendRadius && static_cast<int> (accepted_def.size ()) < kMaxDefend &&
-        !crowded (accepted_def, path.origin, kDefendSpacing)) {
-      flag_side (path, defenders);
-      accepted_def.push (path.origin);
-      count_side (defenders);
-    }
-    else if (!own_spawns.empty () && own_dist > kAttackHomeRadius && goal_dist > kAttackGoalRadius &&
-             static_cast<int> (accepted_att.size ()) < kMaxAttack && !crowded (accepted_att, path.origin, kAttackSpacing)) {
-      flag_side (path, attackers);
-      accepted_att.push (path.origin);
-      count_side (attackers);
-    }
-  }
-
-  if (marked_t > 0 || marked_c > 0) {
-    ctrl.Debug ("Marked %d T-side and %d CT-side nodes.", marked_t, marked_c);
-  }
 }
 
 } // namespace bot

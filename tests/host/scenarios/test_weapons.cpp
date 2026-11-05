@@ -208,9 +208,6 @@ struct WeaponsHook {
   static void SetProgress (Bot &bot, bool value) {
     bot.has_progress_bar_ = value;
   }
-  static void SetVip (Bot &bot, bool value) {
-    bot.is_vip_ = value;
-  }
   static void SetStabUnaware (Bot &bot, bool value) {
     bot.stab_unaware_ = value;
   }
@@ -960,10 +957,6 @@ TEST_CASE ("unit/weapons_pickup") {
   CHECK (!WeaponsHook::ValidateType (*bot, shield, Pickup::Shield));
   bot->pev->weapons = 0;
 
-  bot->is_vip_ = true;
-  CHECK (!WeaponsHook::ValidateType (*bot, shield, Pickup::Shield));
-  CHECK (!WeaponsHook::ValidateType (*bot, shield, Pickup::Weapon));
-  bot->is_vip_ = false;
   CHECK (WeaponsHook::ValidateType (*bot, shield, Pickup::Shield));
 
   edict_t *ammo = engine.SpawnEntity ("weaponbox");
@@ -2375,10 +2368,7 @@ TEST_CASE ("unit/weapons_cobalt") {
   bot->pev->weapons = 0;
   CHECK (WeaponsHook::CheckAmmo (*bot, "battery.mdl") == Pickup::AmmoAndKits);
 
-  // ...type validation: vips, cooldowns, models and shields...
-  WeaponsHook::SetVip (*bot, true);
-  CHECK (!WeaponsHook::ValidateType (*bot, box, Pickup::Weapon));
-  WeaponsHook::SetVip (*bot, false);
+  // ...type validation: cooldowns, models and shields...
   WeaponsHook::StartNoAmmo (*bot, 5.0f);
   CHECK (!WeaponsHook::ValidateType (*bot, box, Pickup::Weapon));
   WeaponsHook::ClearNoAmmo (*bot);
@@ -2405,9 +2395,6 @@ TEST_CASE ("unit/weapons_cobalt") {
   bot->pev->viewmodel = engine.AllocString ("models/shield/v_shield_usp.mdl");
   CHECK (!WeaponsHook::ValidateType (*bot, shield, Pickup::Shield));
   bot->pev->viewmodel = engine.AllocString ("models/w_ak47.mdl");
-  WeaponsHook::SetVip (*bot, true);
-  CHECK (!WeaponsHook::ValidateType (*bot, shield, Pickup::Shield));
-  WeaponsHook::SetVip (*bot, false);
   CHECK (WeaponsHook::ValidateType (*bot, shield, Pickup::Shield));
 
   // ...finalize height gates per family...

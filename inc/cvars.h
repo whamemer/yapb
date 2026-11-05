@@ -1088,7 +1088,7 @@ inline ConVar cv_graph_analyze_on_finish {
   {
     .name = "graph_analyze_on_finish",
     .value = "all",
-    .info = "Finish steps as bitmask (1 optimize, 2 clean, 4 goals, 8 camps, 16 teams) or names (optimize,clean,goals,camps,teams,all,none).",
+    .info = "Finish steps as bitmask (1 optimize, 2 clean, 8 camps) or names (optimize,clean,camps,all,none).",
   }
 };
 

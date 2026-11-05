@@ -432,15 +432,7 @@ void Bot::CheckRadioQueue () {
 
     case TaskId::Camp:
       if (rg.chance (radio_percent_)) {
-        if (in_escape_zone_ && team_ == Team::CT) {
-          PushRadioChat (RadioChat::GuardingEscapeZone);
-        }
-        else if (in_vip_zone_ && team_ == Team::Terrorist) {
-          PushRadioChat (RadioChat::GuardingVIPSafety);
-        }
-        else {
-          PushRadioChat (RadioChat::Camping);
-        }
+        PushRadioChat (RadioChat::Camping);
       }
       break;
 
@@ -564,19 +556,6 @@ void Bot::HandleChatterTaskChange (TaskId tid) {
     return;
   }
 
-  // holding a zone is the more specific intel: one mate calls it, more often with higher teamwork
-  const bool holds_zone = (team_ == Team::CT && in_escape_zone_) || (team_ == Team::Terrorist && in_vip_zone_);
-
-  if (holds_zone && rg.chance (announce) && bots.TryTeamSpeech (team_, 1.5f, SpeechTopic::Objective, SpeechPriority::Social)) {
-    if (team_ == Team::CT) {
-      PushRadioChat (RadioChat::GoingToGuardEscapeZone);
-    }
-    else {
-      PushRadioChat (RadioChat::GoingToGuardVIPSafety);
-    }
-    return;
-  }
-
   if (rg.chance (25) && rg.chance (radio_percent_) && bots.TryTeamSpeech (team_, 1.5f, SpeechTopic::Objective, SpeechPriority::Social)) {
     PushRadioChat (RadioChat::GoingToCamp);
   }
@@ -693,9 +672,6 @@ void Bot::ExecuteChatterFrameEvents () {
 
       if (has_flag (enemy_->v.weapons, ystl::bit (Weapon::C4))) {
         callout = RadioChat::SpotTheBomber;
-      }
-      else if (team_ == Team::Terrorist && game.IsPlayerVip (enemy_)) {
-        callout = RadioChat::VIPSpotted;
       }
       else if (game.GetPlayerTeam (enemy_) != team_ && IsGroupOfEnemies (enemy_->v.origin)) {
         callout = RadioChat::ScaredEmotion;

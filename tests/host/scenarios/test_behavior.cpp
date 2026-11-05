@@ -2080,7 +2080,6 @@ TEST_CASE ("unit/behavior_breakables") {
     analyzer.Suspend ();
   }
   BuildBehaviorGraph ();
-  HOST_REQUIRE (game.MapIs (MapFlags::Escape));
   HOST_REQUIRE (game.HasBreakables ());
 
   bots.InitQuota ();

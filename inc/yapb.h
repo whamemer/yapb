@@ -935,13 +935,10 @@ public:
   int vote_map_ {}; // number of map to vote for
   Team team_ {}; // bot team
 
-  bool is_vip_ {}; // bot is vip?
   bool is_alive_ {}; // has the player been killed or has he just respawned
 
   bool not_started_ {}; // team/class not chosen yet
   bool hud_initialized_ {}; // the game has sent the reset of the hud, so it has announced the new player to everybody
-  bool in_escape_zone_ {}; // bot currently in escape zone
-  bool in_vip_zone_ {}; // bot in the vip safety zone
   bool has_progress_bar_ {}; // has progress bar on a hud
   bool kicked_by_rotation_ {}; // is bot kicked due to rotation ?
 

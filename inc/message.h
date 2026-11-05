@@ -19,7 +19,6 @@ enum class NetMsg : int32_t {
   AmmoX = 5,
   AmmoPickup = 6,
   Damage = 7,
-  StatusIcon = 9,
   DeathMsg = 10,
   ScreenFade = 11,
   HLTV = 12,
@@ -33,7 +32,6 @@ enum class NetMsg : int32_t {
   Fashlight = 21,
   ItemStatus = 22,
   ScoreInfo = 23,
-  ScoreAttrib = 24,
   SayText = 25,
   ResetHUD = 26,
   ScreenShake = 27,
@@ -58,13 +56,6 @@ enum class TextMsgCache : int32_t {
   BurstOff = ystl::bit (6)
 };
 YSTL_ENABLE_ENUM_FLAGS (TextMsgCache);
-
-// cache flags for statusicon message
-enum class StatusIconCache : int32_t {
-  Escape = ystl::bit (1),
-  VipSafety = ystl::bit (3)
-};
-YSTL_ENABLE_ENUM_FLAGS (StatusIconCache);
 
 // item status for statusicon message
 enum class ItemStatus : int32_t {
@@ -115,7 +106,6 @@ private:
 private:
   ystl::FixedArray<StringKeyPair<TextMsgCache>, 18> text_msg_cache_ {};
   ystl::FixedArray<StringKeyPair<Msg>, 8> show_menu_cache_ {};
-  ystl::FixedArray<StringKeyPair<StatusIconCache>, 3> status_icon_cache_ {};
   ystl::FixedArray<StringKeyPair<Team>, 4> team_info_cache_ {};
 
 private:
@@ -136,7 +126,6 @@ private:
   void NetMsgAmmoX ();
   void NetMsgAmmoPickup ();
   void NetMsgDamage ();
-  void NetMsgStatusIcon ();
   void NetMsgDeathMsg ();
   void NetMsgScreenFade ();
   void NetMsgHltv ();
@@ -146,7 +135,6 @@ private:
   void NetMsgNvgToggle ();
   void NetMsgFlashBat ();
   void NetMsgScoreInfo ();
-  void NetMsgScoreAttrib ();
   void NetMsgResetHud ();
 
   // day of defeat formats of the messages that share the name with the counter-strike ones (src/dod.cpp)

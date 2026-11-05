@@ -223,35 +223,6 @@ void MessageDispatch::NetMsgDamage () {
   }
 }
 
-void MessageDispatch::NetMsgStatusIcon () {
-  enum args {
-    enabled = 0,
-    icon = 1,
-    min = 2
-  };
-
-  // check the minimum states
-  if (args_.size () < min || !bot_) {
-    return;
-  }
-
-  // lookup cached icon, skip unknown icons
-  const auto cached_item = FindInCache (status_icon_cache_, args_[icon].chars_);
-
-  if (!cached_item) {
-    return;
-  }
-  const auto cached = *cached_item;
-
-  // handle cases
-  if (has_flag (cached, StatusIconCache::Escape)) {
-    bot_->in_escape_zone_ = (args_[enabled].long_ != 0);
-  }
-  else if (has_flag (cached, StatusIconCache::VipSafety)) {
-    bot_->in_vip_zone_ = (args_[enabled].long_ != 0);
-  }
-}
-
 void MessageDispatch::NetMsgDeathMsg () {
   // this message gets sent when player kills player
 
@@ -396,29 +367,6 @@ void MessageDispatch::NetMsgScoreInfo () {
   }
 }
 
-void MessageDispatch::NetMsgScoreAttrib () {
-  // this message updates the scoreboard attribute for the specified player
-
-  enum args {
-    arg_index = 0,
-    flags = 1,
-    min = 2
-  };
-
-  // check the minimum states
-  if (args_.size () < min) {
-    return;
-  }
-  auto bot = PickBot (arg_index);
-
-  // if we're have bot, set the vip state
-  if (bot != nullptr) {
-    constexpr int32_t kPlayerIsVIP = ystl::bit (2);
-
-    bot->is_vip_ = !!(args_[flags].long_ & kPlayerIsVIP);
-  }
-}
-
 void MessageDispatch::NetMsgBarTime () {
   enum args {
     enabled = 0,
@@ -508,7 +456,6 @@ MessageDispatch::MessageDispatch () {
   register_entry ("AmmoX", NetMsg::AmmoX, &MessageDispatch::NetMsgAmmoX);
   register_entry ("AmmoPickup", NetMsg::AmmoPickup, &MessageDispatch::NetMsgAmmoPickup);
   register_entry ("Damage", NetMsg::Damage, &MessageDispatch::NetMsgDamage);
-  register_entry ("StatusIcon", NetMsg::StatusIcon, &MessageDispatch::NetMsgStatusIcon);
   register_entry ("DeathMsg", NetMsg::DeathMsg, &MessageDispatch::NetMsgDeathMsg);
   register_entry ("ScreenFade", NetMsg::ScreenFade, &MessageDispatch::NetMsgScreenFade);
   register_entry ("HLTV", NetMsg::HLTV, &MessageDispatch::NetMsgHltv);
@@ -518,7 +465,6 @@ MessageDispatch::MessageDispatch () {
   register_entry ("NVGToggle", NetMsg::NVGToggle, &MessageDispatch::NetMsgNvgToggle);
   register_entry ("FlashBat", NetMsg::FlashBat, &MessageDispatch::NetMsgFlashBat);
   register_entry ("ScoreInfo", NetMsg::ScoreInfo, &MessageDispatch::NetMsgScoreInfo);
-  register_entry ("ScoreAttrib", NetMsg::ScoreAttrib, &MessageDispatch::NetMsgScoreAttrib);
   register_entry ("ResetHUD", NetMsg::ResetHUD, &MessageDispatch::NetMsgResetHud);
   register_entry ("GameRules", NetMsg::GameRules, &MessageDispatch::NetMsgGameRules); // day of defeat only
 
@@ -536,10 +482,7 @@ MessageDispatch::MessageDispatch () {
       { "#Round_Draw", TextMsgCache::RestartRound },
       { "#Target_Saved", TextMsgCache::CounterWin },
       { "#Terrorists_Not_Escaped", TextMsgCache::CounterWin },
-      { "#VIP_Not_Escaped", TextMsgCache::TerroristWin },
       { "#Escaping_Terrorists_Neutralized", TextMsgCache::CounterWin },
-      { "#VIP_Assassinated", TextMsgCache::TerroristWin },
-      { "#VIP_Escaped", TextMsgCache::CounterWin },
       { "#Terrorists_Escaped", TextMsgCache::TerroristWin },
       { "#CTs_PreventEscape", TextMsgCache::CounterWin },
       { "#Game_Commencing", TextMsgCache::Commencing },
@@ -559,12 +502,6 @@ MessageDispatch::MessageDispatch () {
       { "#IG_VIP_Team_Select_Spect", Msg::TeamSelect },
       { "#Terrorist_Select", Msg::ClassSelect },
       { "#CT_Select", Msg::ClassSelect }
-   } };
-
-   // register status icon cache
-   status_icon_cache_ = { {
-      { "escape", StatusIconCache::Escape },
-      { "vipsafety", StatusIconCache::VipSafety }
    } };
 
    // register team info cache

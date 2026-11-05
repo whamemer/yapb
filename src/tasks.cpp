@@ -99,8 +99,8 @@ void Bot::FilterTasks () {
       if (IsStuckState () || UsesKnife ()) {
         ratio /= 3.0f; // reduce the seek cover desire when stuck or with the knife
       }
-      else if (is_vip_ || reload_data_.is_reloading || (sniping && UsesSniper ())) {
-        ratio *= 3.0f; // triple the seek cover desire if bot is vip or reloading
+      else if (reload_data_.is_reloading || (sniping && UsesSniper ())) {
+        ratio *= 3.0f; // triple the seek cover desire if bot is reloading
       }
       else if (infected_enemy_team_) {
         ratio *= 3.0f;
@@ -118,7 +118,7 @@ void Bot::FilterTasks () {
     }
 
     // if half of the round is over, allow hunting (creatures hunt all the time, as soon as they know where to run)
-    if (game.IsNullEntity (enemy_) && !is_vip_ &&
+    if (game.IsNullEntity (enemy_) &&
         (is_creature_ || game_state.GetRoundMidTime () < game.Time ()) && !is_using_grenade_ &&
         current_node_index_ != graph.GetNearest (last_enemy_origin_) && (is_creature_ || personality_ != Personality::Careful) &&
         !cv_ignore_enemies) {
@@ -496,7 +496,7 @@ void Bot::TaskNormal () {
     const auto curr_index = Task ()->data;
 
     // respect debug goal
-    auto dest_index = graph.Exists (debug_goal) ? debug_goal : (graph.Exists (curr_index) && !is_vip_ ? curr_index : FindBestGoal ());
+    auto dest_index = graph.Exists (debug_goal) ? debug_goal : (graph.Exists (curr_index) ? curr_index : FindBestGoal ());
 
     // check for existence (this is fail over, for i.e
     if (!graph.Exists (dest_index)) {

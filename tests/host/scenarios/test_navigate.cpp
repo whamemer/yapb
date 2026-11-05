@@ -359,9 +359,6 @@ struct NavigateHook {
   static void SetStale (Bot &bot, bool value) {
     bot.is_stale_ = value;
   }
-  static void SetVip (Bot &bot, bool value) {
-    bot.is_vip_ = value;
-  }
   static void SetTeam (Bot &bot, Team value) {
     bot.team_ = value;
   }

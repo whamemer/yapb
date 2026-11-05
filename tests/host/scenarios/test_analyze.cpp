@@ -102,17 +102,11 @@ struct AnalyzeHook {
   static void Sanity () {
     analyzer.LogSanityBreakdown ();
   }
-  static void MarkGoals () {
-    analyzer.MarkGoals ();
-  }
   static void EnterCamps () {
     analyzer.EnterCamps ();
   }
   static bool MarkCamps () {
     return analyzer.MarkCampsSlice ();
-  }
-  static void MarkTeams () {
-    analyzer.MarkTeamSides ();
   }
   static int Stage () {
     return ystl::to_underlying (analyzer.finish_stage_);
@@ -350,15 +344,15 @@ TEST_CASE ("unit/analyze_finish") {
 
   // ...finish flags accept numbers and names, unknown words clear...
   cv_graph_analyze_on_finish.Set ("all");
-  CHECK (AnalyzeHook::FinishFlags () == 31);
+  CHECK (AnalyzeHook::FinishFlags () == 11);
   cv_graph_analyze_on_finish.Set ("none");
   CHECK (AnalyzeHook::FinishFlags () == 0);
   cv_graph_analyze_on_finish.Set ("optimize,clean");
   CHECK (AnalyzeHook::FinishFlags () == 3);
-  cv_graph_analyze_on_finish.Set ("7");
-  CHECK (AnalyzeHook::FinishFlags () == 7);
-  cv_graph_analyze_on_finish.Set ("goals | camps");
-  CHECK (AnalyzeHook::FinishFlags () == 12);
+  cv_graph_analyze_on_finish.Set ("11");
+  CHECK (AnalyzeHook::FinishFlags () == 11);
+  cv_graph_analyze_on_finish.Set ("clean | camps");
+  CHECK (AnalyzeHook::FinishFlags () == 10);
   cv_graph_analyze_on_finish.Set ("bogus-finish-name");
   CHECK (AnalyzeHook::FinishFlags () == 0);
   cv_graph_analyze_on_finish.Set ("");
@@ -551,27 +545,6 @@ TEST_CASE ("unit/analyze_finish") {
   // an empty graph repairs to a no-op without crashing
   graph.Reset ();
   CHECK (!AnalyzeHook::Fix ());
-
-  // ...goals flag the bomb box, teams split defenders by spacing...
-  graph.Reset ();
-  BuildAnaChain (8, 100.0f);
-  AnalyzeHook::ClearOptimized ();
-
-  // no bomb sites in day of defeat: the goals pass marks nothing
-  cv_graph_analyze_on_finish.Set ("goals");
-  AnalyzeHook::MarkGoals ();
-  CHECK (CountAnaFlag (NodeFlag::Goal) == 0);
-
-  edict_t *spawn = engine.SpawnEntity ("info_player_deathmatch");
-  HOST_REQUIRE (spawn != nullptr);
-  const float spawn_pos[3] = { 2000.0f, 0.0f, 0.0f };
-  engine.Funcs ().pfnSetOrigin (spawn, spawn_pos);
-
-  cv_graph_analyze_on_finish.Set ("teams");
-  AnalyzeHook::MarkTeams ();
-  CHECK (CountAnaFlag (NodeFlag::CTOnly) == 0); // no attackers and defenders without a bomb, a hostage or a vip on the map
-  CHECK (CountAnaFlag (NodeFlag::TerroristOnly) == 0);
-  cv_graph_analyze_on_finish.Set ("all");
 
   // ...camps sweep without the flag is trivially done, with the flag
   // an empty map yields corners nowhere...

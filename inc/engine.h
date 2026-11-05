@@ -53,8 +53,6 @@ YSTL_ENABLE_ENUM_FLAGS (GameFlags);
 // defines map type
 enum class MapFlags : int32_t {
   None = 0,
-  Assassination = ystl::bit (0),
-  Escape = ystl::bit (3),
   KnifeArena = ystl::bit (4),
   FightYard = ystl::bit (5),
   GrenadeWar = ystl::bit (6),
@@ -321,9 +319,6 @@ public:
 
   // checks if same model omitting the models directory
   bool IsEntityModelMatches (const edict_t *ent, ystl::StringRef model) const;
-
-  // check if entity is a vip
-  bool IsPlayerVip (edict_t *ent) const;
 
   // public inlines
 public:

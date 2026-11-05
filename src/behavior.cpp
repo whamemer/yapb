@@ -637,9 +637,8 @@ void Bot::UpdateTeamCohesion () {
     return;
   }
 
-  // regroup on the objective carrier, else the leader, else the nearest mate
+  // regroup on the leader, else the nearest mate
   Bot *leader = nullptr;
-  Bot *escort = nullptr;
   Bot *nearest = nullptr;
   float nearest_distance_sq = kInfiniteDistance;
 
@@ -653,17 +652,13 @@ void Bot::UpdateTeamCohesion () {
       leader = &mate;
     }
 
-    // escort whoever carries the objective (the vip)
-    if (escort == nullptr && mate.is_vip_) {
-      escort = &mate;
-    }
     if (distance_sq < nearest_distance_sq) {
       nearest_distance_sq = distance_sq;
       nearest = &mate;
     }
   }
 
-  Bot *anchor = escort != nullptr ? escort : (leader != nullptr ? leader : nearest);
+  Bot *anchor = leader != nullptr ? leader : nearest;
 
   // already together with the team, nothing to do
   if (anchor == nullptr || pev->origin.distance_sq (anchor->pev->origin) < ystl::sqrf (1200.0f)) {
@@ -1204,24 +1199,6 @@ void Bot::CheckSpawnConditions () {
     // no logos in day of defeat: the bot stands still for them and dies as a target
     if (!game.Is (GameFlags::DayOfDefeat) && rg (1, 100) < cv_spraypaints.As<int> () && pev->groundentity == game.GetStartEntity ()) {
       StartTask (TaskId::Spraypaint, TaskPri::kSpraypaint, kInvalidNodeIndex, game.Time () + 1.0f, false);
-    }
-
-    // keep an active reload, only a pending scan may be interrupted
-    if (difficulty_ >= Difficulty::Normal && !reload_data_.is_reloading &&
-        game.MapIs (MapFlags::Escape | MapFlags::Assassination)) {
-
-      // 10% chance to switch to he grenade if bot has one
-      if (rg.chance (10) && has_flag (pev->weapons, ystl::bit (Weapon::Explosive))) {
-        SelectWeaponById (Weapon::Explosive);
-      }
-      // switch to knife (except scout snipers)
-      else if (IsKnifeMode ()) {
-        DropCurrentWeapon ();
-      }
-      else if (current_weapon_ != Weapon::Scout) {
-        SelectWeaponById (Weapon::Knife);
-      }
-      check_knife_switch_ = false;
     }
 
     // day of defeat: the bot goes for the control points, the following of a player will come with the squads

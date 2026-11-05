@@ -871,7 +871,6 @@ TEST_CASE ("unit/tasks_desires") {
   bot->agression_level_ = 1.0f;
   bot->num_friends_left_ = 0;
   bot->num_enemies_left_ = 0;
-  bot->is_vip_ = false;
   bot->enemy_ = nullptr;
   bot->personality_ = Personality::Normal;
   TasksHook::SetCurrentNode (*bot, 1);
@@ -892,9 +891,6 @@ TEST_CASE ("unit/tasks_desires") {
   TasksHook::SetCreature (*bot, true);
   TasksHook::Filter (*bot);
   TasksHook::SetCreature (*bot, false);
-  bot->is_vip_ = true;
-  TasksHook::Filter (*bot);
-  bot->is_vip_ = false;
 
   // a loose non-button pickup still beats idling once the trail is cold
   bot->ClearTasks ();

@@ -721,11 +721,6 @@ void Manager::MaintainAutoKill () {
   for (const auto &bot : bots_) {
     if (bot.is_alive_) {
       ++alive_bots;
-
-      // do not interrupt assassination scenario, if vip is a bot
-      if (game.MapIs (MapFlags::Assassination) && game.IsPlayerVip (bot.Ent ())) {
-        return;
-      }
     }
   }
   const int alive_humans = GetAliveHumansCount ();
@@ -1697,7 +1692,7 @@ int Manager::GetPlayerPriority (edict_t *ent) {
   }
 
   // give bots some priority
-  if (bot->is_vip_ || has_flag (bot->current_travel_flags_, PathFlag::Jump)) {
+  if (has_flag (bot->current_travel_flags_, PathFlag::Jump)) {
     return bot->Entindex () + kHighPriority;
   }
   const auto task = bot->GetTaskId ();

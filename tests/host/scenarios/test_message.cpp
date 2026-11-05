@@ -278,25 +278,6 @@ TEST_CASE ("unit/message_items") {
   CHECK (bot->agression_level_ == 0.1f);
   CHECK (bot->last_enemy_ == foe);
 
-  // status icons flip the zone flags, unknown icons are skipped
-  SendLongs (bot->Ent (), kStatusIcon, { 1 });
-  msgs.Start (bot->Ent (), kStatusIcon);
-  msgs.Collect (int32_t (1));
-  msgs.Collect ("escape");
-  msgs.Stop ();
-  CHECK (bot->in_escape_zone_);
-
-  msgs.Start (bot->Ent (), kStatusIcon);
-  msgs.Collect (int32_t (1));
-  msgs.Collect ("vipsafety");
-  msgs.Stop ();
-  CHECK (bot->in_vip_zone_);
-
-  msgs.Start (bot->Ent (), kStatusIcon);
-  msgs.Collect (int32_t (1));
-  msgs.Collect ("bogus_icon");
-  msgs.Stop ();
-
   // full-white fade blinds, tinted one does not
   SendLongs (bot->Ent (), kScreenFade, { 0, 0, 0, 255, 255, 255, 200 });
   CHECK (bot->blind_timer_.started ());
@@ -504,13 +485,6 @@ TEST_CASE ("unit/message_round") {
   SendLongs (nullptr, kScoreInfo, { 99, 8, 4, 0, 0 });
   SendLongs (nullptr, kScoreInfo, { 0, 8, 4, 0, 0 });
   CHECK (a->death_count_ == 4);
-
-  // score attrib flips the vip flag
-  SendLongs (nullptr, kScoreAttrib, { a_client, 4 });
-  CHECK (a->is_vip_);
-  SendLongs (nullptr, kScoreAttrib, { a_client, 0 });
-  CHECK (!a->is_vip_);
-  SendLongs (nullptr, kScoreAttrib, { 99, 4 });
 
   // death messages route into the manager
   a->is_alive_ = true;

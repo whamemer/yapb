@@ -2773,7 +2773,7 @@ bool Bot::AdvanceMovement () {
 
       // only if we in normal task
       if (tid == TaskId::Normal && game_state.GetRoundMidTime () + 5.0f < game.Time () && time_camping_ + 5.0f < game.Time () &&
-          personality_ != Personality::Rusher && !is_vip_ && !is_creature_ && !ShouldRushEndgameTime ()) {
+          personality_ != Personality::Rusher && !is_creature_ && !ShouldRushEndgameTime ()) {
 
         camp_buttons_ = 0;
 

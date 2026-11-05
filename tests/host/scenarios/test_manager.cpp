@@ -1198,9 +1198,6 @@ TEST_CASE ("unit/manager_teams") {
   a->StartTask (TaskId::MoveTo, TaskPri::kMoveTo, kInvalidNodeIndex, 0.0f, true);
   CHECK (a->GetTaskId () == TaskId::MoveTo);
   CHECK (bots.GetPlayerPriority (a->Ent ()) == a->Entindex () + 1024);
-  a->is_vip_ = true;
-  CHECK (bots.GetPlayerPriority (a->Ent ()) == a->Entindex () + 1024);
-  a->is_vip_ = false;
 
   // fresh managers have no winner yet
   CHECK (bots.GetLastWinner () == Team::Invalid);
@@ -1410,43 +1407,6 @@ TEST_CASE ("unit/manager_maintain") {
   worker.Shutdown ();
   worker.Startup (0);
   CHECK (!worker.Available ());
-
-  bots.Destroy ();
-}
-
-TEST_CASE ("unit/manager_leaders_as") {
-  testhost::FakeEngine engine;
-  testhost::FakeCSApi cs {};
-
-  BootManagerMap (engine, cs, "info_vip_safetyzone");
-  HOST_REQUIRE (game.MapIs (MapFlags::Assassination));
-
-  bots.Addbot ("AsT", Difficulty::Normal, Personality::Normal, Team::Terrorist, Skin::Terror, true);
-  bots.Addbot ("AsV", Difficulty::Normal, Personality::Normal, Team::CT, Skin::Urban, true);
-  HOST_REQUIRE (testhost::PumpBots (engine, 2));
-
-  Bot *t = testhost::FindBot ("AsT");
-  Bot *v = testhost::FindBot ("AsV");
-  HOST_REQUIRE (t != nullptr && v != nullptr);
-
-  t->is_alive_ = true;
-  t->pev->frags = 7.0f;
-  v->is_alive_ = true;
-  v->is_vip_ = true;
-  clients.Update ();
-  clients[t->Ent ()].team2 = Team::Terrorist;
-  clients[v->Ent ()].team2 = Team::CT;
-
-  // vip bot leads counter-terrorists, fragger leads terrorists
-  bots.SelectLeaders (Team::CT, false);
-  CHECK (ManagerHook::Leader (*v));
-  bots.SelectLeaders (Team::Terrorist, false);
-  CHECK (ManagerHook::Leader (*t));
-
-  // reset runs clean (leadership flags accumulate by design)
-  bots.SelectLeaders (Team::CT, true);
-  bots.SelectLeaders (Team::CT, false);
-  CHECK (ManagerHook::Leader (*v));
 
   bots.Destroy ();
 }

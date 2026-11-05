@@ -13,10 +13,8 @@ namespace bot {
 enum class AnalyzeFinish : int32_t {
   OptimizeNodes = ystl::bit (0),
   CleanPaths = ystl::bit (1),
-  MarkGoals = ystl::bit (2),
   MarkCamps = ystl::bit (3),
-  MarkTeams = ystl::bit (4),
-  All = 31
+  All = 11 // optimize, clean and camps
 };
 YSTL_ENABLE_ENUM_FLAGS (AnalyzeFinish);
 
@@ -183,14 +181,8 @@ private:
   // day of defeat: flood up the stairs of the buildings (a walk of a standing player), the flood above goes up through the open air only
   void FloodClimb (int from, const ystl::Vector &next, float range);
 
-  // mark nodes as goals
-  void MarkGoals ();
-
   // one budgeted camp sweep chunk, true when complete
   bool MarkCampsSlice ();
-
-  // mark team-side nodes by nearest spawn dominance
-  void MarkTeamSides ();
 
   // enter staged finish
   void BeginFinish ();

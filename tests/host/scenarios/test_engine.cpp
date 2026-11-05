@@ -249,7 +249,6 @@ TEST_CASE ("unit/engine_entities") {
 
   table.pfnServerActivate (engine.EdictList (), engine.EdictCount (), 16);
 
-  CHECK (game.MapIs (MapFlags::Assassination));
   CHECK (game.HasBreakables ());
   CHECK (game.IsBreakableValid (seeded));
   CHECK (!game.IsBreakableValid (glass));
@@ -407,14 +406,6 @@ TEST_CASE ("unit/engine_entities") {
   pushable->v.spawnflags = SF_BREAK_TRIGGER_ONLY;
   CHECK (!game.IsBreakableEntity (pushable, true));
 
-
-  // vip status comes from the player model infokey
-  engine.SetInfoKey ("model", "vip");
-  CHECK (game.IsPlayerVip (player));
-
-  engine.SetInfoKey ("model", "terror");
-  CHECK (!game.IsPlayerVip (player));
-  CHECK (!game.IsPlayerVip (zombie));
 
   // teams: null is unassigned, fresh clients default to spectator
   CHECK (game.GetPlayerTeam (nullptr) == Team::Unassigned);
@@ -636,8 +627,6 @@ TEST_CASE ("unit/engine_spawn") {
   CHECK ((ct_spawn->v.effects & EF_NODRAW) != 0);
   CHECK (t_spawn->v.rendermode == kRenderTransAlpha);
   // map flags from the scan
-  CHECK (game.MapIs (MapFlags::Assassination));
-  CHECK (game.MapIs (MapFlags::Escape));
   CHECK (game.MapIs (MapFlags::HasDoors));
   CHECK (game.MapIs (MapFlags::HasButtons));
   CHECK (game.HasBreakables ());

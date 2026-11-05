@@ -552,11 +552,6 @@ bool Bot::LookupEnemies () {
         }
         nearest_distance_sq = distance_sq;
         new_enemy = player;
-
-        // aim vip first on as maps
-        if (game.MapIs (MapFlags::Assassination) && game.IsPlayerVip (new_enemy)) {
-          break;
-        }
       }
     }
 
@@ -1049,7 +1044,7 @@ void Bot::AttackMovement () {
   else if (has_flag (states_, Sense::SuspectEnemy) && !has_flag (states_, Sense::SeeingEnemy)) {
     approach = 49;
   }
-  else if (reload_data_.is_reloading || is_vip_ || infected_enemy_team_) {
+  else if (reload_data_.is_reloading || infected_enemy_team_) {
     approach = 29;
   }
   else {
@@ -1062,10 +1057,10 @@ void Bot::AttackMovement () {
   }
   const bool is_enemy_cone = IsInViewCone (enemy_->v.origin);
 
-  // only take cover when the enemy can see the bot or the bot is vip
+  // only take cover when the enemy can see the bot
   if (!game.Is (GameFlags::CSDM) && !IsKnifeMode ()) {
     if (has_flag (states_, Sense::SeeingEnemy) && approach < 30 && cover_search_timer_.elapsed () &&
-        (is_enemy_cone || is_vip_ || reload_data_.is_reloading || infected_enemy_team_)) {
+        (is_enemy_cone || reload_data_.is_reloading || infected_enemy_team_)) {
 
       StartTask (TaskId::SeekCover, TaskPri::kSeekCover, kInvalidNodeIndex, 0.0f, true);
 

@@ -285,8 +285,7 @@ struct CombatHook {
   static void StartSniperStop (Bot &bot, float value) {
     bot.sniper_stop_timer_.start (value);
   }
-  static void SetDuty (Bot &bot, bool vip, bool infected) {
-    bot.is_vip_ = vip;
+  static void SetDuty (Bot &bot, bool infected) {
     bot.infected_enemy_team_ = infected;
   }
   static Fight FightStyle (Bot &bot) {
@@ -1012,7 +1011,6 @@ TEST_CASE ("unit/combat_attack_move") {
   bot->pev->weapons = ystl::to_underlying (kPrimaryWeaponMask);
   bot->ammo_in_clip_[static_cast<int> (Weapon::AK47)] = 30;
   CombatHook::SetReloading (*bot, false);
-  bot->is_vip_ = false;
   bot->health_value_ = 100.0f;
   bot->agression_level_ = 1.0f;
   CombatHook::SetStates (*bot, Sense::SeeingEnemy);
@@ -1612,7 +1610,7 @@ TEST_CASE ("unit/combat_vantage") {
   bot->pev->weapons = ystl::to_underlying (kPrimaryWeaponMask);
   bot->ammo_in_clip_[static_cast<int> (Weapon::AK47)] = 30;
   CombatHook::SetReloading (*bot, false);
-  CombatHook::SetDuty (*bot, false, false);
+  CombatHook::SetDuty (*bot, false);
   bot->health_value_ = 100.0f;
   CombatHook::SetAggression (*bot, 1.0f);
   CombatHook::SetStates (*bot, Sense::SuspectEnemy);
@@ -1621,12 +1619,12 @@ TEST_CASE ("unit/combat_vantage") {
   CombatHook::AttackMove (*bot);
   CHECK (CombatHook::MoveSpeed (*bot) == 0.0f);
 
-  CombatHook::SetDuty (*bot, true, false);
+  CombatHook::SetDuty (*bot, true);
   CombatHook::SetStates (*bot, Sense::SeeingEnemy);
   CombatHook::InvalidateFightStyle (*bot);
   CombatHook::InvalidateCoverSearch (*bot);
   CombatHook::AttackMove (*bot);
-  CombatHook::SetDuty (*bot, false, false);
+  CombatHook::SetDuty (*bot, false);
 
   // snipers hold ground, close rifles backpedal
   bot->current_weapon_ = Weapon::AWP;
