@@ -374,6 +374,7 @@ void Bot::DodVoice (const char *command, float gap, bool force) {
     return;
   }
   dod_voice_time_ = now;
+  dod_voice_said_ = command;
 
   IssueCommand ("%s", command);
 }
@@ -381,10 +382,18 @@ void Bot::DodVoice (const char *command, float gap, bool force) {
 void Bot::DodCallouts () {
   // what the bot sees, told to its friends the way a player does: a machine gun, a sniper, an enemy that has spotted the bot (the bots of Sturmbot were fixed for talking too much and
   // for calling what was not there: only when friends are near, once for an enemy, not at once after the last call)
-  if (!is_alive_ || game.IsNullEntity (enemy_) || !has_flag (states_, Sense::SeeingEnemy)) {
+  if (!is_alive_ || game.IsNullEntity (enemy_)) {
     return;
   }
   const float now = game.Time ();
+
+  // the enemy is in view, or the bot has just been hit (by the enemy it knows of: where the fire comes from is told then)
+  const bool seen = has_flag (states_, Sense::SeeingEnemy);
+  const bool hurt = now - dod_hurt_time_ < 1.2f && game.IsAliveEntity (enemy_);
+
+  if (!seen && !hurt) {
+    return;
+  }
 
   if (now - dod_callout_time_ < 3.0f || (dod_callout_enemy_ == enemy_ && now - dod_callout_time_ < 20.0f)) {
     return;
@@ -399,14 +408,33 @@ void Bot::DodCallouts () {
 
   const char *call = nullptr;
 
-  if (entry && entry->role == DodClassRole::Machinegun && (deployed || distance > 500.0f)) {
+  if (seen && entry && entry->role == DodClassRole::Machinegun && (deployed || distance > 500.0f)) {
     call = "voice_mgahead";
   }
-  else if (entry && entry->role == DodClassRole::Sniper && distance > 500.0f) {
+  else if (seen && entry && entry->role == DodClassRole::Sniper && distance > 500.0f) {
     call = "voice_sniper";
   }
-  else if (distance < 1200.0f && util.ViewDot (enemy_, GetEyesPos ()) > 0.9f) {
+  else if (seen && distance < 1200.0f && util.ViewDot (enemy_, GetEyesPos ()) > 0.9f) {
     call = "voice_enemyahead"; // the enemy looks at the bot: it has been spotted
+  }
+  else if (hurt && distance < 1500.0f) {
+    // the bot is hit by an enemy that is not in front of it: behind (more than 120 degrees from where the bot looks), or to a side (55..120 degrees)
+    const float to_x = enemy_->v.origin.x - pev->origin.x;
+    const float to_y = enemy_->v.origin.y - pev->origin.y;
+    const float length = ystl::sqrtf (to_x * to_x + to_y * to_y);
+
+    if (length > 1.0f) {
+      const float radians = ystl::deg2rad (pev->v_angle.y);
+      const float front = (to_x * ystl::cosf (radians) + to_y * ystl::sinf (radians)) / length;
+      const float left = (ystl::cosf (radians) * to_y - ystl::sinf (radians) * to_x) / length; // positive: the enemy is on the left hand
+
+      if (front < -0.5f) {
+        call = "voice_enemybehind";
+      }
+      else if (front < 0.57f) {
+        call = left > 0.0f ? "voice_fireleft" : "voice_fireright";
+      }
+    }
   }
 
   if (!call) {

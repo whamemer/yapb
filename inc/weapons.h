@@ -295,6 +295,7 @@ public:
   float dod_order_regoal_ {}; // when the bot chose a new goal last because the player moved on
   ystl::Vector dod_order_watch_ {}; // hold: the point the player looked at when he gave the order, the bot watches it
   float dod_voice_time_ {}; // when the bot used a voice command last
+  const char *dod_voice_said_ {}; // and which one (a name of the table of the voice commands)
   edict_t *dod_callout_enemy_ {}; // the enemy the bot called out last
   float dod_callout_time_ {}; // and when
   float dod_backup_call_time_ {}; // when the bot called for backup last

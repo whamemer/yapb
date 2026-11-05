@@ -1950,6 +1950,7 @@ void Bot::NewRound () {
   dod_order_regoal_ = 0.0f;
   dod_order_watch_.clear ();
   dod_voice_time_ = 0.0f;
+  dod_voice_said_ = nullptr;
   dod_callout_enemy_ = nullptr;
   dod_callout_time_ = 0.0f;
   dod_backup_call_time_ = 0.0f;

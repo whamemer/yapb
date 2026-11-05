@@ -83,6 +83,15 @@ struct ManagerHook {
   static void Callouts (Bot &bot) {
     bot.DodCallouts ();
   }
+  static const char *Said (const Bot &bot) {
+    return bot.dod_voice_said_;
+  }
+  static void SetHurt (Bot &bot, float time) {
+    bot.dod_hurt_time_ = time;
+  }
+  static void HideEnemy (Bot &bot) {
+    bot.states_ &= ~Sense::SeeingEnemy;
+  }
   static void NestWatch (Bot &bot) {
     bot.DodNestWatch ();
   }
@@ -627,6 +636,8 @@ TEST_CASE ("unit/manager_voice_callouts") {
   engine.AdvanceTime (10.0f);
   ManagerHook::Callouts (*a);
   CHECK (testhost::CsCalls (cs, "ClientCommand") == base + 1);
+  HOST_REQUIRE (ManagerHook::Said (*a) != nullptr);
+  CHECK (ystl::StringRef (ManagerHook::Said (*a)) == "voice_mgahead");
 
   // the next one is not at once, and the same enemy is not called out again for a while
   ManagerHook::Callouts (*a);
@@ -674,6 +685,56 @@ TEST_CASE ("unit/manager_voice_callouts") {
   engine.AdvanceTime (30.0f);
   ManagerHook::Callouts (*a);
   CHECK (testhost::CsCalls (cs, "ClientCommand") == base + 1);
+  CHECK (ystl::StringRef (ManagerHook::Said (*a)) == "voice_enemyahead");
+
+  // a bot that has just been hit by an enemy it does not see tells where the fire comes from, by the way it looks (east here): nothing for an enemy in front (that is "ahead"),
+  // "enemy behind" for one behind, "fire left" and "fire right" for one at the side
+  base = testhost::CsCalls (cs, "ClientCommand");
+  a->pev->v_angle = ystl::Vector (0.0f, 0.0f, 0.0f);
+  ManagerHook::HideEnemy (*a);
+
+  engine.AdvanceTime (30.0f);
+  ManagerHook::SetHurt (*a, game.Time ());
+  ManagerHook::Callouts (*a);
+  CHECK (testhost::CsCalls (cs, "ClientCommand") == base); // in front
+
+  e->pev->origin = ystl::Vector (-700.0f, 0.0f, 0.0f);
+  ManagerHook::SetHurt (*a, game.Time ());
+  ManagerHook::Callouts (*a);
+  CHECK (testhost::CsCalls (cs, "ClientCommand") == base + 1);
+  CHECK (ystl::StringRef (ManagerHook::Said (*a)) == "voice_enemybehind");
+
+  // the same enemy hits again at once: it is known
+  engine.AdvanceTime (4.0f);
+  ManagerHook::SetHurt (*a, game.Time ());
+  ManagerHook::Callouts (*a);
+  CHECK (testhost::CsCalls (cs, "ClientCommand") == base + 1);
+
+  engine.AdvanceTime (30.0f);
+  e->pev->origin = ystl::Vector (0.0f, 700.0f, 0.0f); // the left hand of a bot that looks east
+  ManagerHook::SetHurt (*a, game.Time ());
+  ManagerHook::Callouts (*a);
+  CHECK (testhost::CsCalls (cs, "ClientCommand") == base + 2);
+  CHECK (ystl::StringRef (ManagerHook::Said (*a)) == "voice_fireleft");
+
+  engine.AdvanceTime (30.0f);
+  e->pev->origin = ystl::Vector (0.0f, -700.0f, 0.0f);
+  ManagerHook::SetHurt (*a, game.Time ());
+  ManagerHook::Callouts (*a);
+  CHECK (testhost::CsCalls (cs, "ClientCommand") == base + 3);
+  CHECK (ystl::StringRef (ManagerHook::Said (*a)) == "voice_fireright");
+
+  // too far, or the hit is not fresh: nothing is said
+  engine.AdvanceTime (30.0f);
+  e->pev->origin = ystl::Vector (0.0f, -2500.0f, 0.0f);
+  ManagerHook::SetHurt (*a, game.Time ());
+  ManagerHook::Callouts (*a);
+  CHECK (testhost::CsCalls (cs, "ClientCommand") == base + 3);
+
+  e->pev->origin = ystl::Vector (-700.0f, 0.0f, 0.0f);
+  ManagerHook::SetHurt (*a, game.Time () - 5.0f);
+  ManagerHook::Callouts (*a);
+  CHECK (testhost::CsCalls (cs, "ClientCommand") == base + 3);
 
   game.ClearGameFlag (GameFlags::DayOfDefeat);
   bots.Destroy ();
