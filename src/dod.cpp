@@ -561,6 +561,97 @@ void Bot::DodAvoidGrenade () {
   pev->button &= ~IN_DUCK;
 }
 
+void Bot::DodLimitJump () {
+  // a player has no stamina to hop on and on: the jump of the bot is let through when the way needs it (a link of the graph, the way off a ladder or out of the water) or
+  // when a collision calls for it and the bot is fresh, and the jumps are spaced out; lying, with the weapon on the sandbags or in the air there is nothing to jump from
+  const bool planned = dod_jump_planned_;
+
+  dod_jump_planned_ = false;
+
+  if (!(pev->button & IN_JUMP)) {
+    return;
+  }
+  const float now = game.Time ();
+  const bool leaving = IsOnLadder () || IsInWater ();
+
+  bool allowed = (leaving || IsOnFloor ()) && pev->iuser3 == 0 && !IsDodMgDeployed ();
+
+  if (allowed) {
+    float gap = 3.0f; // the answer to a collision
+
+    if (leaving) {
+      gap = 0.5f;
+    }
+    else if (planned) {
+      gap = 0.8f;
+    }
+    else if (pev->fuser4 < 50.0f) {
+      allowed = false; // tired: the height of the jump follows the stamina
+    }
+    allowed = allowed && now - dod_jump_time_ >= gap;
+  }
+
+  if (!allowed) {
+    pev->button &= ~IN_JUMP;
+    return;
+  }
+  dod_jump_time_ = now;
+}
+
+uint16_t Bot::DodFilterButtons (uint16_t buttons) {
+  // the client of the game does not pass some keys on to the server (DoDHandleButtons, the weapon is hidden in the same cases), the bot writes the buttons itself and keeps
+  // the same rules: no shot while sprinting, in a jump, crawling, on a ladder or right after the stance change; no jump or duck with the weapon on the sandbags;
+  // the speed key is not held with the duck, with a deployed machine gun or with a scope
+  constexpr uint16_t kMove = IN_FORWARD | IN_BACK | IN_MOVELEFT | IN_MOVERIGHT;
+  constexpr uint16_t kFire = IN_ATTACK | IN_ATTACK2 | IN_RELOAD;
+
+  const float now = game.Time ();
+
+  if (ystl::fequal (pev->vuser1.x, kDodSandbagDeployed)) {
+    buttons &= static_cast<uint16_t> (~(IN_JUMP | IN_DUCK));
+  }
+
+  if ((buttons & IN_RUN) && ((buttons & IN_DUCK) || IsDodMgDeployed () || IsDodScoped ())) {
+    buttons &= static_cast<uint16_t> (~IN_RUN);
+    dod_sprint_ = false;
+
+    // the speed of a walk now, not of the sprint
+    const float cap = MaxSpeed ();
+
+    move_speed_ = ystl::clamp (move_speed_, -cap, cap);
+    strafe_speed_ = ystl::clamp (strafe_speed_, -cap, cap);
+  }
+
+  if (!(buttons & kFire)) {
+    return buttons;
+  }
+  const bool moving = (buttons & kMove) != 0;
+  const bool in_air = !IsOnFloor () && !IsOnLadder () && !IsInWater ();
+  const bool jumping = now - dod_jump_time_ < 0.15f || (in_air && now - dod_jump_time_ < 1.5f);
+
+  if (((buttons & IN_RUN) && moving) || jumping || IsOnLadder () || now < dod_fire_lock_) {
+    buttons &= static_cast<uint16_t> (~kFire);
+  }
+  else if (moving && (pev->iuser3 != 0 || ((buttons & IN_ATTACK2) && ystl::fequal (pev->vuser1.x, kDodSandbagZone)))) {
+    // lying, or about to set the weapon on the sandbags, the player does not move and shoot: the bot stops first
+    buttons &= static_cast<uint16_t> (~kMove);
+
+    move_speed_ = 0.0f;
+    strafe_speed_ = 0.0f;
+  }
+  return buttons;
+}
+
+const DodSpot *Bot::DodHeldZone () {
+  // the sandbag zone the bot holds now (the spot it was sent to is a zone), nullptr for any other spot
+  const auto &spots = dod::Spots ();
+
+  if (dod_spot_ < 0 || dod_spot_ >= spots.size<int> () || spots[dod_spot_].kind != DodSpotKind::Sandbag) {
+    return nullptr;
+  }
+  return &spots[dod_spot_];
+}
+
 void Bot::DodProne () {
   // the machine guns are fired from the bipod (the spread of the shots drops and the 30cal, mg34 and mg42 are reloaded only there): the bot lies
   // down for an enemy that is far enough, sets the bipod up with the secondary fire, and when the fight is over, or the enemy is near, packs it
@@ -578,6 +669,10 @@ void Bot::DodProne () {
   const bool prone = pev->iuser3 == kDodStanceProne;
   const bool deployed = IsDodMgDeployed ();
   const bool in_zone = ystl::fequal (pev->vuser1.x, kDodSandbagZone);
+
+  // the bot stands among the sandbags (inside the box of a zone): it does not lie down on top of them, the weapon is set on the sandbags
+  const bool on_bags = dod::SandbagAt (pev->origin) != nullptr;
+
   const bool has_enemy = !game.IsNullEntity (enemy_) && has_flag (states_, Sense::SeeingEnemy) && !dod_dash_;
   const float distance = has_enemy ? pev->origin.distance (enemy_->v.origin) : 0.0f;
 
@@ -591,12 +686,24 @@ void Bot::DodProne () {
     return;
   }
 
+  // the zone the bot holds: the weapon is set on the sandbags as soon as the bot stands in the zone (standing, the secondary fire; the client does not pass it while the
+  // bot moves), and stays there as long as the bot holds the zone
+  if (machinegun && DodHeldZone () != nullptr && GetTaskId () == TaskId::Camp && !prone) {
+    if (!deployed && in_zone && dod_gren_state_ == 0 && !reload_data_.is_reloading) {
+      dod_secondary_ = true;
+      pev->button |= IN_ATTACK2;
+      dod_prone_time_ = now + 1.2f;
+    }
+    return;
+  }
+
   if (machinegun && ((has_enemy && distance > 450.0f) || (dry_here && (!has_enemy || distance > 450.0f))) && !dod_dash_ && dod_gren_state_ == 0 &&
       !IsOnLadder () && !IsInWater ()) {
-    if (pev->iuser3 == 0 && !deployed && !in_zone) {
+    if (pev->iuser3 == 0 && !deployed && !in_zone && !on_bags) {
       if (!IsDucking ()) {
         IssueCommand ("sprone");
         dod_prone_time_ = now + 1.2f;
+        dod_fire_lock_ = now + 1.5f; // the client hides the weapon for the stance change
       }
     }
     else if (!deployed && (prone || in_zone)) {
@@ -611,9 +718,10 @@ void Bot::DodProne () {
   // target), and stays down while the enemy is in view at more than 600
   const bool marksman = held && (held->role == DodRole::Rifle || held->role == DodRole::Sniper);
 
-  if (marksman && has_enemy && distance > 900.0f && pev->iuser3 == 0 && !IsDucking () && dod_gren_state_ == 0 && !IsOnLadder () && !IsInWater ()) {
+  if (marksman && has_enemy && distance > 900.0f && pev->iuser3 == 0 && !on_bags && !IsDucking () && dod_gren_state_ == 0 && !IsOnLadder () && !IsInWater ()) {
     IssueCommand ("sprone");
     dod_prone_time_ = now + 1.2f;
+    dod_fire_lock_ = now + 1.5f;
     return;
   }
   const bool stays_down = machinegun || (marksman && has_enemy && distance > 600.0f);
@@ -630,6 +738,7 @@ void Bot::DodProne () {
   else if (prone && !deployed && (calm || near_enemy || !stays_down)) {
     IssueCommand ("sprone");
     dod_prone_time_ = now + 1.2f;
+    dod_fire_lock_ = now + 1.5f;
   }
 }
 

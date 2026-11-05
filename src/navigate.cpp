@@ -1565,6 +1565,11 @@ void Bot::TranslateInput () {
     pev->button |= IN_DUCK;
   }
 
+  // day of defeat: the jumps are spaced out and not made lying or with the weapon on the sandbags, before the time of the jump is taken
+  if (game.Is (GameFlags::DayOfDefeat)) {
+    DodLimitJump ();
+  }
+
   if (pev->button & IN_JUMP) {
     jump_time_ = game.Time ();
   }
@@ -1701,6 +1706,7 @@ bool Bot::UpdateNavigation () {
           }
         }
         pev->button |= IN_JUMP;
+        dod_jump_planned_ = true;
 
         jump_finished_ = true;
         check_terrain_ = false;

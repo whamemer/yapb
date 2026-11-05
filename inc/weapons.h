@@ -270,6 +270,10 @@ public:
   float dod_idle_ {}; // how long it has stood still on a walking task
   bool dod_idle_noted_ {}; // the stand was written down already (once for a stand)
   float dod_object_pause_ {}; // the object is left alone until this time (the touch did not take it)
+  float dod_jump_time_ {}; // when the last jump was let through: a player has no stamina to hop on and on, so the jumps are spaced out
+  bool dod_jump_planned_ {}; // the jump button of this think comes from a link of the graph (not from the answer to a collision)
+  float dod_fire_lock_ {}; // the weapon is hidden (the client of the game hides it for 1.5 s after the stance change), the fire buttons are held back until this time
+  float dod_zone_time_ {}; // when the bot came to the sandbag zone it holds, it gives the zone up when it is not inside after a few seconds
 
   // firing
   ystl::IntervalTimer last_fired_timer_ {}; // time to last firing

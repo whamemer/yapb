@@ -353,6 +353,14 @@ private:
   bool IsDodHipMachinegun () const;
   void DodReload ();
 
+  // the rules of the keys of the client of the game (DoDHandleButtons) that the bot has to keep too: it writes the buttons itself
+  void DodLimitJump ();
+  uint16_t DodFilterButtons (uint16_t buttons);
+
+  // the machine gun on the sandbags: the bot holds a zone of dod_trigger_sandbag, faces the way of it and sets the weapon up standing
+  bool DodZoneStep ();
+  const DodSpot *DodHeldZone ();
+
   // avoid incoming grenades by moving away
   void AvoidGrenades ();
 

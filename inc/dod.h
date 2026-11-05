@@ -150,6 +150,7 @@ enum class DodSpotKind : int32_t {
   Button,
   Walk, // a place of the way of the author of the waypoints, no special task: it only seeds the analysis of the graph
   Aim, // the point a sniper or a guard looks at from the spot next to it (within 64 units of it); not a place to walk to, nothing is seeded from it
+  Sandbag, // a dod_trigger_sandbag of the map (not of the annotation): standing inside it, facing the way of its yaw, a machine gun is set up on the sandbags
   Count
 };
 
@@ -160,6 +161,12 @@ struct DodSpot {
   ystl::Vector origin {};
   int node { -1 }; // the node of the graph near the spot, -1 when there is none
   float gap {}; // distance to the node
+
+  // a sandbag zone: the box of the trigger, the yaw the weapon faces (the server takes the zone only when the player looks within the range of it, in degrees)
+  ystl::Vector lo {};
+  ystl::Vector hi {};
+  int yaw {};
+  int range { 5 };
 };
 
 namespace dod {
@@ -233,6 +240,9 @@ const ystl::Array<DodSpot> &Spots ();
 
 // the spots as they were read, no binding to the graph (the analysis of the map takes its seeds from them while the graph is made)
 const ystl::Array<DodSpot> &RawSpots ();
+
+// the sandbag zone whose box a player standing at the origin touches (the box of the player is 16 units round the center), nullptr when there is none
+const DodSpot *SandbagAt (const ystl::Vector &origin);
 
 // the guard spot of the annotation closest to the point for the side, nullptr when there is none near
 const DodSpot *FindGuardSpot (int side, const DodPoint &point);

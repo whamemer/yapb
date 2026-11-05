@@ -49,6 +49,13 @@ struct DodObjectDef {
   ystl::Vector home {};
 };
 
+// a dod_trigger_sandbag while the map loads: the yaw is the angles key, the range defaults to 5 degrees like in the server
+struct DodSandbagDef {
+  edict_t *ent {};
+  float yaw {};
+  int range { 5 };
+};
+
 ystl::Array<DodStuckLink> g_stuck {};
 int g_stuck_total = 0;
 
@@ -65,6 +72,7 @@ ystl::Array<DodBreakDef> g_pending_breaks {};
 ystl::Array<DodRelayDef> g_pending_relays {};
 ystl::Array<DodManagerDef> g_pending_managers {};
 ystl::Array<DodObjectDef> g_pending_objects {};
+ystl::Array<DodSandbagDef> g_pending_sandbags {};
 
 ystl::Array<DodDestroy> g_destroys {};
 ystl::Array<DodObject> g_objects {};
@@ -406,6 +414,20 @@ void dod::OnObjectiveKeyValue (edict_t *ent, const KeyValueData *kvd) {
       }
     }
   }
+  else if (classname == "dod_trigger_sandbag") {
+    auto *def = FindDef (g_pending_sandbags, ent);
+
+    if (key == "angles") {
+      float pitch = 0.0f, yaw = 0.0f, roll = 0.0f;
+
+      if (sscanf (kvd->szValue, "%f %f %f", &pitch, &yaw, &roll) == 3) {
+        def->yaw = yaw;
+      }
+    }
+    else if (key == "sandbag_range") {
+      def->range = atoi (kvd->szValue);
+    }
+  }
 }
 
 void dod::BuildObjectives () {
@@ -420,6 +442,28 @@ void dod::BuildObjectives () {
   }
   g_guards_time = 0.0f;
   LoadSpots ();
+
+  // the sandbag zones of the map join the spots of the annotation: a machine gun is set up on the sandbags standing inside one, facing the way of its yaw (the m_nYaw of
+  // the server, the angle of the entity cut to the whole degrees and brought to -180..180)
+  for (const auto &def : g_pending_sandbags) {
+    if (game.IsNullEntity (def.ent)) {
+      continue;
+    }
+    DodSpot spot {};
+
+    spot.kind = DodSpotKind::Sandbag;
+    spot.lo = def.ent->v.absmin;
+    spot.hi = def.ent->v.absmax;
+    spot.origin = (spot.lo + spot.hi) * 0.5f;
+    spot.yaw = static_cast<int> (def.yaw);
+    spot.range = def.range;
+
+    if (spot.yaw > 180) {
+      spot.yaw -= 360;
+    }
+    g_spots.push (spot);
+  }
+  g_pending_sandbags.clear ();
 
   // the middle of the spawns of each side
   for (int side = 1; side <= 2; ++side) {
@@ -931,6 +975,31 @@ const ystl::Array<DodSpot> &dod::Spots () {
       spot.node = -1;
       spot.gap = 0.0f;
 
+      // a sandbag zone: the node the bot stands on is inside the box of the trigger (the one deepest in it: the bot stops short of a node by a few units), a node
+      // outside the box does not set the weapon up; the nodes up to 12 units outside still touch it with the box of the player
+      if (spot.kind == DodSpotKind::Sandbag) {
+        float best_depth = -12.0f;
+
+        for (int i = 0; i < graph.Length (); ++i) {
+          if (!graph.Exists (i)) {
+            continue;
+          }
+          const auto &at = graph[i].origin;
+
+          if (at.z < spot.lo.z - 30.0f || at.z > spot.hi.z + 30.0f) {
+            continue;
+          }
+          const float depth = ystl::min (ystl::min (at.x - spot.lo.x, spot.hi.x - at.x), ystl::min (at.y - spot.lo.y, spot.hi.y - at.y));
+
+          if (depth > best_depth) {
+            best_depth = depth;
+
+            spot.node = i;
+            spot.gap = spot.origin.distance (at);
+          }
+        }
+        continue;
+      }
       const int node = graph.GetNearestNoBuckets (spot.origin);
 
       if (!graph.Exists (node)) {
@@ -946,6 +1015,20 @@ const ystl::Array<DodSpot> &dod::Spots () {
     g_spots_nodes = graph.Length ();
   }
   return g_spots;
+}
+
+const DodSpot *dod::SandbagAt (const ystl::Vector &origin) {
+  for (const auto &spot : g_spots) {
+    if (spot.kind != DodSpotKind::Sandbag) {
+      continue;
+    }
+
+    if (origin.x >= spot.lo.x - 16.0f && origin.x <= spot.hi.x + 16.0f && origin.y >= spot.lo.y - 16.0f && origin.y <= spot.hi.y + 16.0f &&
+        origin.z >= spot.lo.z - 36.0f && origin.z <= spot.hi.z + 36.0f) {
+      return &spot;
+    }
+  }
+  return nullptr;
 }
 
 const DodSpot *dod::FindGuardSpot (int side, const DodPoint &point) {
@@ -1370,7 +1453,7 @@ int Bot::DodRoleGoal () {
   if (!entry) {
     return kInvalidNodeIndex;
   }
-  DodSpotKind kinds[2] { DodSpotKind::Sniper, DodSpotKind::Sniper };
+  DodSpotKind kinds[3] { DodSpotKind::Sniper, DodSpotKind::Sniper, DodSpotKind::Sniper };
   float near_limit = 0.0f; // the distance to the point the spot is good from: nearer is penalized
   float far_limit = 0.0f; // and farther
 
@@ -1381,14 +1464,16 @@ int Bot::DodRoleGoal () {
     break;
 
   case DodClassRole::Machinegun:
-    kinds[0] = DodSpotKind::Prone;
-    kinds[1] = DodSpotKind::Crouch;
+    // the sandbag zones of the map first (the weapon is set up there standing, like a player does), then the places where the author lay or crouched
+    kinds[0] = DodSpotKind::Sandbag;
+    kinds[1] = DodSpotKind::Prone;
+    kinds[2] = DodSpotKind::Crouch;
     near_limit = 150.0f;
     far_limit = 700.0f;
     break;
 
   case DodClassRole::Rocket:
-    kinds[0] = kinds[1] = DodSpotKind::Bazooka;
+    kinds[0] = kinds[1] = kinds[2] = DodSpotKind::Bazooka;
     near_limit = 300.0f;
     far_limit = 900.0f;
     break;
@@ -1419,7 +1504,7 @@ int Bot::DodRoleGoal () {
   for (int s = 0; s < spots.size<int> (); ++s) {
     const auto &spot = spots[s];
 
-    if ((spot.kind != kinds[0] && spot.kind != kinds[1]) || spot.node < 0 || (spot.side != 0 && spot.side != side) || s == dod_spot_last_) {
+    if ((spot.kind != kinds[0] && spot.kind != kinds[1] && spot.kind != kinds[2]) || spot.node < 0 || (spot.side != 0 && spot.side != side) || s == dod_spot_last_) {
       continue;
     }
 
@@ -1450,7 +1535,9 @@ int Bot::DodRoleGoal () {
       continue;
     }
     const float band = nearest < near_limit ? near_limit - nearest : (nearest > far_limit ? nearest - far_limit : 0.0f);
-    const float cost = band + pev->origin.distance (spot.origin) * 0.15f + rg (0.0f, 250.0f);
+
+    // a sandbag zone is the better place for a machine gun: it is set up there without lying down in the open
+    const float cost = band + pev->origin.distance (spot.origin) * 0.15f + rg (0.0f, 250.0f) - (spot.kind == DodSpotKind::Sandbag ? 300.0f : 0.0f);
 
     int at = count;
 
@@ -1487,7 +1574,17 @@ int Bot::DodRoleGoal () {
       const auto &chosen = spots[best[i]];
       float aim_distance = 64.0f;
 
+      // a sandbag zone has its own direction: the yaw of the trigger
+      if (chosen.kind == DodSpotKind::Sandbag) {
+        const float radians = ystl::deg2rad (static_cast<float> (chosen.yaw));
+
+        dod_watch_ = chosen.origin + ystl::Vector (ystl::cosf (radians), ystl::sinf (radians), 0.0f) * 600.0f;
+      }
+
       for (const auto &aim : spots) {
+        if (chosen.kind == DodSpotKind::Sandbag) {
+          break;
+        }
         const float distance = aim.origin.distance (chosen.origin);
 
         if (aim.kind == DodSpotKind::Aim && distance < aim_distance && distance > 4.0f) {
@@ -1874,6 +1971,7 @@ bool Bot::DodObjectiveReached () {
   // a spot of the annotation: the bot sits there for a while, and picks another one after it
   if (dod_spot_ >= 0) {
     dod_spot_last_ = dod_spot_;
+    dod_zone_time_ = game.Time ();
 
     return hold_here (rg (40.0f, 80.0f));
   }
@@ -2020,6 +2118,46 @@ bool Bot::DodObjectStep () {
   strafe_speed_ = 0.0f;
 
   return true;
+}
+
+bool Bot::DodZoneStep () {
+  // the bot holds a sandbag zone: it keeps its face along the yaw of the trigger (the server takes the zone only when the player looks within the range of the yaw), and
+  // the weapon is set up by DodProne as soon as the zone is taken; a bot that is not in the zone after a few seconds (the node it stopped at is outside the box, the
+  // weapon in its hands is not a machine gun) gives the zone up, another spot is chosen
+  const auto *zone = DodHeldZone ();
+
+  if (!zone) {
+    return false;
+  }
+  const float now = game.Time ();
+  const float radians = ystl::deg2rad (static_cast<float> (zone->yaw));
+
+  look_at_safe_ = GetEyesPos () + ystl::Vector (ystl::cosf (radians), ystl::sinf (radians), 0.0f) * 600.0f;
+
+  // the server takes the zone for a machine gun in the hands only: a pistol or a knife is put away for the gun
+  const auto *held = dod::FindWeapon (dod_weapon_, pev->playerclass);
+
+  if (!(held && held->role == DodRole::Machinegun)) {
+    const int gun = DodOwnedOfRole (DodRole::Machinegun);
+
+    if (gun != 0 && !last_weapon_switch_timer_.less_than (1.2f)) {
+      SelectDodWeapon (gun);
+    }
+  }
+
+  if (IsDodMgDeployed () || ystl::fequal (pev->vuser1.x, kDodSandbagZone)) {
+    dod_zone_time_ = now;
+
+    return false;
+  }
+
+  if (now - dod_zone_time_ > 4.0f) {
+    dod_zone_time_ = now;
+    CompleteTask ();
+
+    return true;
+  }
+  return false;
 }
 
 bool Bot::DodDestroyStep () {

@@ -378,6 +378,9 @@ void TickManager::RunCommand (Bot *bot) {
     if (bot->dod_sprint_ && bot->move_speed_ > 100.0f) {
       input_buttons |= static_cast<uint16_t> (IN_RUN);
     }
+
+    // the keys the client of the game does not pass on (the shots in a jump or in a sprint, the jump with the weapon on the sandbags)
+    input_buttons = bot->DodFilterButtons (input_buttons);
   }
 
   engfuncs.pfnRunPlayerMove (bot->Ent (), input_angles (), bot->move_speed_, bot->strafe_speed_, 0.0f, input_buttons, input_impulse, msec_val);
@@ -1869,6 +1872,10 @@ void Bot::NewRound () {
   dod_idle_ = 0.0f;
   dod_idle_noted_ = false;
   dod_object_pause_ = 0.0f;
+  dod_jump_time_ = 0.0f;
+  dod_jump_planned_ = false;
+  dod_fire_lock_ = 0.0f;
+  dod_zone_time_ = 0.0f;
   loosed_bomb_node_index_ = kInvalidNodeIndex;
   planted_bomb_node_index_ = kInvalidNodeIndex;
 

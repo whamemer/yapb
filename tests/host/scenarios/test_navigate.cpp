@@ -170,6 +170,37 @@ struct NavigateHook {
   static void TranslateInput (Bot &bot) {
     bot.TranslateInput ();
   }
+
+  // day of defeat: the rules of the keys of the client of the game
+  static void DodLimitJump (Bot &bot, bool planned) {
+    bot.dod_jump_planned_ = planned;
+    bot.DodLimitJump ();
+  }
+  static int DodFilter (Bot &bot, int buttons) {
+    return bot.DodFilterButtons (static_cast<uint16_t> (buttons));
+  }
+  static void DodSetFireLock (Bot &bot, float until) {
+    bot.dod_fire_lock_ = until;
+  }
+  static void DodSetJumpTime (Bot &bot, float time) {
+    bot.dod_jump_time_ = time;
+  }
+  static float DodJumpTime (Bot &bot) {
+    return bot.dod_jump_time_;
+  }
+  static void DodSetSprint (Bot &bot, bool value) {
+    bot.dod_sprint_ = value;
+  }
+  static bool DodSprint (Bot &bot) {
+    return bot.dod_sprint_;
+  }
+  static void DodSetSpeeds (Bot &bot, float move, float strafe) {
+    bot.move_speed_ = move;
+    bot.strafe_speed_ = strafe;
+  }
+  static float DodStrafeSpeed (Bot &bot) {
+    return bot.strafe_speed_;
+  }
   static void ResetMovement (Bot &bot) {
     bot.ResetMovement ();
   }
@@ -6974,6 +7005,140 @@ TEST_CASE ("unit/navigate_relay") {
   sv_gravity.Set (800);
 
   mode_walls.Reset ();
+  table.pfnServerDeactivate ();
+  testhost::CloseFakeCs (cs);
+}
+
+TEST_CASE ("unit/dod_input") {
+  // the keys the client of the game does not pass on (DoDHandleButtons) are not sent by the bot either: the jumps are spaced out and not made lying or with the weapon on the
+  // sandbags, nothing is fired while sprinting, in a jump, crawling, on a ladder or right after the stance change
+  testhost::FakeEngine engine;
+  engine.Initialise (YAPB_TEST_GAMEDIR "/cstrike");
+
+  testhost::FakeCSApi cs {};
+  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_CSDLL, cs));
+  cs.reset ();
+
+  GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
+  HOST_REQUIRE (cs.entered () != 0);
+
+  gamefuncs_t table {};
+  HOST_REQUIRE (GetEntityAPI (&table, 140) != 0);
+
+  game.Precache ();
+  table.pfnServerActivate (engine.EdictList (), engine.EdictCount (), 16);
+
+  BuildNavGraph ();
+  planner.Init ();
+
+  auto bot = CreateNavBot ("InputBot", ystl::Vector (0.0f, 0.0f, 0.0f));
+  HOST_REQUIRE (bot.get () != nullptr);
+
+  engine.AdvanceTime (10.0f);
+
+  bot->pev->maxspeed = 270.0f;
+  bot->pev->flags |= FL_ONGROUND;
+  bot->pev->fuser4 = 100.0f;
+  bot->pev->iuser3 = 0;
+  bot->pev->vuser1 = ystl::Vector (0.0f, 0.0f, 0.0f);
+
+  // a planned jump of a link goes through, a second one right after it does not (the gap), and a jump of a collision waits for its gap and for the stamina
+  bot->pev->button = IN_JUMP;
+  NavigateHook::DodLimitJump (*bot, true);
+  CHECK ((bot->pev->button & IN_JUMP) != 0);
+  CHECK (NavigateHook::DodJumpTime (*bot) > 0.0f);
+
+  bot->pev->button = IN_JUMP;
+  engine.AdvanceTime (0.1f);
+  NavigateHook::DodLimitJump (*bot, false);
+  CHECK ((bot->pev->button & IN_JUMP) == 0);
+
+  engine.AdvanceTime (3.2f);
+  bot->pev->fuser4 = 30.0f;
+  bot->pev->button = IN_JUMP;
+  NavigateHook::DodLimitJump (*bot, false);
+  CHECK ((bot->pev->button & IN_JUMP) == 0); // tired
+
+  bot->pev->fuser4 = 100.0f;
+  bot->pev->button = IN_JUMP;
+  NavigateHook::DodLimitJump (*bot, false);
+  CHECK ((bot->pev->button & IN_JUMP) != 0);
+
+  // lying, with the bipod down, or in the air there is nothing to jump from
+  engine.AdvanceTime (5.0f);
+  bot->pev->iuser3 = 1;
+  bot->pev->button = IN_JUMP;
+  NavigateHook::DodLimitJump (*bot, true);
+  CHECK ((bot->pev->button & IN_JUMP) == 0);
+
+  bot->pev->iuser3 = 2;
+  bot->pev->button = IN_JUMP;
+  NavigateHook::DodLimitJump (*bot, true);
+  CHECK ((bot->pev->button & IN_JUMP) == 0);
+
+  bot->pev->iuser3 = 0;
+  bot->pev->flags &= ~FL_ONGROUND;
+  bot->pev->button = IN_JUMP;
+  NavigateHook::DodLimitJump (*bot, true);
+  CHECK ((bot->pev->button & IN_JUMP) == 0);
+  bot->pev->flags |= FL_ONGROUND;
+
+  // the shots: free standing on the ground
+  engine.AdvanceTime (5.0f);
+  NavigateHook::DodSetJumpTime (*bot, 0.0f);
+  NavigateHook::DodSetFireLock (*bot, 0.0f);
+
+  CHECK ((NavigateHook::DodFilter (*bot, IN_ATTACK) & IN_ATTACK) != 0);
+
+  // ...not while sprinting (the speed key with a move key)
+  CHECK ((NavigateHook::DodFilter (*bot, IN_ATTACK | IN_RUN | IN_FORWARD) & IN_ATTACK) == 0);
+  CHECK ((NavigateHook::DodFilter (*bot, IN_ATTACK | IN_FORWARD) & IN_ATTACK) != 0);
+
+  // ...not right after the stance change (the client hides the weapon for 1.5 s)
+  NavigateHook::DodSetFireLock (*bot, game.Time () + 1.5f);
+  CHECK ((NavigateHook::DodFilter (*bot, IN_ATTACK) & IN_ATTACK) == 0);
+  CHECK ((NavigateHook::DodFilter (*bot, IN_RELOAD) & IN_RELOAD) == 0);
+
+  engine.AdvanceTime (1.6f);
+  CHECK ((NavigateHook::DodFilter (*bot, IN_ATTACK) & IN_ATTACK) != 0);
+
+  // ...not in a jump: from the press of the jump key until the landing
+  NavigateHook::DodSetJumpTime (*bot, game.Time ());
+  CHECK ((NavigateHook::DodFilter (*bot, IN_ATTACK) & IN_ATTACK) == 0);
+
+  engine.AdvanceTime (0.3f);
+  bot->pev->flags &= ~FL_ONGROUND;
+  CHECK ((NavigateHook::DodFilter (*bot, IN_ATTACK) & IN_ATTACK) == 0);
+
+  bot->pev->flags |= FL_ONGROUND;
+  CHECK ((NavigateHook::DodFilter (*bot, IN_ATTACK) & IN_ATTACK) != 0);
+
+  // a fall from a ledge without a jump does not hide the weapon
+  NavigateHook::DodSetJumpTime (*bot, 0.0f);
+  bot->pev->flags &= ~FL_ONGROUND;
+  CHECK ((NavigateHook::DodFilter (*bot, IN_ATTACK) & IN_ATTACK) != 0);
+  bot->pev->flags |= FL_ONGROUND;
+
+  // lying, the player does not crawl and shoot: the bot stops (the shot stays)
+  bot->pev->iuser3 = 1;
+  NavigateHook::DodSetSpeeds (*bot, 150.0f, 40.0f);
+
+  const auto lying = NavigateHook::DodFilter (*bot, IN_ATTACK | IN_FORWARD | IN_MOVELEFT);
+  CHECK ((lying & IN_ATTACK) != 0);
+  CHECK ((lying & (IN_FORWARD | IN_MOVELEFT)) == 0);
+  CHECK (ystl::fzero (NavigateHook::MoveSpeed (*bot)));
+  CHECK (ystl::fzero (NavigateHook::DodStrafeSpeed (*bot)));
+  bot->pev->iuser3 = 0;
+
+  // with the weapon on the sandbags the jump and the duck keys are held, the speed key is not held with the duck
+  bot->pev->vuser1 = ystl::Vector (2.0f, 0.0f, 0.0f);
+  CHECK ((NavigateHook::DodFilter (*bot, IN_JUMP | IN_DUCK | IN_FORWARD) & (IN_JUMP | IN_DUCK)) == 0);
+  bot->pev->vuser1 = ystl::Vector (0.0f, 0.0f, 0.0f);
+
+  NavigateHook::DodSetSprint (*bot, true);
+  CHECK ((NavigateHook::DodFilter (*bot, IN_RUN | IN_DUCK | IN_FORWARD) & IN_RUN) == 0);
+  CHECK (!NavigateHook::DodSprint (*bot));
+
   table.pfnServerDeactivate ();
   testhost::CloseFakeCs (cs);
 }

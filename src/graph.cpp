@@ -3486,7 +3486,8 @@ void Graph::SeedBasicNodes () {
 
     for (const auto &spot : dod::RawSpots ()) {
       // the points a sniper looks at are not places to walk to (the bots of Sturm skip them when they look for the nearest waypoint too)
-      if (spot.kind == DodSpotKind::Aim) {
+      // and the middle of a sandbag zone is inside the sandbags
+      if (spot.kind == DodSpotKind::Aim || spot.kind == DodSpotKind::Sandbag) {
         continue;
       }
       Trace::Result tr {};

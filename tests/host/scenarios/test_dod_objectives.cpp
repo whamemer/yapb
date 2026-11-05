@@ -83,6 +83,13 @@ TEST_CASE ("unit/dod_objectives [modern]") {
   feed (object, "dod_object", "origin", "100 200 300");
   object->v.origin = ystl::Vector (100.0f, 200.0f, 300.0f);
 
+  // a sandbag zone: the yaw of the angles key and the range of its own key, the box of the trigger
+  auto *sandbag = engine.SpawnEntity ("dod_trigger_sandbag");
+  feed (sandbag, "dod_trigger_sandbag", "angles", "0 270 0");
+  feed (sandbag, "dod_trigger_sandbag", "sandbag_range", "15");
+  sandbag->v.absmin = ystl::Vector (500.0f, 500.0f, 0.0f);
+  sandbag->v.absmax = ystl::Vector (540.0f, 560.0f, 48.0f);
+
   // the level starts: the world entity exists and the objectives are made from the keys the entities handed over
   testhost::FakeCSApi cs {};
   HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDIR "-modern/cstrike/dlls/" YAPB_TEST_CSSUFFIX, cs));
@@ -179,6 +186,29 @@ TEST_CASE ("unit/dod_objectives [modern]") {
   object->v.effects &= ~EF_NODRAW;
   object->v.origin = ystl::Vector (100.0f, 210.0f, 300.0f);
   CHECK (!dod::ObjectDropped (objects[0]));
+
+  // the sandbag zone joins the spots: the yaw the server cuts to the whole degrees and brings to -180..180 (270 is -90), the range of the key, the middle of the box
+  int zones = 0;
+
+  for (const auto &spot : dod::RawSpots ()) {
+    if (spot.kind != DodSpotKind::Sandbag) {
+      continue;
+    }
+    ++zones;
+
+    CHECK (spot.yaw == -90);
+    CHECK (spot.range == 15);
+    CHECK (ystl::fequal (spot.origin.x, 520.0f));
+    CHECK (ystl::fequal (spot.origin.y, 530.0f));
+    CHECK (ystl::fequal (spot.origin.z, 24.0f));
+  }
+  CHECK (zones == 1);
+
+  // a player stands in the zone when his box (16 units round the center, 36 up and down) touches the box of the trigger
+  CHECK (dod::SandbagAt (ystl::Vector (520.0f, 530.0f, 36.0f)) != nullptr);
+  CHECK (dod::SandbagAt (ystl::Vector (550.0f, 530.0f, 36.0f)) != nullptr);
+  CHECK (dod::SandbagAt (ystl::Vector (600.0f, 530.0f, 36.0f)) == nullptr);
+  CHECK (dod::SandbagAt (ystl::Vector (520.0f, 530.0f, 200.0f)) == nullptr);
 }
 
 } // namespace bot
