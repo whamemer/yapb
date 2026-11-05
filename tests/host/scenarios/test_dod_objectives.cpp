@@ -210,6 +210,30 @@ TEST_CASE ("unit/dod_objectives [modern]") {
   CHECK (dod::SandbagAt (ystl::Vector (600.0f, 530.0f, 36.0f)) == nullptr);
   CHECK (dod::SandbagAt (ystl::Vector (520.0f, 530.0f, 200.0f)) == nullptr);
 
+  // the stands of the bots cost the planner 250 units each, four at most, and only on the link they were on (and its direction)
+  CHECK (dod::StandPenalty (3, 4) == 0.0f);
+
+  dod::NoteStuck (3, 4, ystl::Vector (1.0f, 2.0f, 3.0f), 9);
+  dod::NoteStuck (3, 4, ystl::Vector (1.0f, 2.0f, 3.0f), 9);
+
+  CHECK (dod::StandPenalty (3, 4) == 500.0f);
+  CHECK (dod::StandPenalty (4, 3) == 0.0f);
+  CHECK (dod::StandPenalty (3, 5) == 0.0f);
+  CHECK (dod::StandPenalty (-1, 4) == 0.0f);
+
+  for (int i = 0; i < 5; ++i) {
+    dod::NoteStuck (3, 4, ystl::Vector (1.0f, 2.0f, 3.0f), 9);
+  }
+  CHECK (dod::StandPenalty (3, 4) == 1000.0f);
+
+  // a stand on no link is only counted for the report
+  const int before = dod::StuckTotal ();
+
+  dod::NoteStuck (-1, 4, ystl::Vector (), -1);
+
+  CHECK (dod::StuckTotal () == before + 1);
+  CHECK (dod::StandPenalty (-1, 4) == 0.0f);
+
   // the counters of the holds are for the report: they start at zero with the map and count each event
   CHECK (dod::ZoneCount (DodZoneEvent::Arrived) == 0);
   CHECK (dod::ZoneCount (DodZoneEvent::Turn) == 0);

@@ -479,6 +479,9 @@ CommandResult Control::CmdDodReport () {
   capture_ = previous;
   SetRapidOutput (false);
 
+  // the links the bots stood still on are kept with the report (the file is read when the map starts the next time)
+  dod::SaveStands ();
+
   // the same text in a file: the console scrolls
   ystl::File file {};
 

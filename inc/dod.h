@@ -244,6 +244,12 @@ void NoteStuck (int from, int to, const ystl::Vector &at, int goal);
 const ystl::Array<DodStuckLink> &StuckLinks ();
 int StuckTotal ();
 
+// the planner adds this many units to a link the bots stood still on: 250 for a stand, four stands at most (almost every link costs nothing extra); the stands are kept between
+// the sessions of the map in dod_stands_<map>.txt of the logs folder (by the origins of the nodes, so a new graph keeps them), and the counts are halved when they are read:
+// a place that does not hold the bots any more is forgotten
+float StandPenalty (int from, int to);
+void SaveStands ();
+
 // the flank route to the point for the side (1 allies, 2 axis), nullptr when the map has no real way round; made at the first call, when the
 // graph is there
 const DodFlank *Flank (int side, int point);

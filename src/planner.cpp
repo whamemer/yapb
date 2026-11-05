@@ -535,6 +535,7 @@ AStarResult AStarAlgo::Find (Team bot_team, int src_index, int dest_index, NodeA
   route_que_.emplace (src_index, src_route->f);
 
   const bool post_smooth_path = cv_path_astar_post_smooth && vistab.IsReady ();
+  const bool day_of_defeat = game.Is (GameFlags::DayOfDefeat);
 
   // always clear constructed path
   constructed_path_.clear ();
@@ -605,7 +606,12 @@ AStarResult AStarAlgo::Find (Team bot_team, int src_index, int dest_index, NodeA
       }
       auto child_route = RouteAt (child.index);
 
-      const float edge_cost = heuristic_->G (bot_team, child.index, current_index, child.distance);
+      float edge_cost = heuristic_->G (bot_team, child.index, current_index, child.distance);
+
+      // day of defeat: a link the bots stood still on costs more (the stands are learned, see dod::NoteStuck), another way is taken when there is one
+      if (day_of_defeat && edge_cost < kInfiniteHeuristic) {
+        edge_cost += dod::StandPenalty (current_index, child.index);
+      }
       float g = cur_route->g + edge_cost;
 
       const float turn_penalty = cv_path_turn_penalty.As<float> ();

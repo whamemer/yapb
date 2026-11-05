@@ -61,6 +61,84 @@ int g_stuck_total = 0;
 
 int g_zone_counts[static_cast<int> (DodZoneEvent::Count)] {};
 
+// the links the bots stood still on, for the planner (the stands of the report are in g_stuck): the count of each link, a mark for the nodes such a link starts from (the planner
+// asks about every link it looks at, and almost none of them is learned), and the length of the graph the table was bound to
+struct DodLearnedLink {
+  int from {};
+  int to {};
+  int count {};
+};
+
+ystl::Array<DodLearnedLink> g_learned {};
+ystl::Array<uint8_t> g_learned_from {};
+int g_learned_graph = -1;
+
+constexpr float kStandUnits = 250.0f; // the cost of a stand in the units of the length of a link
+constexpr int kStandMax = 4; // and how many stands count
+
+void AddLearned (int from, int to, int count) {
+  for (auto &item : g_learned) {
+    if (item.from == from && item.to == to) {
+      item.count += count;
+
+      return;
+    }
+  }
+  g_learned.push (DodLearnedLink { from, to, count });
+
+  const size_t need = static_cast<size_t> (from) + 1;
+
+  if (g_learned_from.size () < need) {
+    const size_t old = g_learned_from.size ();
+
+    if (!g_learned_from.resize (need + 64)) {
+      return;
+    }
+
+    for (size_t i = old; i < g_learned_from.size (); ++i) {
+      g_learned_from[i] = 0;
+    }
+  }
+  g_learned_from[from] = 1;
+}
+
+ystl::String StandsPath () {
+  return ystl::strings.join_path (bstor.GetRunningPath (), folders.data, folders.logs, ystl::strings.format ("dod_stands_%s.txt", ystl::String (game.GetMapName ()).lowercase ().chars ()));
+}
+
+// the table is read from the file once for the graph the map has now (the origins of the nodes tell the nodes, a new graph finds its own)
+void LoadStandsOnce () {
+  if (graph.Length () < 1 || g_learned_graph == graph.Length ()) {
+    return;
+  }
+  g_learned_graph = graph.Length ();
+
+  g_learned.clear ();
+  g_learned_from.clear ();
+
+  ystl::File file {};
+
+  if (!file.open (StandsPath (), "rt")) {
+    return;
+  }
+  ystl::String line {};
+
+  while (file.get_line (line)) {
+    float v[6] {};
+    int count = 0;
+
+    if (sscanf (line.chars (), "%f %f %f %f %f %f %d", &v[0], &v[1], &v[2], &v[3], &v[4], &v[5], &count) != 7 || count / 2 < 1) {
+      continue;
+    }
+    const int from = graph.GetNearestNoBuckets (ystl::Vector (v[0], v[1], v[2]), 40.0f);
+    const int to = graph.GetNearestNoBuckets (ystl::Vector (v[3], v[4], v[5]), 40.0f);
+
+    if (graph.Exists (from) && graph.Exists (to) && from != to) {
+      AddLearned (from, to, count / 2);
+    }
+  }
+}
+
 constexpr int kMaxObjects = 32;
 
 float g_objects_time = 0.0f;
@@ -678,6 +756,12 @@ void dod::BuildObjectives () {
   for (auto &count : g_zone_counts) {
     count = 0;
   }
+
+  // the stands learned for the planner are read again for the map that starts
+  g_learned.clear ();
+  g_learned_from.clear ();
+  g_learned_graph = -1;
+
   g_pending_breaks.clear ();
   g_pending_relays.clear ();
   g_pending_managers.clear ();
@@ -808,6 +892,12 @@ void dod::NoteStuck (int from, int to, const ystl::Vector &at, int goal) {
 
   ++g_stuck_total;
 
+  // the planner learns the link (a stand on no link, or on a node, is not a link)
+  if (from >= 0 && to >= 0 && from != to) {
+    LoadStandsOnce ();
+    AddLearned (from, to, 1);
+  }
+
   for (auto &item : g_stuck) {
     if (item.from == from && item.to == to) {
       ++item.count;
@@ -850,6 +940,46 @@ const ystl::Array<DodStuckLink> &dod::StuckLinks () {
 
 int dod::StuckTotal () {
   return g_stuck_total;
+}
+
+float dod::StandPenalty (int from, int to) {
+  LoadStandsOnce ();
+
+  if (from < 0 || static_cast<size_t> (from) >= g_learned_from.size () || !g_learned_from[from]) {
+    return 0.0f;
+  }
+
+  for (const auto &item : g_learned) {
+    if (item.from == from && item.to == to) {
+      return static_cast<float> (ystl::min (item.count, kStandMax)) * kStandUnits;
+    }
+  }
+  return 0.0f;
+}
+
+void dod::SaveStands () {
+  // the table is bound to the graph it was made for: nothing is written for a table that was not read for the graph of now or has nothing in it
+  if (g_learned.empty () || g_learned_graph != graph.Length ()) {
+    return;
+  }
+  ystl::File file {};
+
+  file.open (StandsPath (), "wt");
+
+  if (!file) {
+    return;
+  }
+
+  for (const auto &item : g_learned) {
+    if (!graph.Exists (item.from) || !graph.Exists (item.to)) {
+      continue;
+    }
+    const auto &a = graph[item.from].origin;
+    const auto &b = graph[item.to].origin;
+
+    file.puts ("%.0f %.0f %.0f %.0f %.0f %.0f %d\n", a.x, a.y, a.z, b.x, b.y, b.z, item.count);
+  }
+  file.flush ();
 }
 
 bool dod::ObjectDropped (const DodObject &object) {
@@ -2162,7 +2292,8 @@ void Bot::DodTrackProgress () {
   // the stand is written down against the link of the graph it was on, the report lists the worst links
   const float now = game.Time ();
 
-  if (!is_alive_ || pev->maxspeed < 10.0f || pev->origin.distance (dod_mark_) > 48.0f) {
+  // (a machine gun on the bipod or on the sandbags holds the player still: that is no stand)
+  if (!is_alive_ || pev->maxspeed < 10.0f || IsDodMgDeployed () || pev->origin.distance (dod_mark_) > 48.0f) {
     dod_mark_ = pev->origin;
     dod_mark_time_ = now;
     dod_idle_ = 0.0f;

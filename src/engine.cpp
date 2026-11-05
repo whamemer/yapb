@@ -227,6 +227,11 @@ void Game::LevelShutdown () {
   // save collected practice on shutdown
   practice.Save ();
 
+  // day of defeat: the links the bots stood still on are kept for the next time the map is played
+  if (Is (GameFlags::DayOfDefeat)) {
+    dod::SaveStands ();
+  }
+
   // stop thread pool
   worker.Shutdown ();
 
