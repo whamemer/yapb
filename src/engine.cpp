@@ -588,6 +588,44 @@ void Game::SendHudMessage (edict_t *ent, const hudtextparms_t &htp, ystl::String
   }
 }
 
+void Game::PrepareSayQuoted (ystl::StringRef text) {
+  auto &cmd = bot_cmd_;
+  cmd.Reset ();
+
+  const size_t length = ystl::min (text.size (), Command::kBufferSize - 16);
+
+  // the tokens: "say" and the text, both ended in place
+  memcpy (cmd.buffer, "say", 3);
+  cmd.buffer[3] = ystl::kNullChar;
+
+  memcpy (cmd.buffer + 4, text.chars (), length);
+  cmd.buffer[4 + length] = ystl::kNullChar;
+
+  cmd.length = 4 + length;
+  cmd.args[0] = ystl::StringRef (cmd.buffer, 3);
+  cmd.args[1] = ystl::StringRef (cmd.buffer + 4, length);
+  cmd.arg_count = 2;
+
+  // the args string of the game dll, the text in the quotes the client typed
+  cmd.tail_buffer[0] = '"';
+  memcpy (cmd.tail_buffer + 1, text.chars (), length);
+
+  cmd.tail_buffer[length + 1] = '"';
+  cmd.tail_buffer[length + 2] = ystl::kNullChar;
+
+  cmd.tail = ystl::StringRef (cmd.tail_buffer, length + 2);
+}
+
+void Game::CommandSayQuoted (edict_t *ent, ystl::StringRef text) {
+  if (IsNullEntity (ent)) {
+    return;
+  }
+  PrepareSayQuoted (text);
+
+  MDLL_ClientCommand (ent);
+  bot_cmd_.Reset ();
+}
+
 void Game::PrepareBotArgs (edict_t *ent) {
   // the purpose of this function is to provide fakeclients (bots) with the same client
   // command-scripting advantages (putting multiple commands in one line between semicolons)

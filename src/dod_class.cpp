@@ -286,19 +286,32 @@ void MessageDispatch::NetMsgGameRules () {
 }
 
 void MessageDispatch::NetMsgDodTextMsg () {
-  // the text the game prints for the player: the answer "the class is full" to a class that was asked for
+  // the text the game prints for the player: the answer "the class is full" to a class that was asked for, and the ask of the clan match for the ready signal of the teams (a message
+  // to everybody, its third argument is the signal)
 
   enum args {
     msg = 1,
+    signal = 2,
     min = 2
   };
 
-  if (args_.size () < min || !bot_) {
+  if (args_.size () < min) {
     return;
   }
 
   // the second argument is a string in the messages of the game, the pointer is checked so a number never gets read as one
   if (reinterpret_cast<uintptr_t> (args_[msg].chars_) < 0x10000) {
+    return;
+  }
+
+  if (ystl::StringRef (args_[msg].chars_) == "#clan_ready_rules") {
+    const bool has_signal = args_.size () > signal && reinterpret_cast<uintptr_t> (args_[signal].chars_) >= 0x10000;
+
+    bots.OnClanReady (has_signal ? ystl::StringRef (args_[signal].chars_) : ystl::StringRef {});
+    return;
+  }
+
+  if (!bot_) {
     return;
   }
 

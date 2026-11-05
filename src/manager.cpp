@@ -266,6 +266,71 @@ void Manager::Frame () {
   for (auto &bot : bots_) {
     tickmgr.Frame (&bot);
   }
+
+  if (game.Is (GameFlags::DayOfDefeat)) {
+    UpdateClanReady ();
+  }
+}
+
+void Manager::OnClanReady (ystl::StringRef signal) {
+  // the server counts the words of the chat against the signal in quotes, the bot has to say exactly the signal of the server
+  clan_ready_time_ = game.Time ();
+
+  ystl::StringRef text = signal.empty () ? ystl::StringRef { "ready" } : signal;
+  const size_t length = ystl::min (text.size (), sizeof (clan_ready_signal_) - 1);
+
+  memcpy (clan_ready_signal_, text.chars (), length);
+  clan_ready_signal_[length] = '\0';
+
+  for (int side = 0; side < 2; ++side) {
+    clan_ready_said_[side] = 0.0f;
+    clan_ready_delay_[side] = ystl::rg (4.0f, 9.0f);
+  }
+}
+
+void Manager::UpdateClanReady () {
+  if (clan_ready_time_ <= 0.0f) {
+    return;
+  }
+  const float now = game.Time ();
+
+  // the ask is answered or forgotten after two minutes (the server asks again for the next restart)
+  if (now - clan_ready_time_ > 120.0f) {
+    clan_ready_time_ = 0.0f;
+    return;
+  }
+
+  for (int side = 0; side < 2; ++side) {
+    if (clan_ready_said_[side] > 0.0f || now - clan_ready_time_ < clan_ready_delay_[side]) {
+      continue;
+    }
+    const Team team = side == 0 ? Team::CT : Team::Terrorist;
+
+    // a human of the team says it when his team is ready, the bots do not hurry him
+    bool human = false;
+
+    for (const auto &client : clients) {
+      if (client.IsUsed () && client.IsHuman () && client.IsSameTeam (team)) {
+        human = true;
+        break;
+      }
+    }
+
+    if (human) {
+      continue;
+    }
+
+    // one bot of the team answers for it
+    for (auto &bot : bots_) {
+      if (bot.team_ != team) {
+        continue;
+      }
+      game.CommandSayQuoted (bot.Ent (), clan_ready_signal_);
+
+      clan_ready_said_[side] = now;
+      break;
+    }
+  }
 }
 
 void Manager::SetEventSink (BotEventSink sink) {

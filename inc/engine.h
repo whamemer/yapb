@@ -350,6 +350,12 @@ public:
     return bot_cmd_.Active ();
   }
 
+  // a say command of a bot the way the engine gives it to the game dll for a real client: the second token is the text, and the args string keeps the quotes the client typed
+  // (the game dll of day of defeat compares it against the ready signal of the clan match in quotes, the command text of Command () loses them); PrepareSayQuoted only sets the
+  // arguments up (the tests read them), CommandSayQuoted runs the command for the bot
+  void PrepareSayQuoted (ystl::StringRef text);
+  void CommandSayQuoted (edict_t *ent, ystl::StringRef text);
+
   // gets custom engine args for client command
   const char *BotArgs () const {
     return bot_cmd_.tail.chars ();

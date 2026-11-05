@@ -110,6 +110,13 @@ private:
 
   ystl::CountdownTimer hold_quota_management_timer_ {}; // prevent from running quota management for some time
 
+  // day of defeat clan match: after mp_clan_readyrestart the server waits for every team to say the ready signal (mp_clan_ready_signal) in the chat; the bots of a team with no human
+  // in it say it themselves (one bot a team, after a short wait), a team with a human is left to him
+  float clan_ready_time_ {}; // when the server asked (the center message #clan_ready_rules), 0 when it does not
+  char clan_ready_signal_[48] {};
+  float clan_ready_said_[2] {}; // when a bot said it for the allies (0) and the axis (1)
+  float clan_ready_delay_[2] {}; // how long the bots of a side wait first
+
 protected:
   CreateResult Create (ystl::StringRef name, Difficulty difficulty, Personality personality, Team team, Skin skin, bool diff_locked);
 
@@ -134,6 +141,10 @@ public:
   float GetAverageTeamKpd (bool calc_for_bots);
 
   void Frame ();
+
+  // the server asked the teams for the ready signal (the clan match of day of defeat); the bots answer for the teams that have no human
+  void OnClanReady (ystl::StringRef signal);
+  void UpdateClanReady ();
   void SetEventSink (BotEventSink sink);
   int NotifyEvent (const BotEvent &event);
   void CreateKillerEntity ();

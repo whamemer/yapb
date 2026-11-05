@@ -278,6 +278,86 @@ TEST_CASE ("unit/manager_create") {
   CHECK (bots.FindAliveBot () == nullptr);
 }
 
+TEST_CASE ("unit/manager_clan_ready") {
+  // the clan match of day of defeat waits for every team to say the ready signal in the chat (say "ready", with the quotes the server compares against): the bots of a team with no human
+  // in it say it, one bot a team, once for an ask, after a short wait; a team with a human is left to him
+  testhost::FakeEngine engine;
+  testhost::FakeCSApi cs {};
+
+  BootManager (engine, cs);
+  game.AddGameFlag (GameFlags::DayOfDefeat);
+
+  bots.Addbot ("ReadyAllies", Difficulty::Normal, Personality::Normal, Team::CT, Skin::Urban, true);
+  bots.Addbot ("ReadyAxis", Difficulty::Normal, Personality::Normal, Team::Terrorist, Skin::Terror, true);
+  HOST_REQUIRE (testhost::PumpBots (engine, 2));
+
+  Bot *allies = testhost::FindBot ("ReadyAllies");
+  Bot *axis = testhost::FindBot ("ReadyAxis");
+  HOST_REQUIRE (allies != nullptr && axis != nullptr);
+
+  clients.Update ();
+  clients[allies->Ent ()].team = clients[allies->Ent ()].team2 = Team::CT;
+  clients[axis->Ent ()].team = clients[axis->Ent ()].team2 = Team::Terrorist;
+
+  allies->team_ = Team::CT;
+  axis->team_ = Team::Terrorist;
+
+  // the say of a bot reaches the game dll the way the engine gives it for a real client: the args string keeps the quotes (the server compares it with the signal in quotes)
+  game.PrepareSayQuoted ("ready");
+
+  CHECK (game.BotArgc () == 2);
+  CHECK (strcmp (game.BotArgv (0), "say") == 0);
+  CHECK (strcmp (game.BotArgv (1), "ready") == 0);
+  CHECK (strcmp (game.BotArgs (), "\"ready\"") == 0);
+
+  game.CommandSayQuoted (allies->Ent (), "hello there"); // runs and clears the command state
+  CHECK (!game.IsBotCmd ());
+
+  // nothing is asked: nothing is said
+  int base = testhost::CsCalls (cs, "ClientCommand");
+
+  engine.AdvanceTime (20.0f);
+  bots.UpdateClanReady ();
+  CHECK (testhost::CsCalls (cs, "ClientCommand") == base);
+
+  // asked: the bots wait a little, then one bot of each team says the signal of the server, once
+  bots.OnClanReady ("ready");
+
+  engine.AdvanceTime (1.0f);
+  bots.UpdateClanReady ();
+  CHECK (testhost::CsCalls (cs, "ClientCommand") == base);
+
+  engine.AdvanceTime (10.0f);
+  bots.UpdateClanReady ();
+  CHECK (testhost::CsCalls (cs, "ClientCommand") == base + 2);
+
+  engine.AdvanceTime (5.0f);
+  bots.UpdateClanReady ();
+  CHECK (testhost::CsCalls (cs, "ClientCommand") == base + 2);
+
+  // the next ask has a human among the allies: he is left to say it, the axis bot answers
+  edict_t *human = CreateHuman ("Boss");
+  HOST_REQUIRE (!game.IsNullEntity (human));
+
+  clients.Update ();
+  clients[human].team = clients[human].team2 = Team::CT;
+
+  base = testhost::CsCalls (cs, "ClientCommand");
+  bots.OnClanReady ("go");
+
+  engine.AdvanceTime (12.0f);
+  bots.UpdateClanReady ();
+  CHECK (testhost::CsCalls (cs, "ClientCommand") == base + 1);
+
+  // the ask is forgotten after two minutes
+  engine.AdvanceTime (130.0f);
+  base = testhost::CsCalls (cs, "ClientCommand");
+  bots.UpdateClanReady ();
+  CHECK (testhost::CsCalls (cs, "ClientCommand") == base);
+
+  game.ClearGameFlag (GameFlags::DayOfDefeat);
+}
+
 TEST_CASE ("unit/manager_kicks") {
   testhost::FakeEngine engine;
   testhost::FakeCSApi cs {};

@@ -433,6 +433,51 @@ TEST_CASE ("unit/message_items") {
   bots.Destroy ();
 }
 
+TEST_CASE ("unit/message_clan_ready") {
+  // day of defeat: the server asks the teams for the ready signal of the clan match with a center message to everybody (#clan_ready_rules, the signal is its third argument), and the bots of the
+  // teams that have no human answer it with the signal
+  testhost::FakeEngine engine;
+  testhost::FakeCSApi cs {};
+
+  BootMessages (engine, cs);
+  game.AddGameFlag (GameFlags::DayOfDefeat);
+
+  CHECK (msgs.Add ("TextMsg", kTextMsg) == kTextMsg);
+
+  bots.Addbot ("ClanAllies", Difficulty::Normal, Personality::Normal, Team::CT, Skin::Urban, true);
+  HOST_REQUIRE (testhost::PumpBots (engine, 1));
+
+  Bot *allies = testhost::FindBot ("ClanAllies");
+  HOST_REQUIRE (allies != nullptr);
+
+  clients.Update ();
+  clients[allies->Ent ()].team = clients[allies->Ent ()].team2 = Team::CT;
+  allies->team_ = Team::CT;
+
+  const int base = testhost::CsCalls (cs, "ClientCommand");
+
+  // another text to everybody asks nothing
+  SendText (nullptr, kTextMsg, 4, "#clan_warmup_rules");
+
+  engine.AdvanceTime (12.0f);
+  bots.UpdateClanReady ();
+  CHECK (testhost::CsCalls (cs, "ClientCommand") == base);
+
+  // the ask: a byte (the center print), the text and the signal
+  msgs.Start (nullptr, kTextMsg);
+  msgs.Collect (4);
+  msgs.Collect ("#clan_ready_rules");
+  msgs.Collect ("ready");
+  msgs.Stop ();
+
+  engine.AdvanceTime (12.0f);
+  bots.UpdateClanReady ();
+  CHECK (testhost::CsCalls (cs, "ClientCommand") == base + 1);
+
+  game.ClearGameFlag (GameFlags::DayOfDefeat);
+  bots.Destroy ();
+}
+
 TEST_CASE ("unit/message_round") {
   testhost::FakeEngine engine;
   testhost::FakeCSApi cs {};
