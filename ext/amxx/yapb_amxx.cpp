@@ -168,7 +168,7 @@ cell AMX_NATIVE_CALL yb_get_bot_origin (AMX *amx, cell *params) {
  *
  * @param index     Bot index.
  *
- * @return          Weapon id (CSW_*), 0 if the bot is invalid.
+ * @return          Weapon id of the game (the dod weapon ids), 0 if the bot is invalid.
  */
 // @native yb_get_bot_weapon(index);
 cell AMX_NATIVE_CALL yb_get_bot_weapon (AMX *amx, cell *params) {
@@ -181,7 +181,7 @@ cell AMX_NATIVE_CALL yb_get_bot_weapon (AMX *amx, cell *params) {
  * Gets the bot total ammo for the weapon id.
  *
  * @param index     Bot index.
- * @param weapon    Weapon id (CSW_*).
+ * @param weapon    Weapon id of the game (the dod weapon ids).
  *
  * @return          Ammo amount, 0 if invalid.
  */

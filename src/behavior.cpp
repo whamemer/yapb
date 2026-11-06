@@ -1576,7 +1576,7 @@ void Bot::UpdateHearing () {
       has_flag (best_sound_type, Noise::WeaponFire) || has_flag (best_sound_type, Noise::Explosion);
 
     // close movement noise means enemy is near, draw the weapon at once
-    const bool close_movement_noise = nearest_distance_sq < ystl::sqrf (650.0f) && !has_flag (best_sound_type, Noise::Zoom);
+    const bool close_movement_noise = nearest_distance_sq < ystl::sqrf (650.0f);
 
     if (high_priority_sound || close_movement_noise) {
       if (IsOnFloor () && !IsKnifeMode ()) {

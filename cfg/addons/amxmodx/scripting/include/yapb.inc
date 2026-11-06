@@ -48,8 +48,7 @@ enum YBNodeType {
   YB_NODE_TYPE_CT = 1,
   YB_NODE_TYPE_GOAL = 2,
   YB_NODE_TYPE_CAMP = 3,
-  YB_NODE_TYPE_SNIPER = 4,
-  YB_NODE_TYPE_RESCUE = 5
+  YB_NODE_TYPE_SNIPER = 4
 }
 
 enum YBDifficulty {
@@ -73,21 +72,13 @@ enum YBTask {
   YB_TASK_FOLLOW_USER = 3,
   YB_TASK_PICKUP_ITEM = 4,
   YB_TASK_CAMP = 5,
-  YB_TASK_PLANT_BOMB = 6,
-  YB_TASK_DEFUSE_BOMB = 7,
-  YB_TASK_ATTACK = 8,
-  YB_TASK_HUNT = 9,
-  YB_TASK_SEEK_COVER = 10,
-  YB_TASK_THROW_EXPLOSIVE = 11,
-  YB_TASK_THROW_FLASHBANG = 12,
-  YB_TASK_THROW_SMOKE = 13,
-  YB_TASK_DOUBLE_JUMP = 14,
-  YB_TASK_ESCAPE_FROM_BOMB = 15,
-  YB_TASK_SHOOT_BREAKABLE = 16,
-  YB_TASK_HIDE = 17,
-  YB_TASK_BLIND = 18,
-  YB_TASK_SPRAYPAINT = 19,
-  YB_TASK_NONE = 20
+  YB_TASK_ATTACK = 6,
+  YB_TASK_HUNT = 7,
+  YB_TASK_SEEK_COVER = 8,
+  YB_TASK_DOUBLE_JUMP = 9,
+  YB_TASK_SHOOT_BREAKABLE = 10,
+  YB_TASK_HIDE = 11,
+  YB_TASK_NONE = 12
 }
 
 enum YBChatMode {
@@ -169,7 +160,7 @@ native bool:yb_get_bot_origin(index, Float:origin[3]);
  *
  * @param index     Bot index.
  *
- * @return          Weapon id (CSW_*), 0 if the bot is invalid.
+ * @return          Weapon id of the game (the dod weapon ids), 0 if the bot is invalid.
  */
 native yb_get_bot_weapon(index);
 
@@ -177,7 +168,7 @@ native yb_get_bot_weapon(index);
  * Gets the bot total ammo for the weapon id.
  *
  * @param index     Bot index.
- * @param weapon    Weapon id (CSW_*).
+ * @param weapon    Weapon id of the game (the dod weapon ids).
  *
  * @return          Ammo amount, 0 if invalid.
  */

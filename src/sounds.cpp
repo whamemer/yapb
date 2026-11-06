@@ -11,47 +11,73 @@
 namespace bot {
 
 static constexpr SoundTemplate kSoundDatabase[] = {
-  // smoke grenade
-  { .prefix = "weapons/sg_explode",  .flags = Noise::SGDetonate, .base_radius = 1024.0f,           .duration = 2.00f },
+  // explosions: grenades, mortar shells
+  { .prefix = "weapons/explode",         .flags = Noise::Explosion,  .base_radius = 2048.0f,  .duration = 3.00f },
+  { .prefix = "weapons/mortar_hit",      .flags = Noise::Explosion,  .base_radius = 2048.0f,  .duration = 3.00f },
 
-  // grenade explosions
-  { .prefix = "weapons/explode",     .flags = Noise::Explosion,  .base_radius = 2048.0f,           .duration = 3.00f },
-  { .prefix = "weapons/flashbang-",  .flags = Noise::Explosion,  .base_radius = 2048.0f,           .duration = 2.00f },
+  // bullet impacts and ricochets
+  { .prefix = "weapons/ric",             .flags = Noise::Ricochet,   .base_radius = 1024.0f,  .duration = 1.50f },
+  { .prefix = "weapons/hit_",            .flags = Noise::Ricochet,   .base_radius = 1024.0f,  .duration = 1.50f },
+  { .prefix = "weapons/whizz",           .flags = Noise::Ricochet,   .base_radius = 1024.0f,  .duration = 1.50f },
 
-  // ricochet / bullet impacts
-  { .prefix = "weapons/ric",         .flags = Noise::Ricochet,   .base_radius = 1024.0f,           .duration = 1.50f },
-  { .prefix = "weapons/bullet_hit",  .flags = Noise::Ricochet,   .base_radius = 1024.0f,           .duration = 1.50f },
+  // ammo pickup (the same sample lives in weapons/ and items/)
+  { .prefix = "weapons/ammopickup",      .flags = Noise::Ammo,       .base_radius = 512.0f,   .duration = 1.00f },
 
-  // zoom / weapon gadget
-  { .prefix = "weapons/zoo",         .flags = Noise::Zoom,       .base_radius = 512.0f,            .duration = 0.50f },
-
-  // quiet weapon sounds: knife swings, reloads, grenade bounces and pin pulls
-  { .prefix = "weapons/knife_",      .flags = Noise::Misc,       .base_radius = 512.0f,            .duration = 0.50f },
-  { .prefix = "weapons/clip",        .flags = Noise::Misc,       .base_radius = 512.0f,            .duration = 0.75f },
-  { .prefix = "weapons/slide",       .flags = Noise::Misc,       .base_radius = 512.0f,            .duration = 0.75f },
-  { .prefix = "weapons/bolt",        .flags = Noise::Misc,       .base_radius = 512.0f,            .duration = 0.75f },
-  { .prefix = "weapons/reload",      .flags = Noise::Misc,       .base_radius = 512.0f,            .duration = 0.75f },
-  { .prefix = "weapons/grenade_hit", .flags = Noise::Misc,       .base_radius = 512.0f,            .duration = 0.50f },
-  { .prefix = "weapons/g_bounce",    .flags = Noise::Misc,       .base_radius = 512.0f,            .duration = 0.50f },
-  { .prefix = "weapons/pinpull",     .flags = Noise::Misc,       .base_radius = 512.0f,            .duration = 0.50f },
+  // quiet weapon sounds: melee, bolts, reloads, draws, grenade pins and bounces, mortar handling
+  { .prefix = "weapons/knife",           .flags = Noise::Misc,       .base_radius = 512.0f,   .duration = 0.50f },
+  { .prefix = "weapons/butt_hit",        .flags = Noise::Misc,       .base_radius = 512.0f,   .duration = 0.50f },
+  { .prefix = "weapons/cbar_hit",        .flags = Noise::Misc,       .base_radius = 512.0f,   .duration = 0.50f },
+  { .prefix = "weapons/bolt",            .flags = Noise::Misc,       .base_radius = 512.0f,   .duration = 0.75f },
+  { .prefix = "weapons/mgbolt",          .flags = Noise::Misc,       .base_radius = 512.0f,   .duration = 0.75f },
+  { .prefix = "weapons/colt_reload",     .flags = Noise::Misc,       .base_radius = 512.0f,   .duration = 0.75f },
+  { .prefix = "weapons/colt_draw",       .flags = Noise::Misc,       .base_radius = 512.0f,   .duration = 0.75f },
+  { .prefix = "weapons/luger_draw",      .flags = Noise::Misc,       .base_radius = 512.0f,   .duration = 0.75f },
+  { .prefix = "weapons/garand_reload",   .flags = Noise::Misc,       .base_radius = 512.0f,   .duration = 0.75f },
+  { .prefix = "weapons/gewehr_reload",   .flags = Noise::Misc,       .base_radius = 512.0f,   .duration = 0.75f },
+  { .prefix = "weapons/reloadgarand",    .flags = Noise::Misc,       .base_radius = 512.0f,   .duration = 0.75f },
+  { .prefix = "weapons/tommy_",          .flags = Noise::Misc,       .base_radius = 512.0f,   .duration = 0.75f },
+  { .prefix = "weapons/bazookareload",   .flags = Noise::Misc,       .base_radius = 512.0f,   .duration = 0.75f },
+  { .prefix = "weapons/chainpull",       .flags = Noise::Misc,       .base_radius = 512.0f,   .duration = 0.75f },
+  { .prefix = "weapons/bulletchain",     .flags = Noise::Misc,       .base_radius = 512.0f,   .duration = 0.75f },
+  { .prefix = "weapons/clampdown",       .flags = Noise::Misc,       .base_radius = 512.0f,   .duration = 0.75f },
+  { .prefix = "weapons/weaponempty",     .flags = Noise::Misc,       .base_radius = 512.0f,   .duration = 0.50f },
+  { .prefix = "weapons/rifleselect",     .flags = Noise::Misc,       .base_radius = 512.0f,   .duration = 0.50f },
+  { .prefix = "weapons/mgoverheat",      .flags = Noise::Misc,       .base_radius = 512.0f,   .duration = 0.75f },
+  { .prefix = "weapons/grenade_hit",     .flags = Noise::Misc,       .base_radius = 512.0f,   .duration = 0.50f },
+  { .prefix = "weapons/g_bounce",        .flags = Noise::Misc,       .base_radius = 512.0f,   .duration = 0.50f },
+  { .prefix = "weapons/grenpinpull",     .flags = Noise::Misc,       .base_radius = 512.0f,   .duration = 0.50f },
+  { .prefix = "weapons/grenthrow",       .flags = Noise::Misc,       .base_radius = 512.0f,   .duration = 0.50f },
+  { .prefix = "weapons/mortar_load",     .flags = Noise::Misc,       .base_radius = 512.0f,   .duration = 0.75f },
+  { .prefix = "weapons/mortar_move",     .flags = Noise::Misc,       .base_radius = 512.0f,   .duration = 0.75f },
+  { .prefix = "weapons/mortar_incoming", .flags = Noise::Misc,       .base_radius = 512.0f,   .duration = 0.75f },
+  { .prefix = "weapons/biggun",          .flags = Noise::Misc,       .base_radius = 512.0f,   .duration = 0.75f },
 
   // weapon fire catch-all (after all other weapons/ overrides)
-  { .prefix = "weapons/",            .flags = Noise::WeaponFire, .base_radius = 2048.0f,           .duration = 2.00f },
+  { .prefix = "weapons/",                .flags = Noise::WeaponFire, .base_radius = 2048.0f,  .duration = 2.00f },
 
   // player hit / fall
-  { .prefix = "player/bhit",         .flags = Noise::HitFall,    .base_radius = 768.0f,            .duration = 2.00f },
-  { .prefix = "player/head",         .flags = Noise::HitFall,    .base_radius = 768.0f,            .duration = 2.00f },
+  { .prefix = "player/damage",           .flags = Noise::HitFall,    .base_radius = 768.0f,   .duration = 2.00f },
+  { .prefix = "player/helmet_hit",       .flags = Noise::HitFall,    .base_radius = 768.0f,   .duration = 2.00f },
+  { .prefix = "player/pl_fallpain",      .flags = Noise::HitFall,    .base_radius = 768.0f,   .duration = 2.00f },
+  { .prefix = "player/pain",             .flags = Noise::HitFall,    .base_radius = 768.0f,   .duration = 2.00f },
+  { .prefix = "player/ow",               .flags = Noise::HitFall,    .base_radius = 768.0f,   .duration = 2.00f },
 
-  // footsteps
-  { .prefix = "player/pl_",          .flags = Noise::Footstep,   .base_radius = 1280.0f,           .duration = 1.50f },
+  // shell casings (before the footstep prefix below)
+  { .prefix = "player/pl_shell",         .flags = Noise::Misc,       .base_radius = 512.0f,   .duration = 0.50f },
+
+  // footsteps, jumps and going prone
+  { .prefix = "player/pl_",              .flags = Noise::Footstep,   .base_radius = 1280.0f,  .duration = 1.50f },
+  { .prefix = "player/jump",             .flags = Noise::Footstep,   .base_radius = 1280.0f,  .duration = 1.50f },
+  { .prefix = "player/goprone",          .flags = Noise::Footstep,   .base_radius = 768.0f,   .duration = 1.00f },
 
   // item pickups
-  { .prefix = "items/gunpick",       .flags = Noise::Pickup,     .base_radius = 768.0f,            .duration = 1.50f },
-  { .prefix = "items/9mm",           .flags = Noise::Ammo,       .base_radius = 512.0f,            .duration = 1.00f },
+  { .prefix = "items/weaponpickup",      .flags = Noise::Pickup,     .base_radius = 768.0f,   .duration = 1.50f },
+  { .prefix = "items/weapondrop",        .flags = Noise::Pickup,     .base_radius = 768.0f,   .duration = 1.50f },
+  { .prefix = "items/ammopickup",        .flags = Noise::Ammo,       .base_radius = 512.0f,   .duration = 1.00f },
 
   // world interaction
-  { .prefix = "doors/doorm",         .flags = Noise::Door,       .base_radius = 1024.0f,           .duration = 3.50f },
-  { .prefix = "debris/bust",         .flags = Noise::Broke,      .base_radius = 1024.0f,           .duration = 3.00f },
+  { .prefix = "doors/door",              .flags = Noise::Door,       .base_radius = 1024.0f,  .duration = 3.50f },
+  { .prefix = "debris/bust",             .flags = Noise::Broke,      .base_radius = 1024.0f,  .duration = 3.00f },
 };
 
 Sounds::Sounds () {

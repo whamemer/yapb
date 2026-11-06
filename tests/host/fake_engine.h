@@ -63,7 +63,7 @@ public:
 
 public:
   FakeEngine ();
-  ~FakeEngine () = default;
+  ~FakeEngine ();
 
   // reset to clean state; gameDir must be "<gamedir>/<mod>" (e.g. ".../dod")
   void Initialise (const char *game_dir, int max_clients = 16);
@@ -178,6 +178,7 @@ private:
 
 private:
   static FakeEngine *s_active;
+  static ystl::Mutex s_active_lock; // the http connectivity probe prints from its own thread, possibly after the engine is gone
   static int s_lifecycles;
 
   enginefuncs_t funcs {};

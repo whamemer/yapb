@@ -151,7 +151,7 @@ TEST_CASE ("unit/config_lookups") {
 
   // ...custom values fall back to defaults, then to empty...
   conf.LoadCustomConfig ();
-  CHECK (conf.FetchCustom ("C4ModelName") == "c4.mdl");
+  CHECK (conf.FetchCustom ("AMXParachuteCvar") == "sv_parachute");
   CHECK (conf.FetchCustom ("NoSuchKey") == "");
   CHECK (conf.GetRandomAvatar () == "");
 
@@ -311,7 +311,7 @@ TEST_CASE ("unit/config_files") {
   WriteConfFile (ConfFile ("custom"), "TestSection {\n   TestKey = TestValue\n}\n");
   conf.LoadCustomConfig ();
   CHECK (conf.FetchCustom ("TestKey") == "TestValue");
-  CHECK (conf.FetchCustom ("C4ModelName") == "c4.mdl");
+  CHECK (conf.FetchCustom ("AMXParachuteCvar") == "sv_parachute");
   ystl::plat.remove_file (ConfFile ("custom").chars ());
   conf.LoadCustomConfig ();
 

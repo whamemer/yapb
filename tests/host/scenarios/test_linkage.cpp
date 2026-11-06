@@ -70,7 +70,7 @@ TEST_CASE ("unit/linkage_tables") {
   table.pfnClientDisconnect (client);
 
   // ...engine sound/message wrappers forward plus feed bot systems...
-  engine.Funcs ().pfnEmitSound (spawn, 0, "weapons/ak47-1.wav", 1.0f, 0.8f, 0, 100);
+  engine.Funcs ().pfnEmitSound (spawn, 0, "weapons/mp40_shoot.wav", 1.0f, 0.8f, 0, 100);
   engine.Funcs ().pfnMessageBegin (0, 0, nullptr, nullptr);
   engine.Funcs ().pfnWriteByte (1);
   engine.Funcs ().pfnWriteChar (2);

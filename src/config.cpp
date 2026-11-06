@@ -611,7 +611,6 @@ void Config::LoadCustomConfig () {
       ystl::StringRef key {};
       ystl::StringRef value {};
     } kDefaults[] = {
-      { "C4ModelName",           "c4.mdl"                             },
       { "AMXParachuteCvar",      "sv_parachute"                       },
       { "ModeWallClassname",     "test_effect"                        },
       { "EnableFakeBotFeatures", "no"                                 },
@@ -737,11 +736,9 @@ Noise Config::LookupNoiseFlags (ystl::StringRef value) {
   } kNames[] = {
     { "HitFall",    Noise::HitFall    },
     { "Pickup",     Noise::Pickup     },
-    { "Zoom",       Noise::Zoom       },
     { "Ammo",       Noise::Ammo       },
     { "Broke",      Noise::Broke      },
     { "Door",       Noise::Door       },
-    { "SGDetonate", Noise::SGDetonate },
     { "WeaponFire", Noise::WeaponFire },
     { "Footstep",   Noise::Footstep   },
     { "Explosion",  Noise::Explosion  },

@@ -13,11 +13,9 @@ namespace bot {
 enum class Noise : int32_t {
   HitFall = ystl::bit (0),
   Pickup = ystl::bit (1),
-  Zoom = ystl::bit (2),
   Ammo = ystl::bit (3),
   Broke = ystl::bit (5),
   Door = ystl::bit (6),
-  SGDetonate = ystl::bit (8),
   WeaponFire = ystl::bit (9),
   Footstep = ystl::bit (10),
   Explosion = ystl::bit (11),

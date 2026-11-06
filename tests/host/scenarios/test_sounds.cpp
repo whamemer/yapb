@@ -92,28 +92,28 @@ TEST_CASE ("unit/sounds_classify") {
   // unknown, empty and null samples never touch the client
   sounds.Acquire (bot->Ent (), "foo/bar.wav", 1.0f, 1.0f);
   sounds.Acquire (bot->Ent (), "", 1.0f, 1.0f);
-  sounds.Acquire (nullptr, "weapons/m4a1-1.wav", 1.0f, 1.0f);
+  sounds.Acquire (nullptr, "weapons/garand_shoot.wav", 1.0f, 1.0f);
   CHECK (bclient.noise.last == 0.0f);
 
   // zero origin resolves to no position at all
   edict_t *flat = engine.SpawnEntity ("func_button");
   HOST_REQUIRE (flat != nullptr);
-  sounds.Acquire (flat, "weapons/m4a1-1.wav", 1.0f, 1.0f);
+  sounds.Acquire (flat, "weapons/garand_shoot.wav", 1.0f, 1.0f);
   CHECK (bclient.noise.last == 0.0f);
 
   // weapon fire catch-all with standard attenuation math
   const float zero_pos[3] = { 0.0f, 0.0f, 0.0f };
   engine.Funcs ().pfnSetOrigin (flat, zero_pos);
-  sounds.Acquire (bot->Ent (), "weapons/m4a1-1.wav", 1.0f, 1.0f);
+  sounds.Acquire (bot->Ent (), "weapons/garand_shoot.wav", 1.0f, 1.0f);
   CHECK (bclient.noise.type == Noise::WeaponFire);
   CHECK (bclient.noise.dist == 2048.0f * 0.8f);
   CHECK (bclient.noise.pos == ystl::Vector (100.0f, 0.0f, 0.0f));
   CHECK (bclient.noise.last == game.Time () + 2.0f);
 
-  // flashbangs count as explosions
+  // mortar shells count as explosions
   // (active louder noise wins, so each probe starts isolated)
   bclient.noise = ClientNoise {};
-  sounds.Acquire (bot->Ent (), "weapons/flashbang-1.wav", 1.0f, 1.0f);
+  sounds.Acquire (bot->Ent (), "weapons/mortar_hit1.wav", 1.0f, 1.0f);
   CHECK (bclient.noise.type == Noise::Explosion);
 
   // signature samples across the whole database
@@ -123,17 +123,21 @@ TEST_CASE ("unit/sounds_classify") {
     float radius;
   };
   const Expect table[] = {
-    { "weapons/explode3.wav",   Noise::Explosion,  2048.0f },
-    { "weapons/sg_explode.wav", Noise::SGDetonate, 1024.0f },
-    { "weapons/ric2.wav",       Noise::Ricochet,   1024.0f },
-    { "weapons/zoo.wav",        Noise::Zoom,       512.0f  },
-    { "weapons/knife_hit.wav",  Noise::Misc,       512.0f  },
-    { "player/bhit_flesh.wav",  Noise::HitFall,    768.0f  },
-    { "player/pl_step1.wav",    Noise::Footstep,   1280.0f },
-    { "items/gunpickup2.wav",   Noise::Pickup,     768.0f  },
-    { "items/9mmclip1.wav",     Noise::Ammo,       512.0f  },
-    { "doors/doormove1.wav",    Noise::Door,       1024.0f },
-    { "debris/bust1.wav",       Noise::Broke,      1024.0f },
+    { "weapons/explode3.wav",        Noise::Explosion,  2048.0f },
+    { "weapons/ric2.wav",            Noise::Ricochet,   1024.0f },
+    { "weapons/hit_wood1.wav",       Noise::Ricochet,   1024.0f },
+    { "weapons/knife_hit1.wav",      Noise::Misc,       512.0f  },
+    { "weapons/garand_reload_clipin.wav", Noise::Misc,  512.0f  },
+    { "weapons/garand_shoot.wav",    Noise::WeaponFire, 2048.0f },
+    { "weapons/ammopickup.wav",      Noise::Ammo,       512.0f  },
+    { "player/damage3.wav",          Noise::HitFall,    768.0f  },
+    { "player/pl_step1.wav",         Noise::Footstep,   1280.0f },
+    { "player/pl_shell1.wav",        Noise::Misc,       512.0f  },
+    { "player/jumplanding.wav",      Noise::Footstep,   1280.0f },
+    { "items/weaponpickup.wav",      Noise::Pickup,     768.0f  },
+    { "items/ammopickup.wav",        Noise::Ammo,       512.0f  },
+    { "doors/doormove.wav",          Noise::Door,       1024.0f },
+    { "debris/bustcrate1.wav",       Noise::Broke,      1024.0f },
   };
 
   for (const auto &row : table) {
@@ -145,10 +149,10 @@ TEST_CASE ("unit/sounds_classify") {
 
   // zero attenuation quadruples, volume scales linearly
   bclient.noise = ClientNoise {};
-  sounds.Acquire (bot->Ent (), "weapons/m4a1-1.wav", 1.0f, 0.0f);
+  sounds.Acquire (bot->Ent (), "weapons/garand_shoot.wav", 1.0f, 0.0f);
   CHECK (bclient.noise.dist == 2048.0f * 4.0f);
   bclient.noise = ClientNoise {};
-  sounds.Acquire (bot->Ent (), "weapons/m4a1-1.wav", 0.5f, 1.0f);
+  sounds.Acquire (bot->Ent (), "weapons/garand_shoot.wav", 0.5f, 1.0f);
   CHECK (bclient.noise.dist == 2048.0f * 0.8f * 0.5f);
 
   // world sounds attribute to the nearest living client
@@ -205,7 +209,7 @@ TEST_CASE ("unit/sounds_classify") {
   sounds.Acquire (human, "test/gun1.wav", 1.0f, 1.0f);
   CHECK (hclient.noise.type == Noise::WeaponFire);
   CHECK (hclient.noise.dist == 100.0f * 0.8f);
-  sounds.Acquire (human, "weapons/m4a1-1.wav", 1.0f, 1.0f);
+  sounds.Acquire (human, "weapons/garand_shoot.wav", 1.0f, 1.0f);
   CHECK (hclient.noise.type == Noise::WeaponFire); // unknown sample ignored, previous noise kept
   CHECK (hclient.noise.dist == 100.0f * 0.8f);
 

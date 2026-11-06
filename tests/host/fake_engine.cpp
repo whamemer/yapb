@@ -21,6 +21,7 @@ namespace bot {
 namespace testhost {
 
 FakeEngine *FakeEngine::s_active = nullptr;
+ystl::Mutex FakeEngine::s_active_lock {};
 int FakeEngine::s_lifecycles = 0;
 
 namespace {
@@ -87,6 +88,15 @@ uint32_t Crc32Step (uint32_t crc, const uint8_t *data, size_t len) {
 }
 
 } // namespace
+
+FakeEngine::~FakeEngine () {
+  // the connectivity probe thread can still print after the case is over, so it must never reach a dead engine
+  ystl::MutexScopedLock guard (s_active_lock);
+
+  if (s_active == this) {
+    s_active = nullptr;
+  }
+}
 
 FakeEngine::FakeEngine () {
   // cvar pool never regrows: cvar_t* handed out stays valid forever
@@ -1205,7 +1215,12 @@ void FakeEngine::ThunkClientPrintf (edict_t *ent, PRINT_TYPE ptype, const char *
 }
 
 void FakeEngine::ThunkServerPrint (const char *msg) {
-  s_active->Log ("ServerPrint", msg ? msg : "");
+  // also reached from the connectivity probe thread, which can outlive the engine of a finished case
+  ystl::MutexScopedLock guard (s_active_lock);
+
+  if (s_active) {
+    s_active->Log ("ServerPrint", msg ? msg : "");
+  }
 }
 
 const char *FakeEngine::ThunkCmdArgs () {
