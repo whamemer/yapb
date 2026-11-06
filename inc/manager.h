@@ -68,7 +68,6 @@ private:
   ystl::CountdownTimer quota_maintain_timer_ {}; // time to maintain bot quota
   ystl::IntervalTimer last_chat_timer_ {}; // global chat time timestamp
 
-  Team last_winner_ { Team::Invalid }; // the team who won previous round
   Difficulty last_difficulty_ {}; // last bots difficulty
   int num_previous_players_ {}; // number of players in game im previous player check
 
@@ -170,16 +169,11 @@ public:
   void ForEach (ForEachBot handler);
   void DisconnectBot (Bot *bot);
   void HandleDeath (edict_t *killer, edict_t *victim);
-  void SetLastWinner (Team winner);
   void CheckNeedsToBeKicked ();
   bool IsTeamStacked (Team team);
   bool KickRandom (bool dec_quota = true, Team from_team = Team::Unassigned);
   bool BalancedKickRandom (bool dec_quota);
 public:
-  Team GetLastWinner () const {
-    return last_winner_;
-  }
-
   int32_t GetBotCount () const {
     return bots_.size<int32_t> ();
   }

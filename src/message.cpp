@@ -232,16 +232,4 @@ int32_t MessageDispatch::Id (NetMsg msg) {
   return MessageEntry::none;
 }
 
-Bot *MessageDispatch::PickBot (int32_t index) {
-  const auto client_index = args_[index].long_ - 1;
-
-  if (client_index < 0 || client_index >= game.MaxClients ()) {
-    return nullptr;
-  }
-  const auto &client = clients[client_index];
-
-  // get the bot in this message
-  return bots[client.ent];
-}
-
 } // namespace bot

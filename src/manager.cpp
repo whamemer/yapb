@@ -1090,11 +1090,6 @@ bool Manager::BalancedKickRandom (bool dec_quota) {
   return is_kicked;
 }
 
-void Manager::SetLastWinner (Team winner) {
-  last_winner_ = winner;
-  game_state.SetRoundOver (true);
-}
-
 void Manager::CheckNeedsToBeKicked () {
   // kick bots leaving on pathfinding error and hold quota management
 
@@ -1304,7 +1299,6 @@ void Manager::Destroy () {
   // this function free all bots slots (used on server shutdown)
 
   hold_quota_management_timer_.invalidate (); // restart quota manager
-  last_winner_ = Team::Invalid; // no winner on fresh map / shutdown
 
   for (auto &bot : bots_) {
     bot.MarkStale ();

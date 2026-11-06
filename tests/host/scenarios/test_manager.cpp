@@ -1189,13 +1189,8 @@ TEST_CASE ("unit/manager_teams") {
   CHECK (a->GetTaskId () == TaskId::MoveTo);
   CHECK (bots.GetPlayerPriority (a->Ent ()) == a->Entindex () + 1024);
 
-  // fresh managers have no winner yet
-  CHECK (bots.GetLastWinner () == Team::Invalid);
-  bots.SetLastWinner (Team::CT);
   a->team_ = Team::Terrorist;
   b->team_ = Team::Terrorist;
-  bots.SetLastWinner (Team::Terrorist);
-  CHECK (bots.GetLastWinner () == Team::Terrorist);
   b->team_ = Team::CT;
 
   // difficulties propagate unless pinned or automatic; these bots were
@@ -1734,10 +1729,7 @@ TEST_CASE ("unit/manager_endgame") {
   w->team_ = Team::CT;
   clients.Update ();
   game_state.RoundStart ();
-  bots.SetLastWinner (Team::CT);
   engine.AdvanceTime (200.0f);
-  bots.SetLastWinner (Team::CT);
-  bots.SetLastWinner (Team::Invalid);
 
   ystl::rg.clear_forced ();
   cv_quota.Revert ();

@@ -81,8 +81,6 @@ private:
   void NetMsgGameRules ();
 
 private:
-  Bot *PickBot (int32_t index);
-
 public:
   MessageDispatch ();
   ~MessageDispatch () = default;

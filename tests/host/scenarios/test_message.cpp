@@ -146,9 +146,6 @@ TEST_CASE ("unit/message_dispatch") {
   msgs.EnsureMessages ();
   CHECK (msgs.Id (NetMsg::TextMsg) == kTextMsg);
 
-  // no winner by default, so neither team gets the winner bonus
-  CHECK (bots.GetLastWinner () == Team::Invalid);
-
   bots.Addbot ("DispBot", Difficulty::Normal, Personality::Normal, Team::CT, Skin::Urban, true);
   HOST_REQUIRE (testhost::PumpBots (engine, 1));
 
@@ -166,7 +163,6 @@ TEST_CASE ("unit/message_dispatch") {
 
   // live strangers drop everything, even the texts that nobody handles
   SendText (human, kTextMsg, 2, "#clan_ready_rules");
-  CHECK (bots.GetLastWinner () == Team::Invalid);
 
   bots.Destroy ();
 }
@@ -323,9 +319,6 @@ TEST_CASE ("unit/message_round") {
   CHECK (msgs.Add ("DeathMsg", kDeathMsg) == kDeathMsg);
   CHECK (msgs.Add ("HLTV", kHLTV) == kHLTV);
   CHECK (msgs.Add ("ResetHUD", kResetHUD) == kResetHUD);
-
-  // no winner by default
-  CHECK (bots.GetLastWinner () == Team::Invalid);
 
   bots.Addbot ("RoundA", Difficulty::Normal, Personality::Normal, Team::Terrorist, Skin::Terror, true);
   bots.Addbot ("RoundB", Difficulty::Normal, Personality::Normal, Team::CT, Skin::Urban, true);
