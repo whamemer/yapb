@@ -632,7 +632,6 @@ TEST_CASE ("unit/analyze_seeds") {
   testhost::FakeCSApi cs {};
 
   BootAnalyze (engine, cs);
-  game.AddGameFlag (GameFlags::DayOfDefeat);
 
   graph.Reset ();
 
@@ -688,7 +687,6 @@ TEST_CASE ("unit/analyze_seeds") {
 
   engine.SetTraceHullHook (nullptr);
   engine.SetTraceLineHook (nullptr);
-  game.ClearGameFlag (GameFlags::DayOfDefeat);
 }
 
 TEST_CASE ("unit/analyze_pieces") {
@@ -697,7 +695,6 @@ TEST_CASE ("unit/analyze_pieces") {
   testhost::FakeCSApi cs {};
 
   BootAnalyze (engine, cs);
-  game.AddGameFlag (GameFlags::DayOfDefeat);
 
   // a pocket: four nodes joined among themselves, with a way out into the main chain and none in
   graph.Reset ();
@@ -780,7 +777,6 @@ TEST_CASE ("unit/analyze_pieces") {
 
   engine.SetTraceHullHook (nullptr);
   engine.SetTraceLineHook (nullptr);
-  game.ClearGameFlag (GameFlags::DayOfDefeat);
 }
 
 TEST_CASE ("unit/analyze_restore") {

@@ -308,7 +308,6 @@ TEST_CASE ("unit/dod_nests_planner") {
   testhost::FakeCSApi cs {};
 
   BootPlanner (engine, cs);
-  game.AddGameFlag (GameFlags::DayOfDefeat);
 
   const float saved_turn = cv_path_turn_penalty.As<float> ();
   cv_path_turn_penalty.Set (0.0f);
@@ -468,7 +467,6 @@ TEST_CASE ("unit/dod_nests_planner") {
   CHECK (dod::NestsSeen () == 0);
 
   cv_path_turn_penalty.Set (saved_turn);
-  game.ClearGameFlag (GameFlags::DayOfDefeat);
 }
 
 TEST_CASE ("unit/planner_stale_graph") {

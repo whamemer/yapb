@@ -70,9 +70,6 @@ struct VisionHook {
   static bool SeesEnt (Bot &bot, const ystl::Vector &dest, bool from_body) {
     return bot.SeesEntity (dest, from_body);
   }
-  static void Darkness (Bot &bot) {
-    bot.CheckDarkness ();
-  }
   static void LookAngles (Bot &bot) {
     bot.UpdateLookAngles ();
   }
@@ -299,49 +296,6 @@ TEST_CASE ("unit/vision_sees") {
     out->fStartSolid = 1;
   });
   CHECK (!VisionHook::SeesItem (*bot, ystl::Vector (400.0f, 0.0f, 0.0f), "func_button"));
-
-  // darkness guards on timers, nodes and invalid light...
-  CHECK (bot->pev->impulse == 0);
-  VisionHook::Darkness (*bot); // spawn timer fresh
-  CHECK (bot->pev->impulse == 0);
-
-  engine.AdvanceTime (6.0f);
-  VisionHook::SetCurrent (*bot, 0);
-  VisionHook::SetPath (*bot, &graph.paths_[0]);
-  VisionHook::Darkness (*bot); // invalid light level
-  CHECK (bot->pev->impulse == 0);
-
-  // ...then flashes on in the dark and off in the light
-  // (each pass rearms the throttle timer first)
-  graph.paths_[0].light = 0.0f;
-  mp_flashlight.Set (1);
-  VisionHook::Darkness (*bot);
-  CHECK (bot->pev->impulse == 100);
-
-  bot->pev->impulse = 0;
-  bot->pev->effects |= EF_DIMLIGHT;
-  graph.paths_[0].light = 100.0f;
-  engine.AdvanceTime (5.0f);
-  VisionHook::Darkness (*bot);
-  CHECK (bot->pev->impulse == 100);
-  bot->pev->effects &= ~EF_DIMLIGHT;
-
-  // nightvision toggles through engine commands
-  const int base = testhost::CsCalls (cs, "ClientCommand");
-  bot->has_nvg_ = true;
-  bot->pev->impulse = 0;
-  graph.paths_[0].light = 0.0f;
-  engine.AdvanceTime (5.0f);
-  VisionHook::Darkness (*bot);
-  CHECK (testhost::CsCalls (cs, "ClientCommand") == base + 1);
-
-  graph.paths_[0].light = 100.0f;
-  bot->uses_nvg_ = true;
-  engine.AdvanceTime (5.0f);
-  VisionHook::Darkness (*bot);
-  CHECK (testhost::CsCalls (cs, "ClientCommand") == base + 2);
-  bot->uses_nvg_ = false;
-  bot->has_nvg_ = false;
 
   bots.Destroy ();
 }

@@ -441,20 +441,6 @@ TEST_CASE ("unit/engine_state") {
   CHECK (saw_monster);
   cv_attack_monsters.Set (0.0f);
 
-  // smoke detonation sticks to the tracked grenade record
-  HOST_REQUIRE (!game_state.GetActiveGrenades ().empty ());
-  CHECK (game_state.GetActiveGrenades ()[0].origin.empty ());
-
-  game_state.TrackSmokeDetonation (nade, ystl::Vector (1.0f, 2.0f, 3.0f));
-  CHECK (game_state.GetActiveGrenades ()[0].origin.x == 1.0f && game_state.GetActiveGrenades ()[0].origin.z == 3.0f);
-
-  // ...and survives the next sweep rebuild
-  engine.AdvanceTime (0.3f);
-  game_state.UpdateActiveGrenade ();
-  HOST_REQUIRE (!game_state.GetActiveGrenades ().empty ());
-  CHECK (game_state.GetActiveGrenades ()[0].ent == nade);
-  CHECK (game_state.GetActiveGrenades ()[0].origin.y == 2.0f);
-
   // hitbox enumeration without studio data falls back to origin math
   // and clears the studio-models flag (single failure disables it)
   game.AddGameFlag (GameFlags::HasStudioModels);

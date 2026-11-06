@@ -274,7 +274,6 @@ TEST_CASE ("unit/message_clan_ready") {
   testhost::FakeCSApi cs {};
 
   BootMessages (engine, cs);
-  game.AddGameFlag (GameFlags::DayOfDefeat);
 
   CHECK (msgs.Add ("TextMsg", kTextMsg) == kTextMsg);
 
@@ -308,7 +307,6 @@ TEST_CASE ("unit/message_clan_ready") {
   bots.UpdateClanReady ();
   CHECK (testhost::CsCalls (cs, "ClientCommand") == base + 1);
 
-  game.ClearGameFlag (GameFlags::DayOfDefeat);
   bots.Destroy ();
 }
 

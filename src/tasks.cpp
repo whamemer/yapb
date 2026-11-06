@@ -24,7 +24,6 @@ void Bot::FilterTasks () {
   Candidate seek_cover { TaskId::SeekCover, 0.0f };
   Candidate hunt { TaskId::Hunt, 0.0f };
   Candidate hide { TaskId::Hide, 0.0f };
-  Candidate blind { TaskId::Blind, 0.0f };
 
   float temp_fear = fear_level_;
   float temp_agression = agression_level_;
@@ -71,7 +70,6 @@ void Bot::FilterTasks () {
   }
   float &seek_cover_desire = seek_cover.desire;
   float &hunt_enemy_desire = hunt.desire;
-  float &blinded_desire = blind.desire;
 
   // calculate desires to seek cover or hunt
   if (game.IsPlayerEntity (last_enemy_) && !last_enemy_origin_.empty ()) {
@@ -137,9 +135,6 @@ void Bot::FilterTasks () {
     seek_cover_desire = 0.0f;
   }
 
-  // blinded behavior
-  blinded_desire = !blind_timer_.elapsed () ? TaskPri::kBlind : 0.0f;
-
   // day of defeat: the control point outranks the fights, the chases and the pickups
   DodObjectivePriority (attack.desire, hunt_enemy_desire, pickup.desire);
 
@@ -191,7 +186,7 @@ void Bot::FilterTasks () {
   offensive = subsume_desire (offensive, &pickup); // if offensive task, don't allow picking up stuff
 
   auto *sub = max_desire (offensive, def); // default normal & careful tasks against offensive actions
-  auto *final_task = subsume_desire (&blind, max_desire (survive, sub)); // reason about fleeing instead
+  auto *final_task = max_desire (survive, sub); // reason about fleeing instead
 
   if (!tasks_.Empty ()) {
     auto *current = Task ();
@@ -677,58 +672,6 @@ void Bot::TaskPause () {
 
   // stop camping if time over or gets hurt by something else than bullets
   if (Task ()->time < game.Time () || last_damage_type_ > 0) {
-    CompleteTask ();
-  }
-}
-
-void Bot::TaskBlind () {
-  move_to_goal_ = false;
-  check_terrain_ = false;
-  nav_timer_.start ();
-
-  // if bot remembers last enemy position
-  if (rg.chance (Skill ()) && !last_enemy_origin_.empty () && game.IsPlayerEntity (last_enemy_) && !UsesSniper ()) {
-
-    auto error = kSprayDistance * last_enemy_origin_.distance (pev->origin) / 2048.0f;
-    auto origin = last_enemy_origin_;
-
-    origin.x = origin.x + rg (-error, error);
-    origin.y = origin.y + rg (-error, error);
-
-    look_at_ = origin; // face last enemy
-    wants_to_fire_ = true; // and shoot it
-  }
-
-  if (graph.Exists (blind_node_index_) && rg.chance (50 + Skill () / 2)) {
-    if (UpdateNavigation ()) {
-      prev_goal_index_ = kInvalidNodeIndex;
-      blind_node_index_ = kInvalidNodeIndex;
-
-      blind_move_speed_ = 0.0f;
-      blind_side_move_speed_ = 0.0f;
-      blind_button_ = 0;
-
-      states_ |= Sense::SuspectEnemy;
-      CompleteTask ();
-    }
-    else if (!HasActiveGoal ()) {
-      EnsureCurrentNodeIndex ();
-
-      prev_goal_index_ = blind_node_index_;
-      Task ()->data = blind_node_index_;
-
-      FindPath (current_node_index_, blind_node_index_, FindPathType::Fast);
-    }
-  }
-  else {
-    move_speed_ = blind_move_speed_;
-    strafe_speed_ = blind_side_move_speed_;
-    pev->button |= blind_button_;
-
-    states_ |= Sense::SuspectEnemy;
-  }
-
-  if (blind_timer_.elapsed ()) {
     CompleteTask ();
   }
 }
@@ -1298,8 +1241,7 @@ const ystl::Tuple<Task::Function, bool, ystl::StringRef> &Bot::TaskInfo (TaskId 
     { &Bot::TaskSeekCover,      true,  "SeekCover"      },
     { &Bot::TaskDoubleJump,     false, "DoubleJump"     },
     { &Bot::TaskShootBreakable, false, "ShootBreakable" },
-    { &Bot::TaskHide,           false, "Hide"           },
-    { &Bot::TaskBlind,          false, "Blind"          }
+    { &Bot::TaskHide,           false, "Hide"           }
   };
   static_assert (sizeof (kTasks) / sizeof (kTasks[0]) == ystl::to_underlying (TaskId::Num));
 

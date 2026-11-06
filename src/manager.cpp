@@ -1372,7 +1372,6 @@ Bot::Bot (edict_t *bot, Difficulty difficulty, Personality personality, Team tea
   dod_axis_code_ = 0;
 
   index_ = client_index - 1;
-  start_action_ = Msg::None;
   retry_join_ = 0;
 
   if (cv_rotate_bots) {
@@ -1768,7 +1767,6 @@ void Bot::NewRound () {
   ClearTasks ();
 
   is_leader_ = false;
-  has_progress_bar_ = false;
   can_set_aim_direction_ = true;
 
   min_speed_ = 260.0f;
@@ -1892,10 +1890,6 @@ void Bot::NewRound () {
   is_using_grenade_ = false;
   fire_hurts_friend_ = false;
 
-  blind_button_ = 0;
-  blind_timer_.invalidate ();
-  avoid_flash_timer_.invalidate ();
-  avoid_flash_ent_ = nullptr;
   jump_time_ = 0.0f;
   jump_finished_ = false;
   stuck_timer_.invalidate ();
@@ -1912,8 +1906,6 @@ void Bot::NewRound () {
     dod_weapon_ = 0;
     dod_clip_ = 0;
   }
-  flash_level_ = 100;
-  check_dark_timer_.invalidate ();
 
   knife_attack_timer_.start (rg (1.3f, 2.6f));
 
@@ -2053,130 +2045,36 @@ void Bot::UpdateTeamJoin () {
   const auto bot_team = game.GetRealPlayerTeam (Ent ());
 
   // day of defeat has no menus to wait for: the server takes the team and the class as console commands
-  if (game.Is (GameFlags::DayOfDefeat)) {
-    // the game announces the new player to everybody with the spectator team when it initializes his hud, which happens in the first
-    // frame after the connection; a team chosen before that is overwritten on every client, and the bot stays a spectator for them
-    if (!hud_initialized_) {
-      return;
-    }
 
-    if (bot_team == Team::Terrorist || bot_team == Team::CT) {
-      DodJoinClass ();
-    }
-    else if (retry_join_++ % 10 == 0) {
-      // the side asked for by yb add_all, yb add_axi or yb_join_team: the allies are the ct side of the bot, the axis the terrorist one
-      auto side = wanted_team_;
-
-      if (side == CSTeam::Invalid) {
-        const auto join = cv_join_team.As<ystl::StringRef> ();
-
-        if (join == "all" || join == "allies") {
-          side = CSTeam::CT;
-        }
-        else if (join == "axi" || join == "axis") {
-          side = CSTeam::Terrorist;
-        }
-      }
-
-      // the server may refuse the side, then the bot takes the team with less players
-      if (retry_join_ > 30) {
-        side = CSTeam::Invalid;
-      }
-      IssueCommand ("jointeam %d", side == CSTeam::CT ? 1 : (side == CSTeam::Terrorist ? 2 : 5)); // 5 is the automatic choice of the team with less players
-    }
+  // the game announces the new player to everybody with the spectator team when it initializes his hud, which happens in the first
+  // frame after the connection; a team chosen before that is overwritten on every client, and the bot stays a spectator for them
+  if (!hud_initialized_) {
     return;
   }
 
-  // check if something has assigned team to us
   if (bot_team == Team::Terrorist || bot_team == Team::CT) {
-    not_started_ = false;
+    DodJoinClass ();
   }
-  else if (bot_team == Team::Unassigned && retry_join_ > 2) {
-    start_action_ = Msg::TeamSelect;
-  }
+  else if (retry_join_++ % 10 == 0) {
+    // the side asked for by yb add_all, yb add_axi or yb_join_team: the allies are the ct side of the bot, the axis the terrorist one
+    auto side = wanted_team_;
 
-  // if bot was unable to join team, and no menus pop-ups, check for stacked team
-  if (start_action_ == Msg::None) {
-    if (++retry_join_ > 3 && bots.IsTeamStacked (util.ConvertFromCsTeam (wanted_team_))) {
-      retry_join_ = 0;
+    if (side == CSTeam::Invalid) {
+      const auto join = cv_join_team.As<ystl::StringRef> ();
 
-      ctrl.Msg ("Could not add bot to the game: Team is stacked (to disable this check, set mp_limitteams and mp_autoteambalance to zero and "
-                "restart the round).");
-      Kick ();
-
-      return;
-    }
-  }
-
-  // handle counter-strike stuff here
-  if (start_action_ == Msg::TeamSelect) {
-    start_action_ = Msg::None; // switch back to idle
-
-    if (wanted_team_ == CSTeam::Invalid) {
-      char team_join = cv_join_team.As<ystl::StringRef> ()[0];
-
-      if (team_join == 'C' || team_join == 'c') {
-        wanted_team_ = CSTeam::CT;
+      if (join == "all" || join == "allies") {
+        side = CSTeam::CT;
       }
-      else if (team_join == 'T' || team_join == 't') {
-        wanted_team_ = CSTeam::Terrorist;
+      else if (join == "axi" || join == "axis") {
+        side = CSTeam::Terrorist;
       }
     }
 
-    if (wanted_team_ != CSTeam::Terrorist && wanted_team_ != CSTeam::CT) {
-      const auto &[ts, cts] = bots.CountTeamPlayers ();
-
-      // balance teams manually as enforced skins break auto select
-
-      if (ts > cts) {
-        wanted_team_ = CSTeam::CT;
-      }
-      else if (ts < cts) {
-        wanted_team_ = CSTeam::Terrorist;
-      }
-      else {
-        wanted_team_ = rg.chance (50) ? CSTeam::CT : CSTeam::Terrorist;
-      }
+    // the server may refuse the side, then the bot takes the team with less players
+    if (retry_join_ > 30) {
+      side = CSTeam::Invalid;
     }
-
-    // select the team the bot wishes to join
-    IssueCommand ("menuselect %d", wanted_team_);
-  }
-  else if (start_action_ == Msg::ClassSelect) {
-    start_action_ = Msg::None; // switch back to idle
-
-    const auto max_choice = 4;
-    auto enforced_skin = 0;
-
-    // setup enforced skin based on selected team
-    if (wanted_team_ == CSTeam::Terrorist || bot_team == Team::Terrorist) {
-      enforced_skin = cv_botskin_t.As<int> ();
-    }
-    else if (wanted_team_ == CSTeam::Terrorist || bot_team == Team::CT) {
-      enforced_skin = cv_botskin_ct.As<int> ();
-    }
-    enforced_skin = ystl::clamp (enforced_skin, 0, max_choice);
-
-    // try to choice manually
-    if (ystl::to_underlying (wanted_skin_) < 1 || ystl::to_underlying (wanted_skin_) > max_choice) {
-      wanted_skin_ = static_cast<Skin> (rg (1, max_choice)); // use random if invalid
-    }
-
-    // and set enforced if any
-    if (enforced_skin > 0) {
-      wanted_skin_ = static_cast<Skin> (enforced_skin);
-    }
-
-    // select the class the bot wishes to use
-    IssueCommand ("menuselect %d", ystl::to_underlying (wanted_skin_));
-
-    // bot has now joined the game (doesn't need to be started)
-    not_started_ = false;
-
-    // check for greeting other players, since we connected
-    if (rg.chance (20)) {
-      need_to_send_welcome_chat_ = true;
-    }
+    IssueCommand ("jointeam %d", side == CSTeam::CT ? 1 : (side == CSTeam::Terrorist ? 2 : 5)); // 5 is the automatic choice of the team with less players
   }
 }
 

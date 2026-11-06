@@ -12,57 +12,18 @@ namespace bot {
 
 enum class NetMsg : int32_t {
   None = -1,
-  VGUIMenu = 1,
   ShowMenu = 2,
   WeaponList = 3,
   CurWeapon = 4,
   AmmoX = 5,
-  AmmoPickup = 6,
-  Damage = 7,
   DeathMsg = 10,
-  ScreenFade = 11,
   HLTV = 12,
   TextMsg = 13,
-  TeamInfo = 14,
-  BarTime = 15,
-  SendAudio = 17,
-  BotVoice = 18,
-  NVGToggle = 19,
-  FlashBat = 20,
-  Fashlight = 21,
-  ItemStatus = 22,
-  ScoreInfo = 23,
-  SayText = 25,
   ResetHUD = 26,
   ScreenShake = 27,
   GameRules = 28
 };
 YSTL_ENABLE_ENUM_HASH (NetMsg);
-
-// vgui menus (since latest steam updates is obsolete, but left for old cs)
-enum class GuiMenu : int32_t {
-  TeamSelect = 2, // menu select team
-  TerroristSelect = 26, // terrorist select menu
-  CTSelect = 27 // ct select menu
-};
-
-// cache flags for textmsg message
-enum class TextMsgCache : int32_t {
-  TerroristWin = ystl::bit (0),
-  CounterWin = ystl::bit (1),
-  Commencing = ystl::bit (2),
-  RestartRound = ystl::bit (4),
-  BurstOn = ystl::bit (5),
-  BurstOff = ystl::bit (6)
-};
-YSTL_ENABLE_ENUM_FLAGS (TextMsgCache);
-
-// item status for statusicon message
-enum class ItemStatus : int32_t {
-  Nightvision = ystl::bit (0),
-  DefusalKit = ystl::bit (1)
-};
-YSTL_ENABLE_ENUM_FLAGS (ItemStatus);
 
 class MessageDispatch final : public ystl::Singleton<MessageDispatch> {
 private:
@@ -98,16 +59,6 @@ private:
     }
   };
 
-  template <typename T> struct StringKeyPair {
-    ystl::StringRef key {};
-    T value {};
-  };
-
-private:
-  ystl::FixedArray<StringKeyPair<TextMsgCache>, 18> text_msg_cache_ {};
-  ystl::FixedArray<StringKeyPair<Msg>, 8> show_menu_cache_ {};
-  ystl::FixedArray<StringKeyPair<Team>, 4> team_info_cache_ {};
-
 private:
   Bot *bot_ {}; // owner of a message
   NetMsg current_ {}; // ongoing message id
@@ -118,23 +69,12 @@ private:
   ystl::FixedArray<NetMsg, 256> engine_to_net_msg_ {}; // engine_id -> netmsg
 
 private:
-  void NetMsgVguiMenu ();
-  void NetMsgShowMenu ();
   void NetMsgAmmoX ();
-  void NetMsgAmmoPickup ();
-  void NetMsgDamage ();
   void NetMsgDeathMsg ();
-  void NetMsgScreenFade ();
   void NetMsgHltv ();
-  void NetMsgTeamInfo ();
-  void NetMsgBarTime ();
-  void NetMsgItemStatus ();
-  void NetMsgNvgToggle ();
-  void NetMsgFlashBat ();
-  void NetMsgScoreInfo ();
   void NetMsgResetHud ();
 
-  // day of defeat formats of the messages that share the name with the counter-strike ones (src/dod.cpp)
+  // the messages of the game (src/dod.cpp, src/dod_class.cpp)
   void NetMsgDodWeaponList ();
   void NetMsgDodCurWeapon ();
   void NetMsgDodTextMsg ();
@@ -165,16 +105,6 @@ public:
 
   void StopCollection () {
     current_ = NetMsg::None;
-  }
-
-private:
-  template <typename T, size_t N> static const T *FindInCache (const ystl::FixedArray<StringKeyPair<T>, N> &cache, ystl::StringRef key) {
-    for (const auto &item : cache) {
-      if (item.key == key) {
-        return &item.value;
-      }
-    }
-    return nullptr;
   }
 
 private:

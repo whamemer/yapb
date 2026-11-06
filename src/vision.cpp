@@ -56,50 +56,6 @@ bool Bot::SeesEntity (const ystl::Vector &dest, bool from_body) {
   return tr.fraction >= 1.0f && trace.IsEndpointClear (tr);
 }
 
-void Bot::CheckDarkness () {
-
-  // do not check for darkness at the start of the round
-  if (spawn_timer_.less_than (5.0f) || !graph.Exists (current_node_index_)) {
-    return;
-  }
-
-  // do not check every frame
-  if (!path_ || !check_dark_timer_.elapsed () || ystl::fequal (path_->light, kInvalidLightLevel)) {
-    return;
-  }
-
-  const auto light_level = path_->light;
-  const auto sky_color = illum.GetSkyColor ();
-  const auto flash_on = (pev->effects & EF_DIMLIGHT);
-
-  if (mp_flashlight && !has_nvg_) {
-    const auto tid = GetTaskId ();
-
-    if (!flash_on && tid != TaskId::Camp && tid != TaskId::Attack && heard_sound_timer_.greater_than (3.0f) && flash_level_ > 30 &&
-        ((sky_color > 50.0f && light_level < 10.0f) || (sky_color <= 50.0f && light_level < 40.0f))) {
-
-      pev->impulse = 100;
-    }
-    else if (flash_on && (((light_level > 15.0f && sky_color > 50.0f) || (light_level > 45.0f && sky_color <= 50.0f)) || tid == TaskId::Camp ||
-                           tid == TaskId::Attack || flash_level_ <= 0 || heard_sound_timer_.less_than (3.0f))) {
-
-      pev->impulse = 100;
-    }
-  }
-  else if (has_nvg_) {
-    if (flash_on) {
-      pev->impulse = 100;
-    }
-    else if (!uses_nvg_ && ((sky_color > 50.0f && light_level < 15.0f) || (sky_color <= 50.0f && light_level < 40.0f))) {
-      IssueCommand ("nightvision");
-    }
-    else if (uses_nvg_ && ((light_level > 20.0f && sky_color > 50.0f) || (light_level > 45.0f && sky_color <= 50.0f))) {
-      IssueCommand ("nightvision");
-    }
-  }
-  check_dark_timer_.start (rg (2.0f, 4.0f));
-}
-
 void Bot::UpdateBodyAngles () {
   constexpr float kValue = 1.0f / 3.0f;
 
@@ -353,9 +309,6 @@ void Bot::SetAimDirection () {
   }
   else if (has_flag (flags, AimFlags::Enemy)) {
     FocusEnemy ();
-  }
-  else if (has_flag (flags, AimFlags::Flash) && blind_timer_.elapsed () && ForcedLookAt ().empty ()) {
-    look_at_ = avoid_flash_look_;
   }
   else if (has_flag (flags, AimFlags::Entity)) {
     look_at_ = entity_;

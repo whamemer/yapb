@@ -105,7 +105,6 @@ ystl::String DebugPanel::AimFlagsName (AimFlags flags) {
     { AimFlags::Grenade,     "GRENADE"  },
     { AimFlags::Override,    "OVERRIDE" },
     { AimFlags::Danger,      "DANGER"   },
-    { AimFlags::Flash,       "FLASH"    },
   };
 
   for (const auto &entry : kNames) {

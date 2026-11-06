@@ -46,8 +46,6 @@ YSTL_ENABLE_ENUM_ARITHMETIC (Reload);
 
 // grenade model names
 inline constexpr ystl::StringRef kExplosiveModelName = "hegrenade.mdl";
-inline constexpr ystl::StringRef kFlashbangModelName = "flashbang.mdl";
-inline constexpr ystl::StringRef kSmokeModelName = "smokegrenade.mdl";
 
 // bot reload data
 struct ReloadData {
@@ -182,9 +180,6 @@ public:
   // firing
   ystl::IntervalTimer last_fired_timer_ {}; // time to last firing
 
-  // equipment
-  bool has_nvg_ {}; // does bot has nightvision goggles
-  bool uses_nvg_ {}; // does nightvision goggles turned on
 };
 
 } // namespace bot

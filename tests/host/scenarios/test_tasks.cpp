@@ -277,15 +277,7 @@ TEST_CASE ("unit/tasks_core") {
   clients.Update ();
   testhost::SetTeam (foe, Team::CT);
 
-  // blinded bots shelve everything for the blind task...
-  bot->blind_timer_.start (10.0f);
-  TasksHook::Filter (*bot);
-  CHECK (bot->GetTaskId () == TaskId::Blind);
-
-  bot->blind_timer_.invalidate ();
-  bot->ClearTasks ();
-
-  // ...a button at hand outranks idling...
+  // a button at hand outranks idling...
   edict_t *btn = engine.SpawnEntity ("func_button");
   HOST_REQUIRE (btn != nullptr);
   bot->pickup_item_ = btn;
@@ -351,25 +343,6 @@ TEST_CASE ("unit/tasks_basic") {
   bot->StartTask (TaskId::Pause, TaskPri::kPause, kInvalidNodeIndex, game.Time () - 1.0f, true);
   TasksHook::Execute (*bot);
   CHECK (bot->GetTaskId () != TaskId::Pause);
-
-  // blind bots hold still with a grudge, then stand down on time
-  // (the cover index defaults out of range, so no navigation kicks in)
-  bot->ClearTasks ();
-  bot->StartTask (TaskId::Blind, TaskPri::kBlind, kInvalidNodeIndex, game.Time () + 60.0f, true);
-  bot->blind_timer_.start (10.0f);
-  CHECK (bot->blind_node_index_ == kInvalidNodeIndex);
-  bot->blind_move_speed_ = 50.0f;
-  bot->blind_side_move_speed_ = 60.0f;
-  bot->blind_button_ = IN_DUCK;
-  TasksHook::Execute (*bot);
-  CHECK (TasksHook::MoveSpeed (*bot) == 50.0f);
-  CHECK (TasksHook::StrafeSpeed (*bot) == 60.0f);
-  CHECK (!!(bot->pev->button & IN_DUCK));
-  CHECK (!!(TasksHook::GetAimFlags (*bot) & static_cast<int> (AimFlags::Override)));
-
-  bot->blind_timer_.invalidate ();
-  TasksHook::Execute (*bot);
-  CHECK (bot->GetTaskId () != TaskId::Blind);
 
   // hiding without a reason ends at once...
   bot->StartTask (TaskId::Hide, TaskPri::kHide, kInvalidNodeIndex, game.Time () + 60.0f, true);
@@ -562,11 +535,6 @@ TEST_CASE ("unit/tasks_drills") {
   bot->StartTask (TaskId::Hide, TaskPri::kHide, kInvalidNodeIndex, game.Time () + 100.0f, true);
   TasksHook::Execute (*bot);
   CHECK (bot->GetTaskId () != TaskId::Hide);
-
-  bot->ClearTasks ();
-  bot->StartTask (TaskId::Blind, TaskPri::kBlind, kInvalidNodeIndex, game.Time () + 100.0f, true);
-  TasksHook::Execute (*bot);
-  CHECK (TasksHook::MoveSpeed (*bot) == 0.0f);
 
   // ...a debug goal becomes the task data...
   cv_debug_goal.Set (3);
@@ -956,40 +924,6 @@ TEST_CASE ("unit/tasks_shelter") {
   TasksHook::Rng (*bot).clear_forced ();
   bot->SetNewDifficulty (Difficulty::Normal);
   bot->view_distance_ = 100.0f;
-
-  // blind sprayers face the last known foe...
-  edict_t *foe = game.CreateFakeClient ("ShFoe");
-  HOST_REQUIRE (!game.IsNullEntity (foe));
-  foe->v.flags &= ~FL_FAKECLIENT;
-  foe->v.health = 100.0f;
-  foe->v.origin = ystl::Vector (400.0f, 0.0f, 0.0f);
-  clients.Update ();
-  testhost::SetTeam (foe, Team::CT);
-  TasksHook::SetLastEnemy (*bot, foe);
-  TasksHook::SetLastEnemyOrigin (*bot, ystl::Vector (400.0f, 0.0f, 0.0f));
-  bot->blind_timer_.start (10.0f);
-  TasksHook::Rng (*bot).force_chance (true);
-  TasksHook::Rng (*bot).force_float (0.0f);
-  bot->ClearTasks ();
-  bot->StartTask (TaskId::Blind, TaskPri::kBlind, kInvalidNodeIndex, game.Time () + 60.0f, true);
-  TasksHook::Execute (*bot);
-  CHECK (TasksHook::BlindFired (*bot));
-  TasksHook::Rng (*bot).clear_forced ();
-  bot->blind_timer_.invalidate ();
-
-  // ...blind walkers follow the node path when one is remembered...
-  TasksHook::SetLastEnemy (*bot, foe);
-  TasksHook::SetLastEnemyOrigin (*bot, ystl::Vector (400.0f, 0.0f, 0.0f));
-  bot->blind_timer_.start (10.0f);
-  bot->blind_node_index_ = 2;
-  TasksHook::Rng (*bot).force_chance (true);
-  bot->ClearTasks ();
-  bot->StartTask (TaskId::Blind, TaskPri::kBlind, kInvalidNodeIndex, game.Time () + 60.0f, true);
-  TasksHook::Execute (*bot);
-  CHECK (bot->GetTaskId () == TaskId::Blind);
-  TasksHook::Rng (*bot).clear_forced ();
-  bot->blind_timer_.invalidate ();
-  bot->ClearTasks ();
 
 
   bots.Destroy ();

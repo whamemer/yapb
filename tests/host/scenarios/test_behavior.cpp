@@ -30,9 +30,6 @@ struct BehaviorHook {
   static void AimDirection (Bot &bot) {
     bot.SetAimDirection ();
   }
-  static bool AvoidFlashActive (Bot &bot) {
-    return !bot.avoid_flash_timer_.elapsed ();
-  }
   static void Update (Bot &bot) {
     bot.Update ();
   }
@@ -48,12 +45,6 @@ struct BehaviorHook {
   }
   static void ForceStarted (Bot &bot) {
     bot.not_started_ = false; // skip the menu join flow, teams are pinned above
-  }
-  static void StartBlind (Bot &bot, float duration) {
-    bot.blind_timer_.start (duration);
-  }
-  static bool AvoidFlashFlagged (Bot &bot) {
-    return has_flag (bot.aim_flags_, AimFlags::Flash);
   }
   static void SetStates (Bot &bot, Sense states) {
     bot.states_ = states;
@@ -163,9 +154,6 @@ struct BehaviorHook {
   }
   static void DoubleJump (Bot &bot, edict_t *ent) {
     bot.StartDoubleJump (ent);
-  }
-  static void Blind (Bot &bot, int alpha) {
-    bot.TakeBlind (alpha);
   }
   static void SetEnemy (Bot &bot, edict_t *ent) {
     bot.enemy_ = ent;
@@ -866,10 +854,6 @@ TEST_CASE ("unit/behavior_logic") {
   foe->v.solid = SOLID_BBOX;
   foe->v.takedamage = DAMAGE_YES;
 
-  BehaviorHook::SetEnemy (*bot, foe);
-  BehaviorHook::Blind (*bot, 200);
-  CHECK (BehaviorHook::Enemy (*bot) == nullptr);
-
   // ...double jumps name their partner and task...
   BehaviorHook::DoubleJump (*bot, foe);
   CHECK (bot->GetTaskId () == TaskId::DoubleJump);
@@ -915,88 +899,6 @@ TEST_CASE ("unit/behavior_logic") {
   }
   CHECK (prints_after > prints_before);
   cv_debug.Set (debug_before);
-
-  bots.Destroy ();
-}
-
-TEST_CASE ("unit/behavior_flash_avoid") {
-  testhost::FakeEngine engine;
-  testhost::FakeCSApi cs {};
-
-  BootBehavior (engine, cs);
-
-  bots.Addbot ("FlashB", Difficulty::Expert, Personality::Normal, Team::Terrorist, Skin::Terror, true);
-  HOST_REQUIRE (testhost::PumpBots (engine, 1));
-
-  Bot *bot = testhost::FindBot ("FlashB");
-  HOST_REQUIRE (bot != nullptr);
-  bot->pev->origin = ystl::Vector (0.0f, 0.0f, 0.0f);
-  bot->pev->view_ofs = ystl::Vector (0.0f, 0.0f, 28.0f);
-  bot->pev->v_angle = ystl::Vector (0.0f, 0.0f, 0.0f);
-  bot->pev->fov = 90.0f;
-
-  // flying flashbang ahead, pops in 0.4s (inside the expert window)
-  edict_t *flash = engine.SpawnEntity ("grenade");
-  HOST_REQUIRE (flash != nullptr);
-  flash->v.model = string_t (engine.AllocString ("models/w_flashbang.mdl"));
-  flash->v.origin = ystl::Vector (500.0f, 0.0f, 28.0f);
-  flash->v.dmgtime = game.Time () + 0.4f;
-
-  engine.AdvanceTime (0.3f); // active-grenade refresh runs every 0.25s
-  game_state.UpdateActiveGrenade ();
-  HOST_REQUIRE (game_state.HasActiveGrenades ());
-
-  // pinned reaction, hold covers the pop (live experts roll up to 90%)
-  BehaviorHook::Rng (*bot).force_chance (true);
-  BehaviorHook::AvoidGrenades (*bot);
-  BehaviorHook::Rng (*bot).clear_forced ();
-  CHECK (BehaviorHook::AvoidFlashActive (*bot));
-
-  // ...a live hold re-affirms the flash aim while it lasts...
-  BehaviorHook::AvoidGrenades (*bot);
-  CHECK (BehaviorHook::AvoidFlashFlagged (*bot));
-
-  // aim turns away from the grenade, level pitch, yaw follows the threat bearing
-  BehaviorHook::AimDirection (*bot);
-  const auto eyes = bot->pev->origin + bot->pev->view_ofs;
-  const auto &look = bot->LookAtVector ();
-  CHECK (look.x - eyes.x < 0.0f);
-  CHECK (ystl::abs (look.z - eyes.z) < 100.0f);
-
-  // fighting bots hold their aim, the enemy outranks the flash
-  BehaviorHook::SetStates (*bot, Sense::SeeingEnemy);
-  BehaviorHook::AvoidGrenades (*bot);
-  CHECK (!BehaviorHook::AvoidFlashFlagged (*bot));
-  BehaviorHook::SetStates (*bot, Sense::Invalid);
-
-  // blinded bots drop the floor hold at once, staring down blind looks broken
-  edict_t *foe = game.CreateFakeClient ("FlashFoe");
-  HOST_REQUIRE (!game.IsNullEntity (foe));
-  foe->v.origin = ystl::Vector (800.0f, 0.0f, 28.0f);
-  BehaviorHook::SetEnemy (*bot, foe);
-  BehaviorHook::StartBlind (*bot, 2.0f);
-  BehaviorHook::AimDirection (*bot);
-  const auto &released = bot->LookAtVector ();
-  CHECK (eyes.z - released.z < 100.0f);
-  CHECK (released.x - eyes.x > 0.0f);
-
-  // behind-the-back flashbang is out of sight, no hold is rolled for it
-  engine.AdvanceTime (1.0f);
-  edict_t *behind = engine.SpawnEntity ("grenade");
-  HOST_REQUIRE (behind != nullptr);
-  behind->v.model = string_t (engine.AllocString ("models/w_flashbang.mdl"));
-  behind->v.origin = ystl::Vector (-500.0f, 0.0f, 28.0f);
-  behind->v.dmgtime = game.Time () + 0.2f;
-
-  engine.AdvanceTime (0.3f); // active-grenade refresh runs every 0.25s
-  game_state.UpdateActiveGrenade ();
-
-  BehaviorHook::AvoidGrenades (*bot);
-  CHECK (!BehaviorHook::AvoidFlashActive (*bot));
-
-  // hold lapses after the pop, aim is free again
-  engine.AdvanceTime (1.0f);
-  CHECK (!BehaviorHook::AvoidFlashActive (*bot));
 
   bots.Destroy ();
 }
@@ -1411,36 +1313,6 @@ TEST_CASE ("unit/behavior_trauma") {
   engine.AdvanceTime (0.2f); // past the 0.1s trace cache TTL
   engine.SetTraceLineHook (nullptr);
 
-  // ...blind experts run for cover picked off the graph...
-  bot->SetNewDifficulty (Difficulty::Hard);
-  BehaviorHook::SetEnemy (*bot, foe);
-  BehaviorHook::Blind (*bot, 300);
-  CHECK (BehaviorHook::Enemy (*bot) == nullptr);
-
-  // ...hard blinds commit to a side, the careful duck instead...
-  BehaviorHook::Rng (*bot).force_chance (true);
-  BehaviorHook::Blind (*bot, 300);
-  BehaviorHook::Rng (*bot).clear_forced ();
-  BehaviorHook::Rng (*bot).force_chance (false);
-  BehaviorHook::Blind (*bot, 300);
-  BehaviorHook::Rng (*bot).clear_forced ();
-
-  bot->pev->health = 50.0f;
-  BehaviorHook::Blind (*bot, 300);
-
-  bot->pev->health = 100.0f;
-  bot->personality_ = Personality::Careful;
-  BehaviorHook::Blind (*bot, 300);
-  bot->personality_ = Personality::Normal;
-
-  // ...hurt experts back away instead...
-  bot->health_value_ = 50.0f;
-  BehaviorHook::Blind (*bot, 300);
-  bot->health_value_ = 100.0f;
-
-  // ...spent flashes with no hold return at once...
-  BehaviorHook::Blind (*bot, 100);
-
   // ...far victims arm the forget timer...
   foe->v.origin = ystl::Vector (2000.0f, 0.0f, 0.0f);
   BehaviorHook::Victim (*bot, foe);
@@ -1693,11 +1565,6 @@ TEST_CASE ("unit/behavior_lifecycle") {
   BehaviorHook::Rng (*bot).force_chance (true);
   BehaviorHook::Freezetime (*bot);
   BehaviorHook::Rng (*bot).clear_forced ();
-
-  // ...blinded logic shrinks the world...
-  BehaviorHook::StartBlind (*bot, 2.0f);
-  BehaviorHook::Logic (*bot);
-  CHECK (bot->max_view_distance_ == 4096.0f);
 
   // ...watched logic paints the overlay...
   editor->v.iuser2 = bot->Entindex ();

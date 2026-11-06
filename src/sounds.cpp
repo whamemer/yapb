@@ -95,11 +95,6 @@ void Sounds::Acquire (edict_t *ent, ystl::StringRef sample, float volume, float 
     return;
   }
 
-  // keep track of smoke grenade detonation positions
-  if (has_flag (tmpl->flags, Noise::SGDetonate)) {
-    game_state.TrackSmokeDetonation (ent, origin);
-  }
-
   // compute effective range from base radius, volume, and engine attenuation
   float effective_radius = tmpl->base_radius;
 

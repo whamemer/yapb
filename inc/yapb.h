@@ -530,9 +530,6 @@ private:
   // update body angles to match look direction
   void UpdateBodyAngles ();
 
-  // check if bot is in dark area and needs light
-  void CheckDarkness ();
-
   // update predicted node index for path
   void UpdatePredictedIndex ();
 
@@ -564,9 +561,6 @@ private:
 
   // pause/wait task handler
   void TaskPause ();
-
-  // blind/flashbang recovery task handler
-  void TaskBlind ();
 
   // camping task handler
   void TaskCamp ();
@@ -755,7 +749,6 @@ public:
   float play_server_time_ {}; // time bot spent in the game
 
   int retry_join_ {}; // retry count for choosing team/class
-  Msg start_action_ {}; // team/class selection state
   int vote_kick_index_ {}; // index of player to vote against
   int last_vote_kick_ {}; // last index
   int vote_map_ {}; // number of map to vote for
@@ -765,7 +758,6 @@ public:
 
   bool not_started_ {}; // team/class not chosen yet
   bool hud_initialized_ {}; // the game has sent the reset of the hud, so it has announced the new player to everybody
-  bool has_progress_bar_ {}; // has progress bar on a hud
   bool kicked_by_rotation_ {}; // is bot kicked due to rotation ?
 
   ystl::Atomic<bool> kick_me_from_server_ {}; // kick the bot off the server?
@@ -837,9 +829,6 @@ public:
 
   // called when bot is spawned
   void Spawned ();
-
-  // take blind damage from flashbang
-  void TakeBlind (int alpha);
 
   // take damage from inflictor
   void TakeDamage (edict_t *inflictor, int damage, int armor, int bits);

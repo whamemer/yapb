@@ -146,9 +146,7 @@ public:
   float view_distance_ {}; // current view distance
   float max_view_distance_ {}; // maximum view distance
   ystl::CountdownTimer next_tracking_timer_ {}; // time node index for tracking player is recalculated
-  ystl::CountdownTimer check_dark_timer_ {}; // check for darkness time
 
-  int flash_level_ {}; // flashlight level
   bool can_set_aim_direction_ {}; // can choose aiming direction
   edict_t *tracking_edict_ {}; // pointer to last tracked player when camping/hiding
 

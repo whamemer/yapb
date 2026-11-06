@@ -1268,14 +1268,6 @@ inline ConVar mp_friendlyfire {
   }
 };
 
-inline ConVar mp_flashlight {
-  {
-    .name = "mp_flashlight",
-    .value = nullptr,
-    .type = Var::GameRef,
-  }
-};
-
 inline ConVar sv_gravity {
   {
     .name = "sv_gravity",

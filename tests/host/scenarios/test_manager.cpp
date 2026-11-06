@@ -336,7 +336,6 @@ TEST_CASE ("unit/manager_clan_ready") {
   testhost::FakeCSApi cs {};
 
   BootManager (engine, cs);
-  game.AddGameFlag (GameFlags::DayOfDefeat);
 
   bots.Addbot ("ReadyAllies", Difficulty::Normal, Personality::Normal, Team::CT, Skin::Urban, true);
   bots.Addbot ("ReadyAxis", Difficulty::Normal, Personality::Normal, Team::Terrorist, Skin::Terror, true);
@@ -406,7 +405,6 @@ TEST_CASE ("unit/manager_clan_ready") {
   bots.UpdateClanReady ();
   CHECK (testhost::CsCalls (cs, "ClientCommand") == base);
 
-  game.ClearGameFlag (GameFlags::DayOfDefeat);
 }
 
 TEST_CASE ("unit/manager_voice_orders") {
@@ -416,7 +414,6 @@ TEST_CASE ("unit/manager_voice_orders") {
   testhost::FakeCSApi cs {};
 
   BootManager (engine, cs);
-  game.AddGameFlag (GameFlags::DayOfDefeat);
 
   bots.Addbot ("OrderA", Difficulty::Normal, Personality::Normal, Team::CT, Skin::Urban, true);
   bots.Addbot ("OrderB", Difficulty::Normal, Personality::Normal, Team::CT, Skin::Urban, true);
@@ -592,7 +589,6 @@ TEST_CASE ("unit/manager_voice_orders") {
   CHECK (ManagerHook::Order (*c) == DodOrder::Follow);
   CHECK (ManagerHook::OrderOwner (*c) == human);
 
-  game.ClearGameFlag (GameFlags::DayOfDefeat);
   bots.Destroy ();
 }
 
@@ -603,7 +599,6 @@ TEST_CASE ("unit/manager_voice_callouts") {
   testhost::FakeCSApi cs {};
 
   BootManager (engine, cs);
-  game.AddGameFlag (GameFlags::DayOfDefeat);
 
   bots.Addbot ("CallA", Difficulty::Normal, Personality::Normal, Team::CT, Skin::Urban, true);
   bots.Addbot ("CallB", Difficulty::Normal, Personality::Normal, Team::CT, Skin::Urban, true);
@@ -748,7 +743,6 @@ TEST_CASE ("unit/manager_voice_callouts") {
   ManagerHook::Callouts (*a);
   CHECK (testhost::CsCalls (cs, "ClientCommand") == base + 3);
 
-  game.ClearGameFlag (GameFlags::DayOfDefeat);
   bots.Destroy ();
 }
 
@@ -759,7 +753,6 @@ TEST_CASE ("unit/manager_nest_watch") {
   testhost::FakeCSApi cs {};
 
   BootManager (engine, cs);
-  game.AddGameFlag (GameFlags::DayOfDefeat);
   dod::ResetNests ();
 
   bots.Addbot ("NestA", Difficulty::Normal, Personality::Normal, Team::CT, Skin::Urban, true);
@@ -832,7 +825,6 @@ TEST_CASE ("unit/manager_nest_watch") {
   CHECK (dod::NestCount () == 0);
 
   dod::ResetNests ();
-  game.ClearGameFlag (GameFlags::DayOfDefeat);
   bots.Destroy ();
 }
 
@@ -843,7 +835,6 @@ TEST_CASE ("unit/manager_spot_value") {
   testhost::FakeCSApi cs {};
 
   BootManager (engine, cs);
-  game.AddGameFlag (GameFlags::DayOfDefeat);
   dod::ResetSpotValues ();
 
   // one spot of the annotation of a sniper (the table of the spots is read-only for the game, the test puts the spot in)
@@ -951,7 +942,6 @@ TEST_CASE ("unit/manager_spot_value") {
   CHECK (dod::SpotCount (index, 1, DodSpotEvent::Hold) == held);
 
   dod::ResetSpotValues ();
-  game.ClearGameFlag (GameFlags::DayOfDefeat);
   bots.Destroy ();
 }
 
@@ -1867,17 +1857,12 @@ TEST_CASE ("unit/manager_tick") {
   // (xash fps-disable legs stay out: the cvar never registers up here)
   tickmgr.OnBotRound (a);
 
-  // team join state machine walks team select then class select
+  // team join: the join waits for the hud, then asks for a side
   a->not_started_ = true;
-  a->start_action_ = Msg::None;
   a->retry_join_ = 0;
   a->wanted_team_ = CSTeam::Invalid;
   ManagerHook::TeamJoin (*a);
-  a->start_action_ = Msg::TeamSelect;
   a->wanted_team_ = CSTeam::Terrorist;
-  ManagerHook::TeamJoin (*a);
-  a->start_action_ = Msg::ClassSelect;
-  a->wanted_skin_ = Skin::Terror;
   ManagerHook::TeamJoin (*a);
 
   // path type and difficulty setters cover personality and clamp branches

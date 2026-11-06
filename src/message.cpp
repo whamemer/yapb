@@ -9,74 +9,8 @@
 
 namespace bot {
 
-void MessageDispatch::NetMsgVguiMenu () {
-  // this message is sent when a vgui menu is displayed
-
-  enum args {
-    MenuId = 0,
-    min = 1
-  };
-
-  // check the minimum states or existence of bot
-  if (args_.size () < min || !bot_) {
-    return;
-  }
-  const auto gui_menu = static_cast<GuiMenu> (args_[MenuId].long_);
-
-  switch (gui_menu) {
-  case GuiMenu::TeamSelect:
-    bot_->start_action_ = Msg::TeamSelect;
-    break;
-
-  case GuiMenu::TerroristSelect:
-  case GuiMenu::CTSelect:
-    bot_->start_action_ = Msg::ClassSelect;
-    break;
-  }
-}
-
-void MessageDispatch::NetMsgShowMenu () {
-  // this message is sent when a text menu is displayed
-
-  enum args {
-    MenuId = 3,
-    min = 4
-  };
-
-  // check the minimum states or existence of bot
-  if (args_.size () < min || !bot_) {
-    return;
-  }
-  const auto cached_item = FindInCache (show_menu_cache_, args_[MenuId].chars_);
-
-  if (!cached_item) {
-    return;
-  }
-  bot_->start_action_ = *cached_item;
-}
-
 void MessageDispatch::NetMsgAmmoX () {
-  // this message is sent whenever ammo amounts are adjusted (up or down). note: logging reveals that cs uses it very unreliable!
-
-#if 1
-  NetMsgAmmoPickup ();
-#else
-  enum args {
-    arg_index = 0,
-    value = 1,
-    min = 2
-  };
-
-  // check the minimum states
-  if (args_.size () < min || !bot_) {
-    return;
-  }
-  bot_->ammo_[args_[arg_index].long_] = args_[value].long_; // store it away
-#endif
-}
-
-void MessageDispatch::NetMsgAmmoPickup () {
-  // this message is sent when the bot picks up some ammo
+  // this message is sent whenever ammo amounts are adjusted (up or down)
 
   enum args {
     arg_index = 0,
@@ -92,27 +26,6 @@ void MessageDispatch::NetMsgAmmoPickup () {
 
   if (ammo_index >= 0 && ammo_index < MAX_AMMO_SLOTS) {
     bot_->ammo_[ammo_index] = args_[value].long_; // store it away
-  }
-}
-
-void MessageDispatch::NetMsgDamage () {
-  // this message gets sent when the bots are getting damaged
-
-  enum args {
-    armor = 0,
-    health = 1,
-    bits = 2,
-    min = 3
-  };
-
-  // check the minimum states
-  if (args_.size () < min || !bot_) {
-    return;
-  }
-
-  // handle damage if any
-  if (args_[armor].long_ > 0 || args_[health].long_ > 0) {
-    bot_->TakeDamage (bot_->pev->dmg_inflictor, args_[health].long_, args_[armor].long_, args_[bits].long_);
   }
 }
 
@@ -160,28 +73,6 @@ void MessageDispatch::NetMsgDeathMsg () {
   bots.HandleDeath (killer_entity, victim_entity);
 }
 
-void MessageDispatch::NetMsgScreenFade () {
-  // this message gets sent when the screen fades (flashbang)
-
-  enum args {
-    r = 3,
-    g = 4,
-    b = 5,
-    alpha = 6,
-    min = 7
-  };
-
-  // check the minimum states
-  if (args_.size () < min || !bot_) {
-    return;
-  }
-
-  // screen completely faded ? (flash color is typically white, allow near-white for mod compatibility)
-  if (args_[r].long_ > 200 && args_[g].long_ > 200 && args_[b].long_ > 200 && args_[alpha].long_ > 180) {
-    bot_->TakeBlind (args_[alpha].long_);
-  }
-}
-
 void MessageDispatch::NetMsgHltv () {
   // this message gets sent when new round is started in modern cs versions
 
@@ -200,123 +91,6 @@ void MessageDispatch::NetMsgHltv () {
   if (args_[players].long_ == 0 && args_[fov].long_ == 0) {
     game_state.RoundStart ();
   }
-}
-
-void MessageDispatch::NetMsgTeamInfo () {
-  // this message gets sent when player team index is changed
-
-  enum args {
-    arg_index = 0,
-    team = 1,
-    min = 2
-  };
-
-  // check the minimum states
-  if (args_.size () < min) {
-    return;
-  }
-  const auto client_index = args_[arg_index].long_ - 1;
-
-  if (client_index < 0 || client_index >= game.MaxClients ()) {
-    return;
-  }
-  auto &client = clients[client_index];
-
-  // update player team, skip unknown team strings
-  const auto cached_item = FindInCache (team_info_cache_, args_[team].chars_);
-
-  if (!cached_item) {
-    return;
-  }
-
-  client.team2 = *cached_item; // update real team
-  client.team = client.team2;
-}
-
-void MessageDispatch::NetMsgScoreInfo () {
-  // this message gets sent when scoreboard info is update, we're use it to track k-d ratio
-
-  enum args {
-    arg_index = 0,
-    score = 1,
-    deaths = 2,
-    class_id = 3,
-    team_id = 4,
-    min = 5
-  };
-
-  // check the minimum states
-  if (args_.size () < min) {
-    return;
-  }
-  auto bot = PickBot (arg_index);
-
-  // if we're have bot, set the kd ratio
-  if (bot != nullptr) {
-    bot->kpd_ratio_ = bot->pev->frags / ystl::max (static_cast<float> (args_[deaths].long_), 1.0f);
-    bot->death_count_ = args_[deaths].long_;
-  }
-}
-
-void MessageDispatch::NetMsgBarTime () {
-  enum args {
-    enabled = 0,
-    min = 1
-  };
-
-  // check the minimum states
-  if (args_.size () < min || !bot_) {
-    return;
-  }
-
-  // check if has progress bar
-  if (args_[enabled].long_ > 0) {
-    bot_->has_progress_bar_ = true; // the progress bar on a hud
-  }
-  else {
-    bot_->has_progress_bar_ = false; // no progress bar or disappeared
-  }
-}
-
-void MessageDispatch::NetMsgItemStatus () {
-  enum args {
-    value = 0,
-    min = 1
-  };
-
-  // check the minimum states
-  if (args_.size () < min || !bot_) {
-    return;
-  }
-  const auto mask = args_[value].long_;
-
-  bot_->has_nvg_ = has_flag (mask, ItemStatus::Nightvision);
-}
-
-void MessageDispatch::NetMsgNvgToggle () {
-  enum args {
-    value = 0,
-    min = 1
-  };
-
-  // check the minimum states
-  if (args_.size () < min || !bot_) {
-    return;
-  }
-  bot_->uses_nvg_ = args_[value].long_ > 0;
-}
-
-void MessageDispatch::NetMsgFlashBat () {
-  enum args {
-    value = 0,
-    min = 1
-  };
-
-  // check the minimum states
-  if (args_.size () < min || !bot_) {
-    return;
-  }
-  bot_->flash_level_ = args_[value].long_;
 }
 
 void MessageDispatch::NetMsgResetHud () {
@@ -340,69 +114,17 @@ MessageDispatch::MessageDispatch () {
 
   // we want to handle next messages
   register_entry ("TextMsg", NetMsg::TextMsg, &MessageDispatch::NetMsgDodTextMsg);
-  register_entry ("VGUIMenu", NetMsg::VGUIMenu, &MessageDispatch::NetMsgVguiMenu);
-  register_entry ("ShowMenu", NetMsg::ShowMenu, &MessageDispatch::NetMsgShowMenu);
   register_entry ("WeaponList", NetMsg::WeaponList, &MessageDispatch::NetMsgDodWeaponList);
   register_entry ("CurWeapon", NetMsg::CurWeapon, &MessageDispatch::NetMsgDodCurWeapon);
   register_entry ("AmmoX", NetMsg::AmmoX, &MessageDispatch::NetMsgAmmoX);
-  register_entry ("AmmoPickup", NetMsg::AmmoPickup, &MessageDispatch::NetMsgAmmoPickup);
-  register_entry ("Damage", NetMsg::Damage, &MessageDispatch::NetMsgDamage);
   register_entry ("DeathMsg", NetMsg::DeathMsg, &MessageDispatch::NetMsgDeathMsg);
-  register_entry ("ScreenFade", NetMsg::ScreenFade, &MessageDispatch::NetMsgScreenFade);
   register_entry ("HLTV", NetMsg::HLTV, &MessageDispatch::NetMsgHltv);
-  register_entry ("TeamInfo", NetMsg::TeamInfo, &MessageDispatch::NetMsgTeamInfo);
-  register_entry ("BarTime", NetMsg::BarTime, &MessageDispatch::NetMsgBarTime);
-  register_entry ("ItemStatus", NetMsg::ItemStatus, &MessageDispatch::NetMsgItemStatus);
-  register_entry ("NVGToggle", NetMsg::NVGToggle, &MessageDispatch::NetMsgNvgToggle);
-  register_entry ("FlashBat", NetMsg::FlashBat, &MessageDispatch::NetMsgFlashBat);
-  register_entry ("ScoreInfo", NetMsg::ScoreInfo, &MessageDispatch::NetMsgScoreInfo);
   register_entry ("ResetHUD", NetMsg::ResetHUD, &MessageDispatch::NetMsgResetHud);
-  register_entry ("GameRules", NetMsg::GameRules, &MessageDispatch::NetMsgGameRules); // day of defeat only
+  register_entry ("GameRules", NetMsg::GameRules, &MessageDispatch::NetMsgGameRules);
 
   // we're need next messages ids but we're won't handle them, so they will be removed from wanted list as soon as they get engine ids
-  register_entry ("BotVoice", NetMsg::BotVoice, nullptr);
-  register_entry ("SendAudio", NetMsg::SendAudio, nullptr);
-  register_entry ("SayText", NetMsg::SayText, nullptr);
+  register_entry ("ShowMenu", NetMsg::ShowMenu, nullptr);
   register_entry ("ScreenShake", NetMsg::ScreenShake, nullptr);
-
-  // register text msg cache (fixed array, no heap allocation)
-  // clang-format off
-   text_msg_cache_ = { {
-      { "#CTs_Win", TextMsgCache::CounterWin },
-      { "#Terrorists_Win", TextMsgCache::TerroristWin },
-      { "#Round_Draw", TextMsgCache::RestartRound },
-      { "#Target_Saved", TextMsgCache::CounterWin },
-      { "#Terrorists_Not_Escaped", TextMsgCache::CounterWin },
-      { "#Escaping_Terrorists_Neutralized", TextMsgCache::CounterWin },
-      { "#Terrorists_Escaped", TextMsgCache::TerroristWin },
-      { "#CTs_PreventEscape", TextMsgCache::CounterWin },
-      { "#Game_Commencing", TextMsgCache::Commencing },
-      { "#Game_will_restart_in", TextMsgCache::RestartRound },
-      { "#Switch_To_BurstFire", TextMsgCache::BurstOn },
-      { "#Switch_To_SemiAuto", TextMsgCache::BurstOff },
-      { "#Switch_To_FullAuto", TextMsgCache::BurstOff }
-   } };
-
-   // register show menu cache
-   show_menu_cache_ = { {
-      { "#Team_Select", Msg::TeamSelect },
-      { "#Team_Select_Spect", Msg::TeamSelect },
-      { "#IG_Team_Select_Spect", Msg::TeamSelect },
-      { "#IG_Team_Select", Msg::TeamSelect },
-      { "#IG_VIP_Team_Select", Msg::TeamSelect },
-      { "#IG_VIP_Team_Select_Spect", Msg::TeamSelect },
-      { "#Terrorist_Select", Msg::ClassSelect },
-      { "#CT_Select", Msg::ClassSelect }
-   } };
-
-   // register team info cache
-   team_info_cache_ = { {
-      { "TERRORIST", Team::Terrorist },
-      { "UNASSIGNED", Team::Unassigned },
-      { "SPECTATOR", Team::Spectator },
-      { "CT", Team::CT }
-   } };
-  // clang-format on
 }
 
 int32_t MessageDispatch::Add (ystl::StringRef name, int32_t id) {
@@ -433,13 +155,7 @@ void MessageDispatch::Start (edict_t *ent, int32_t type) {
   if (type >= 0 && type < 256) {
     const auto msg = engine_to_net_msg_[type];
 
-    // the messages of day of defeat that share a name with the counter-strike ones have formats of their own (the damage, the
-    // deaths, the score), so only those that mean the same or have a handler of their own (src/dod.cpp) are handled
-    const bool foreign_format = msg != NetMsg::HLTV && msg != NetMsg::ResetHUD &&
-                                msg != NetMsg::WeaponList && msg != NetMsg::CurWeapon && msg != NetMsg::AmmoX && msg != NetMsg::DeathMsg &&
-                                msg != NetMsg::TextMsg && msg != NetMsg::GameRules;
-
-    if (msg != NetMsg::None && !foreign_format) {
+    if (msg != NetMsg::None) {
       // find entry by iterating (small fixed set, fast enough)
       for (const auto &item : entries_) {
         if (item.second.id == msg && item.second.HasHandler ()) {

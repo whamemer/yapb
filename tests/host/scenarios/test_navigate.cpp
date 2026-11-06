@@ -350,9 +350,6 @@ struct NavigateHook {
   static ystl::Vector PathOrigin (Bot &bot) {
     return bot.path_origin_;
   }
-  static void SetProgressBar (Bot &bot, bool value) {
-    bot.has_progress_bar_ = value;
-  }
   static void SetStale (Bot &bot, bool value) {
     bot.is_stale_ = value;
   }

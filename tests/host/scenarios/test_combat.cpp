@@ -151,12 +151,6 @@ struct CombatHook {
   static void StartEnemyIgnore (Bot &bot, float value) {
     bot.enemy_ignore_timer_.start (value);
   }
-  static void InvalidateBlind (Bot &bot) {
-    bot.blind_timer_.invalidate ();
-  }
-  static void StartBlind (Bot &bot, float value) {
-    bot.blind_timer_.start (value);
-  }
   static void InvalidateEnemyUpdate (Bot &bot) {
     bot.enemy_update_timer_.invalidate ();
   }
@@ -443,10 +437,6 @@ TEST_CASE ("unit/combat_senses") {
   CHECK (!CombatHook::DarkArea (*bot, foe_near));
   foe_near->v.button = 0;
   foe_near->v.weapons = 0;
-
-  bot->uses_nvg_ = true;
-  CHECK (!CombatHook::DarkArea (*bot, foe_near));
-  bot->uses_nvg_ = false;
 
   // darkness blocks acquiring a new target but never drops a tracked one
   bot->enemy_ = nullptr;
@@ -969,7 +959,6 @@ TEST_CASE ("unit/combat_bulwark") {
   graph.paths_[2].light = 28.0f;
   foe->v.origin = ystl::Vector (200.0f, 0.0f, 0.0f);
   foe->v.effects &= ~EF_DIMLIGHT;
-  bot->uses_nvg_ = false;
   CHECK (!CombatHook::DarkArea (*bot, foe));
   CHECK (!CombatHook::CachedDark (*bot, nullptr));
   graph.paths_[2].light = kInvalidLightLevel;
@@ -1193,17 +1182,12 @@ TEST_CASE ("unit/combat_lurk") {
   bot->weapon_type_ = WeaponType::Rifle;
   bot->weapon_type_ = WeaponType::Rifle;
 
-  // blinded, ignored or disabled searches find nothing
+  // ignored or disabled searches find nothing
   CombatHook::InvalidateEnemyIgnore (*bot);
-  CombatHook::InvalidateBlind (*bot);
   CombatHook::InvalidateEnemyUpdate (*bot);
   cv_ignore_enemies.Set (1);
   CHECK (!CombatHook::Lookup (*bot));
   cv_ignore_enemies.Revert ();
-
-  CombatHook::StartBlind (*bot, 5.0f);
-  CHECK (!CombatHook::Lookup (*bot));
-  CombatHook::InvalidateBlind (*bot);
 
   CombatHook::StartEnemyIgnore (*bot, 5.0f);
   CHECK (!CombatHook::Lookup (*bot));

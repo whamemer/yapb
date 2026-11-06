@@ -837,7 +837,6 @@ bool Game::LoadGameBinary () {
         continue;
       }
     }
-    game_flags_ |= GameFlags::DayOfDefeat;
     game_lib_.load (path);
 
     // try to load gamedll
@@ -1743,7 +1742,6 @@ void GameState::RoundStart () {
 
   interesting_entities_.clear ();
   active_grenades_.clear ();
-  smoke_detonations_.clear ();
 
   active_grenades_update_time_.reset ();
   interesting_entities_update_time_.reset ();
@@ -1769,37 +1767,13 @@ void GameState::UpdateActiveGrenade () {
 
     auto kind = GrenadeKind::Other;
 
-    if (model == kFlashbangModelName) {
-      kind = GrenadeKind::Flash;
-    }
-    else if (model == kExplosiveModelName || model == "grenade.mdl" || model == "stick.mdl" || model == "mills.mdl") {
+    if (model == kExplosiveModelName || model == "grenade.mdl" || model == "stick.mdl" || model == "mills.mdl") {
       kind = GrenadeKind::Explosive;
     }
-    else if (model == kSmokeModelName) {
-      kind = GrenadeKind::Smoke;
-    }
-
-    // attach the frozen detonation point once the smoke has popped
-    ystl::Vector origin {};
-
-    if (smoke_detonations_.exists (e)) {
-      origin = smoke_detonations_[e];
-    }
-    active_grenades_.push (ActiveGrenade { e, kind, origin });
+    active_grenades_.push (ActiveGrenade { e, kind });
     return EntitySearchResult::Continue; // continue iteration
   });
   active_grenades_update_time_.start ();
-}
-
-void GameState::TrackSmokeDetonation (edict_t *ent, const ystl::Vector &pos) {
-  smoke_detonations_[ent] = pos;
-
-  for (auto &grenade : active_grenades_) {
-    if (grenade.ent == ent) {
-      grenade.origin = pos; // keep consumers current before the next sweep
-      return;
-    }
-  }
 }
 
 void GameState::UpdateInterestingEntities () {

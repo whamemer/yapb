@@ -12,8 +12,6 @@ namespace bot {
 
 enum class Msg : int32_t {
   None = 1,
-  TeamSelect = 2,
-  ClassSelect = 3,
   Say = 10000,
   SayTeam = 10001
 };
@@ -38,9 +36,8 @@ enum class AimFlags : uint32_t {
   Entity = ystl::bit (4), // aim at entity like buttons, hostages
   Enemy = ystl::bit (5), // aim at enemy
   Grenade = ystl::bit (6), // aim for grenade throw
-  Override = ystl::bit (7), // overrides all others (blinded)
-  Danger = ystl::bit (8), // additional danger flag
-  Flash = ystl::bit (9) // look away from a popping flashbang
+  Override = ystl::bit (7), // overrides all others
+  Danger = ystl::bit (8) // additional danger flag
 };
 YSTL_ENABLE_ENUM_FLAGS (AimFlags);
 
@@ -176,13 +173,6 @@ protected:
   float full_think_interval_ {}; // bot full think interval, heavy weight operations, 1.0 / think_fps
 
 public:
-  ystl::CountdownTimer avoid_flash_timer_ {}; // look away until the flash pops
-  edict_t *avoid_flash_ent_ {}; // flashbang the reaction was rolled for
-  float avoid_flash_dmgtime_ {}; // detonation time of the rolled flashbang
-  ystl::Vector avoid_flash_look_ {}; // level point away from the flashbang
-  ystl::CountdownTimer blind_timer_ {}; // time when bot is blinded
-  float blind_move_speed_ {}; // mad speeds when bot is blind
-  float blind_side_move_speed_ {}; // mad side move speeds when bot is blind
   ystl::CountdownTimer change_view_timer_ {}; // timestamp to change look at while at freezetime
   float base_agression_level_ {}; // base aggression level (on initializing)
   float base_fear_level_ {}; // base fear level (on initializing)
@@ -195,8 +185,6 @@ public:
   ystl::CountdownTimer target_switch_timer_ {}; // cooldown before focusing a teammate's target again
 
   int last_damage_type_ {}; // stores last damage
-  int blind_node_index_ { kInvalidNodeIndex }; // node index to cover when blind (invalid until takeBlind assigns cover)
-  int blind_button_ {}; // buttons bot press, when blind
 
 
   ystl::Vector position_ {}; // position to move to in move to position task

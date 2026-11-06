@@ -110,7 +110,7 @@ bool Bot::IsEnemyInDarkArea (edict_t *enemy) const {
     return false;
   }
 
-  if (uses_nvg_ || (enemy->v.effects & EF_DIMLIGHT)) {
+  if (enemy->v.effects & EF_DIMLIGHT) {
     return false;
   }
   const auto sky_color = illum.GetSkyColor ();
@@ -420,8 +420,8 @@ bool Bot::LookupEnemies () {
   enemy_parts_ = Visibility::None;
   enemy_origin_.clear ();
 
-  // do not search for enemies while we're blinded, or shooting disabled by user
-  if (!enemy_ignore_timer_.elapsed () || !blind_timer_.elapsed () || cv_ignore_enemies) {
+  // do not search for enemies while shooting is disabled by user
+  if (!enemy_ignore_timer_.elapsed () || cv_ignore_enemies) {
     return false;
   }
   edict_t *player, *new_enemy = nullptr;

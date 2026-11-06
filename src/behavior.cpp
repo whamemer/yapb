@@ -40,14 +40,6 @@ bool Bot::PushMsgQueue (Msg message) {
 void Bot::AvoidGrenades () {
   // checks if bot 'sees' a grenade, and avoid it
 
-  // the flash aim flag follows the hold timer, drops in combat or when blind
-  if (!avoid_flash_timer_.elapsed () && blind_timer_.elapsed () && !has_flag (states_, Sense::SeeingEnemy)) {
-    aim_flags_ |= AimFlags::Flash;
-  }
-  else {
-    aim_flags_ &= ~AimFlags::Flash;
-  }
-
   // check if old pointers to grenade is invalid
   if (game.IsNullEntity (avoid_grenade_)) {
     avoid_grenade_ = nullptr;
@@ -71,42 +63,12 @@ void Bot::AvoidGrenades () {
       continue;
     }
 
-    // check if visible to the bot, floor-hold only fires on a seen flash
-    if (grenade.kind == GrenadeKind::Flash) {
-      if (!SeesEntity (pent->v.origin)) {
-        continue;
-      }
-    }
-    else if (IsInFov (pent->v.origin - GetEyesPos ()) > pev->fov * 0.5f && !SeesEntity (pent->v.origin)) {
+    // check if visible to the bot
+    if (IsInFov (pent->v.origin - GetEyesPos ()) > pev->fov * 0.5f && !SeesEntity (pent->v.origin)) {
       continue;
     }
 
-    // never break the aim while fighting, the enemy is the bigger threat
-    if (grenade.kind == GrenadeKind::Flash && blind_timer_.elapsed () && !has_flag (states_, Sense::SeeingEnemy)) {
-      const float time_left = pent->v.dmgtime - game.Time ();
-
-      if (time_left > 0.0f) {
-        const float window = 0.2f + 0.45f * (static_cast<float> (Skill ()) / 100.0f);
-
-        if (time_left <= window && pent->v.origin.distance_sq (pev->origin) < ystl::sqrf (1500.0f)) {
-          const bool fresh = pent != avoid_flash_ent_ || !ystl::fequal (pent->v.dmgtime, avoid_flash_dmgtime_);
-
-          // even the best never react every time, the cap keeps a human miss rate
-          if (fresh && rg.chance (40 + Skill () / 2)) {
-            avoid_flash_timer_.start (time_left + 0.3f);
-
-            // face directly away from the grenade, level pitch, the aim spring turns smoothly
-            const auto away = (GetEyesPos () - game.GetEntityOrigin (pent)).normalize2d ();
-
-            avoid_flash_look_ = GetEyesPos () + away * 500.0f;
-            aim_flags_ |= AimFlags::Flash;
-          }
-          avoid_flash_ent_ = pent;
-          avoid_flash_dmgtime_ = pent->v.dmgtime;
-        }
-      }
-    }
-    else if (game.IsNullEntity (avoid_grenade_) && grenade.kind == GrenadeKind::Explosive) {
+    if (game.IsNullEntity (avoid_grenade_) && grenade.kind == GrenadeKind::Explosive) {
       if (game.GetPlayerTeam (pent->v.owner) == team_ || pent->v.owner == Ent ()) {
         continue;
       }
@@ -836,8 +798,8 @@ void Bot::SetConditions () {
   if (heard_sound_timer_.less_than (3.0f)) {
     hearing_interval = kHearingFastInterval; // recent sound -> faster updates
   }
-  // don't listen if seeing enemy, just checked for sounds or being blinded (because its inhuman)
-  if (sound_update_timer_.elapsed () && blind_timer_.elapsed () && see_enemy_timer_.greater_than (0.5f)) {
+  // don't listen if seeing enemy or just checked for sounds
+  if (sound_update_timer_.elapsed () && see_enemy_timer_.greater_than (0.5f)) {
 
     UpdateHearing ();
     sound_update_timer_.start (hearing_interval);
@@ -1073,15 +1035,10 @@ void Bot::Logic () {
     actual_reaction_time_ = ideal_reaction_time_;
   }
 
-  // bot could be blinded by flashbang or smoke, recover from it
   view_distance_ += 3.0f;
 
   if (view_distance_ > max_view_distance_) {
     view_distance_ = max_view_distance_;
-  }
-
-  if (!blind_timer_.elapsed ()) {
-    max_view_distance_ = 4096.0f;
   }
   move_speed_ = MaxSpeed ();
 
@@ -1183,10 +1140,6 @@ void Bot::Logic () {
   CheckFall ();
 
   // check the darkness
-  if (cv_check_darkness) {
-    CheckDarkness ();
-  }
-
   // must avoid a grenade?
   if (need_avoid_grenade_ != 0) {
     // don't duck to get away faster
@@ -1469,52 +1422,6 @@ void Bot::TakeDamage (edict_t *inflictor, int damage, int armor, int bits) {
       ClearSearchNodes ();
       FindNextBestNode ();
     }
-  }
-}
-
-void Bot::TakeBlind (int alpha) {
-  // called on screenfade message to blind the bot from grenade flash
-
-  view_distance_ = rg (10.0f, 20.0f);
-
-  // do not take in effect some unique map effects on round start
-  if (game_state.GetRoundStartTime () + 5.0f < game.Time ()) {
-    view_distance_ = max_view_distance_;
-  }
-  blind_timer_.start (static_cast<float> (alpha - 180) / 16.0f);
-
-  if (blind_timer_.elapsed ()) {
-    return;
-  }
-  enemy_ = nullptr;
-
-  if (difficulty_ <= Difficulty::Normal) {
-    blind_move_speed_ = 0.0f;
-    blind_side_move_speed_ = 0.0f;
-    blind_button_ = IN_DUCK;
-
-    return;
-  }
-  blind_node_index_ = FindCoverNode (900.0f);
-  blind_move_speed_ = -MaxSpeed ();
-  blind_side_move_speed_ = 0.0f;
-
-  if (rg.chance (50)) {
-    blind_side_move_speed_ = MaxSpeed ();
-  }
-  else {
-    blind_side_move_speed_ = -MaxSpeed ();
-  }
-
-  if (health_value_ < 85.0f) {
-    blind_move_speed_ = -MaxSpeed ();
-  }
-  else if (personality_ == Personality::Careful) {
-    blind_move_speed_ = 0.0f;
-    blind_button_ = IN_DUCK;
-  }
-  else {
-    blind_move_speed_ = MaxSpeed ();
   }
 }
 

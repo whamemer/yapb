@@ -23,7 +23,6 @@ enum class TaskId : int32_t {
   DoubleJump,
   ShootBreakable,
   Hide,
-  Blind,
   Num,
   None = Num
 };
@@ -42,7 +41,6 @@ constexpr auto kAttack { 90.0f };
 constexpr auto kSeekCover { 91.0f };
 constexpr auto kHide { 92.0f };
 constexpr auto kDoubleJump { 99.0f };
-constexpr auto kBlind { 100.0f };
 constexpr auto kShootBreakable { 100.0f };
 }
 

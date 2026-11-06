@@ -37,8 +37,7 @@ enum class GameFlags : int32_t {
   AnniversaryHL25 = ystl::bit (12), // half-life 25th anniversary engine
   Xash3DLegacy = ystl::bit (13), // old xash3d-branch
   HasStudioModels = ystl::bit (15), // game supports studio models, so we can use hitbox-based aiming
-  GoldClient = ystl::bit (16), // game is custom-built goldclient engine
-  DayOfDefeat = ystl::bit (17) // day of defeat 1.3 (restored server library, xash3d)
+  GoldClient = ystl::bit (16) // game is custom-built goldclient engine
 };
 YSTL_ENABLE_ENUM_FLAGS (GameFlags);
 
@@ -644,23 +643,13 @@ enum class EntityKind : uint8_t {
 using InterestingEntity = TrackedEntity<EntityKind>;
 
 enum class GrenadeKind : uint8_t {
-  Flash,
   Explosive,
-  Smoke,
   Other
 };
 
 struct ActiveGrenade {
   edict_t *ent {};
   GrenadeKind kind {};
-  ystl::Vector origin {}; // smoke detonation point, frozen as the cloud never moves, empty until it pops
-};
-
-// hashes an edict by its entity index for the detonation stash
-struct EdictHash {
-  uint32_t operator() (const edict_t *key) const noexcept {
-    return Game::instance ().IndexOfEntity (key);
-  }
 };
 
 // offload bot manager class from things it shouldn't do
@@ -676,9 +665,6 @@ private:
 
   ystl::Array<ActiveGrenade> active_grenades_ {}; // holds currently active grenades on the map
   ystl::Array<InterestingEntity> interesting_entities_ {}; // holds currently interesting entities on the map
-
-  // frozen smoke detonation points, folded onto the grenade record each sweep
-  ystl::HashMap<edict_t *, ystl::Vector, EdictHash> smoke_detonations_ {};
 
   ystl::IntervalTimer interesting_entities_update_time_ {}; // time to update interesting entities
   ystl::IntervalTimer active_grenades_update_time_ {}; // time to update active grenades
@@ -745,8 +731,6 @@ public:
   void UpdateActiveGrenade ();
   void UpdateInterestingEntities ();
 
-  // records a smoke detonation point on its grenade, stashing it until the sweep sees it
-  void TrackSmokeDetonation (edict_t *ent, const ystl::Vector &pos);
   bool IsEarlyRound (const float timestamp) const;
 };
 
