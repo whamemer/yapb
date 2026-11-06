@@ -5,7 +5,7 @@
 //
 // Per-file coverage for manager.cpp through the public BotManager API only
 // (no production-code changes): creation queue, lookups, kicks/quota,
-// team counts, economics, difficulties, weapon modes, chat/radio capture,
+// team counts, difficulties, chat capture,
 // death handling and a frame() smoke test.
 //
 // Quota discipline: cv_quota stays above the live bot count, so the
@@ -1232,32 +1232,6 @@ TEST_CASE ("unit/manager_teams") {
   a->SetNewDifficulty (static_cast<Difficulty> (99));
   CHECK (a->difficulty_ == Difficulty::Hard);
 
-  // weapon modes rewrite the tables, knife mode flips jasonmode
-  bots.SetWeaponMode (1);
-  int non_none = 0;
-  for (int i = 0; i < kNumWeapons; ++i) {
-    if (conf.GetWeapons ()[i].team_standard != WeaponTeam::None) {
-      ++non_none;
-    }
-  }
-  CHECK (non_none == 0);
-  bots.SetWeaponMode (2);
-  non_none = 0;
-  for (int i = 0; i < kNumWeapons; ++i) {
-    if (conf.GetWeapons ()[i].team_standard != WeaponTeam::None) {
-      ++non_none;
-    }
-  }
-  CHECK (non_none == 4); // pistols only
-  bots.SetWeaponMode (99); // out of range falls back to standard
-  non_none = 0;
-  for (int i = 0; i < kNumWeapons; ++i) {
-    if (conf.GetWeapons ()[i].team_standard != WeaponTeam::None) {
-      ++non_none;
-    }
-  }
-  CHECK (non_none > 10);
-
   // say capture routes the speaker index into every in-scope bot
   testhost::SetTeam (h1, Team::Terrorist);
   a->team_ = Team::Terrorist;
@@ -2041,7 +2015,7 @@ TEST_CASE ("unit/manager_listing") {
   bots.TouchKillerEntity (r);
   r->is_alive_ = true;
   r->pev->health = 100.0f;
-  r->current_weapon_ = Weapon::AK47;
+  r->weapon_type_ = WeaponType::Rifle;
   bots.TouchKillerEntity (r);
   bots.DestroyKillerEntity ();
   bots.DestroyKillerEntity ();

@@ -90,7 +90,7 @@ void Bot::FilterTasks () {
         time_heard += 10.0f;
         ratio = time_heard * 0.1f;
       }
-      const bool low_ammo = IsLowOnAmmo (current_weapon_, 0.18f);
+      const bool low_ammo = IsLowOnAmmo (0.18f);
       const bool sniping = !sniper_stop_timer_.elapsed () && low_ammo;
 
       if (IsStuckState () || UsesKnife ()) {
@@ -353,7 +353,7 @@ void Bot::TaskNormal () {
 
   // bots rushing with knife, when have no enemy (thanks for idea to nicebot project)
   if (cv_random_knife_attacks && UsesKnife () && !game.IsAliveEntity (last_enemy_) && game.IsNullEntity (enemy_) &&
-      knife_attack_timer_.elapsed () && !HasShield () && NumFriendsNear (pev->origin, 96.0f) == 0) {
+      knife_attack_timer_.elapsed () && NumFriendsNear (pev->origin, 96.0f) == 0) {
 
     if (rg.chance (40)) {
       pev->button |= IN_ATTACK;
@@ -363,12 +363,6 @@ void Bot::TaskNormal () {
     }
     knife_attack_timer_.start (rg (2.5f, 6.0f));
   }
-  const auto &prop = conf.GetWeaponProp (current_weapon_);
-
-  if (reload_data_.state == Reload::None && GetAmmo () != 0 && GetAmmoInClip () < 5 && prop.ammo1 != -1) {
-    reload_data_.state = Reload::Primary;
-  }
-
   // reached the destination (goal) node?
   if (UpdateNavigation ()) {
     CompleteTask ();
@@ -381,8 +375,7 @@ void Bot::TaskNormal () {
 
     // reached node is a camp node
     if (has_flag (path_flags_, NodeFlag::Camp) && cv_camping_allowed && !IsKnifeMode ()) {
-      const bool allowed_camp_weapon =
-        HasPrimaryWeapon () || HasShield () || (HasSecondaryWeapon () && !HasPrimaryWeapon () && num_friends_left_ > game.MaxClients () / 6);
+      const bool allowed_camp_weapon = HasPrimaryWeapon () || (HasSecondaryWeapon () && num_friends_left_ > game.MaxClients () / 6);
 
       // check if bot has got a primary weapon and hasn't camped before
       if (allowed_camp_weapon && time_camping_ + 10.0f < game.Time () && !ShouldRushEndgameTime ()) {
@@ -420,9 +413,6 @@ void Bot::TaskNormal () {
           }
           SelectBestWeapon ();
 
-          if (!has_flag (states_, Sense::SeeingEnemy | Sense::HearingEnemy) && reload_data_.state == Reload::None) {
-            reload_data_.state = Reload::Primary;
-          }
           time_camping_ = game.Time () + rg (cv_camping_time_min.As<float> (), cv_camping_time_max.As<float> ());
           StartTask (TaskId::Camp, TaskPri::kCamp, kInvalidNodeIndex, time_camping_, true);
 
@@ -596,9 +586,6 @@ void Bot::TaskSeekCover () {
       }
     }
 
-    if (reload_data_.state == Reload::None && GetAmmoInClip () < 5 && GetAmmo () != 0) {
-      reload_data_.state = Reload::Primary;
-    }
     move_speed_ = 0.0f;
     strafe_speed_ = 0.0f;
 
@@ -861,15 +848,6 @@ void Bot::TaskHide () {
   move_speed_ = 0.0f;
   strafe_speed_ = 0.0f;
 
-  if (HasShield () && !reload_data_.is_reloading) {
-    if (!IsShieldDrawn ()) {
-      pev->button |= IN_ATTACK2; // draw the shield!
-    }
-    else {
-      pev->button |= IN_DUCK; // duck under if the shield is already drawn
-    }
-  }
-
   // if we see an enemy and aren't at a good camping point leave the spot
   if (has_flag (states_, Sense::SeeingEnemy)) {
     if (!has_flag (path_flags_, NodeFlag::Camp)) {
@@ -907,10 +885,6 @@ void Bot::TaskHide () {
 
 void Bot::TaskMoveTo () {
   aim_flags_ |= AimFlags::Nav;
-
-  if (IsShieldDrawn ()) {
-    pev->button |= IN_ATTACK2;
-  }
 
   auto ensure_dest_index_ok = [&] (int &index) {
     if (!position_.empty () && IsOccupiedNode (index)) {
@@ -986,10 +960,6 @@ void Bot::TaskFollowUser () {
     ResetCollision ();
   }
 
-  if (reload_data_.state == Reload::None && GetAmmo () != 0) {
-    reload_data_.state = Reload::Primary;
-  }
-
   if (target_entity_->v.origin.distance_sq (pev->origin) > ystl::sqrf (130.0f)) {
     follow_wait_timer_.invalidate ();
   }
@@ -1014,10 +984,6 @@ void Bot::TaskFollowUser () {
 
   if (cv_walking_allowed && target_entity_->v.maxspeed < move_speed_ && !IsKnifeMode ()) {
     move_speed_ = GetShiftSpeed ();
-  }
-
-  if (IsShieldDrawn ()) {
-    pev->button |= IN_ATTACK2;
   }
 
   // reached destination?
@@ -1188,7 +1154,7 @@ void Bot::TaskShootBreakable () {
     }
 
     // out of ammo, give up on this breakable
-    if (!HasAnyAmmoInClip ()) {
+    if (!HasAnyAmmo ()) {
       if (UsesKnife ()) {
         const float dist_to_obstacle = pev->origin.distance_sq (look_at_safe_);
 
@@ -1242,96 +1208,6 @@ void Bot::TaskPickupItem () {
 
   switch (pickup_type_) {
   case Pickup::None:
-  case Pickup::Items:
-    break;
-
-  case Pickup::Weapon:
-  case Pickup::AmmoAndKits:
-    aim_flags_ |= AimFlags::Nav;
-
-    // near to weapon?
-    if (item_distance_sq < ystl::sqrf (50.0f)) {
-      int index = 0;
-      auto &tab = conf.GetWeapons ();
-
-      for (index = 0; index < kPrimaryWeaponMinIndex; ++index) {
-        if (pickup_item_->v.model.str (9) == tab[index].model) {
-          break;
-        }
-      }
-
-      if (index < kPrimaryWeaponMinIndex) {
-        // secondary weapon. i.e., pistol
-        int weapon_index = 0;
-
-        for (index = 0; index < kPrimaryWeaponMinIndex; ++index) {
-          if (has_flag (pev->weapons, ystl::bit (tab[index].id))) {
-            weapon_index = index;
-          }
-        }
-
-        if (weapon_index > 0) {
-          const auto old_id = tab[weapon_index].id;
-
-          // remember dry swaps so the dropped gun is never re-picked
-          if (ammo_in_clip_[old_id] <= 0 && GetAmmo (old_id) <= 0) {
-            dropped_dry_weapons_mask_ |= static_cast<uint32_t> (ystl::bit (old_id));
-          }
-          SelectWeaponByIndex (weapon_index);
-          DropCurrentWeapon ();
-
-          if (HasShield ()) {
-            DropCurrentWeapon (); // discard both shield and pistol
-          }
-        }
-      }
-      else {
-        // primary weapon
-        const int weapon_index = GetBestOwnedWeaponIndex ();
-        const bool nice_weapon = RateGroundWeapon (pickup_item_);
-
-        if ((weapon_index >= kPrimaryWeaponMinIndex || tab[weapon_index].id == Weapon::Shield || HasShield ()) && nice_weapon) {
-          const auto old_id = tab[weapon_index].id;
-
-          // remember dry swaps so the dropped gun is never re-picked
-          if (old_id != Weapon::Shield && ammo_in_clip_[old_id] <= 0 && GetAmmo (old_id) <= 0) {
-            dropped_dry_weapons_mask_ |= static_cast<uint32_t> (ystl::bit (old_id));
-          }
-          SelectWeaponByIndex (weapon_index);
-          DropCurrentWeapon ();
-        }
-
-        if (!weapon_index || !nice_weapon) {
-          ignored_items_.push (pickup_item_);
-
-          pickup_item_ = nullptr;
-          pickup_type_ = Pickup::None;
-
-          break;
-        }
-      }
-      CheckSilencer (); // check the silencer
-    }
-    break;
-
-  case Pickup::Shield:
-    aim_flags_ |= AimFlags::Nav;
-
-    if (HasShield ()) {
-      pickup_item_ = nullptr;
-      break;
-    }
-
-    // near to shield?
-    else if (item_distance_sq < ystl::sqrf (50.0f)) {
-      // get current best weapon to check if it's a primary in need to be dropped
-      int weapon_index = GetBestOwnedWeaponIndex ();
-
-      if (weapon_index > 6) {
-        SelectWeaponByIndex (weapon_index);
-        DropCurrentWeapon ();
-      }
-    }
     break;
 
   case Pickup::Button:

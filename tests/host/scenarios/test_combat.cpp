@@ -46,9 +46,6 @@ struct CombatHook {
   static bool Knife (Bot &bot) {
     return bot.IsKnifeMode ();
   }
-  static bool ThruWall (Bot &bot, int pct) {
-    return bot.GetThruWallChance (pct);
-  }
   static float ScaleFactor (Bot &bot, edict_t *ent) {
     return bot.CalculateScaleFactor (ent);
   }
@@ -72,9 +69,6 @@ struct CombatHook {
   }
   static bool React (Bot &bot) {
     return bot.ReactOnEnemy ();
-  }
-  static bool Shootable (Bot &bot) {
-    return bot.LastEnemyShootable ();
   }
   static bool FriendFire (Bot &bot, float distance) {
     return bot.IsFriendInLineOfFire (distance);
@@ -142,12 +136,6 @@ struct CombatHook {
   static bool NeedPause (Bot &bot, float distance) {
     return bot.NeedToPauseFiring (distance);
   }
-  static bool BehindShield (Bot &bot, edict_t *ent) {
-    return bot.IsEnemyBehindShield (ent);
-  }
-  static bool PenetrableCached (Bot &bot, const ystl::Vector &dest) {
-    return bot.IsPenetrableObstacleCached (dest);
-  }
   static void SetThrowVec (Bot &bot, const ystl::Vector &value) {
     bot.throw_ = value;
   }
@@ -191,24 +179,6 @@ struct CombatHook {
   static void SetEnemyBodyPart (Bot &bot, edict_t *ent) {
     bot.enemy_body_part_set_ = ent;
   }
-  static void StartThruHold (Bot &bot, float value) {
-    bot.thru_wall_hold_timer_.start (value);
-  }
-  static void InvalidateThruHold (Bot &bot) {
-    bot.thru_wall_hold_timer_.invalidate ();
-  }
-  static void InvalidateThruReroll (Bot &bot) {
-    bot.thru_wall_reroll_timer_.invalidate ();
-  }
-  static void StartThruReroll (Bot &bot, float value) {
-    bot.thru_wall_reroll_timer_.start (value);
-  }
-  static void InvalidatePenetration (Bot &bot) {
-    bot.penetration_check_timer_.invalidate ();
-  }
-  static void SetSeenThru (Bot &bot, int pct) {
-    bot.difficulty_data_->seen_thru_pct = pct;
-  }
   static void InvalidateFightStyle (Bot &bot) {
     bot.fight_style_check_timer_.invalidate ();
   }
@@ -239,12 +209,6 @@ struct CombatHook {
   }
   static void SetFear (Bot &bot, float value) {
     bot.fear_level_ = value;
-  }
-  static void InvalidateZoom (Bot &bot) {
-    bot.zoom_check_timer_.invalidate ();
-  }
-  static void StartZoom (Bot &bot, float value) {
-    bot.zoom_check_timer_.start (value);
   }
   static void InvalidateSniperStop (Bot &bot) {
     bot.sniper_stop_timer_.invalidate ();
@@ -409,7 +373,7 @@ TEST_CASE ("unit/combat_senses") {
   CHECK (CombatHook::Hidden (*bot, foe_near));
 
   foe_near->v.button |= IN_ATTACK;
-  foe_near->v.weapons = ystl::to_underlying (kPrimaryWeaponMask);
+  foe_near->v.weapons = static_cast<int> (dod::PrimaryMask ());
   CHECK (!CombatHook::Hidden (*bot, foe_near));
   foe_near->v.button = 0;
   foe_near->v.weapons = 0;
@@ -422,7 +386,7 @@ TEST_CASE ("unit/combat_senses") {
   CHECK (CombatHook::Hidden (*bot, foe_near));
 
   foe_near->v.button |= IN_ATTACK;
-  foe_near->v.weapons = ystl::to_underlying (kPrimaryWeaponMask);
+  foe_near->v.weapons = static_cast<int> (dod::PrimaryMask ());
   CHECK (!CombatHook::Hidden (*bot, foe_near));
   foe_near->v.button = 0;
   foe_near->v.weapons = 0;
@@ -474,7 +438,7 @@ TEST_CASE ("unit/combat_senses") {
   foe_near->v.origin = ystl::Vector (200.0f, 0.0f, 0.0f);
   CHECK (CombatHook::DarkArea (*bot, foe_near));
 
-  foe_near->v.weapons = ystl::to_underlying (kPrimaryWeaponMask);
+  foe_near->v.weapons = static_cast<int> (dod::PrimaryMask ());
   foe_near->v.button |= IN_ATTACK;
   CHECK (!CombatHook::DarkArea (*bot, foe_near));
   foe_near->v.button = 0;
@@ -516,11 +480,8 @@ TEST_CASE ("unit/combat_senses") {
   CombatHook::SetStates (*bot, Sense::Invalid);
 
   bot->weapon_type_ = WeaponType::Rifle;
-  bot->pev->weapons = ystl::to_underlying (kPrimaryWeaponMask);
+  bot->pev->weapons = static_cast<int> (dod::PrimaryMask ());
   CHECK (!CombatHook::Knife (*bot));
-
-  // zeroed thru-wall chance never rolls
-  CHECK (!CombatHook::ThruWall (*bot, 0));
 
   bots.Destroy ();
 }
@@ -577,12 +538,6 @@ TEST_CASE ("unit/combat_fire") {
   ystl::Vector end_pos {};
   bot->enemy_ = foe;
   CHECK (!CombatHook::InSight (*bot, end_pos));
-
-  // remembered shots need the flag, the spot and the foe
-  CHECK (!CombatHook::Shootable (*bot));
-  bot->last_enemy_ = foe;
-  bot->last_enemy_origin_ = foe->v.origin;
-  CHECK (!CombatHook::Shootable (*bot));
 
   // friendlies are safe with the cvar off...
   CHECK (!CombatHook::FriendFire (*bot, 1000.0f));
@@ -749,9 +704,9 @@ TEST_CASE ("scenario/combat_engagement") {
   // hand the bot a loaded garand
   bot->dod_weapon_ = 5;
   bot->dod_clip_ = 8;
-  bot->current_weapon_ = Weapon::Galil;
   bot->weapon_type_ = WeaponType::Rifle;
-  bot->ammo_in_clip_[static_cast<int> (Weapon::Galil)] = 8;
+  bot->weapon_type_ = WeaponType::Rifle;
+  bot->dod_clip_ = 8;
 
   edict_t *foe = MakeFoe ("EngFoe", ystl::Vector (450.0f, 0.0f, 0.0f));
   HOST_REQUIRE (foe != nullptr);
@@ -893,10 +848,10 @@ TEST_CASE ("unit/combat_attack_move") {
   CHECK (CombatHook::DestOrigin (*bot) == foe->v.origin);
 
   // rifles at mid range run forward and settle out of ducking cover
-  bot->current_weapon_ = Weapon::AK47;
   bot->weapon_type_ = WeaponType::Rifle;
-  bot->pev->weapons = ystl::to_underlying (kPrimaryWeaponMask);
-  bot->ammo_in_clip_[static_cast<int> (Weapon::AK47)] = 30;
+  bot->weapon_type_ = WeaponType::Rifle;
+  bot->pev->weapons = static_cast<int> (dod::PrimaryMask ());
+  bot->dod_clip_ = 30;
   CombatHook::SetReloading (*bot, false);
   bot->health_value_ = 100.0f;
   bot->agression_level_ = 1.0f;
@@ -944,7 +899,7 @@ TEST_CASE ("unit/combat_knife_close_stay") {
   // point-blank knife with the fight style pinned to stay (full view lost)
   // must not stand still next to the enemy, the safety check may flip direction
   bot->weapon_type_ = WeaponType::Melee;
-  bot->current_weapon_ = Weapon::Knife;
+  bot->weapon_type_ = WeaponType::Melee;
   bot->pev->weapons = 0;
   CombatHook::SetStates (*bot, Sense::SeeingEnemy);
   CombatHook::ClearEnemyParts (*bot);
@@ -995,7 +950,7 @@ TEST_CASE ("unit/combat_bulwark") {
   foe->v.weapons = 0;
   CHECK (CombatHook::Hidden (*bot, foe));
   foe->v.button |= IN_ATTACK;
-  foe->v.weapons = ystl::to_underlying (kPrimaryWeaponMask);
+  foe->v.weapons = static_cast<int> (dod::PrimaryMask ());
   CHECK (!CombatHook::Hidden (*bot, foe));
 
   // oldbuttons count as gunfire too
@@ -1220,18 +1175,11 @@ TEST_CASE ("unit/combat_lurk") {
   clients.Update ();
   CombatHook::BodyAngles (*bot);
 
-  // smoke lambda without checks takes the plain false leg
-  cv_smoke_grenade_checks.Set (0);
-  CHECK (CombatHook::Sees (*bot, foe));
-  cv_smoke_grenade_checks.Revert ();
-
   // knife recovery picks the best gun past lunge range
   bot->weapon_type_ = WeaponType::Melee;
-  bot->current_weapon_ = Weapon::Knife;
-  bot->pev->weapons = ystl::to_underlying (kPrimaryWeaponMask);
-  for (int i = 0; i < kMaxWeapons; ++i) {
-    bot->ammo_in_clip_[i] = 30;
-  }
+  bot->weapon_type_ = WeaponType::Melee;
+  bot->pev->weapons = static_cast<int> (dod::PrimaryMask ());
+  bot->dod_clip_ = 30;
   for (int i = 0; i < MAX_AMMO_SLOTS; ++i) {
     bot->ammo_[i] = 77;
   }
@@ -1243,7 +1191,7 @@ TEST_CASE ("unit/combat_lurk") {
   CombatHook::SetStates (*bot, Sense::Invalid);
   bot->enemy_ = nullptr;
   bot->weapon_type_ = WeaponType::Rifle;
-  bot->current_weapon_ = Weapon::AK47;
+  bot->weapon_type_ = WeaponType::Rifle;
 
   // blinded, ignored or disabled searches find nothing
   CombatHook::InvalidateEnemyIgnore (*bot);
@@ -1289,23 +1237,6 @@ TEST_CASE ("unit/combat_lurk") {
   foe->v.origin = ystl::Vector (300.0f, 0.0f, 0.0f);
   clients.Update ();
   CombatHook::SetViewDistance (*bot, 4096.0f);
-
-  // shielded foes stash aside until no real target remains
-  cv_use_engine_pvs_check.Set (0);
-  foe->v.weaponanim = 6;
-  foe->v.viewmodel = string_t (engine.AllocString ("xxxxxxxxxxxxxxv_shield_usp.mdl"));
-  foe->v.v_angle = ystl::Vector (0.0f, 180.0f, 0.0f);
-  bot->pev->v_angle = ystl::Vector (0.0f, 0.0f, 0.0f);
-  CombatHook::BodyAngles (*bot);
-  CombatHook::SetViewDistance (*bot, 4096.0f);
-  CombatHook::InvalidateEnemyUpdate (*bot);
-  bot->enemy_ = nullptr;
-  CHECK (CombatHook::BehindShield (*bot, foe));
-  CHECK (CombatHook::Lookup (*bot));
-  CHECK (bot->enemy_ == foe);
-  foe->v.weaponanim = 0;
-  foe->v.viewmodel = string_t (0);
-  cv_use_engine_pvs_check.Revert ();
 
   bots.Destroy ();
 }
@@ -1360,9 +1291,9 @@ TEST_CASE ("unit/combat_barrage") {
 
   // long rifles drop the head, close snipers do too
   bot->enemy_ = foe;
-  bot->current_weapon_ = Weapon::AK47;
   bot->weapon_type_ = WeaponType::Rifle;
-  bot->pev->weapons = ystl::to_underlying (kPrimaryWeaponMask);
+  bot->weapon_type_ = WeaponType::Rifle;
+  bot->pev->weapons = static_cast<int> (dod::PrimaryMask ());
   HOST_REQUIRE (CombatHook::BodyParts (*bot, foe));
   foe->v.origin = ystl::Vector (2300.0f, 0.0f, 0.0f);
   clients.Update ();
@@ -1370,10 +1301,10 @@ TEST_CASE ("unit/combat_barrage") {
   foe->v.origin = ystl::Vector (300.0f, 0.0f, 0.0f);
   clients.Update ();
   HOST_REQUIRE (CombatHook::BodyParts (*bot, foe));
-  bot->current_weapon_ = Weapon::AWP;
+  bot->weapon_type_ = WeaponType::Sniper;
   bot->weapon_type_ = WeaponType::Sniper;
   CHECK (!CombatHook::EnemyOffset (*bot).empty ());
-  bot->current_weapon_ = Weapon::AK47;
+  bot->weapon_type_ = WeaponType::Rifle;
   bot->weapon_type_ = WeaponType::Rifle;
 
   // high recoil shrinks the headshot odds
@@ -1424,29 +1355,6 @@ TEST_CASE ("unit/combat_barrage") {
   CombatHook::Focus (*bot);
   CHECK (!CombatHook::WantsToFire (*bot));
 
-  // remembered spots need the flag, the spot and penetration
-  bot->last_enemy_ = foe;
-  bot->last_enemy_origin_ = foe->v.origin;
-  CombatHook::SetAimFlags (*bot, AimFlags::Invalid);
-  CHECK (!CombatHook::Shootable (*bot));
-  CombatHook::SetAimFlags (*bot, AimFlags::LastEnemy);
-  cv_shoots_thru_walls.Set (3);
-  bot->current_weapon_ = Weapon::AK47;
-  CombatHook::InvalidatePenetration (*bot);
-  CombatHook::Rng (*bot).force_chance (true);
-  bot->SetNewDifficulty (Difficulty::Expert);
-  CHECK (CombatHook::Shootable (*bot));
-  CombatHook::Rng (*bot).clear_forced ();
-  cv_shoots_thru_walls.Revert ();
-  CombatHook::SetAimFlags (*bot, AimFlags::Invalid);
-
-  // thru-wall rolls honor the forced deck
-  CombatHook::Rng (*bot).force_chance (false);
-  CHECK (!CombatHook::ThruWall (*bot, 50));
-  CombatHook::Rng (*bot).force_chance (true);
-  CHECK (CombatHook::ThruWall (*bot, 50));
-  CombatHook::Rng (*bot).clear_forced ();
-
   bots.Destroy ();
 }
 
@@ -1487,10 +1395,10 @@ TEST_CASE ("unit/combat_vantage") {
 
   // suspect contact holds, vip and reloads back off
   bot->enemy_ = foe;
-  bot->current_weapon_ = Weapon::AK47;
   bot->weapon_type_ = WeaponType::Rifle;
-  bot->pev->weapons = ystl::to_underlying (kPrimaryWeaponMask);
-  bot->ammo_in_clip_[static_cast<int> (Weapon::AK47)] = 30;
+  bot->weapon_type_ = WeaponType::Rifle;
+  bot->pev->weapons = static_cast<int> (dod::PrimaryMask ());
+  bot->dod_clip_ = 30;
   CombatHook::SetReloading (*bot, false);
   bot->health_value_ = 100.0f;
   CombatHook::SetAggression (*bot, 1.0f);
@@ -1501,13 +1409,13 @@ TEST_CASE ("unit/combat_vantage") {
   CHECK (CombatHook::MoveSpeed (*bot) == 0.0f);
 
   // snipers hold ground, close rifles backpedal
-  bot->current_weapon_ = Weapon::AWP;
+  bot->weapon_type_ = WeaponType::Sniper;
   bot->weapon_type_ = WeaponType::Sniper;
   CombatHook::SetStates (*bot, Sense::SeeingEnemy);
   CombatHook::InvalidateFightStyle (*bot);
   CombatHook::InvalidateCoverSearch (*bot);
   CombatHook::AttackMove (*bot);
-  bot->current_weapon_ = Weapon::AK47;
+  bot->weapon_type_ = WeaponType::Rifle;
   bot->weapon_type_ = WeaponType::Rifle;
 
   foe->v.origin = ystl::Vector (150.0f, 0.0f, 0.0f);
@@ -1530,7 +1438,7 @@ TEST_CASE ("unit/combat_vantage") {
   CombatHook::SetFireHurts (*bot, false);
 
   // pistols settle without a rifle duel
-  bot->current_weapon_ = Weapon::USP;
+  bot->weapon_type_ = WeaponType::Pistol;
   bot->weapon_type_ = WeaponType::Pistol;
   foe->v.origin = ystl::Vector (1100.0f, 0.0f, 0.0f);
   clients.Update ();
@@ -1541,7 +1449,7 @@ TEST_CASE ("unit/combat_vantage") {
   CHECK (CombatHook::FightStyle (*bot) == Fight::Stay || CombatHook::FightStyle (*bot) == Fight::Strafe);
   foe->v.origin = ystl::Vector (450.0f, 0.0f, 0.0f);
   clients.Update ();
-  bot->current_weapon_ = Weapon::AK47;
+  bot->weapon_type_ = WeaponType::Rifle;
   bot->weapon_type_ = WeaponType::Rifle;
 
   // ducking pins the fight in place
@@ -1595,9 +1503,9 @@ TEST_CASE ("unit/combat_ambush") {
   bot->pev->fov = 90.0f;
   bot->pev->flags |= FL_ONGROUND;
   bot->pev->maxspeed = 270.0f;
-  bot->current_weapon_ = Weapon::AK47;
   bot->weapon_type_ = WeaponType::Rifle;
-  bot->pev->weapons = ystl::to_underlying (kPrimaryWeaponMask);
+  bot->weapon_type_ = WeaponType::Rifle;
+  bot->pev->weapons = static_cast<int> (dod::PrimaryMask ());
   clients.Update ();
 
   testhost::SetTeam (foe, Team::CT);
@@ -1619,29 +1527,6 @@ TEST_CASE ("unit/combat_ambush") {
   clients.Update ();
   bot->enemy_ = nullptr;
   bot->last_enemy_ = nullptr;
-
-  // thru-wall holds keep the engagement without re-rolling
-  cv_shoots_thru_walls.Set (3);
-  CombatHook::SetSeenThru (*bot, 100);
-  CombatHook::Rng (*bot).force_chance (true);
-  CombatHook::Rng (*bot).force_int (50);
-  bot->enemy_ = foe;
-  foe->v.origin = ystl::Vector (100.0f, 500.0f, 0.0f);
-  clients.Update ();
-  CombatHook::BodyAngles (*bot);
-  CombatHook::InvalidateEnemyUpdate (*bot);
-  CombatHook::InvalidateThruHold (*bot);
-  CombatHook::InvalidateThruReroll (*bot);
-  CombatHook::InvalidatePenetration (*bot);
-  CHECK (CombatHook::Lookup (*bot));
-  CombatHook::InvalidateEnemyUpdate (*bot);
-  CombatHook::InvalidatePenetration (*bot);
-  CHECK (CombatHook::Lookup (*bot));
-  CombatHook::Rng (*bot).clear_forced ();
-  cv_shoots_thru_walls.Revert ();
-  cv_use_engine_pvs_check.Revert ();
-  foe->v.origin = ystl::Vector (300.0f, 0.0f, 0.0f);
-  clients.Update ();
 
   // idle bots reload when the round goes quiet
   foe->v.health = 0.0f;
@@ -1836,7 +1721,7 @@ TEST_CASE ("unit/combat_obscure") {
   CombatHook::SetOldButtons (*bot, 0);
 
   // snipers hold the dead, the living reload the zoom
-  bot->current_weapon_ = Weapon::AWP;
+  bot->weapon_type_ = WeaponType::Sniper;
   bot->weapon_type_ = WeaponType::Sniper;
   bot->enemy_ = foe;
   bot->last_enemy_ = foe;
@@ -1851,7 +1736,7 @@ TEST_CASE ("unit/combat_obscure") {
   clients.Update ();
   bot->enemy_ = nullptr;
   bot->last_enemy_ = nullptr;
-  bot->current_weapon_ = Weapon::AK47;
+  bot->weapon_type_ = WeaponType::Rifle;
   bot->weapon_type_ = WeaponType::Rifle;
 
   cv_use_engine_pvs_check.Set (0);
@@ -1860,7 +1745,7 @@ TEST_CASE ("unit/combat_obscure") {
   clients.Update ();
   bot->enemy_ = nullptr;
   bot->last_enemy_ = nullptr;
-  bot->current_weapon_ = Weapon::AWP;
+  bot->weapon_type_ = WeaponType::Sniper;
   bot->weapon_type_ = WeaponType::Sniper;
   bot->pev->fov = 80.0f;
   CombatHook::InvalidateEnemyUpdate (*bot);

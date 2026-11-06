@@ -118,11 +118,8 @@ private:
   ystl::FixedArray<NetMsg, 256> engine_to_net_msg_ {}; // engine_id -> netmsg
 
 private:
-  void NetMsgTextMsg ();
   void NetMsgVguiMenu ();
   void NetMsgShowMenu ();
-  void NetMsgWeaponList ();
-  void NetMsgCurWeapon ();
   void NetMsgAmmoX ();
   void NetMsgAmmoPickup ();
   void NetMsgDamage ();

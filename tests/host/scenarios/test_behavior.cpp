@@ -95,9 +95,6 @@ struct BehaviorHook {
   static void ReactionTimers (Bot &bot, bool actual) {
     bot.SetIdealReactionTimers (actual);
   }
-  static bool IgnoredItem (Bot &bot, edict_t *ent) {
-    return bot.IsIgnoredItem (ent);
-  }
   static ystl::Vector CampDirection (Bot &bot, const ystl::Vector &dest) {
     return bot.GetCampDirection (dest);
   }
@@ -224,9 +221,6 @@ struct BehaviorHook {
   static void SetKnifeCheck (Bot &bot, bool value) {
     bot.check_knife_switch_ = value;
   }
-  static void SetWeaponCheck (Bot &bot, bool value) {
-    bot.check_weapon_switch_ = value;
-  }
   static void DebugTimer (Bot &bot, float time) {
     bot.debug_update_timer_.start (time);
   }
@@ -285,17 +279,12 @@ struct BehaviorHook {
   static void ExpireChangeView (Bot &bot) {
     bot.change_view_timer_.invalidate ();
   }
-  static void SetClip (Bot &bot, Weapon weapon, int clip) {
-    bot.ammo_in_clip_[weapon] = clip;
+  static void SetClip (Bot &bot, int clip) {
+    bot.dod_clip_ = clip;
   }
   static void Sync (Bot &bot, int src, int dst) {
     bot.path_enqueue_timer_.invalidate ();
     bot.FindPath (src, dst, FindPathType::Fast);
-  }
-  static void PinPenetration (Bot &bot, edict_t *ent) {
-    bot.penetration_check_origin_ = ent->v.origin;
-    bot.penetration_result_ = true;
-    bot.penetration_check_timer_.start (0.25f);
   }
   static void SetJump (Bot &bot, float time) {
     bot.jump_time_ = time;
@@ -471,14 +460,6 @@ TEST_CASE ("unit/behavior_senses") {
   BehaviorHook::ReactionTimers (*bot, false);
   CHECK (bot->ideal_reaction_time_ >= tweaks->reaction[0]);
   CHECK (bot->ideal_reaction_time_ <= tweaks->reaction[1]);
-
-  // ignore list is a plain membership check
-  CHECK (!BehaviorHook::IgnoredItem (*bot, human));
-  bot->ignored_items_.push (human);
-  CHECK (BehaviorHook::IgnoredItem (*bot, human));
-  CHECK (!BehaviorHook::IgnoredItem (*bot, bot->Ent ()));
-  bot->ignored_items_.clear ();
-  CHECK (!BehaviorHook::IgnoredItem (*bot, human));
 
   // clear world falls back to nothing without practice data...
   BehaviorHook::SetCurrent (*bot, kInvalidNodeIndex);
@@ -1302,16 +1283,6 @@ TEST_CASE ("unit/behavior_ordnance") {
   engine.AdvanceTime (0.3f);
   game_state.UpdateActiveGrenade ();
 
-  const int smoke_before = cv_smoke_grenade_checks.As<int> ();
-  cv_smoke_grenade_checks.Set (1);
-  const float view_before = BehaviorHook::ViewDist (*bot);
-  BehaviorHook::Rng (*bot).force_chance (true);
-  BehaviorHook::AvoidGrenades (*bot);
-  BehaviorHook::Rng (*bot).clear_forced ();
-  cv_smoke_grenade_checks.Revert ();
-  CHECK (smoke_before == 2);
-  CHECK (BehaviorHook::ViewDist (*bot) == view_before);
-
   // ...unseen flashes and blind-side shells never register...
   engine.SetTraceLineHook ([] (const float *v1, const float *v2, int no_monsters, edict_t *skip, TraceResult *out) {
     (void)no_monsters;
@@ -1828,33 +1799,6 @@ TEST_CASE ("unit/behavior_override") {
   bot->pev->v_angle = ystl::Vector (0.0f, 180.0f, 0.0f);
   BehaviorHook::Override (*bot);
 
-  // ...mid-reload legs drop or keep the pace by nerve...
-  bot->pev->v_angle = ystl::Vector (0.0f, 0.0f, 0.0f);
-  bot->current_weapon_ = Weapon::AK47;
-  BehaviorHook::SetWeaponType (*bot, WeaponType::Rifle);
-  BehaviorHook::SetReload (*bot, true);
-  BehaviorHook::SetStates (*bot, Sense::SuspectEnemy);
-  bot->see_enemy_timer_.start ();
-  engine.AdvanceTime (3.0f);
-  bot->fear_level_ = 0.9f;
-  bot->agression_level_ = 0.1f;
-  BehaviorHook::Override (*bot);
-  CHECK (BehaviorHook::Move (*bot) == 0.0f);
-
-  // ...full magazines stand the reload down...
-  BehaviorHook::SetClip (*bot, Weapon::AK47, 30);
-  BehaviorHook::Override (*bot);
-  CHECK (BehaviorHook::Move (*bot) == 0.0f);
-  BehaviorHook::SetReload (*bot, true);
-
-  bot->fear_level_ = 0.1f;
-  bot->agression_level_ = 0.9f;
-  bot->num_enemies_left_ = 5;
-  BehaviorHook::ClearEnemy (*bot);
-  BehaviorHook::Override (*bot);
-  CHECK (BehaviorHook::Move (*bot) == BehaviorHook::ShiftSpeed (*bot));
-  CHECK (BehaviorHook::Move (*bot) != 0.0f);
-
   bots.Destroy ();
 }
 
@@ -1924,8 +1868,8 @@ TEST_CASE ("unit/behavior_breakables") {
   bot->pev->v_angle = ystl::Vector (0.0f, 0.0f, 0.0f);
   bot->pev->fov = 90.0f;
   bot->pev->maxspeed = 270.0f;
-  bot->pev->weapons |= ystl::bit (Weapon::AK47);
-  bot->current_weapon_ = Weapon::AK47;
+  bot->pev->weapons |= static_cast<int> (dod::PrimaryMask ());
+  bot->weapon_type_ = WeaponType::Rifle;
   clients.Update ();
   testhost::SetTeam (bot->Ent (), Team::Terrorist);
 
@@ -2136,7 +2080,7 @@ TEST_CASE ("unit/behavior_hearing2") {
   bot->pev->v_angle = ystl::Vector (0.0f, 0.0f, 0.0f);
   bot->pev->fov = 90.0f;
   bot->pev->flags |= FL_ONGROUND;
-  bot->current_weapon_ = Weapon::AK47;
+  bot->weapon_type_ = WeaponType::Rifle;
   BehaviorHook::SetWeaponType (*bot, WeaponType::Rifle);
   clients.Update ();
   testhost::SetTeam (bot->Ent (), Team::Terrorist);
@@ -2231,43 +2175,7 @@ TEST_CASE ("unit/behavior_hearing2") {
   CHECK (BehaviorHook::HeardEnemy (*bot) == h2);
   CHECK (BehaviorHook::LastEnemy (*bot) == h2);
 
-  // ...walled-in trails engage and roll through the wall...
-  engine.SetTraceLineHook ([] (const float *v1, const float *v2, int no_monsters, edict_t *skip, TraceResult *out) {
-    (void)no_monsters;
-    (void)skip;
-    testhost::FakeEngine::TraceNoHit (v1, v2, no_monsters, skip, out);
-    out->flFraction = 0.5f; // every sight line stops halfway
-    out->vecEndPos.x = v1[0] + (v2[0] - v1[0]) * 0.5f;
-    out->vecEndPos.y = v1[1] + (v2[1] - v1[1]) * 0.5f;
-    out->vecEndPos.z = v1[2] + (v2[2] - v1[2]) * 0.5f;
-  });
-  engine.AdvanceTime (0.2f); // past the 0.1s trace cache TTL
-  silence (h1);
-  silence (h3);
-  refresh (h2);
-  BehaviorHook::SetStates (*bot, Sense::Invalid);
-  bot->see_enemy_timer_.start ();
-  engine.AdvanceTime (1.5f); // old enough to compare, fresh enough to engage
-  refresh (h2);
-  BehaviorHook::Rng (*bot).force_chance (true);
-  BehaviorHook::Hearing (*bot);
-  BehaviorHook::Rng (*bot).clear_forced ();
-  CHECK (has_flag (BehaviorHook::States (*bot), Sense::HearingEnemy));
-  CHECK (!has_flag (BehaviorHook::AimState (*bot), AimFlags::Enemy));
-  CHECK (has_flag (BehaviorHook::States (*bot), Sense::SuspectEnemy));
-  CHECK (has_flag (BehaviorHook::AimState (*bot), AimFlags::LastEnemy));
-
-  // ...failed rolls log and fall back...
-  engine.AdvanceTime (2.0f); // past the thru-wall hold
-  bot->see_enemy_timer_.start ();
-  refresh (h2);
-  BehaviorHook::PinPenetration (*bot, h2);
-  BehaviorHook::Rng (*bot).force_chance (false);
-  BehaviorHook::Hearing (*bot);
-  BehaviorHook::Rng (*bot).clear_forced ();
-  engine.SetTraceLineHook (nullptr);
-
-  // ...fresh contacts radio the team...
+  // ...fresh contacts take the trail...
   BehaviorHook::ClearEnemy (*bot);
   BehaviorHook::ClearLastEnemy (*bot);
   engine.AdvanceTime (8.0f);

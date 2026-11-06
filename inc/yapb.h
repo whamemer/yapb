@@ -90,7 +90,6 @@ public:
 
   friend struct NavigateHook;
   friend struct ChatHook;
-  friend struct BuyHook;
   friend struct BehaviorHook;
   friend struct CombatHook;
   friend struct VisionHook;
@@ -103,18 +102,6 @@ private:
 
   // weapon selection and purchasing
 private:
-  // get index of best primary weapon currently carried
-  int GetBestPrimaryCarriedIndex ();
-
-  // get index of best secondary weapon currently carried
-  int GetBestSecondaryCarriedIndex ();
-
-  // get index of best weapon from all owned weapons
-  int GetBestOwnedWeaponIndex () const;
-
-  // get index of best pistol from owned weapons
-  int GetBestOwnedPistolIndex () const;
-
   // combat and enemy detection
 private:
   // count number of enemies within radius of origin
@@ -132,20 +119,11 @@ private:
   // check if bot has clear line of sight to enemy
   bool SeesEnemy (edict_t *player);
 
-  // check if last known enemy position is shootable
-  bool LastEnemyShootable ();
-
-  // check if ground weapon is worth picking up
-  bool RateGroundWeapon (edict_t *ent);
-
   // react to newly spotted enemy
   bool ReactOnEnemy ();
 
   // check if bot has any weapons available
   bool HasAnyWeapons () const;
-
-  // check if current weapon has ammo in clip
-  bool HasAnyAmmoInClip ();
 
   // check if bot has any ammo for weapons
   bool HasAnyAmmo ();
@@ -188,30 +166,6 @@ private:
 
   // check if multiple enemies are grouped together
   bool IsGroupOfEnemies (const ystl::Vector &location, float radius = 768.0f);
-
-  // check if wall at destination is penetrable
-  bool IsPenetrableObstacle (const ystl::Vector &dest);
-
-  // throttled version of ispenetrableobstacle, re-runs trace cascade only if target moved or cache expired
-  bool IsPenetrableObstacleCached (const ystl::Vector &dest);
-
-  // randomized thru-wall chance: for skill values above 25% rolls anywhere in 25..pct range
-  bool GetThruWallChance (int pct) const;
-
-  // check penetrability using method 1 (trace line)
-  bool IsPenetrableObstacle1 (const ystl::Vector &dest, int penetrate_power) const;
-
-  // check penetrability using method 2 (hull trace)
-  bool IsPenetrableObstacle2 (const ystl::Vector &dest, int penetrate_power) const;
-
-  // check penetrability using method 3 (multiple traces)
-  bool IsPenetrableObstacle3 (const ystl::Vector &dest, int penetrate_power) const;
-
-  // check penetrability using method 4 (game-faithful FireBullets3 penetration)
-  bool IsPenetrableObstacle4 (const ystl::Vector &dest, [[maybe_unused]] int penetrate_power) const;
-
-  // check if enemy is using riot shield
-  bool IsEnemyBehindShield (edict_t *enemy);
 
   // check if enemy is within visible sight cone
   bool IsEnemyInSight (ystl::Vector &end_pos);
@@ -297,9 +251,6 @@ private:
   // avoid incoming grenades by moving away
   void AvoidGrenades ();
 
-  // check if silencer should be attached/removed
-  void CheckSilencer ();
-
   // handle strafing and movement during combat
   void AttackMovement ();
 
@@ -314,9 +265,6 @@ private:
 
   // select best available weapon for current situation
   void SelectBestWeapon ();
-
-  // switch to weapon by inventory index
-  void SelectWeaponByIndex (int index);
 
   // update enemy position tracking
   void TrackEnemies ();
@@ -669,23 +617,11 @@ private:
   // check if bot can run with heavy weight operations
   bool CanRunHeavyWeight ();
 
-  // check if item should be ignored
-  bool IsIgnoredItem (edict_t *ent);
-
   // check if pickup is blocked by obstacle
   bool IsPickupBlocked ();
 
   // validate existing pickup entities in radius
   bool ValidateExistingPickup (const ystl::Array<InterestingEntity> &interesting, float radius_sq);
-
-  // validate pickup by specific pickup type
-  bool ValidatePickupByType (edict_t *ent, Pickup pickup_type);
-
-  // classify entity as pickup type
-  ystl::Twin<bool, Pickup> ClassifyPickupType (edict_t *ent);
-
-  // check ammo and kit pickup by model
-  Pickup CheckAmmoAndKitsPickup (ystl::StringRef model);
 
   // lookup breakable entity to shoot
   edict_t *LookupBreakable ();
@@ -719,9 +655,6 @@ private:
   // ensure pickup entities are cleared
   void EnsurePickupEntitiesClear ();
 
-  // finalize pickup action
-  void FinalizePickup ();
-
   // check parachute deployment
   void CheckParachute ();
 
@@ -751,24 +684,14 @@ private:
 
   // inline helpers
 private:
-  // drop current weapon using drop command
-  void DropCurrentWeapon () {
-    IssueCommand ("drop");
-  }
-
   // check if using sniper rifle
   bool UsesSniper () const {
     return weapon_type_ == WeaponType::Sniper;
   }
 
-  // check if using rifle (including zoom rifle)
+  // check if using rifle
   bool UsesRifle () const {
-    return UsesZoomableRifle () || weapon_type_ == WeaponType::Rifle;
-  }
-
-  // check if using zoomable rifle
-  bool UsesZoomableRifle () const {
-    return weapon_type_ == WeaponType::ZoomRifle;
+    return weapon_type_ == WeaponType::Rifle;
   }
 
   // check if using pistol
@@ -781,19 +704,14 @@ private:
     return weapon_type_ == WeaponType::SMG;
   }
 
-  // check if using shotgun
-  bool UsesShotgun () const {
-    return weapon_type_ == WeaponType::Shotgun;
-  }
-
   // check if using heavy weapon (m249)
   bool UsesHeavy () const {
     return weapon_type_ == WeaponType::Heavy;
   }
 
-  // check if using weak weapon (shotgun or smg)
+  // check if using weak weapon (submachine gun)
   bool UsesWeakWeapon () const {
-    return UsesShotgun () || current_weapon_ == Weapon::UMP45 || current_weapon_ == Weapon::MAC10 || current_weapon_ == Weapon::TMP;
+    return UsesSubmachine ();
   }
 
   // check if using weapon suitable for camping
@@ -899,9 +817,9 @@ public:
 
   // get the current weapon classname
   const char *GetWeaponName () const {
-    const auto weapon = conf.GetWeapon (current_weapon_);
+    const auto *info = dod::FindWeapon (dod_weapon_, pev->playerclass);
 
-    return weapon ? weapon->name.chars () : "";
+    return info ? info->classname : "";
   }
 
   // forced look target, empty means ai decides
@@ -1012,12 +930,6 @@ public:
   // check if bot has secondary weapon
   bool HasSecondaryWeapon () const;
 
-  // check if bot has shield equipped
-  bool HasShield ();
-
-  // check if shield is currently drawn
-  bool IsShieldDrawn ();
-
   // find next best node in path
   bool FindNextBestNode ();
 
@@ -1027,11 +939,7 @@ public:
   // check if bot can see entity
   bool SeesEntity (const ystl::Vector &dest, bool from_body = false);
 
-  // get total ammo count
-  int GetAmmo () const;
-
   // get ammo count for weapon id
-  int GetAmmo (Weapon id) const;
 
   // get connection time in seconds
   float GetConnectionTime ();
@@ -1039,13 +947,10 @@ public:
   // get current task pointer
   Task *Task ();
 
-  // check if line of sight blocked by a smoke
-  bool IsLineBlockedBySmoke (const ystl::Vector &from, const ystl::Vector &to);
-
 public:
   // get ammo in current weapon clip
   int GetAmmoInClip () const {
-    return ammo_in_clip_[current_weapon_];
+    return dod_clip_;
   }
 
   // check if bot is ducking/crouching
@@ -1116,7 +1021,7 @@ public:
   }
 
   // check if low on ammo for weapon
-  bool IsLowOnAmmo (const Weapon id, const float factor) const;
+  bool IsLowOnAmmo (float factor) const;
 
   // print formatted debug message
   template <typename... Args> void DebugMsg (const char *fmt, Args &&...args) {

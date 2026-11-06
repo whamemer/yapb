@@ -60,12 +60,6 @@ protected:
 
   ystl::Vector enemy_origin_ {}; // target origin chosen for shooting
   ystl::CountdownTimer forget_last_victim_timer_ {}; // time to forget last victim position ?
-  ystl::CountdownTimer thru_wall_hold_timer_ {}; // holds thru-wall engagement without re-rolling chance
-  ystl::CountdownTimer thru_wall_reroll_timer_ {}; // backoff between discrete thru-wall chance rolls
-  ystl::CountdownTimer penetration_check_timer_ {}; // throttles expensive penetrable-obstacle checks
-
-  bool penetration_result_ {}; // cached result of penetrable-obstacle check
-  ystl::Vector penetration_check_origin_ {}; // last position the penetrability check was made against
 
   ystl::CountdownTimer dark_area_check_timer_ {}; // throttles dark-area checks
   bool dark_area_result_ {}; // cached result of dark-area check

@@ -373,33 +373,6 @@ inline ConVar cv_attack_monsters {
   }
 };
 
-inline ConVar cv_pickup_custom_items {
-  {
-    .name = "pickup_custom_items",
-    .value = "0",
-    .info = "Allows or disallows bots to pick up custom items.",
-    .bounded = true,
-  }
-};
-
-inline ConVar cv_pickup_ammo_and_kits {
-  {
-    .name = "pickup_ammo_and_kits",
-    .value = "0",
-    .info = "Allows bots to pick up mod items like ammo, health kits, and suits.",
-    .bounded = true,
-  }
-};
-
-inline ConVar cv_pickup_best {
-  {
-    .name = "pickup_best",
-    .value = "1",
-    .info = "Allows or disallows bots to pick up the best weapons.",
-    .bounded = true,
-  }
-};
-
 inline ConVar cv_ignore_objectives {
   {
     .name = "ignore_objectives",
@@ -752,40 +725,7 @@ inline ConVar cv_enable_fake_steamids {
   }
 };
 
-inline ConVar cv_smoke_grenade_checks {
-  {
-    .name = "smoke_grenade_checks",
-    .value = "2",
-    .info = "Affects the bot's vision by smoke clouds.",
-    .bounded = true,
-    .min = 0.0f,
-    .max = 2.0f,
-  }
-};
-
-inline ConVar cv_smoke_grenade_radius {
-  {
-    .name = "smoke_grenade_radius",
-    .value = "240",
-    .info = "Radius to check for smoke clouds around a detonated grenade.",
-    .bounded = true,
-    .min = 32.0f,
-    .max = 320.0f,
-  }
-};
-
 // combat
-inline ConVar cv_shoots_thru_walls {
-  {
-    .name = "shoots_thru_walls",
-    .value = "4",
-    .info = "Specifies whether bots are able to fire at enemies behind the wall, if they hear or suspect them.",
-    .bounded = true,
-    .min = 0.0f,
-    .max = 4.0f,
-  }
-};
-
 inline ConVar cv_ignore_enemies {
   {
     .name = "ignore_enemies",
@@ -809,15 +749,6 @@ inline ConVar cv_check_enemy_invincibility {
     .name = "check_enemy_invincibility",
     .value = "0",
     .info = "Enables or disables checking enemy invincibility. Useful for some mods.",
-    .bounded = true,
-  }
-};
-
-inline ConVar cv_stab_close_enemies {
-  {
-    .name = "stab_close_enemies",
-    .value = "1",
-    .info = "Enables or disables the bot's ability to stab the enemy with the knife if the bot is in good condition.",
     .bounded = true,
   }
 };

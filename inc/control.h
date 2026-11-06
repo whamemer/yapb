@@ -28,7 +28,6 @@ enum class MenuId : int32_t {
   Main,
   Features,
   Control,
-  WeaponMode,
   Personality,
   Difficulty,
   TeamSelect,
@@ -137,7 +136,6 @@ private:
   CommandResult CmdKillBots ();
   CommandResult CmdFill ();
   CommandResult CmdVote ();
-  CommandResult CmdWeaponMode ();
   CommandResult CmdFun ();
   CommandResult CmdVersion ();
   CommandResult CmdDodPoints ();
@@ -199,7 +197,6 @@ private:
   CommandResult MenuMain (int item);
   CommandResult MenuFeatures (int item);
   CommandResult MenuControl (int item);
-  CommandResult MenuWeaponMode (int item);
   CommandResult MenuFunMode (int item);
   CommandResult MenuPersonality (int item);
   CommandResult MenuDifficulty (int item);

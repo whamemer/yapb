@@ -40,8 +40,6 @@ struct TeamData {
 struct DifficultyData {
   float reaction[2] {};
   int32_t headshot_pct {};
-  int32_t seen_thru_pct {};
-  int32_t hear_thru_pct {};
   int32_t max_recoil {};
   ystl::Vector aim_error {};
 };
@@ -164,7 +162,6 @@ public:
   void DecrementQuota (int by = 1);
   void SelectLeaders (Team team, bool reset);
   void ListBots ();
-  void SetWeaponMode (int selection);
   void UpdateBotDifficulties ();
   void BalanceBotDifficulties ();
   void Reset ();

@@ -1273,7 +1273,6 @@ bool Bot::UpdateNavigation () {
 
         // detect what is blocking the door
         DoorBlockType block_type = DoorBlockType::Obstacle; // default: door stuck or unknown
-        edict_t *blocker = nullptr;
 
         // check for players on the other side of the door
         for (const auto &client : clients) {
@@ -1297,7 +1296,6 @@ bool Bot::UpdateNavigation () {
               else {
                 block_type = DoorBlockType::Enemy;
               }
-              blocker = client.ent;
               break; // found a blocker, no need to check further
             }
           }
@@ -1319,23 +1317,6 @@ bool Bot::UpdateNavigation () {
         else {
           // no player blocker, just a stuck door
           door_block_type_ = DoorBlockType::Obstacle;
-        }
-
-        // handle enemy blocker - try to shoot through door
-        if (block_type == DoorBlockType::Enemy && try_open_door_ > 1 && try_open_door_ < 4) {
-
-          // check if enemy is penetrable (shootable through door)
-          if (blocker != nullptr && cv_shoots_thru_walls && IsPenetrableObstacle (blocker->v.origin) && !cv_ignore_enemies) {
-            see_enemy_timer_.start ();
-
-            states_ |= Sense::SeeingEnemy | Sense::SuspectEnemy;
-            aim_flags_ |= AimFlags::Enemy;
-
-            enemy_ = blocker;
-            last_enemy_origin_ = blocker->v.origin;
-
-            try_open_door_ = 0;
-          }
         }
 
         // handle persistent blocking - re-route when stuck too long

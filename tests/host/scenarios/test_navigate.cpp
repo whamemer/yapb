@@ -362,9 +362,6 @@ struct NavigateHook {
   static void SetDifficulty (Bot &bot, Difficulty value) {
     bot.difficulty_ = value;
   }
-  static void AddIgnored (Bot &bot, edict_t *ent) {
-    bot.ignored_items_.push (ent);
-  }
   static void PushHistory (Bot &bot, int index) {
     bot.goal_history_.emplace_last (index);
   }

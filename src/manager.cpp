@@ -67,14 +67,15 @@ void Manager::TouchKillerEntity (Bot *bot) {
       return;
     }
   }
-  const auto &prop = conf.GetWeaponProp (bot->current_weapon_);
+  const auto *held = dod::FindWeapon (bot->dod_weapon_, bot->pev->playerclass);
+  const char *classname = held ? held->classname : "trigger_hurt";
 
-  killer_entity_->v.classname = prop.classname.chars ();
+  killer_entity_->v.classname = classname;
   killer_entity_->v.dmg_inflictor = bot->Ent ();
   killer_entity_->v.dmg = (bot->pev->health + bot->pev->armorvalue) * 4.0f;
 
   KeyValueData kv {};
-  kv.szClassName = prop.classname.chars ();
+  kv.szClassName = classname;
   kv.szKeyName = "damagetype";
   kv.szValue = ystl::strings.format ("%d", ystl::bit (4));
   kv.fHandled = HLFalse;
@@ -1107,55 +1108,6 @@ void Manager::CheckNeedsToBeKicked () {
   }
 }
 
-void Manager::SetWeaponMode (int selection) {
-  // this function sets bots weapon mode
-
-  selection--;
-
-  if (selection < 0 || selection > 6) {
-    selection = 6; // default to standard
-  }
-
-  // weapon team abbreviations for readability
-  constexpr auto n = WeaponTeam::None;
-  constexpr auto t = WeaponTeam::Terrorist;
-  constexpr auto c = WeaponTeam::CT;
-  constexpr auto b = WeaponTeam::Both;
-
-  constexpr WeaponTeam kStdMaps[7][kNumWeapons] = {
-    { n, n, n, n, n, n, n, n, n, n, n, n, n, n, n, n, n, n, n, n, n, n, n, n, n, n }, // knife only
-    { n, n, n, c, c, t, t, n, n, n, n, n, n, n, n, n, n, n, n, n, n, n, n, n, n, n }, // pistols only
-    { n, n, n, n, n, n, n, c, c, n, n, n, n, n, n, n, n, n, n, n, n, n, n, n, n, n }, // shotgun only
-    { n, n, n, n, n, n, n, n, n, b, c, b, t, b, n, n, n, n, n, n, n, n, n, n, b, n }, // machine guns only
-    { n, n, n, n, n, n, n, n, n, n, n, n, n, n, t, t, c, t, c, c, n, n, n, n, n, n }, // rifles only
-    { n, n, n, n, n, n, n, n, n, n, n, n, n, n, n, n, n, n, n, n, n, c, c, t, b, n }, // snipers only
-    { n, n, n, b, b, t, c, b, b, b, c, b, t, b, t, t, c, t, c, c, b, b, t, c, b, c }  // standard
-  };
-
-  constexpr WeaponTeam kAsMaps[7][kNumWeapons] = {
-    { n, n, n, n, n, n, n, n, n, n, n, n, n, n, n, n, n, n, n, n, n, n, n, n, n, n }, // knife only
-    { n, n, n, c, c, t, t, n, n, n, n, n, n, n, n, n, n, n, n, n, n, n, n, n, n, n }, // pistols only
-    { n, n, n, n, n, n, n, t, t, n, n, n, n, n, n, n, n, n, n, n, n, n, n, n, n, n }, // shotgun only
-    { n, n, n, n, n, n, n, n, n, c, t, c, b, c, n, n, n, n, n, n, n, n, n, n, t, n }, // machine guns only
-    { n, n, n, n, n, n, n, n, n, n, n, n, n, n, t, n, c, t, b, b, n, n, n, n, n, n }, // rifles only
-    { n, n, n, n, n, n, n, n, n, n, n, n, n, n, n, n, n, n, n, n, n, t, t, n, b, n }, // snipers only
-    { n, n, n, c, c, t, c, t, t, c, t, c, b, c, t, n, c, t, b, b, t, t, n, t, b, b }  // standard
-  };
-
-  constexpr char kModes[7][12] = { { "Knife" }, { "Pistol" }, { "Shotgun" }, { "Machine Gun" }, { "Rifle" }, { "Sniper" }, { "Standard" } };
-
-  // get the weapons array
-  auto &tab = conf.GetWeapons ();
-
-  // set the correct weapon mode
-  for (int i = 0; i < kNumWeapons; ++i) {
-    tab[i].team_standard = kStdMaps[selection][i];
-    tab[i].team_as = kAsMaps[selection][i];
-  }
-
-  ctrl.Msg ("%s weapon mode selected.", &kModes[selection][0]);
-}
-
 void Manager::ListBots () {
   // this function list's bots currently playing on the server
 
@@ -1435,7 +1387,6 @@ Bot::Bot (edict_t *bot, Difficulty difficulty, Personality personality, Team tea
   say_text_buffer_.chat_probability = rg (50, 100); // high floor, so keyword replies trigger often
 
   is_alive_ = false;
-  weapon_burst_mode_ = BurstMode::Off;
   diff_locked_ = diff_locked;
   SetNewDifficulty (ystl::clamp (static_cast<Difficulty> (difficulty), Difficulty::Noob, Difficulty::Expert));
 
@@ -1459,7 +1410,6 @@ Bot::Bot (edict_t *bot, Difficulty difficulty, Personality personality, Team tea
   kpd_ratio_ = 0.0f;
   death_count_ = 0;
 
-  ignored_items_.reserve (64);
   chat_buffer_.reserve (256);
 
   // stuff from jk_botti
@@ -1487,7 +1437,6 @@ Bot::Bot (edict_t *bot, Difficulty difficulty, Personality personality, Team tea
   }
   ClearAmmoInfo ();
 
-  current_weapon_ = Weapon::Invalid; // current weapon is not assigned at start
   weapon_type_ = WeaponType::None; // current weapon type is not assigned at start
   dod_weapon_ = 0;
   dod_clip_ = 0;
@@ -1546,7 +1495,6 @@ Bot::Bot (edict_t *bot, Difficulty difficulty, Personality personality, Team tea
 }
 
 void Bot::ClearAmmoInfo () {
-  ystl::memzero (&ammo_in_clip_, sizeof (ammo_in_clip_));
   ystl::memzero (&ammo_, sizeof (ammo_));
 }
 
@@ -1841,8 +1789,6 @@ void Bot::NewRound () {
   lift_entity_ = nullptr;
   pickup_item_ = nullptr;
   item_check_timer_.invalidate ();
-  no_ammo_pickup_timer_.invalidate ();
-  ignored_items_.clear ();
 
   breakable_entity_ = nullptr;
   breakable_origin_.clear ();
@@ -1895,11 +1841,6 @@ void Bot::NewRound () {
 
   cover_search_timer_.invalidate ();
   predict_enqueue_timer_.invalidate ();
-  thru_wall_hold_timer_.invalidate ();
-  thru_wall_reroll_timer_.invalidate ();
-  penetration_check_timer_.invalidate ();
-  penetration_check_origin_.clear ();
-  penetration_result_ = false;
 
   dark_area_check_timer_.invalidate ();
   dark_area_check_enemy_ = nullptr;
@@ -1967,7 +1908,6 @@ void Bot::NewRound () {
   if (!is_alive_) {
     ClearAmmoInfo ();
 
-    current_weapon_ = Weapon::Invalid;
     weapon_type_ = WeaponType::None;
     dod_weapon_ = 0;
     dod_clip_ = 0;
@@ -1979,14 +1919,11 @@ void Bot::NewRound () {
 
 
   fall_down_timer_.invalidate ();
-  shield_check_timer_.invalidate ();
-  zoom_check_timer_.invalidate ();
   strafe_set_timer_.invalidate ();
   dodge_strafe_dir_ = Dodge::None;
   fight_style_ = Fight::None;
   fight_style_check_timer_.invalidate ();
 
-  check_weapon_switch_ = true;
   check_knife_switch_ = true;
 
   spawn_timer_.start ();
@@ -2006,7 +1943,6 @@ void Bot::NewRound () {
   chat_pre_checked_ = 0;
   goal_history_.clear ();
   ignored_breakable_.clear ();
-  dropped_dry_weapons_mask_ = 0;
 
   // ignore enemies for some time if needed
   if (cv_ignore_enemies_after_spawn_time.As<float> () > 0.0f) {

@@ -63,7 +63,7 @@ struct TasksHook {
     bot.CheckBreakable (touch);
   }
   static bool HasAmmoInClip (Bot &bot) {
-    return bot.HasAnyAmmoInClip ();
+    return bot.HasAnyAmmo ();
   }
   static void SetEnemy (Bot &bot, edict_t *ent) {
     bot.enemy_ = ent;
@@ -465,11 +465,6 @@ TEST_CASE ("unit/tasks_duty") {
   TasksHook::Execute (*bot);
   CHECK (bot->GetTaskId () == TaskId::PickupItem);
 
-  bot->pickup_item_ = item;
-  bot->pickup_type_ = Pickup::Shield;
-  TasksHook::Execute (*bot);
-  CHECK (bot->GetTaskId () == TaskId::PickupItem);
-
   // hunts drop without a named enemy, teammates included
   bot->enemy_ = human;
   bot->StartTask (TaskId::Hunt, 89.0f, kInvalidNodeIndex, 0.0f, true);
@@ -661,19 +656,6 @@ TEST_CASE ("unit/tasks_desires") {
   TasksHook::Filter (*bot);
   bot->weapon_type_ = WeaponType::Rifle;
 
-  // a loose non-button pickup still beats idling once the trail is cold
-  bot->ClearTasks ();
-  TasksHook::SetLastEnemy (*bot, nullptr);
-  TasksHook::SetLastEnemyOrigin (*bot, ystl::Vector {});
-  TasksHook::SetStates (*bot, Sense::Invalid);
-
-  edict_t *box = engine.SpawnEntity ("weaponbox");
-  HOST_REQUIRE (box != nullptr);
-  bot->pickup_item_ = box;
-  bot->pickup_type_ = Pickup::Weapon;
-  TasksHook::Filter (*bot);
-  CHECK (bot->GetTaskId () == TaskId::PickupItem);
-
   bots.Destroy ();
 }
 
@@ -857,7 +839,7 @@ TEST_CASE ("unit/tasks_guard") {
 
   // knife rushers slash on the move when the timer lapses...
   bot->weapon_type_ = WeaponType::Melee;
-  bot->current_weapon_ = Weapon::Knife;
+  bot->weapon_type_ = WeaponType::Melee;
   TasksHook::SetLastEnemy (*bot, nullptr);
   TasksHook::SetEnemy (*bot, nullptr);
   TasksHook::KnifeTimer (*bot).invalidate ();
@@ -878,11 +860,9 @@ TEST_CASE ("unit/tasks_guard") {
   bot->weapon_type_ = WeaponType::Rifle;
 
   // low clips request a reload on the walk...
-  bot->current_weapon_ = Weapon::AK47;
-  for (int i = 0; i < kMaxWeapons; ++i) {
-    bot->ammo_in_clip_[static_cast<size_t> (i)] = 30;
-  }
-  bot->ammo_in_clip_[static_cast<size_t> (ystl::to_underlying (Weapon::AK47))] = 2;
+  bot->weapon_type_ = WeaponType::Rifle;
+  bot->dod_clip_ = 30;
+  bot->dod_clip_ = 2;
   bot->ammo_[static_cast<size_t> (1)] = 90;
   TasksHook::SetReloadState (*bot, Reload::None);
   bot->ClearTasks ();
@@ -1152,31 +1132,6 @@ TEST_CASE ("unit/tasks_flame") {
   bot->team_ = Team::Terrorist;
   bot->pev->maxspeed = 270.0f;
 
-  // secondary swaps drop the dry pistol...
-  edict_t *box = engine.SpawnEntity ("weaponbox");
-  HOST_REQUIRE (box != nullptr);
-  box->v.model = string_t (engine.AllocString ("models/w_usp.mdl"));
-  const float box_pos[3] = { 110.0f, 0.0f, 0.0f };
-  engine.Funcs ().pfnSetOrigin (box, box_pos);
-  bot->pev->weapons = ystl::to_underlying (ystl::bit (Weapon::USP));
-  bot->current_weapon_ = Weapon::USP;
-  for (int i = 0; i < kMaxWeapons; ++i) {
-    bot->ammo_in_clip_[static_cast<size_t> (i)] = 0;
-  }
-  bot->pickup_item_ = box;
-  bot->pickup_type_ = Pickup::Weapon;
-  bot->ClearTasks ();
-  bot->StartTask (TaskId::PickupItem, 50.0f, kInvalidNodeIndex, 0.0f, true);
-  TasksHook::Execute (*bot);
-  CHECK (bot->GetTaskId () == TaskId::PickupItem);
-
-  // ...owned shields skip the pickup...
-  bot->pickup_item_ = box;
-  bot->pickup_type_ = Pickup::Shield;
-  bot->pev->viewmodel = string_t (engine.AllocString ("models/v_shield_dummy"));
-  TasksHook::Execute (*bot);
-  CHECK (bot->pickup_item_ == nullptr || bot->GetTaskId () == TaskId::PickupItem);
-
   // ...close buttons are pressed face to face...
   edict_t *btn = engine.SpawnEntity ("func_button");
   HOST_REQUIRE (btn != nullptr);
@@ -1273,9 +1228,7 @@ TEST_CASE ("unit/tasks_frost") {
   TasksHook::SetStates (*bot, Sense::Invalid);
   TasksHook::BreakableShootTimer (*bot).start (0.0f);
   engine.AdvanceTime (0.2f);
-  for (int i = 0; i < kMaxWeapons; ++i) {
-    bot->ammo_in_clip_[static_cast<size_t> (i)] = 30;
-  }
+  bot->dod_clip_ = 30;
   TasksHook::Execute (*bot);
   CHECK (bot->GetTaskId () != TaskId::ShootBreakable);
 
@@ -1284,9 +1237,7 @@ TEST_CASE ("unit/tasks_frost") {
   bot->ClearTasks ();
   bot->StartTask (TaskId::ShootBreakable, TaskPri::kShootBreakable, kInvalidNodeIndex, 0.0f, false);
   HOST_REQUIRE (bot->GetTaskId () == TaskId::ShootBreakable);
-  for (int i = 0; i < kMaxWeapons; ++i) {
-    bot->ammo_in_clip_[static_cast<size_t> (i)] = 30;
-  }
+  bot->dod_clip_ = 30;
   engine.SetTraceLineHook ([] (const float *v1, const float *v2, int no_monsters, edict_t *skip, TraceResult *out) {
     (void)v1;
     (void)v2;

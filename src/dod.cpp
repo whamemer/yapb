@@ -83,29 +83,53 @@ void dod::CoolHeat (float &heat, float &stamp, float now) {
   }
 }
 
-Weapon dod::ProxyWeapon (DodRole role) {
+WeaponType dod::TypeOfRole (DodRole role) {
   switch (role) {
   case DodRole::Melee:
-    return Weapon::Knife;
+    return WeaponType::Melee;
 
   case DodRole::Pistol:
-    return Weapon::P228;
+    return WeaponType::Pistol;
 
   case DodRole::Rifle:
-    return Weapon::Galil;
+    return WeaponType::Rifle;
 
   case DodRole::Smg:
-    return Weapon::MP5;
+    return WeaponType::SMG;
 
   case DodRole::Machinegun:
-    return Weapon::M249;
+  case DodRole::Rocket:
+    return WeaponType::Heavy;
 
   case DodRole::Sniper:
-    return Weapon::G3SG1;
+    return WeaponType::Sniper;
 
   default:
-    return Weapon::Invalid;
+    return WeaponType::None;
   }
+}
+
+uint32_t dod::RoleMask (DodRole role) {
+  uint32_t mask = 0;
+
+  for (const auto &info : kDodWeaponTable) {
+    if (info.role == role && info.id > 0 && info.id < 32) {
+      mask |= 1u << info.id;
+    }
+  }
+  return mask;
+}
+
+uint32_t dod::GunMask () {
+  return RoleMask (DodRole::Pistol) | PrimaryMask ();
+}
+
+uint32_t dod::PrimaryMask () {
+  return RoleMask (DodRole::Rifle) | RoleMask (DodRole::Smg) | RoleMask (DodRole::Machinegun) | RoleMask (DodRole::Sniper) | RoleMask (DodRole::Rocket);
+}
+
+uint32_t dod::SniperMask () {
+  return RoleMask (DodRole::Sniper);
 }
 
 void MessageDispatch::NetMsgDodWeaponList () {
@@ -165,7 +189,6 @@ void MessageDispatch::NetMsgDodCurWeapon () {
     return;
   }
   const auto *info = dod::FindWeapon (id, bot_->pev->playerclass);
-  const auto proxy = info ? dod::ProxyWeapon (info->role) : Weapon::Invalid;
 
   const int prev_clip = bot_->dod_weapon_ == id ? bot_->dod_clip_ : args_[clip].long_;
 
@@ -201,13 +224,44 @@ void MessageDispatch::NetMsgDodCurWeapon () {
     }
   }
 
-  // the generic code of the bot knows the kind of the weapon in the hands by the counter-strike weapon of the same kind
-  bot_->current_weapon_ = proxy;
-  bot_->weapon_type_ = proxy != Weapon::Invalid ? conf.GetWeaponType (proxy) : WeaponType::None;
+  // the generic code of the bot (aim, fight style, camping) knows the kind of the weapon in the hands
+  bot_->weapon_type_ = info ? dod::TypeOfRole (info->role) : WeaponType::None;
+}
 
-  if (proxy != Weapon::Invalid) {
-    bot_->ammo_in_clip_[ystl::to_underlying (proxy)] = args_[clip].long_;
+bool Bot::HasPrimaryWeapon () const {
+  return (static_cast<uint32_t> (pev->weapons) & dod::PrimaryMask ()) != 0;
+}
+
+bool Bot::HasSecondaryWeapon () const {
+  return (static_cast<uint32_t> (pev->weapons) & dod::RoleMask (DodRole::Pistol)) != 0;
+}
+
+bool Bot::HasAnyWeapons () const {
+  return (static_cast<uint32_t> (pev->weapons) & dod::GunMask ()) != 0;
+}
+
+bool Bot::HasAnyAmmo () {
+  // a gun the bot carries and has not seen empty with no ammo left (the clip is known only for the weapon in the hands)
+  const uint32_t owned = static_cast<uint32_t> (pev->weapons) & dod::GunMask ();
+
+  for (int id = 1; id < 32; ++id) {
+    if (!(owned & (1u << id))) {
+      continue;
+    }
+    const bool usable = id == dod_weapon_ ? (dod_clip_ > 0 || DodAmmoReserve (id) > 0) : (!(dod_dry_mask_ & (1u << id)) || DodAmmoReserve (id) > 0);
+
+    if (usable) {
+      return true;
+    }
   }
+  return false;
+}
+
+bool Bot::IsLowOnAmmo (float factor) const {
+  // the clip is 255 for the weapons that show their ammo instead
+  const int max_clip = dod::WeaponProp (dod_weapon_).max_clip;
+
+  return dod_clip_ != 255 && max_clip > 0 && static_cast<float> (dod_clip_) < static_cast<float> (max_clip) * factor;
 }
 
 bool Bot::IsDodMgDeployed () const {

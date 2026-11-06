@@ -923,10 +923,8 @@ bool Game::Postload () {
     game_flags_ |= GameFlags::GoldClient;
   }
 
-  // initialize weapons
-  conf.InitWeapons ();
-
-  // set custom cvar descriptions (needs the weapon table initialized)
+  // sound templates and the sentences of the game definition file
+  conf.LoadGameDefConfig ();
 
   // register engine lib handle
   engine_lib_.locate (reinterpret_cast<void *> (engfuncs.pfnPrecacheModel));

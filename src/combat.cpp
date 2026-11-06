@@ -32,7 +32,7 @@ bool Bot::IsEnemyHidden (edict_t *enemy) {
   }
   const auto &v = enemy->v;
 
-  const bool enemy_has_gun = has_flag (v.weapons, kPrimaryWeaponMask) || has_flag (v.weapons, kSecondaryWeaponMask);
+  const bool enemy_has_gun = (static_cast<uint32_t> (v.weapons) & dod::GunMask ()) != 0;
   const bool enemy_gunfire = (v.button & IN_ATTACK) || (v.oldbuttons & IN_ATTACK);
 
   if ((v.renderfx == kRenderFxExplode || (v.effects & EF_NODRAW)) && (!enemy_gunfire || !enemy_has_gun)) {
@@ -120,7 +120,7 @@ bool Bot::IsEnemyInDarkArea (edict_t *enemy) const {
     return false;
   }
 
-  const bool has_weapon = !!(enemy->v.weapons & (kPrimaryWeaponMask | kSecondaryWeaponMask));
+  const bool has_weapon = (static_cast<uint32_t> (enemy->v.weapons) & dod::GunMask ()) != 0;
   const bool is_attacking = (enemy->v.button & IN_ATTACK) || (enemy->v.oldbuttons & IN_ATTACK);
 
   return !(is_attacking && has_weapon);
@@ -319,18 +319,10 @@ bool Bot::CheckBodyPartsWithHitboxes (edict_t *target) {
 }
 
 bool Bot::SeesEnemy (edict_t *player) {
-  auto is_behind_smoke_clouds = [&] (const ystl::Vector &pos) {
-    if (cv_smoke_grenade_checks.As<int> () == 2) {
-      return IsLineBlockedBySmoke (GetEyesPos (), pos);
-    }
-    return false;
-  };
-
   if (game.IsNullEntity (player)) {
     return false;
   }
-  if (IsInViewCone (player->v.origin) && frustum.Check (view_frustum_, player) &&
-      !is_behind_smoke_clouds (player->v.origin) && CheckBodyParts (player)) {
+  if (IsInViewCone (player->v.origin) && frustum.Check (view_frustum_, player) && CheckBodyParts (player)) {
     return true;
   }
   return false;
@@ -385,7 +377,7 @@ float Bot::EngagementScore (edict_t *enemy) const {
   if (enemy->v.button & IN_ATTACK) {
     score += 2.0f; // actively shooting
   }
-  if (has_flag (enemy->v.weapons, kSniperWeaponMask)) {
+  if ((static_cast<uint32_t> (enemy->v.weapons) & dod::SniperMask ()) != 0) {
     score += 1.0f;
   }
   if (enemy->v.health <= 35.0f) {
@@ -474,7 +466,6 @@ bool Bot::LookupEnemies () {
     }
 
     // ignore shielded enemies, while we have real one
-    edict_t *shield_enemy = nullptr;
 
     if (cv_attack_monsters) {
       // search the world for monsters
@@ -523,10 +514,6 @@ bool Bot::LookupEnemies () {
 
       // see if bot can see the player
       if (SeesEnemy (player)) {
-        if (IsEnemyBehindShield (player)) {
-          shield_enemy = player;
-          continue;
-        }
         nearest_distance_sq = distance_sq;
         new_enemy = player;
       }
@@ -563,10 +550,6 @@ bool Bot::LookupEnemies () {
       }
     }
     enemy_update_timer_.start (UsesKnife () ? 1.25f : 0.85f);
-
-    if (game.IsNullEntity (new_enemy) && !game.IsNullEntity (shield_enemy)) {
-      new_enemy = shield_enemy;
-    }
   }
 
   if (new_enemy != nullptr && (game.IsPlayerEntity (new_enemy) || (cv_attack_monsters && game.IsMonsterEntity (new_enemy)))) {
@@ -659,58 +642,8 @@ bool Bot::LookupEnemies () {
       }
       return false;
     }
-
-    // if no enemy visible check if last one shoot able through wall
-    if (cv_shoots_thru_walls && IsPenetrableObstacleCached (new_enemy->v.origin)) {
-      auto engage_thru_wall = [&] () {
-        thru_wall_hold_timer_.start (rg (1.0f, 1.5f));
-        see_enemy_timer_.start ();
-
-        states_ |= Sense::SuspectEnemy;
-        aim_flags_ |= AimFlags::LastEnemy;
-
-        enemy_ = new_enemy;
-        last_enemy_ = new_enemy;
-        last_enemy_origin_ = new_enemy->v.origin;
-
-        return true;
-      };
-
-      // keep already started engagement without re-rolling
-      if (!thru_wall_hold_timer_.elapsed ()) {
-        return engage_thru_wall ();
-      }
-
-      // roll at most once per backoff interval, so the chance is per-attempt, not per-frame
-      if (thru_wall_reroll_timer_.elapsed ()) {
-        thru_wall_reroll_timer_.start (rg (0.75f, 1.5f));
-
-        if (GetThruWallChance (difficulty_data_->seen_thru_pct)) {
-          return engage_thru_wall ();
-        }
-      }
-    }
   }
 
-  // check if bots should reload
-  if ((aim_flags_ <= AimFlags::PredictPath && see_enemy_timer_.greater_than (3.0f) && game.IsNullEntity (last_enemy_) &&
-        game.IsNullEntity (enemy_) && GetTaskId () != TaskId::ShootBreakable) ||
-      game_state.IsRoundOver ()) {
-
-    if (reload_data_.state == Reload::None) {
-      reload_data_.state = Reload::Primary;
-    }
-  }
-
-  // is the bot using a sniper rifle or a zoomable rifle?
-  if ((UsesSniper () || UsesZoomableRifle ()) && zoom_check_timer_.remaining_time () < -1.0f) {
-    if (pev->fov < 90.0f) {
-      pev->button |= IN_ATTACK2;
-    }
-    else {
-      zoom_check_timer_.invalidate ();
-    }
-  }
   return false;
 }
 
@@ -756,7 +689,7 @@ ystl::Vector Bot::GetEnemyBodyOffset () {
   }
 
   // do not aim at head while close enough to enemy and having sniper
-  else if (distance < 800.0f && (current_weapon_ != Weapon::Scout) && UsesSniper ()) {
+  else if (distance < 800.0f && UsesSniper ()) {
     vis_parts &= ~Visibility::Head;
   }
 
@@ -785,7 +718,7 @@ ystl::Vector Bot::GetEnemyBodyOffset () {
       const bool recoil_high = IsRecoilHigh ();
 
       // with too much recoil, shotgun, or when pause is needed, reduce headshot chance
-      if (recoil_high || should_pause || (UsesShotgun () && distance > kSprayDistance)) {
+      if (recoil_high || should_pause) {
         headshot_pct = distance > kSprayDistance ? 6 : ystl::min (headshot_pct, 20);
       }
 
@@ -1041,7 +974,7 @@ void Bot::AttackMovement () {
     }
     else if (UsesRifle () || UsesSubmachine () || UsesHeavy ()) {
       const auto rand = rg (1, 100);
-      const bool enemy_weapon_is_sniper = has_flag (enemy_->v.weapons, kSniperWeaponMask);
+      const bool enemy_weapon_is_sniper = (static_cast<uint32_t> (enemy_->v.weapons) & dod::SniperMask ()) != 0;
       const auto group_of_enemies = distance_sq < ystl::sqrf (768.0f) && IsGroupOfEnemies (enemy_->v.origin, 384.0f);
 
       if (distance_sq < ystl::sqrf (768.0f)) {
@@ -1085,7 +1018,7 @@ void Bot::AttackMovement () {
 
     // fire hurts friend value here is from previous frame, but acceptable, and saves us alot of cpu cycles
     if (approach < 30 || fire_hurts_friend_ ||
-        ((UsesPistol () || UsesShotgun ()) && distance_sq < ystl::sqrf (pistol_strafe_distance) && is_enemy_cone)) {
+        (UsesPistol () && distance_sq < ystl::sqrf (pistol_strafe_distance) && is_enemy_cone)) {
       fight_style_ = Fight::Strafe;
     }
     fight_style_check_timer_.start (rg (1.0f, 3.0f));
@@ -1272,7 +1205,7 @@ void Bot::AttackMovement () {
 
 bool Bot::IsKnifeMode () {
   return (UsesKnife () && !HasAnyWeapons ()) ||
-         (has_flag (states_, Sense::SeeingEnemy) && UsesKnife () && !HasAnyAmmoInClip ());
+         (has_flag (states_, Sense::SeeingEnemy) && UsesKnife () && !HasAnyAmmo ());
 }
 
 bool Bot::IsGroupOfEnemies (const ystl::Vector &location, float radius) {
@@ -1449,20 +1382,6 @@ bool Bot::ReactOnEnemy () {
     return true;
   }
   return false;
-}
-
-bool Bot::GetThruWallChance (int pct) const {
-  // keep thru-wall behavior unpredictable: for skill values above 25% roll anywhere in 25..pct range
-
-  return rg.chance (pct > 25 ? rg (25, pct) : pct);
-}
-
-bool Bot::LastEnemyShootable () {
-  // fire at remembered spot only if it can be penetrated
-  if (!has_flag (aim_flags_, AimFlags::LastEnemy) || last_enemy_origin_.empty () || game.IsNullEntity (last_enemy_)) {
-    return false;
-  }
-  return util.ViewDot (Ent (), last_enemy_origin_) >= 0.90f && IsPenetrableObstacleCached (last_enemy_origin_);
 }
 
 } // namespace bot

@@ -359,22 +359,9 @@ void Bot::SetAimDirection () {
   }
   else if (has_flag (flags, AimFlags::Entity)) {
     look_at_ = entity_;
-
-    if (pickup_type_ == Pickup::Weapon) {
-      look_at_.z += 72.0f;
-    }
   }
   else if (has_flag (flags, AimFlags::LastEnemy)) {
     look_at_ = last_enemy_origin_;
-
-    // did bot just see enemy (or is holding a thru-wall engagement) and is quite aggressive?
-    if (!thru_wall_hold_timer_.elapsed () || see_enemy_timer_.less_than (2.0f - actual_reaction_time_ + base_agression_level_)) {
-
-      // feel free to fire if shootable
-      if (!UsesSniper () && LastEnemyShootable ()) {
-        wants_to_fire_ = true;
-      }
-    }
   }
   else if (has_flag (flags, AimFlags::PredictPath)) {
     bool change_predicted_enemy = true;

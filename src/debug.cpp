@@ -280,7 +280,7 @@ void DebugPanel::Update (Bot *bot) {
   // HAND: view angles and weapon
   Set (DebugChannel::Hand, 0, "v_angle (%.1f, %.1f)", bot->pev->v_angle.x, bot->pev->v_angle.y);
   Set (DebugChannel::Hand, 1, "ideal (%.1f, %.1f)", bot->ideal_angles_.x, bot->ideal_angles_.y);
-  Set (DebugChannel::Hand, 2, "Weapon: %s", util.WeaponIdToAlias (bot->current_weapon_).chars ());
+  Set (DebugChannel::Hand, 2, "Weapon: %s", bot->GetWeaponName ());
 
   // CHAT: current chat buffers
   Set (DebugChannel::Chat, 0, "Say idx: %d", bot->say_text_buffer_.entity_index);

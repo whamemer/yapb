@@ -33,20 +33,6 @@ struct ConfigSnapshot {
   size_t size {};
 };
 
-// slot count for fire delay tables indexed by skill bucket
-constexpr auto kFireDelaySlots = 6;
-
-// semi-auto trigger delays, overridden by weapon.cfg firedelay block
-struct FireDelayData {
-  float pistol_base = 0.05f; // base delay added to every pistol shot
-  float other_base = 0.10f; // base delay for other semi-auto weapons
-  float deagle_extra = 0.08f; // extra delay for deagle's heavier cycle
-  float pistol_min[kFireDelaySlots] = { 0.02f, 0.04f, 0.06f, 0.08f, 0.12f, 0.16f };
-  float pistol_max[kFireDelaySlots] = { 0.08f, 0.10f, 0.13f, 0.16f, 0.20f, 0.26f };
-  float other_min[kFireDelaySlots] = { 0.0f, 0.1f, 0.2f, 0.3f, 0.4f, 0.6f };
-  float other_max[kFireDelaySlots] = { 0.1f, 0.2f, 0.3f, 0.4f, 0.5f, 0.7f };
-};
-
 // mostly config stuff, and some stuff dealing with menus
 class Config final : public ystl::Singleton<Config> {
 public:
@@ -64,17 +50,6 @@ private:
 
   ystl::Array<ChatKeywords> replies_ {};
   ystl::HashMap<uint32_t, ystl::SmallArray<size_t>> keyword_index_ {}; // keyword hash -> reply indices for fast lookup
-  ystl::SmallArray<WeaponInfo> weapons_ {};
-  ystl::SmallArray<WeaponProp> weapon_props_ {};
-
-  // material types from sound/materials.txt, texture name -> type char
-  struct MaterialEntry {
-    char type {};
-    ystl::String name {};
-  };
-
-  ystl::Array<MaterialEntry> material_types_ {};
-  bool material_types_loaded_ {};
 
   ystl::Array<ystl::String> avatars_ {};
 
@@ -87,49 +62,6 @@ private:
   // parsed gamedef.cfg document; keeps string storage alive for weapon info and sound templates
   ystl::ConfNode gamedef_ {};
 
-  // default tables for personality weapon preferences, overridden by weapon.cfg
-  ystl::SmallArray<int32_t> normal_weapon_prefs_ = { 0, 2, 1, 4, 5, 6, 3, 12, 10, 24, 25, 13, 11, 8, 7, 22, 23, 20, 21, 9, 19, 15, 17, 18, 14,
-    16 };
-  ystl::SmallArray<int32_t> rusher_weapon_prefs_ = { 0, 2, 4, 5, 1, 6, 3, 24, 25, 22, 23, 20, 10, 12, 13, 7, 8, 21, 11, 9, 15, 19, 17, 18, 16,
-    14 };
-  ystl::SmallArray<int32_t> careful_weapon_prefs_ = { 0, 2, 1, 4, 5, 6, 3, 7, 8, 12, 10, 13, 11, 9, 18, 17, 15, 19, 16, 14, 20, 22, 25, 23, 24,
-    21 };
-  FireDelayData fire_delay_ {};
-
-  // gamedef.cfg / weapon.cfg: weapon id names (section keys in weapons block, names in weapon.cfg)
-  struct WeaponIdName {
-    ystl::StringRef name {};
-    Weapon id {};
-  };
-
-  static constexpr WeaponIdName kWeaponIdNames[] = {
-    { "Knife",     Weapon::Knife     },
-    { "USP",       Weapon::USP       },
-    { "Glock18",   Weapon::Glock18   },
-    { "Deagle",    Weapon::Deagle    },
-    { "P228",      Weapon::P228      },
-    { "Elite",     Weapon::Elite     },
-    { "FiveSeven", Weapon::FiveSeven },
-    { "M3",        Weapon::M3        },
-    { "XM1014",    Weapon::XM1014    },
-    { "MP5",       Weapon::MP5       },
-    { "TMP",       Weapon::TMP       },
-    { "P90",       Weapon::P90       },
-    { "MAC10",     Weapon::MAC10     },
-    { "UMP45",     Weapon::UMP45     },
-    { "AK47",      Weapon::AK47      },
-    { "SG552",     Weapon::SG552     },
-    { "M4A1",      Weapon::M4A1      },
-    { "Galil",     Weapon::Galil     },
-    { "Famas",     Weapon::Famas     },
-    { "AUG",       Weapon::AUG       },
-    { "Scout",     Weapon::Scout     },
-    { "AWP",       Weapon::AWP       },
-    { "G3SG1",     Weapon::G3SG1     },
-    { "SG550",     Weapon::SG550     },
-    { "M249",      Weapon::M249      },
-    { "Shield",    Weapon::Shield    }
-  };
 
 public:
   Config ();
@@ -144,18 +76,6 @@ public:
 
   // loads bot names
   void LoadNamesConfig ();
-
-  // loads weapons config
-  void LoadWeaponsConfig ();
-
-  // loads material types from sound/materials.txt, once
-  void LoadMaterialTypes ();
-
-  // material type char for a texture name, concrete when unknown
-  char GetMaterialType (const char *texture);
-
-  // whether a usable materials list was loaded
-  bool HasMaterialTypes ();
 
   // loads chat config
   void LoadChatConfig ();
@@ -192,15 +112,6 @@ public:
 
   // set the bot names as used
   void SetBotNameUsed (const int index, ystl::StringRef name);
-
-  // initialize weapon info
-  void InitWeapons ();
-
-  // find weapon info by weapon id
-  WeaponInfo &FindWeaponById (Weapon id);
-
-  // find weapon table index by weapon id
-  int32_t FindWeaponIndexById (Weapon id);
 
   // translates bot message into needed language
   const char *Translate (ystl::StringRef input);
@@ -245,14 +156,7 @@ private:
   bool CheckConfigVersion (ystl::StringRef file_name, ystl::StringRef text);
 
   // gamedef.cfg name lookups
-  static Weapon LookupWeaponId (ystl::StringRef name);
-  static ystl::StringRef LookupWeaponIdName (Weapon id);
-  static WeaponType LookupWeaponType (ystl::StringRef name, WeaponType def);
-  static WeaponTeam LookupWeaponTeam (ystl::StringRef name, WeaponTeam def);
   static Noise LookupNoiseFlags (ystl::StringRef value);
-
-  // applies gamedef.cfg weapon definitions onto defaults
-  void ApplyWeaponDefs (const ystl::ConfNode *root);
 
   // applies gamedef.cfg sound templates onto defaults
   void ApplySoundDefs (const ystl::ConfNode *root);
@@ -285,69 +189,9 @@ public:
     return keyword_index_;
   }
 
-  // get's the weapon info data
-  ystl::SmallArray<WeaponInfo> &GetWeapons () {
-    return weapons_;
-  }
-
-  // get's the weapons prop
-  WeaponProp &GetWeaponProp (Weapon id) {
-    return weapon_props_[id];
-  }
-
-  // get's weapon info by id
-  WeaponInfo *GetWeapon (Weapon id) {
-    for (auto &weapon : weapons_) {
-      if (weapon.id == id) {
-        return &weapon;
-      }
-    }
-    return nullptr;
-  }
-
-  // get's weapon info by id (const)
-  const WeaponInfo *GetWeapon (Weapon id) const {
-    for (const auto &weapon : weapons_) {
-      if (weapon.id == id) {
-        return &weapon;
-      }
-    }
-    return nullptr;
-  }
-
-  // get's weapons type by id
-  WeaponType GetWeaponType (Weapon id) const {
-    for (const auto &weapon : weapons_) {
-      if (weapon.id == id) {
-        return weapon.type;
-      }
-    }
-    return WeaponType::None;
-  }
-
-  // get's weapon preferences for personality
-  const ystl::SmallArray<int32_t> &GetWeaponPrefs (Personality personality) const {
-    switch (personality) {
-    case Personality::Normal:
-    default:
-      return normal_weapon_prefs_;
-
-    case Personality::Rusher:
-      return rusher_weapon_prefs_;
-
-    case Personality::Careful:
-      return careful_weapon_prefs_;
-    }
-  }
-
   // get's the difficulty level tweaks
   DifficultyData *GetDifficultyTweaks (Difficulty level) {
     return &difficulty_[level];
-  }
-
-  // get's semi-auto fire delays
-  const FireDelayData &GetFireDelay () const {
-    return fire_delay_;
   }
 
   // get's random avatar for player (if any)

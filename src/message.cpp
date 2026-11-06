@@ -9,46 +9,6 @@
 
 namespace bot {
 
-void MessageDispatch::NetMsgTextMsg () {
-  enum args {
-    msg = 1,
-    min = 2
-  };
-
-  // check the minimum states
-  if (args_.size () < min) {
-    return;
-  }
-
-  // lookup cached message, skip unknown messages
-  const auto cached_item = FindInCache (text_msg_cache_, args_[msg].chars_);
-
-  if (!cached_item) {
-    return;
-  }
-  const auto cached = *cached_item;
-
-  if (has_flag (cached, TextMsgCache::Commencing)) {
-    util.SetNeedForWelcome (true);
-  }
-  else if (has_flag (cached, TextMsgCache::CounterWin)) {
-    bots.SetLastWinner (Team::CT); // update last winner
-  }
-  else if (has_flag (cached, TextMsgCache::TerroristWin)) {
-    bots.SetLastWinner (Team::Terrorist); // update last winner
-  }
-
-  // check for burst fire message
-  if (bot_) {
-    if (has_flag (cached, TextMsgCache::BurstOn)) {
-      bot_->weapon_burst_mode_ = BurstMode::On;
-    }
-    else if (has_flag (cached, TextMsgCache::BurstOff)) {
-      bot_->weapon_burst_mode_ = BurstMode::Off;
-    }
-  }
-}
-
 void MessageDispatch::NetMsgVguiMenu () {
   // this message is sent when a vgui menu is displayed
 
@@ -93,73 +53,6 @@ void MessageDispatch::NetMsgShowMenu () {
     return;
   }
   bot_->start_action_ = *cached_item;
-}
-
-void MessageDispatch::NetMsgWeaponList () {
-  // this message is sent when a client joins the game. all of the weapons are sent with the weapon id and information about what ammo is used
-
-  enum args {
-    classname = 0,
-    ammo_index_1 = 1,
-    max_ammo_1 = 2,
-    slot = 5,
-    slot_pos = 6,
-    weapon_id = 7,
-    flags = 8,
-    min = 9
-  };
-
-  // check the minimum states
-  if (args_.size () < min) {
-    return;
-  }
-
-  // validate weapon id before indexing
-  if (args_[weapon_id].long_ < 0 || args_[weapon_id].long_ >= kMaxWeapons) {
-    return;
-  }
-
-  // store away this weapon with it's ammo information
-  auto &prop = conf.GetWeaponProp (static_cast<Weapon> (args_[weapon_id].long_));
-
-  prop.id = static_cast<Weapon> (args_[weapon_id].long_);
-  prop.classname = args_[classname].chars_;
-  prop.ammo1 = args_[ammo_index_1].long_;
-  prop.ammo1_max = args_[max_ammo_1].long_;
-  prop.slot = args_[slot].long_;
-  prop.pos = args_[slot_pos].long_;
-  prop.flags = args_[flags].long_;
-}
-
-void MessageDispatch::NetMsgCurWeapon () {
-  // this message is sent when a weapon is selected
-
-  enum args {
-    state = 0,
-    weapon_id = 1,
-    clip = 2,
-    min = 3
-  };
-
-  // check the minimum states
-  if (args_.size () < min || !bot_) {
-    return;
-  }
-
-  if (args_[weapon_id].long_ >= 0 && args_[weapon_id].long_ < kMaxWeapons) {
-    if (args_[state].long_ != 0) {
-      const auto weapon = static_cast<Weapon> (args_[weapon_id].long_);
-
-      bot_->current_weapon_ = weapon;
-      bot_->weapon_type_ = conf.GetWeaponType (weapon);
-    }
-
-    // ammo amount decreased ? must have fired a bullet
-    if (args_[weapon_id].long_ == bot_->current_weapon_ && bot_->ammo_in_clip_[args_[weapon_id].long_] > args_[clip].long_) {
-      bot_->last_fired_timer_.start (); // remember the last bullet time
-    }
-    bot_->ammo_in_clip_[args_[weapon_id].long_] = args_[clip].long_;
-  }
 }
 
 void MessageDispatch::NetMsgAmmoX () {
@@ -446,11 +339,11 @@ MessageDispatch::MessageDispatch () {
   };
 
   // we want to handle next messages
-  register_entry ("TextMsg", NetMsg::TextMsg, &MessageDispatch::NetMsgTextMsg);
+  register_entry ("TextMsg", NetMsg::TextMsg, &MessageDispatch::NetMsgDodTextMsg);
   register_entry ("VGUIMenu", NetMsg::VGUIMenu, &MessageDispatch::NetMsgVguiMenu);
   register_entry ("ShowMenu", NetMsg::ShowMenu, &MessageDispatch::NetMsgShowMenu);
-  register_entry ("WeaponList", NetMsg::WeaponList, &MessageDispatch::NetMsgWeaponList);
-  register_entry ("CurWeapon", NetMsg::CurWeapon, &MessageDispatch::NetMsgCurWeapon);
+  register_entry ("WeaponList", NetMsg::WeaponList, &MessageDispatch::NetMsgDodWeaponList);
+  register_entry ("CurWeapon", NetMsg::CurWeapon, &MessageDispatch::NetMsgDodCurWeapon);
   register_entry ("AmmoX", NetMsg::AmmoX, &MessageDispatch::NetMsgAmmoX);
   register_entry ("AmmoPickup", NetMsg::AmmoPickup, &MessageDispatch::NetMsgAmmoPickup);
   register_entry ("Damage", NetMsg::Damage, &MessageDispatch::NetMsgDamage);
@@ -582,18 +475,7 @@ void MessageDispatch::Stop () {
   // find handler by iterating entries
   for (const auto &item : entries_) {
     if (item.second.id == current_ && item.second.HasHandler ()) {
-      if (current_ == NetMsg::WeaponList) {
-        NetMsgDodWeaponList ();
-      }
-      else if (current_ == NetMsg::CurWeapon) {
-        NetMsgDodCurWeapon ();
-      }
-      else if (current_ == NetMsg::TextMsg) {
-        NetMsgDodTextMsg ();
-      }
-      else {
-        (this->*item.second.handler) ();
-      }
+      (this->*item.second.handler) ();
       break;
     }
   }

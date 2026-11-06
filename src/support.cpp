@@ -185,23 +185,6 @@ ystl::StringRef Support::GetFakeSteamId (edict_t *ent) {
   return ystl::strings.format ("STEAM_0:1:%d", ystl::abs (static_cast<int32_t> (bot_name_hash) & 0xffff00));
 }
 
-ystl::StringRef Support::WeaponIdToAlias (Weapon id) {
-  // weapons from the table carry their own alias (see gamedef.cfg alias key)
-  if (auto *weapon = conf.GetWeapon (id)) {
-    if (!weapon->alias.empty ()) {
-      return weapon->alias;
-    }
-  }
-
-  // equipment is not a part of the weapon table
-  for (const auto &entry : kEquipmentAliases) {
-    if (entry.id == id) {
-      return entry.alias;
-    }
-  }
-  return "none";
-}
-
 void Support::ApplySentenceDefs (const ystl::ConfNode *root) {
   if (!root) {
     return; // no sentences section - keep built-in defaults

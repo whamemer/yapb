@@ -19,23 +19,8 @@
 namespace bot {
 
 struct ConfigHook {
-  static Weapon LookupId (ystl::StringRef name) {
-    return Config::LookupWeaponId (name);
-  }
-  static ystl::StringRef LookupIdName (Weapon id) {
-    return Config::LookupWeaponIdName (id);
-  }
-  static WeaponType LookupType (ystl::StringRef name, WeaponType def) {
-    return Config::LookupWeaponType (name, def);
-  }
-  static WeaponTeam LookupTeam (ystl::StringRef name, WeaponTeam def) {
-    return Config::LookupWeaponTeam (name, def);
-  }
   static Noise LookupNoise (ystl::StringRef value) {
     return Config::LookupNoiseFlags (value);
-  }
-  static void ApplyWeapons (const ystl::ConfNode *root) {
-    conf.ApplyWeaponDefs (root);
   }
   static void ApplySounds (const ystl::ConfNode *root) {
     conf.ApplySoundDefs (root);
@@ -83,7 +68,6 @@ void BootConfig (testhost::FakeEngine &engine, testhost::FakeCSApi &cs) {
   if (analyzer.IsAnalyzing ()) {
     analyzer.Suspend ();
   }
-  conf.InitWeapons ();
 }
 
 ystl::String ConfFile (ystl::StringRef name) {
@@ -106,10 +90,6 @@ void WriteConfFile (const ystl::String &path, ystl::StringRef text) {
 
 ystl::String MapSpecificFile () {
   return ystl::strings.join_path (bstor.GetRunningPath (), folders.config, "maps", ystl::strings.format ("de_test.%s", kConfigExtension));
-}
-
-ystl::String MaterialsFile () {
-  return ystl::strings.join_path ("sound", "materials.txt");
 }
 
 void WriteWaveFile (const ystl::String &path) {
@@ -162,55 +142,18 @@ TEST_CASE ("unit/config_lookups") {
 
   BootConfig (engine, cs);
 
-  // tables are up, AK47 resolves both ways...
-  HOST_REQUIRE (conf.GetWeapons ().size () > 0);
-  CHECK (conf.FindWeaponById (Weapon::AK47).id == Weapon::AK47);
-  CHECK (conf.GetWeapons ()[conf.FindWeaponIndexById (Weapon::AK47)].id == Weapon::AK47);
-  CHECK (conf.FindWeaponById (Weapon::Invalid).id == Weapon::Knife); // miss falls back to first
-
-  CHECK (ConfigHook::LookupId ("AK47") == Weapon::AK47);
-  CHECK (ConfigHook::LookupId ("NoSuchWeapon") == Weapon::Invalid);
-  CHECK (ConfigHook::LookupIdName (Weapon::AK47) == "AK47");
-  CHECK (ConfigHook::LookupIdName (Weapon::Invalid) == "Unknown");
-
-  // ...types and teams pass defaults through on unknown names...
-  CHECK (ConfigHook::LookupType ("Rifle", WeaponType::None) == WeaponType::Rifle);
-  CHECK (ConfigHook::LookupType ("Bogus", WeaponType::Sniper) == WeaponType::Sniper);
-  CHECK (ConfigHook::LookupTeam ("CT", WeaponTeam::Both) == WeaponTeam::CT);
-  CHECK (ConfigHook::LookupTeam ("Bogus", WeaponTeam::Both) == WeaponTeam::Both);
-  CHECK (conf.GetWeaponType (Weapon::AK47) == WeaponType::Rifle);
-
+  // noise flags combine comma and space lists, unknowns empty out...
   // ...noise flags combine comma and space lists, unknowns empty out...
   CHECK (ConfigHook::LookupNoise ("WeaponFire") == Noise::WeaponFire);
   CHECK (ConfigHook::LookupNoise ("WeaponFire, Explosion") == (Noise::WeaponFire | Noise::Explosion));
   CHECK (ConfigHook::LookupNoise ("WeaponFire Explosion") == (Noise::WeaponFire | Noise::Explosion));
   CHECK (ConfigHook::LookupNoise ("Bogus") == Noise (0));
 
-  // ...preference tables keep their shape across personalities...
-  CHECK (conf.GetWeaponPrefs (Personality::Normal).size () == 26);
-  CHECK (conf.GetWeaponPrefs (Personality::Rusher).size () == 26);
-  CHECK (conf.GetWeaponPrefs (Personality::Careful).size () == 26);
-
   // ...custom values fall back to defaults, then to empty...
   conf.LoadCustomConfig ();
   CHECK (conf.FetchCustom ("C4ModelName") == "c4.mdl");
   CHECK (conf.FetchCustom ("NoSuchKey") == "");
   CHECK (conf.GetRandomAvatar () == "");
-
-  // ...defs apply onto the live table and ignore garbage...
-  {
-    const int ak_before = conf.FindWeaponById (Weapon::AK47).price;
-
-    ystl::ConfParser parser {};
-    HOST_REQUIRE (parser.parse ("AK47 { Price = 1234 }\nBogus { Price = 1 }\n"));
-
-    ConfigHook::ApplyWeapons (&parser.document ());
-    CHECK (conf.FindWeaponById (Weapon::AK47).price == 1234);
-
-    conf.FindWeaponById (Weapon::AK47).price = ak_before;
-    ConfigHook::ApplyWeapons (nullptr);
-    CHECK (conf.FindWeaponById (Weapon::AK47).price == ak_before);
-  }
 
   // ...sound templates reject flagless entries, novel prefixes apply...
   CHECK (ConfigHook::ClassifySound ("zzcfgtest-1.wav") == nullptr);
@@ -252,20 +195,16 @@ TEST_CASE ("unit/config_difficulty") {
     if (prev != nullptr) {
       CHECK (cur->reaction[1] <= prev->reaction[1]);
       CHECK (cur->headshot_pct >= prev->headshot_pct);
-      CHECK (cur->seen_thru_pct >= prev->seen_thru_pct);
-      CHECK (cur->hear_thru_pct >= prev->hear_thru_pct);
       CHECK (cur->max_recoil <= prev->max_recoil);
       CHECK (cur->aim_error.length () <= prev->aim_error.length ());
     }
     prev = cur;
   }
 
-  // ...low tiers still fight back: sub-1.5s reactions, nonzero wall awareness...
+  // ...low tiers still fight back: sub-1.5s reactions...
   const auto *noob = conf.GetDifficultyTweaks (Difficulty::Noob);
   HOST_REQUIRE (noob != nullptr);
   CHECK (noob->reaction[1] <= 1.5f);
-  CHECK (noob->seen_thru_pct > 0);
-  CHECK (noob->hear_thru_pct > 0);
 
   // ...top tier stays crisp: zero aim error, sub-0.35s reactions...
   const auto *expert = conf.GetDifficultyTweaks (Difficulty::Expert);
@@ -387,13 +326,11 @@ TEST_CASE ("unit/config_files") {
   CHECK (ConfigHook::MakeLabel ("hello world", 1) == "HelloWorld");
 
   // ...everything else loads (or skips) without a crash...
-  conf.LoadWeaponsConfig ();
   conf.LoadDifficultyConfig ();
   conf.LoadAvatarsConfig ();
   conf.LoadMapSpecificConfig ();
   conf.LoadMainConfig (false);
   conf.LoadGameDefConfig ();
-  HOST_REQUIRE (conf.GetWeapons ().size () > 0);
 
   // ...full load falls back to builtins with no files around...
   conf.LoadConfigs ();
@@ -462,7 +399,6 @@ TEST_CASE ("unit/config_mainstay") {
   if (analyzer.IsAnalyzing ()) {
     analyzer.Suspend ();
   }
-  conf.InitWeapons ();
 
   // pin the ignore list and quota: re-apply deterministically on top of whatever the boot left...
   const ystl::String ignore_before = cv_ignore_cvars_on_changelevel.As<ystl::StringRef> ();
@@ -518,91 +454,6 @@ TEST_CASE ("unit/config_mainstay") {
   cv_quota.Set (9);
   cv_ignore_cvars_on_changelevel.Set (ignore_before.chars ());
   engine.SetDedicatedServer (true);
-
-  bots.Destroy ();
-}
-
-TEST_CASE ("unit/config_armory") {
-  testhost::FakeEngine engine;
-  testhost::FakeCSApi cs {};
-
-  BootConfig (engine, cs);
-
-  ystl::String order = "Knife USP Glock18 Deagle P228 Elite FiveSeven M3 XM1014 MP5 TMP P90 ";
-  order += "MAC10 UMP45 AK47 SG552 M4A1 Galil Famas AUG Scout AWP G3SG1 SG550 M249 Shield";
-
-  // teams, grenades, economy, delays and preferences in one pass...
-  ystl::String weapon_v1 = "Standard {\n  AK47 = Both\n  BogusGun = CT\n}\nAS {\n  M4A1 = BogusTeam\n}\n";
-  weapon_v1 += "FireDelay {\n  PistolBase = 0.06\n  OtherBase = 0.11\n  DeagleExtra = 0.09\n";
-  weapon_v1 += "  PistolMin = 0.02 0.04 0.06\n  PistolMax = 0.02 0.04 0.06 0.08 0.12 0.16\n";
-  weapon_v1 += "  OtherMin = 0.0 0.1 0.2 0.3 0.4 0.6\n  OtherMax = 0.1 0.2 0.3 0.4 0.5 0.7\n}\n";
-  weapon_v1 += ystl::strings.format ("Preferences {\n  Normal = %s\n}\nBogusTopLevel = 1\n", order);
-
-  WriteConfFile (ConfFile ("weapon"), weapon_v1);
-  conf.LoadWeaponsConfig ();
-
-  CHECK (conf.FindWeaponById (Weapon::AK47).team_standard == WeaponTeam::Both);
-  CHECK (conf.FindWeaponById (Weapon::M4A1).team_as == WeaponTeam::CT); // unknown team keeps the default
-
-  const auto &delay = conf.GetFireDelay ();
-  CHECK (delay.pistol_base > 0.05f && delay.pistol_base < 0.07f);
-  CHECK (delay.deagle_extra > 0.08f && delay.deagle_extra < 0.10f);
-
-  HOST_REQUIRE (conf.GetWeaponPrefs (Personality::Normal).size () == 26);
-  CHECK (conf.GetWeaponPrefs (Personality::Normal)[kNumWeapons - 1] == conf.FindWeaponIndexById (Weapon::Knife));
-
-  // ...block-form preferences apply per personality...
-  ystl::String rows = "Knife USP Glock18 Deagle P228 Elite FiveSeven M3 XM1014 MP5 TMP P90 MAC10";
-  ystl::String weapon_v2 = ystl::strings.format ("Preferences {\n  Normal = %s\n  Rusher {\n    row1 = %s\n", order, rows);
-  weapon_v2 += "    row2 = UMP45 AK47 SG552 M4A1 Galil Famas AUG Scout AWP G3SG1 SG550 M249 Shield\n  }\n}\n";
-
-  WriteConfFile (ConfFile ("weapon"), weapon_v2);
-  conf.LoadWeaponsConfig ();
-  CHECK (conf.GetWeaponPrefs (Personality::Rusher)[kNumWeapons - 1] == conf.FindWeaponIndexById (Weapon::Knife));
-
-  // ...all three personalities apply at once...
-  ystl::String careful = "AWP Knife USP Glock18 Deagle P228 Elite FiveSeven M3 XM1014 MP5 TMP P90 ";
-  careful += "MAC10 UMP45 AK47 SG552 M4A1 Galil Famas AUG Scout G3SG1 SG550 M249 Shield";
-  ystl::String rusher = "M4A1 Knife USP Glock18 Deagle P228 Elite FiveSeven M3 XM1014 MP5 TMP P90 ";
-  rusher += "MAC10 UMP45 AK47 SG552 Galil Famas AUG Scout AWP G3SG1 SG550 M249 Shield";
-  ystl::String weapon_v3 = ystl::strings.format ("Preferences {\n  Normal = %s\n  Rusher = %s\n  Careful = %s\n}\n", order, rusher, careful);
-
-  WriteConfFile (ConfFile ("weapon"), weapon_v3);
-  conf.LoadWeaponsConfig ();
-  CHECK (conf.GetWeaponPrefs (Personality::Normal)[kNumWeapons - 1] == conf.FindWeaponIndexById (Weapon::Knife));
-  CHECK (conf.GetWeaponPrefs (Personality::Rusher)[kNumWeapons - 1] == conf.FindWeaponIndexById (Weapon::M4A1));
-  CHECK (conf.GetWeaponPrefs (Personality::Careful)[kNumWeapons - 1] == conf.FindWeaponIndexById (Weapon::AWP));
-
-  // ...block-form preferences reject unknown weapons the same way...
-  ystl::String weapon_v2b = ystl::strings.format ("Preferences {\n  Normal = %s\n  Rusher {\n    row1 = Knife BogusGun2\n  }\n}\n", order);
-
-  WriteConfFile (ConfFile ("weapon"), weapon_v2b);
-  conf.LoadWeaponsConfig ();
-  CHECK (conf.GetWeaponPrefs (Personality::Normal)[kNumWeapons - 1] == conf.FindWeaponIndexById (Weapon::Knife));
-  CHECK (conf.GetWeaponPrefs (Personality::Rusher)[kNumWeapons - 1] == conf.FindWeaponIndexById (Weapon::M4A1));
-
-  // ...unknown weapons, duplicates and gaps leave the table untouched...
-  WriteConfFile (ConfFile ("weapon"), "Preferences {\n  Normal = AK47 BogusGun\n}\n");
-  conf.LoadWeaponsConfig ();
-  CHECK (conf.GetWeaponPrefs (Personality::Normal)[kNumWeapons - 1] == conf.FindWeaponIndexById (Weapon::Knife));
-
-  WriteConfFile (ConfFile ("weapon"), "Preferences {\n  Normal = Knife Knife USP\n}\n");
-  conf.LoadWeaponsConfig ();
-  CHECK (conf.GetWeaponPrefs (Personality::Normal)[kNumWeapons - 1] == conf.FindWeaponIndexById (Weapon::Knife));
-
-  ystl::String scant = "Knife USP Glock18 Deagle P228 Elite FiveSeven M3 XM1014 MP5 TMP P90 ";
-  scant += "MAC10 UMP45 AK47 SG552 M4A1 Galil Famas AUG Scout AWP G3SG1 SG550";
-
-  WriteConfFile (ConfFile ("weapon"), ystl::strings.format ("Preferences {\n  Normal = %s\n}\n", scant));
-  conf.LoadWeaponsConfig ();
-  CHECK (conf.GetWeaponPrefs (Personality::Normal)[kNumWeapons - 1] == conf.FindWeaponIndexById (Weapon::Knife));
-
-  // ...garbage never parses...
-  WriteConfFile (ConfFile ("weapon"), "{{{\n");
-  conf.LoadWeaponsConfig ();
-
-  ystl::plat.remove_file (ConfFile ("weapon").chars ());
-  conf.LoadWeaponsConfig ();
 
   bots.Destroy ();
 }
@@ -771,8 +622,7 @@ TEST_CASE ("unit/config_staples") {
   conf.LoadNamesConfig ();
   HOST_REQUIRE (conf.PickBotName () != nullptr);
 
-  // ...id lookups miss cleanly, noise lists skip empties...
-  CHECK (conf.FindWeaponIndexById (Weapon::Invalid) == 0);
+  // ...noise lists skip empties...
   CHECK (ConfigHook::LookupNoise ("WeaponFire, ,Explosion") == (Noise::WeaponFire | Noise::Explosion));
 
   // ...avatars load outside the xash engine...
@@ -843,12 +693,6 @@ TEST_CASE ("unit/config_gamedef") {
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
   HOST_REQUIRE (cs.entered () != 0);
 
-  // material types load once per process, so the fixture must predate the activation load...
-  ystl::String materials = "// comment\n; another\n# third\n\nC conc_wall\nc low_wall extra words here\nW weaponwall\n";
-  materials += "1 badtype\n{\nC\n{bracewall\n";
-
-  WriteConfFile (MaterialsFile (), materials);
-
   gamefuncs_t table {};
   HOST_REQUIRE (GetEntityAPI (&table, 140) != 0);
 
@@ -858,54 +702,26 @@ TEST_CASE ("unit/config_gamedef") {
   if (analyzer.IsAnalyzing ()) {
     analyzer.Suspend ();
   }
-  conf.InitWeapons ();
 
   // garbage keeps the builtins...
   WriteConfFile (ConfFile ("gamedef"), "{{{\n");
   conf.LoadGameDefConfig ();
-  HOST_REQUIRE (conf.GetWeapons ().size () > 0);
 
-  // ...weapon defs override every field, sounds need valid flags...
-  ystl::String gamedef_v1 = "Weapons {\n  AK47 {\n    Price = 1234\n    TeamStandard = Both\n    TeamAS = T\n    Type = Rifle\n";
-  gamedef_v1 += "  }\n  M4A1 {\n    Name = weapon_m4a1x\n    Model = m4a1x.mdl\n    Alias = m4a1x\n    FullName = X Rifle\n";
-  gamedef_v1 += "    Price = 3100\n    MinPrimaryAmmo = 2\n    BuyGroup = 4\n    BuySelect = 9\n    BuySelectT = 9\n";
-  gamedef_v1 += "    BuySelectCT = 9\n    PenetratePower = 1\n    MaxClip = 30\n    PrimaryFireHold = false\n";
-  gamedef_v1 += "    TeamStandard = CT\n    TeamAS = CT\n    Type = ZoomRifle\n  }\n  BogusGun {\n    Price = 1\n  }\n";
-  gamedef_v1 += "  NonBlockEntry = 5\n}\nHearableSounds {\n  zzcfgtest {\n    Flags = WeaponFire, Explosion\n";
+  // ...sounds need valid flags...
+  ystl::String gamedef_v1 = "NonBlockEntry = 5\nHearableSounds {\n  zzcfgtest {\n    Flags = WeaponFire, Explosion\n";
   gamedef_v1 += "    Radius = 100.0\n    Duration = 0.5\n  }\n  badsound {\n    Flags = BogusFlag\n  }\n}\n";
   gamedef_v1 += "Sentences {\n  alpha\n  bravo\n}\n";
 
   WriteConfFile (ConfFile ("gamedef"), gamedef_v1);
   conf.LoadGameDefConfig ();
 
-  CHECK (conf.FindWeaponById (Weapon::AK47).price == 1234);
-  CHECK (conf.FindWeaponById (Weapon::AK47).team_standard == WeaponTeam::Both);
-  CHECK (conf.GetWeaponType (Weapon::M4A1) == WeaponType::ZoomRifle);
-
   const SoundTemplate *tmpl = ConfigHook::ClassifySound ("zzcfgtest-1.wav");
   HOST_REQUIRE (tmpl != nullptr);
   CHECK (tmpl->base_radius == 100.0f);
   CHECK (tmpl->duration == 0.5f);
 
-  // ...material types parse once and answer with engine prefixes...
-  conf.LoadMaterialTypes ();
-  CHECK (conf.HasMaterialTypes ());
-  conf.LoadMaterialTypes ();
-
-  CHECK (conf.GetMaterialType (nullptr) == 'C');
-  CHECK (conf.GetMaterialType ("weaponwall") == 'W');
-  CHECK (conf.GetMaterialType ("-aweaponwall") == 'W');
-  CHECK (conf.GetMaterialType ("{weaponwall") == 'W');
-  CHECK (conf.GetMaterialType ("!weaponwall") == 'W');
-  CHECK (conf.GetMaterialType ("~weaponwall") == 'W');
-  CHECK (conf.GetMaterialType (" weaponwall") == 'W');
-  CHECK (conf.GetMaterialType ("conc_wall") == 'C');
-  CHECK (conf.GetMaterialType ("low_wall") == 'C');
-  CHECK (conf.GetMaterialType ("nope_missing_xyz") == 'C');
-
   ystl::plat.remove_file (ConfFile ("gamedef").chars ());
   conf.LoadGameDefConfig ();
-  ystl::plat.remove_file (MaterialsFile ().chars ());
 
   bots.Destroy ();
 }

@@ -412,11 +412,6 @@ TEST_CASE ("unit/vision_aim") {
   VisionHook::AimDirection (*bot);
   CHECK (VisionHook::LookAt (*bot) == ystl::Vector (11.0f, 12.0f, 13.0f));
 
-  bot->pickup_type_ = Pickup::Weapon;
-  VisionHook::AimDirection (*bot);
-  CHECK (VisionHook::LookAt (*bot) == ystl::Vector (11.0f, 12.0f, 85.0f));
-  bot->pickup_type_ = Pickup::None;
-
   VisionHook::SetAimFlags (*bot, AimFlags::Camp);
   VisionHook::AimDirection (*bot);
   CHECK (VisionHook::LookAt (*bot) == ystl::Vector (7.0f, 8.0f, 9.0f));

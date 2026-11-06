@@ -255,16 +255,6 @@ TEST_CASE ("unit/control_cmds") {
   CHECK (PrintedSince (engine, mark, "Incorrect usage"));
 
   mark = PrintMark (engine);
-  RunCmd (engine, { "yb", "weaponmode" });
-  DrainPrints (engine);
-  CHECK (PrintedSince (engine, mark, "Incorrect usage"));
-
-  mark = PrintMark (engine);
-  RunCmd (engine, { "yb", "weaponmode", "railgun" });
-  DrainPrints (engine);
-  CHECK (PrintedSince (engine, mark, "Incorrect usage"));
-
-  mark = PrintMark (engine);
   RunCmd (engine, { "yb", "fun" });
   DrainPrints (engine);
   CHECK (PrintedSince (engine, mark, "Incorrect usage"));
@@ -295,16 +285,11 @@ TEST_CASE ("unit/control_cmds") {
   });
   CHECK (all_voted);
 
-  // ...fun and weapon modes apply...
+  // ...the fun mode applies...
   mark = PrintMark (engine);
   RunCmd (engine, { "yb", "fun", "tronisback" });
   DrainPrints (engine);
   CHECK (cv_fun_mode.As<ystl::StringRef> () == "tronisback"); // applied on the next frame
-
-  mark = PrintMark (engine);
-  RunCmd (engine, { "yb", "weaponmode", "knife" });
-  DrainPrints (engine);
-  CHECK (!PrintedSince (engine, mark, "Incorrect usage"));
 
   // ...kicks shrink the roster, kills drop everyone...
   bots.ForEach ([&] (Bot *bot) {
@@ -772,7 +757,7 @@ TEST_CASE ("unit/control_debug") {
   {
     ystl::Array<ystl::String> args {};
     args.push ("menuselect");
-    args.push ("4");
+    args.push ("3");
     engine.SetCmdArgs (args);
     ctrl.CollectArgs ();
     ctrl.SetIssuer (one);
@@ -828,7 +813,7 @@ TEST_CASE ("unit/control_botops") {
   CHECK (PrintedSince (engine, mark, "Command:"));
 
   mark = PrintMark (engine);
-  RunCmd (engine, { "yb", "help", "weapons" });
+  RunCmd (engine, { "yb", "help", "version" });
   DrainPrints (engine);
   CHECK (PrintedSince (engine, mark, "Aliases:"));
 
@@ -934,16 +919,6 @@ TEST_CASE ("unit/control_botops") {
   // ...fill with every arg covers the full-arg leg...
   RunCmd (engine, { "yb", "fill", "1", "1", "2", "1" });
   HOST_REQUIRE (testhost::PumpBots (engine, 4));
-
-  // ...every weapon mode applies without a format complaint...
-  static constexpr const char *kModes[7] = { "knife", "pistol", "shotgun", "smg", "rifle", "sniper", "standard" };
-
-  for (int i = 0; i < 7; ++i) {
-    mark = PrintMark (engine);
-    RunCmd (engine, { "yb", "weaponmode", kModes[i] });
-    DrainPrints (engine);
-    CHECK (!PrintedSince (engine, mark, "Incorrect usage"));
-  }
 
   // ...every fun mode applies, spot-check the last keyword...
   static constexpr const char *kFun[8] = { "imsober", "off", "tronisback", "itsnewyear", "imhaunted", "itstoodark", "stonedagain", "imonmars" };
@@ -1619,31 +1594,17 @@ TEST_CASE ("unit/control_menuflow") {
   CHECK (pick (one, "3"));
   CHECK (clients[one].MenuId == MenuId::None);
 
-  // ...features weapon tour flips through every mode...
-  open (one);
-  CHECK (pick (one, "2"));
-  CHECK (clients[one].MenuId == MenuId::Features);
-  CHECK (pick (one, "1"));
-  CHECK (clients[one].MenuId == MenuId::WeaponMode);
-
-  for (const char *item : { "1", "2", "3", "4", "5", "6", "7" }) {
-    CHECK (pick (one, item));
-    CHECK (clients[one].MenuId == MenuId::WeaponMode);
-  }
-  CHECK (pick (one, "10"));
-  CHECK (clients[one].MenuId == MenuId::None);
-
   // ...features graph tour: first call auto-acquires, foreign holder refuses...
   open (one);
   CHECK (pick (one, "2"));
-  CHECK (pick (one, "2"));
+  CHECK (pick (one, "1"));
   CHECK (clients[one].MenuId == MenuId::NodeMainPage1);
   CHECK (graph.GetEditor () == one);
 
   graph.SetEditor (two);
   open (one);
   CHECK (pick (one, "2"));
-  CHECK (pick (one, "2"));
+  CHECK (pick (one, "1"));
   CHECK (clients[one].MenuId == MenuId::Features);
   graph.SetEditor (nullptr);
 
@@ -1654,7 +1615,7 @@ TEST_CASE ("unit/control_menuflow") {
 
   open (one);
   CHECK (pick (one, "2"));
-  CHECK (pick (one, "3"));
+  CHECK (pick (one, "2"));
   CHECK (clients[one].MenuId == MenuId::Personality);
   CHECK (pick (one, "2"));
   CHECK (clients[one].MenuId == MenuId::TeamSelect);
@@ -1664,10 +1625,10 @@ TEST_CASE ("unit/control_menuflow") {
   // ...features debug tour toggles twice...
   open (one);
   CHECK (pick (one, "2"));
-  CHECK (pick (one, "4"));
+  CHECK (pick (one, "3"));
   CHECK (cv_debug.As<int> () == (debug_before ^ 1));
   CHECK (clients[one].MenuId == MenuId::Features);
-  CHECK (pick (one, "4"));
+  CHECK (pick (one, "3"));
   CHECK (cv_debug.As<int> () == debug_before);
   CHECK (pick (one, "10"));
   CHECK (clients[one].MenuId == MenuId::None);
@@ -1677,7 +1638,7 @@ TEST_CASE ("unit/control_menuflow") {
   CHECK (pick (one, "1"));
   open (one);
   CHECK (pick (one, "2"));
-  CHECK (pick (one, "3"));
+  CHECK (pick (one, "2"));
   CHECK (pick (one, "2"));
   CHECK (clients[one].MenuId == MenuId::TeamSelect);
   CHECK (pick (one, "1"));
@@ -1689,7 +1650,7 @@ TEST_CASE ("unit/control_menuflow") {
   CHECK (pick (one, "1"));
   open (one);
   CHECK (pick (one, "2"));
-  CHECK (pick (one, "3"));
+  CHECK (pick (one, "2"));
   CHECK (pick (one, "2"));
   CHECK (pick (one, "10"));
   CHECK (clients[one].MenuId == MenuId::None);
@@ -1698,7 +1659,7 @@ TEST_CASE ("unit/control_menuflow") {
   CHECK (pick (one, "1"));
   open (one);
   CHECK (pick (one, "2"));
-  CHECK (pick (one, "3"));
+  CHECK (pick (one, "2"));
   CHECK (pick (one, "2"));
   CHECK (pick (one, "2"));
   CHECK (clients[one].MenuId == MenuId::CTSelect);
@@ -1709,7 +1670,7 @@ TEST_CASE ("unit/control_menuflow") {
   CHECK (pick (one, "1"));
   open (one);
   CHECK (pick (one, "2"));
-  CHECK (pick (one, "3"));
+  CHECK (pick (one, "2"));
   CHECK (pick (one, "2"));
   CHECK (pick (one, "5"));
   CHECK (clients[one].MenuId == MenuId::None);
@@ -1718,7 +1679,7 @@ TEST_CASE ("unit/control_menuflow") {
   CHECK (pick (one, "1"));
   open (one);
   CHECK (pick (one, "2"));
-  CHECK (pick (one, "3"));
+  CHECK (pick (one, "2"));
   CHECK (pick (one, "2"));
   CHECK (pick (one, "10"));
   CHECK (clients[one].MenuId == MenuId::None);
@@ -1761,14 +1722,14 @@ TEST_CASE ("unit/control_menuflow") {
   one->v.health = 0.0f;
   open (one);
   CHECK (pick (one, "2"));
-  CHECK (pick (one, "5"));
+  CHECK (pick (one, "4"));
   CHECK (clients[one].MenuId == MenuId::None);
   one->v.health = 100.0f;
 
   // ...features fun tour flips every mode, default steps back...
   open (one);
   CHECK (pick (one, "2"));
-  CHECK (pick (one, "6"));
+  CHECK (pick (one, "5"));
   CHECK (clients[one].MenuId == MenuId::FunModeId);
 
   for (const char *item : { "1", "2", "3", "4", "5", "6", "7" }) {
@@ -1780,7 +1741,7 @@ TEST_CASE ("unit/control_menuflow") {
 
   open (one);
   CHECK (pick (one, "2"));
-  CHECK (pick (one, "6"));
+  CHECK (pick (one, "5"));
   CHECK (pick (one, "10"));
   CHECK (clients[one].MenuId == MenuId::None);
 

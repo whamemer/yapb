@@ -149,7 +149,7 @@ public:
     auto bot = GetBot (entity);
 
     if (bot) {
-      return static_cast<int> (bot->current_weapon_);
+      return bot->dod_weapon_;
     }
     return 0;
   }
@@ -158,8 +158,8 @@ public:
   virtual int GetBotAmmo (int entity, int weapon) override {
     auto bot = GetBot (entity);
 
-    if (bot && weapon >= 0 && weapon < kMaxWeapons) {
-      return bot->GetAmmo (static_cast<Weapon> (weapon));
+    if (bot && weapon >= 0 && weapon <= kDodMaxWeaponId) {
+      return bot->DodAmmoReserve (weapon);
     }
     return 0;
   }

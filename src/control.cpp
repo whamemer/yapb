@@ -160,35 +160,6 @@ CommandResult Control::CmdVote () {
   return CommandResult::Handled;
 }
 
-CommandResult Control::CmdWeaponMode () {
-  enum args {
-    alias = 1,
-    type
-  };
-
-  if (!HasArg (type)) {
-    return CommandResult::BadFormat;
-  }
-  static ystl::HashMap<ystl::String, int> modes {
-    { "knife",    1 },
-    { "pistol",   2 },
-    { "shotgun",  3 },
-    { "smg",      4 },
-    { "rifle",    5 },
-    { "sniper",   6 },
-    { "standard", 7 }
-  };
-  auto mode = Arg<ystl::StringRef> (type);
-
-  // check if selected mode exists
-  if (!modes.exists (mode)) {
-    return CommandResult::BadFormat;
-  }
-  bots.SetWeaponMode (modes[mode]);
-
-  return CommandResult::Handled;
-}
-
 CommandResult Control::CmdFun () {
   enum args {
     alias = 1,
@@ -2120,24 +2091,20 @@ CommandResult Control::MenuFeatures (int item) {
 
   switch (item) {
   case 1:
-    ShowMenu (MenuId::WeaponMode);
-    break;
-
-  case 2:
     ShowMenu (auto_acquire_editor_rights ());
     break;
 
-  case 3:
+  case 2:
     ShowMenu (MenuId::Personality);
     break;
 
-  case 4:
+  case 3:
     cv_debug.Set (DebugLevel () ^ 1);
 
     ShowMenu (MenuId::Features);
     break;
 
-  case 5:
+  case 4:
     if (game.IsAliveEntity (ent_)) {
       ShowMenu (MenuId::Commands);
     }
@@ -2147,7 +2114,7 @@ CommandResult Control::MenuFeatures (int item) {
     }
     break;
 
-  case 6:
+  case 5:
     ShowMenu (MenuId::FunModeId);
     break;
 
@@ -2182,28 +2149,6 @@ CommandResult Control::MenuControl (int item) {
 
   case 5:
     KickBotByMenu (1);
-    break;
-
-  case 10:
-    CloseMenu ();
-    break;
-  }
-  return CommandResult::Handled;
-}
-
-CommandResult Control::MenuWeaponMode (int item) {
-  CloseMenu (); // reset menu display
-
-  switch (item) {
-  case 1:
-  case 2:
-  case 3:
-  case 4:
-  case 5:
-  case 6:
-  case 7:
-    bots.SetWeaponMode (item);
-    ShowMenu (MenuId::WeaponMode);
     break;
 
   case 10:
@@ -3463,8 +3408,6 @@ void Control::RegisterCommands () {
 
   cmds_.emplace ("vote/votemap", "vote [map_id]", "Forces all the bots to vote for the specified map.", &Control::CmdVote);
 
-  cmds_.emplace ("weapons/weaponmode", "weapons [knife|pistol|shotgun|smg|rifle|sniper|standard]", "Sets the bots' weapon mode to use.",
-    &Control::CmdWeaponMode);
 
   cmds_.emplace ("fun/funmode/omg", "fun [imsober|tronisback|itsnewyear|imhaunted|itstoodark|stonedagain|imonmars]",
     "Sets the classic fun mode for everyone to enjoy.", &Control::CmdFun);
@@ -3578,14 +3521,13 @@ void Control::CreateMenus () {
     &Control::MenuMain);
 
   // bots features menu
-  menus_.emplace (MenuId::Features, keys (6),
+  menus_.emplace (MenuId::Features, keys (5),
     "\\yBots Features\\w\n\n"
-    "1. Weapon mode menu\n"
-    "2. Graph editor\n"
-    "3. Select personality\n\n"
-    "4. Toggle debug mode\n"
-    "5. Command menu\n\n"
-    "6. Fun mode menu\n\n"
+    "1. Graph editor\n"
+    "2. Select personality\n\n"
+    "3. Toggle debug mode\n"
+    "4. Command menu\n\n"
+    "5. Fun mode menu\n\n"
     "0. Exit",
     &Control::MenuFeatures);
 
@@ -3599,19 +3541,6 @@ void Control::CreateMenus () {
     "5. Bot removal menu\n\n"
     "0. Exit",
     &Control::MenuControl);
-
-  // weapon mode select menu
-  menus_.emplace (MenuId::WeaponMode, keys (7),
-    "\\yBots Weapon Mode\\w\n\n"
-    "1. Knives only\n"
-    "2. Pistols only\n"
-    "3. Shotguns only\n"
-    "4. Machine guns only\n"
-    "5. Rifles only\n"
-    "6. Sniper weapons only\n"
-    "7. All weapons\n\n"
-    "0. Exit",
-    &Control::MenuWeaponMode);
 
   // fun mode select menu
   menus_.emplace (MenuId::FunModeId, keys (7),

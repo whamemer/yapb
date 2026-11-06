@@ -218,8 +218,14 @@ const DodWeaponInfo *FindWeapon (int id, int playerclass = 0);
 // the data of the last weapon list message for the id
 DodWeaponProp &WeaponProp (int id);
 
-// the counter-strike weapon the generic code of the bot takes the weapon for (zoom, shield and burst modes are avoided on purpose)
-Weapon ProxyWeapon (DodRole role);
+// the kind of a weapon as the generic code of the bot (aim, fight style, camping) knows it
+WeaponType TypeOfRole (DodRole role);
+
+// the bits of pev->weapons (the ids of the server, up to 31) of the weapons of a role, of all the guns, of the primary ones (all but the pistols), of the sniper rifles
+uint32_t RoleMask (DodRole role);
+uint32_t GunMask ();
+uint32_t PrimaryMask ();
+uint32_t SniperMask ();
 
 // the keys of the entity data of the map (every key of every entity while it loads), the points are collected from them
 void OnObjectiveKeyValue (edict_t *ent, const KeyValueData *kvd);

@@ -74,19 +74,6 @@ TEST_CASE ("unit/support_conf") {
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
   HOST_REQUIRE (cs.entered () != 0);
 
-  conf.InitWeapons ();
-
-  // table aliases first, equipment aliases second, "none" fallback last
-  CHECK (util.WeaponIdToAlias (Weapon::USP) == "usp");
-  CHECK (util.WeaponIdToAlias (Weapon::AK47) == "ak47");
-  CHECK (util.WeaponIdToAlias (Weapon::Knife) == "knife");
-  CHECK (util.WeaponIdToAlias (Weapon::Flashbang) == "flash");
-  CHECK (util.WeaponIdToAlias (Weapon::Explosive) == "hegren");
-  CHECK (util.WeaponIdToAlias (Weapon::Smoke) == "sgren");
-  CHECK (util.WeaponIdToAlias (Weapon::Armor) == "vest");
-  CHECK (util.WeaponIdToAlias (Weapon::ArmorHelm) == "vesthelm");
-  CHECK (util.WeaponIdToAlias (Weapon::Defuser) == "defuser");
-  CHECK (util.WeaponIdToAlias (Weapon::Invalid) == "none");
 
   // fake steam ids are off by default: everything is a plain BOT
   CHECK (util.GetFakeSteamId (nullptr) == "BOT");

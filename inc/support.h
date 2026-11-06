@@ -16,22 +16,6 @@ private:
 
   ystl::Array<ystl::String> sentences_ {};
 
-private:
-private:
-  // equipment aliases for weapon ids outside the weapon table
-  static constexpr struct EquipmentAlias {
-    Weapon id {};
-    ystl::StringRef alias {};
-    ystl::StringRef full_name {};
-  } kEquipmentAliases[] = {
-    { Weapon::Flashbang, "flash",    "Concussion Grenade"     },
-    { Weapon::Explosive, "hegren",   "High-Explosive Grenade" },
-    { Weapon::Smoke,     "sgren",    "Smoke Grenade"          },
-    { Weapon::Armor,     "vest",     "Kevlar Vest"            },
-    { Weapon::ArmorHelm, "vesthelm", "Kevlar Vest and Helmet" },
-    { Weapon::Defuser,   "defuser",  "Defuser Kit"            },
-  };
-
 public:
   Support ();
   ~Support () = default;
@@ -39,9 +23,6 @@ public:
 public:
   // need to send welcome message ?
   void CheckWelcome ();
-
-  // converts weapon id to alias name
-  ystl::StringRef WeaponIdToAlias (Weapon id);
 
   // nearest player search helper
   // nearest player search parameters, designated initializers at call sites

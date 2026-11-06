@@ -130,24 +130,6 @@ void Bot::AvoidGrenades () {
         }
       }
     }
-    else if (cv_smoke_grenade_checks.As<int> () == 1 && (pent->v.flags & FL_ONGROUND) && grenade.kind == GrenadeKind::Smoke) {
-      if (SeesEntity (pent->v.origin) && IsInFov (pent->v.origin - GetEyesPos ()) < pev->fov / 3.0f) {
-        const ystl::Vector ent_origin = game.GetEntityOrigin (pent);
-        const ystl::Vector between_us = pev->v_angle.forward ();
-        const ystl::Vector between_nade = (ent_origin - pev->origin).normalize ();
-        const ystl::Vector between_result = ((between_nade.get2d () * 150.0f + ent_origin) - pev->origin).normalize ();
-
-        // visibility already proven by the gate above, no second trace
-        if ((between_nade | between_us) > (between_nade | between_result)) {
-          const float distance = ent_origin.distance (pev->origin);
-
-          // shrink bot's viewing distance to smoke grenade's distance
-          if (view_distance_ > distance) {
-            view_distance_ = distance;
-          }
-        }
-      }
-    }
   }
 }
 
@@ -346,10 +328,6 @@ void Bot::SetIdealReactionTimers (bool actual) {
     return;
   }
   ideal_reaction_time_ = rg (difficulty_data_->reaction[0], difficulty_data_->reaction[1]);
-}
-
-bool Bot::IsIgnoredItem (edict_t *ent) {
-  return ignored_items_.contains (ent);
 }
 
 ystl::Vector Bot::GetCampDirection (const ystl::Vector &dest) {
@@ -685,23 +663,6 @@ void Bot::OverrideConditions () {
     }
   }
 
-  // special handling for reloading
-  if (!game_state.IsRoundOver () && tid == TaskId::Normal && reload_data_.state != Reload::None && reload_data_.is_reloading && !IsDucking () &&
-      !IsInNarrowPlace ()) {
-
-    const auto max_clip = conf.FindWeaponById (current_weapon_).max_clip;
-    const auto cur_clip = GetAmmoInClip ();
-
-    // consider not reloading if full ammo in clip
-    if (cur_clip >= max_clip) {
-      reload_data_.is_reloading = false;
-    }
-
-    if (see_enemy_timer_.greater_than (2.5f) && has_flag (states_, Sense::SuspectEnemy | Sense::HearingEnemy)) {
-      move_speed_ = fear_level_ > agression_level_ ? 0.0f : GetShiftSpeed ();
-      nav_timer_.start ();
-    }
-  }
 }
 
 void Bot::UpdatePredictedIndex () {
@@ -1091,34 +1052,6 @@ void Bot::CheckSpawnConditions () {
     }
   }
 
-  // check if we already switched weapon mode
-  if (check_weapon_switch_ && spawn_timer_.greater_than (rg (3.0f, 4.5f))) {
-    if (HasShield () && IsShieldDrawn ()) {
-      pev->button |= IN_ATTACK2;
-    }
-    else {
-      switch (current_weapon_) {
-      case Weapon::M4A1:
-      case Weapon::USP:
-        CheckSilencer ();
-        break;
-
-      case Weapon::Famas:
-      case Weapon::Glock18:
-        if (rg.chance (50)) {
-          pev->button |= IN_ATTACK2;
-        }
-        break;
-
-      default:
-        break;
-      }
-    }
-
-    // movement in freezetime is disabled, so queue the press for the next think
-    pending_buttons_ |= IN_ATTACK2;
-    check_weapon_switch_ = false;
-  }
 }
 
 void Bot::Logic () {
@@ -1739,8 +1672,7 @@ void Bot::UpdateHearing () {
     const bool close_movement_noise = nearest_distance_sq < ystl::sqrf (650.0f) && !has_flag (best_sound_type, Noise::Zoom);
 
     if (high_priority_sound || close_movement_noise) {
-      if (IsOnFloor () && current_weapon_ != Weapon::C4 && current_weapon_ != Weapon::Explosive && current_weapon_ != Weapon::Smoke &&
-          current_weapon_ != Weapon::Flashbang && !IsKnifeMode ()) {
+      if (IsOnFloor () && !IsKnifeMode ()) {
 
         SelectBestWeapon ();
       }
@@ -1797,29 +1729,6 @@ void Bot::UpdateHearing () {
 
       states_ |= Sense::SeeingEnemy;
       see_enemy_timer_.start ();
-    }
-
-    // check if heard enemy can be shoot through some obstacle
-    else {
-      if (cv_shoots_thru_walls && last_enemy_ == heard_enemy_ && thru_wall_hold_timer_.elapsed () && thru_wall_reroll_timer_.elapsed () &&
-          see_enemy_timer_.less_than (3.0f) && IsPenetrableObstacleCached (heard_enemy_->v.origin)) {
-
-        // roll at most once per backoff interval, so the chance is per-attempt, not per-tick
-        thru_wall_reroll_timer_.start (rg (0.75f, 1.5f));
-
-        if (GetThruWallChance (difficulty_data_->hear_thru_pct)) {
-          DebugMsg ("thru-wall engage (heard): %s.", heard_enemy_->v.netname.str ());
-
-          thru_wall_hold_timer_.start (rg (1.0f, 1.5f));
-
-          states_ |= Sense::SuspectEnemy;
-          aim_flags_ |= AimFlags::LastEnemy;
-        }
-        else {
-          DebugMsg (
-            "thru-wall roll failed (heard): %s, retry in %.1fs.", heard_enemy_->v.netname.str (), thru_wall_reroll_timer_.remaining_time ());
-        }
-      }
     }
   }
 }

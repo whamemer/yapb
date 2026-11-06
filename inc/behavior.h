@@ -72,18 +72,16 @@ public:
       float drop;
       float sway;
     };
-    static constexpr Params kParams[9] = {
+    static constexpr Params kParams[7] = {
       { 0.0f, 0.0f }, // none
       { 0.0f, 0.0f }, // melee
       { 2.0f, 1.4f }, // pistol
-      { 1.0f, 3.2f }, // shotgun
-      { 4.0f, 0.9f }, // zoomrifle
       { 5.0f, 1.8f }, // rifle
       { 3.0f, 2.2f }, // smg
       { 1.5f, 0.5f }, // sniper
       { 6.0f, 2.6f }  // heavy
     };
-    const auto &params = kParams[ystl::clamp<int> (ystl::to_underlying (profile.weapon), 0, 8)];
+    const auto &params = kParams[ystl::clamp<int> (ystl::to_underlying (profile.weapon), 0, 6)];
 
     // 0 close, 1 far; continuous and clamped instead of fixed bands
     const float t = ystl::clamp ((profile.distance - 256.0f) / 1280.0f, 0.0f, 1.0f);
@@ -115,7 +113,6 @@ class BehaviorData {
   friend class DebugPanel;
   friend struct TestHook;
   friend struct ChatHook;
-  friend struct BuyHook;
   friend struct BehaviorHook;
   friend struct CombatHook;
   friend struct ManagerHook;
