@@ -110,7 +110,7 @@ void Manager::ForEach (ForEachBot handler) {
   }
 }
 
-CreateResult Manager::Create (ystl::StringRef name, Difficulty difficulty, Personality personality, Team team, Skin skin, bool diff_locked) {
+CreateResult Manager::Create (ystl::StringRef name, Difficulty difficulty, Personality personality, Team team, bool diff_locked) {
   // prepare bot entity for creation with team, difficulty and name
 
   edict_t *bot = nullptr;
@@ -206,7 +206,7 @@ CreateResult Manager::Create (ystl::StringRef name, Difficulty difficulty, Perso
   if (game.IsNullEntity (bot)) {
     return CreateResult::MaxPlayersReached;
   }
-  auto object = ystl::make_unique<Bot> (bot, difficulty, personality, team, skin, diff_locked);
+  auto object = ystl::make_unique<Bot> (bot, difficulty, personality, team, diff_locked);
   const auto index = object->Index ();
 
   // seed random number generator
@@ -456,13 +456,12 @@ uint8_t TickManager::ComputeMsec (const Bot *bot) const {
   return static_cast<uint8_t> (ystl::clamp (msec, 1, 255));
 }
 
-void Manager::Addbot (ystl::StringRef name, Difficulty difficulty, Personality personality, Team team, Skin skin, bool manual) {
+void Manager::Addbot (ystl::StringRef name, Difficulty difficulty, Personality personality, Team team, bool manual) {
   // this function putting bot creation process to queue to prevent engine crashes
 
   const bool explicit_difficulty = difficulty >= Difficulty::Noob && difficulty <= Difficulty::Expert;
   Request request { .manual = manual,
     .diff_locked = manual && explicit_difficulty,
-    .skin = skin,
     .team = team,
     .personality = personality,
     .difficulty = difficulty,
@@ -483,7 +482,6 @@ void Manager::QueueBotRequest (Request &&request) {
       request.difficulty = saved.difficulty;
       request.personality = saved.personality;
       request.team = saved.team;
-      request.skin = saved.skin;
       request.diff_locked = saved.diff_locked;
     }
   }
@@ -493,7 +491,7 @@ void Manager::QueueBotRequest (Request &&request) {
 }
 
 void Manager::Addbot (
-  ystl::StringRef name, ystl::StringRef difficulty, ystl::StringRef personality, ystl::StringRef team, ystl::StringRef skin, bool manual) {
+  ystl::StringRef name, ystl::StringRef difficulty, ystl::StringRef personality, ystl::StringRef team, bool manual) {
   // this function is same as the function above, but accept as parameters string instead of integers
 
   constexpr ystl::StringRef any = "*";
@@ -507,7 +505,6 @@ void Manager::Addbot (
 
   Request request { .manual = manual,
     .diff_locked = manual && explicit_difficulty,
-    .skin = static_cast<Skin> (handle_param (skin)),
     .team = util.ConvertFromCsTeam (static_cast<CSTeam> (handle_param (team))),
     .personality = static_cast<Personality> (handle_param (personality)),
     .difficulty = difficulty_value,
@@ -546,7 +543,7 @@ void Manager::MaintainQuota () {
 
       return;
     }
-    const auto create_result = Create (request.name, request.difficulty, request.personality, request.team, request.skin, request.diff_locked);
+    const auto create_result = Create (request.name, request.difficulty, request.personality, request.team, request.diff_locked);
 
     // only increment quota for manual add on successful creation
     if (request.manual && create_result == CreateResult::Success) {
@@ -899,7 +896,7 @@ void Manager::ServerFill (CSTeam team, Personality personality, Difficulty diffi
   }
 
   for (int i = 0; i < to_add; ++i) {
-    Addbot ("", difficulty, personality, util.ConvertFromCsTeam (team), Skin::Random, true);
+    Addbot ("", difficulty, personality, util.ConvertFromCsTeam (team), true);
   }
   ctrl.Msg ("Fill server with %s bots...", &kTeams[ystl::to_underlying (team)][0]);
 }
@@ -1309,7 +1306,7 @@ void Manager::Destroy () {
   ystl::memzero (bots_by_index_, sizeof (bots_by_index_));
 }
 
-Bot::Bot (edict_t *bot, Difficulty difficulty, Personality personality, Team team, Skin skin, bool diff_locked) {
+Bot::Bot (edict_t *bot, Difficulty difficulty, Personality personality, Team team, bool diff_locked) {
   // this function does core operation of creating bot, it's called by addbot, when bot setup completed,
 
   const int client_index = game.IndexOfEntity (bot);
@@ -1480,7 +1477,6 @@ Bot::Bot (edict_t *bot, Difficulty difficulty, Personality personality, Team tea
 
   // assign team and class
   wanted_team_ = util.ConvertFromCsTeam (team);
-  wanted_skin_ = skin;
 
   tasks_.Reserve (ystl::to_underlying (TaskId::Num));
 
@@ -1603,7 +1599,6 @@ void Manager::DisconnectBot (Bot *bot) {
       saved.difficulty = bot->difficulty_;
       saved.personality = bot->personality_;
       saved.team = bot->team_;
-      saved.skin = bot->wanted_skin_;
       saved.diff_locked = bot->diff_locked_;
     }
     saved_bots_.emplace_last (ystl::move (saved));

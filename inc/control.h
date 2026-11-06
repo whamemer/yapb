@@ -31,8 +31,6 @@ enum class MenuId : int32_t {
   Personality,
   Difficulty,
   TeamSelect,
-  TerroristSelect,
-  CTSelect,
   Commands,
   NodeMainPage1,
   NodeMainPage2,
@@ -201,7 +199,6 @@ private:
   CommandResult MenuPersonality (int item);
   CommandResult MenuDifficulty (int item);
   CommandResult MenuTeamSelect (int item);
-  CommandResult MenuClassSelect (int item);
   CommandResult MenuCommands (int item);
   CommandResult MenuGraphPage1 (int item);
   CommandResult MenuGraphPage2 (int item);

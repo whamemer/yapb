@@ -23,7 +23,6 @@ CommandResult Control::CmdAddBot () {
     difficulty,
     personality,
     team,
-    model,
     name,
     max
   };
@@ -50,8 +49,7 @@ CommandResult Control::CmdAddBot () {
     args_.set (difficulty, "4");
     args_.set (personality, "1");
   }
-  bots.Addbot (Arg<ystl::StringRef> (name), Arg<ystl::StringRef> (difficulty), Arg<ystl::StringRef> (personality), Arg<ystl::StringRef> (team),
-    Arg<ystl::StringRef> (model), true);
+  bots.Addbot (Arg<ystl::StringRef> (name), Arg<ystl::StringRef> (difficulty), Arg<ystl::StringRef> (personality), Arg<ystl::StringRef> (team), true);
 
   return CommandResult::Handled;
 }
@@ -2291,37 +2289,8 @@ CommandResult Control::MenuTeamSelect (int item) {
   case 5:
     inter_menu_data_[1] = item;
 
-    if (item == 5) {
-      inter_menu_data_[2] = item;
-
-      bots.Addbot ("", static_cast<Difficulty> (inter_menu_data_[0]), static_cast<Personality> (inter_menu_data_[3]),
-        util.ConvertFromCsTeam (static_cast<CSTeam> (inter_menu_data_[1])), static_cast<Skin> (inter_menu_data_[2]), true);
-    }
-    else {
-      ShowMenu (item == 1 ? MenuId::TerroristSelect : MenuId::CTSelect);
-    }
-    break;
-
-  case 10:
-    CloseMenu ();
-    break;
-  }
-  return CommandResult::Handled;
-}
-
-CommandResult Control::MenuClassSelect (int item) {
-  CloseMenu (); // reset menu display
-
-  switch (item) {
-  case 1:
-  case 2:
-  case 3:
-  case 4:
-  case 5:
-  case 6:
-    inter_menu_data_[2] = item;
     bots.Addbot ("", static_cast<Difficulty> (inter_menu_data_[0]), static_cast<Personality> (inter_menu_data_[3]),
-      util.ConvertFromCsTeam (static_cast<CSTeam> (inter_menu_data_[1])), static_cast<Skin> (inter_menu_data_[2]), true);
+      util.ConvertFromCsTeam (static_cast<CSTeam> (inter_menu_data_[1])), true);
     break;
 
   case 10:
@@ -3391,7 +3360,7 @@ void Control::RegisterCommands () {
     &Control::CmdDebugTranslate);
 
   // build main commands - use emplace to construct in-place
-  cmds_.emplace ("add/addbot/add_all/addbot_all/add_axi/addbot_axi/addhs/addhs_axi/addhs_all", "add [difficulty] [personality] [team] [model] [name]",
+  cmds_.emplace ("add/addbot/add_all/addbot_all/add_axi/addbot_axi/addhs/addhs_axi/addhs_all", "add [difficulty] [personality] [team] [name]",
     "Adding specific bot into the game.", &Control::CmdAddBot);
 
   cmds_.emplace (
@@ -3579,33 +3548,11 @@ void Control::CreateMenus () {
   // team select menu
   menus_.emplace (MenuId::TeamSelect, keys (5),
     "\\ySelect a Team\\w\n\n"
-    "1. Terrorist Force\n"
-    "2. Counter-Terrorist Force\n\n"
+    "1. Axis\n"
+    "2. Allies\n\n"
     "5. Auto-select\n\n"
     "0. Exit",
     &Control::MenuTeamSelect);
-
-  // terrorist model select menu
-  menus_.emplace (MenuId::TerroristSelect, keys (5),
-    "\\ySelect an Appearance\\w\n\n"
-    "1. Phoenix Connexion\n"
-    "2. L337 Krew\n"
-    "3. Arctic Avengers\n"
-    "4. Guerilla Warfare\n\n"
-    "5. Auto-select\n\n"
-    "0. Exit",
-    &Control::MenuClassSelect);
-
-  // counter-terrorist model select menu
-  menus_.emplace (MenuId::CTSelect, keys (5),
-    "\\ySelect an Appearance\\w\n\n"
-    "1. Seal Team 6 (DEVGRU)\n"
-    "2. German GSG-9\n"
-    "3. UK SAS\n"
-    "4. French GIGN\n\n"
-    "5. Auto-select\n\n"
-    "0. Exit",
-    &Control::MenuClassSelect);
 
   // command menu
   menus_.emplace (MenuId::Commands, keys (2),

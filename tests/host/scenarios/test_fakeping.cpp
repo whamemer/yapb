@@ -98,7 +98,7 @@ TEST_CASE ("unit/fakeping_calc") {
     CHECK (base <= hi);
   }
 
-  bots.Addbot ("PingB", Difficulty::Normal, Personality::Normal, Team::CT, Skin::Urban, true);
+  bots.Addbot ("PingB", Difficulty::Normal, Personality::Normal, Team::CT, true);
   HOST_REQUIRE (testhost::PumpBots (engine, 1));
 
   Bot *bot = testhost::FindBot ("PingB");

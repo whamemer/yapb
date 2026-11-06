@@ -212,8 +212,8 @@ TEST_CASE ("unit/practice_update") {
   BootPractice (engine, cs);
   practice.Load ();
 
-  bots.Addbot ("PracVictim", Difficulty::Normal, Personality::Normal, Team::Terrorist, Skin::Terror, true);
-  bots.Addbot ("PracAttacker", Difficulty::Normal, Personality::Normal, Team::CT, Skin::Urban, true);
+  bots.Addbot ("PracVictim", Difficulty::Normal, Personality::Normal, Team::Terrorist, true);
+  bots.Addbot ("PracAttacker", Difficulty::Normal, Personality::Normal, Team::CT, true);
   HOST_REQUIRE (testhost::PumpBots (engine, 2));
 
   Bot *victim = testhost::FindBot ("PracVictim");

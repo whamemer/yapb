@@ -241,9 +241,9 @@ TEST_CASE ("unit/chatlib_bot") {
   BootChat (engine, cs);
   InjectKeyword ("XYZZYQ", "Hi there");
 
-  bots.Addbot ("ChatB", Difficulty::Normal, Personality::Normal, Team::Terrorist, Skin::Terror, true);
-  bots.Addbot ("ChatC", Difficulty::Normal, Personality::Normal, Team::Terrorist, Skin::Terror, true);
-  bots.Addbot ("ChatD", Difficulty::Normal, Personality::Normal, Team::CT, Skin::Urban, true);
+  bots.Addbot ("ChatB", Difficulty::Normal, Personality::Normal, Team::Terrorist, true);
+  bots.Addbot ("ChatC", Difficulty::Normal, Personality::Normal, Team::Terrorist, true);
+  bots.Addbot ("ChatD", Difficulty::Normal, Personality::Normal, Team::CT, true);
   HOST_REQUIRE (testhost::PumpBots (engine, 3));
 
   Bot *b = testhost::FindBot ("ChatB");
@@ -383,7 +383,7 @@ TEST_CASE ("unit/chat_api") {
 
   BootChat (engine, cs);
 
-  bots.Addbot ("ChatApi", Difficulty::Normal, Personality::Normal, Team::Terrorist, Skin::Terror, true);
+  bots.Addbot ("ChatApi", Difficulty::Normal, Personality::Normal, Team::Terrorist, true);
   HOST_REQUIRE (testhost::PumpBots (engine, 1));
 
   Bot *bot = testhost::FindBot ("ChatApi");
@@ -615,7 +615,7 @@ TEST_CASE ("unit/chatlib_banks") {
   // every exact buffer assert below (dice legs are covered above)
   cv_language.Set ("xx");
 
-  bots.Addbot ("BankB", Difficulty::Normal, Personality::Normal, Team::Terrorist, Skin::Terror, true);
+  bots.Addbot ("BankB", Difficulty::Normal, Personality::Normal, Team::Terrorist, true);
   HOST_REQUIRE (testhost::PumpBots (engine, 1));
 
   Bot *bot = testhost::FindBot ("BankB");

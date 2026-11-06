@@ -638,28 +638,6 @@ inline ConVar cv_save_bots {
   }
 };
 
-inline ConVar cv_botskin_t {
-  {
-    .name = "botskin_t",
-    .value = "0",
-    .info = "Specifies the bot's wanted skin for the Terrorist team.",
-    .bounded = true,
-    .min = 0.0f,
-    .max = 5.0f,
-  }
-};
-
-inline ConVar cv_botskin_ct {
-  {
-    .name = "botskin_ct",
-    .value = "0",
-    .info = "Specifies the bot's wanted skin for the CT team.",
-    .bounded = true,
-    .min = 0.0f,
-    .max = 5.0f,
-  }
-};
-
 inline ConVar cv_preferred_personality {
   {
     .name = "preferred_personality",

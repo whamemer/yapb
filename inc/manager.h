@@ -48,7 +48,6 @@ struct DifficultyData {
 struct Request {
   bool manual {};
   bool diff_locked {}; // keep difficulty fixed, ignore global/auto changes
-  Skin skin {};
   Team team {};
   Personality personality {};
   Difficulty difficulty {};
@@ -106,7 +105,7 @@ private:
   float voice_menu_time_[kGameMaxPlayers] {};
 
 protected:
-  CreateResult Create (ystl::StringRef name, Difficulty difficulty, Personality personality, Team team, Skin skin, bool diff_locked);
+  CreateResult Create (ystl::StringRef name, Difficulty difficulty, Personality personality, Team team, bool diff_locked);
 
 public:
   Manager ();
@@ -144,9 +143,9 @@ public:
   void DestroyKillerEntity ();
   void TouchKillerEntity (Bot *bot);
   void Destroy ();
-  void Addbot (ystl::StringRef name, Difficulty difficulty, Personality personality, Team team, Skin skin, bool manual);
+  void Addbot (ystl::StringRef name, Difficulty difficulty, Personality personality, Team team, bool manual);
   void Addbot (
-    ystl::StringRef name, ystl::StringRef difficulty, ystl::StringRef personality, ystl::StringRef team, ystl::StringRef skin, bool manual);
+    ystl::StringRef name, ystl::StringRef difficulty, ystl::StringRef personality, ystl::StringRef team, bool manual);
   void ServerFill (CSTeam team, Personality personality = Personality::Normal, Difficulty difficulty = Difficulty::Invalid, int num_to_add = -1);
   void KickEveryone (bool instant = false, bool zero_quota = true, bool silent = false);
   void KickBot (int index);
@@ -179,7 +178,7 @@ public:
   }
 
   void CreateRandom (bool manual = false) {
-    Addbot ("", Difficulty::Invalid, Personality::Invalid, Team::Invalid, Skin::Random, manual);
+    Addbot ("", Difficulty::Invalid, Personality::Invalid, Team::Invalid, manual);
   }
 
   bool EnemySpotted () const {

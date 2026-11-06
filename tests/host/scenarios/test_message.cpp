@@ -135,7 +135,7 @@ TEST_CASE ("unit/message_dispatch") {
   msgs.EnsureMessages ();
   CHECK (msgs.Id (NetMsg::TextMsg) == kTextMsg);
 
-  bots.Addbot ("DispBot", Difficulty::Normal, Personality::Normal, Team::CT, Skin::Urban, true);
+  bots.Addbot ("DispBot", Difficulty::Normal, Personality::Normal, Team::CT, true);
   HOST_REQUIRE (testhost::PumpBots (engine, 1));
 
   Bot *bot = testhost::FindBot ("DispBot");
@@ -166,7 +166,7 @@ TEST_CASE ("unit/message_items") {
   CHECK (msgs.Add ("AmmoX", kAmmo) == kAmmo);
   CHECK (msgs.Add ("WeaponList", kWeaponList) == kWeaponList);
 
-  bots.Addbot ("ItemBot", Difficulty::Normal, Personality::Normal, Team::CT, Skin::Urban, true);
+  bots.Addbot ("ItemBot", Difficulty::Normal, Personality::Normal, Team::CT, true);
   HOST_REQUIRE (testhost::PumpBots (engine, 1));
 
   Bot *bot = testhost::FindBot ("ItemBot");
@@ -253,7 +253,7 @@ TEST_CASE ("unit/message_clan_ready") {
 
   CHECK (msgs.Add ("TextMsg", kTextMsg) == kTextMsg);
 
-  bots.Addbot ("ClanAllies", Difficulty::Normal, Personality::Normal, Team::CT, Skin::Urban, true);
+  bots.Addbot ("ClanAllies", Difficulty::Normal, Personality::Normal, Team::CT, true);
   HOST_REQUIRE (testhost::PumpBots (engine, 1));
 
   Bot *allies = testhost::FindBot ("ClanAllies");
@@ -298,8 +298,8 @@ TEST_CASE ("unit/message_round") {
   CHECK (msgs.Add ("ResetHUD", kResetHUD) == kResetHUD);
   CHECK (msgs.Add ("RoundState", kRoundState) == kRoundState);
 
-  bots.Addbot ("RoundA", Difficulty::Normal, Personality::Normal, Team::Terrorist, Skin::Terror, true);
-  bots.Addbot ("RoundB", Difficulty::Normal, Personality::Normal, Team::CT, Skin::Urban, true);
+  bots.Addbot ("RoundA", Difficulty::Normal, Personality::Normal, Team::Terrorist, true);
+  bots.Addbot ("RoundB", Difficulty::Normal, Personality::Normal, Team::CT, true);
   HOST_REQUIRE (testhost::PumpBots (engine, 2));
 
   Bot *a = testhost::FindBot ("RoundA");

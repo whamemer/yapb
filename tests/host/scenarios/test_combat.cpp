@@ -333,7 +333,7 @@ TEST_CASE ("unit/combat_senses") {
 
   BootCombat (engine, cs);
 
-  bots.Addbot ("CbtB", Difficulty::Normal, Personality::Normal, Team::Terrorist, Skin::Terror, true);
+  bots.Addbot ("CbtB", Difficulty::Normal, Personality::Normal, Team::Terrorist, true);
   HOST_REQUIRE (testhost::PumpBots (engine, 1));
 
   Bot *bot = testhost::FindBot ("CbtB");
@@ -485,7 +485,7 @@ TEST_CASE ("unit/combat_fire") {
 
   BootCombat (engine, cs);
 
-  bots.Addbot ("CbtF", Difficulty::Normal, Personality::Normal, Team::Terrorist, Skin::Terror, true);
+  bots.Addbot ("CbtF", Difficulty::Normal, Personality::Normal, Team::Terrorist, true);
   HOST_REQUIRE (testhost::PumpBots (engine, 1));
 
   Bot *bot = testhost::FindBot ("CbtF");
@@ -589,7 +589,7 @@ TEST_CASE ("unit/combat_watch") {
 
   BootCombat (engine, cs);
 
-  bots.Addbot ("CbtW", Difficulty::Expert, Personality::Normal, Team::Terrorist, Skin::Terror, true);
+  bots.Addbot ("CbtW", Difficulty::Expert, Personality::Normal, Team::Terrorist, true);
   HOST_REQUIRE (testhost::PumpBots (engine, 1));
 
   Bot *bot = testhost::FindBot ("CbtW");
@@ -670,7 +670,7 @@ TEST_CASE ("scenario/combat_engagement") {
 
   BootCombat (engine, cs);
 
-  bots.Addbot ("EngB", Difficulty::Expert, Personality::Rusher, Team::Terrorist, Skin::Terror, true);
+  bots.Addbot ("EngB", Difficulty::Expert, Personality::Rusher, Team::Terrorist, true);
   HOST_REQUIRE (testhost::PumpBots (engine, 1));
 
   Bot *bot = testhost::FindBot ("EngB");
@@ -741,7 +741,7 @@ TEST_CASE ("unit/combat_predicates_extra") {
 
   BootCombat (engine, cs);
 
-  bots.Addbot ("CbtX", Difficulty::Normal, Personality::Normal, Team::Terrorist, Skin::Terror, true);
+  bots.Addbot ("CbtX", Difficulty::Normal, Personality::Normal, Team::Terrorist, true);
   HOST_REQUIRE (testhost::PumpBots (engine, 1));
 
   Bot *bot = testhost::FindBot ("CbtX");
@@ -814,7 +814,7 @@ TEST_CASE ("unit/combat_attack_move") {
 
   BootCombat (engine, cs);
 
-  bots.Addbot ("CbtM", Difficulty::Normal, Personality::Normal, Team::Terrorist, Skin::Terror, true);
+  bots.Addbot ("CbtM", Difficulty::Normal, Personality::Normal, Team::Terrorist, true);
   HOST_REQUIRE (testhost::PumpBots (engine, 1));
 
   Bot *bot = testhost::FindBot ("CbtM");
@@ -868,7 +868,7 @@ TEST_CASE ("unit/combat_knife_close_stay") {
 
   BootCombat (engine, cs);
 
-  bots.Addbot ("KnSt", Difficulty::Normal, Personality::Normal, Team::Terrorist, Skin::Terror, true);
+  bots.Addbot ("KnSt", Difficulty::Normal, Personality::Normal, Team::Terrorist, true);
   HOST_REQUIRE (testhost::PumpBots (engine, 1));
 
   Bot *bot = testhost::FindBot ("KnSt");
@@ -915,7 +915,7 @@ TEST_CASE ("unit/combat_bulwark") {
   BootCombat (engine, cs);
   cv_use_hitbox_enemy_targeting.Set (1);
 
-  bots.Addbot ("BlkB", Difficulty::Normal, Personality::Normal, Team::Terrorist, Skin::Terror, true);
+  bots.Addbot ("BlkB", Difficulty::Normal, Personality::Normal, Team::Terrorist, true);
   HOST_REQUIRE (testhost::PumpBots (engine, 1));
 
   Bot *bot = testhost::FindBot ("BlkB");
@@ -1137,7 +1137,7 @@ TEST_CASE ("unit/combat_lurk") {
 
   BootCombat (engine, cs);
 
-  bots.Addbot ("LrkB", Difficulty::Normal, Personality::Normal, Team::Terrorist, Skin::Terror, true);
+  bots.Addbot ("LrkB", Difficulty::Normal, Personality::Normal, Team::Terrorist, true);
   HOST_REQUIRE (testhost::PumpBots (engine, 1));
 
   Bot *bot = testhost::FindBot ("LrkB");
@@ -1234,7 +1234,7 @@ TEST_CASE ("unit/combat_notice") {
 
   BootCombat (engine, cs);
 
-  bots.Addbot ("NtcB", Difficulty::Normal, Personality::Normal, Team::Terrorist, Skin::Terror, true);
+  bots.Addbot ("NtcB", Difficulty::Normal, Personality::Normal, Team::Terrorist, true);
   HOST_REQUIRE (testhost::PumpBots (engine, 1));
 
   Bot *bot = testhost::FindBot ("NtcB");
@@ -1291,7 +1291,7 @@ TEST_CASE ("unit/combat_pointblank") {
 
   BootCombat (engine, cs);
 
-  bots.Addbot ("NtcC", Difficulty::Normal, Personality::Normal, Team::Terrorist, Skin::Terror, true);
+  bots.Addbot ("NtcC", Difficulty::Normal, Personality::Normal, Team::Terrorist, true);
   HOST_REQUIRE (testhost::PumpBots (engine, 1));
 
   Bot *bot = testhost::FindBot ("NtcC");
@@ -1359,7 +1359,7 @@ TEST_CASE ("unit/combat_sweep") {
 
   BootCombat (engine, cs);
 
-  bots.Addbot ("FcsB", Difficulty::Normal, Personality::Normal, Team::Terrorist, Skin::Terror, true);
+  bots.Addbot ("FcsB", Difficulty::Normal, Personality::Normal, Team::Terrorist, true);
   HOST_REQUIRE (testhost::PumpBots (engine, 1));
 
   Bot *bot = testhost::FindBot ("FcsB");
@@ -1422,7 +1422,7 @@ TEST_CASE ("unit/combat_barrage") {
 
   BootCombat (engine, cs);
 
-  bots.Addbot ("BrgB", Difficulty::Expert, Personality::Normal, Team::Terrorist, Skin::Terror, true);
+  bots.Addbot ("BrgB", Difficulty::Expert, Personality::Normal, Team::Terrorist, true);
   HOST_REQUIRE (testhost::PumpBots (engine, 1));
 
   Bot *bot = testhost::FindBot ("BrgB");
@@ -1539,7 +1539,7 @@ TEST_CASE ("unit/combat_vantage") {
 
   BootCombat (engine, cs);
 
-  bots.Addbot ("VntB", Difficulty::Normal, Personality::Normal, Team::Terrorist, Skin::Terror, true);
+  bots.Addbot ("VntB", Difficulty::Normal, Personality::Normal, Team::Terrorist, true);
   HOST_REQUIRE (testhost::PumpBots (engine, 1));
 
   Bot *bot = testhost::FindBot ("VntB");
@@ -1664,7 +1664,7 @@ TEST_CASE ("unit/combat_ambush") {
 
   BootCombat (engine, cs);
 
-  bots.Addbot ("AmbB", Difficulty::Expert, Personality::Normal, Team::Terrorist, Skin::Terror, true);
+  bots.Addbot ("AmbB", Difficulty::Expert, Personality::Normal, Team::Terrorist, true);
   HOST_REQUIRE (testhost::PumpBots (engine, 1));
 
   Bot *bot = testhost::FindBot ("AmbB");
@@ -1726,7 +1726,7 @@ TEST_CASE ("unit/combat_obscure") {
   BootCombat (engine, cs);
   cv_use_hitbox_enemy_targeting.Set (1);
 
-  bots.Addbot ("ObsB", Difficulty::Expert, Personality::Rusher, Team::Terrorist, Skin::Terror, true);
+  bots.Addbot ("ObsB", Difficulty::Expert, Personality::Rusher, Team::Terrorist, true);
   HOST_REQUIRE (testhost::PumpBots (engine, 1));
 
   Bot *bot = testhost::FindBot ("ObsB");
@@ -1889,7 +1889,7 @@ TEST_CASE ("unit/combat_obscure") {
   CombatHook::InvalidateEnemyUpdate (*bot);
   CHECK (CombatHook::Lookup (*bot) || !CombatHook::Lookup (*bot));
   CombatHook::SetOldButtons (*bot, IN_ATTACK);
-  bots.Addbot ("ObsC", Difficulty::Normal, Personality::Normal, Team::Terrorist, Skin::Terror, true);
+  bots.Addbot ("ObsC", Difficulty::Normal, Personality::Normal, Team::Terrorist, true);
   HOST_REQUIRE (testhost::PumpBots (engine, 2));
   CombatHook::InvalidateEnemyUpdate (*bot);
   CHECK (CombatHook::Lookup (*bot) || !CombatHook::Lookup (*bot));
@@ -1940,9 +1940,9 @@ TEST_CASE ("unit/combat_focus_fire") {
 
   BootCombat (engine, cs);
 
-  bots.Addbot ("FocusA", Difficulty::Normal, Personality::Normal, Team::Terrorist, Skin::Terror, true);
-  bots.Addbot ("FocusB", Difficulty::Normal, Personality::Normal, Team::Terrorist, Skin::Terror, true);
-  bots.Addbot ("FocusC", Difficulty::Normal, Personality::Normal, Team::Terrorist, Skin::Terror, true);
+  bots.Addbot ("FocusA", Difficulty::Normal, Personality::Normal, Team::Terrorist, true);
+  bots.Addbot ("FocusB", Difficulty::Normal, Personality::Normal, Team::Terrorist, true);
+  bots.Addbot ("FocusC", Difficulty::Normal, Personality::Normal, Team::Terrorist, true);
   HOST_REQUIRE (testhost::PumpBots (engine, 3));
 
   Bot *a = testhost::FindBot ("FocusA");

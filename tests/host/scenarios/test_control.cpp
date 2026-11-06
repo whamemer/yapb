@@ -1633,7 +1633,7 @@ TEST_CASE ("unit/control_menuflow") {
   CHECK (pick (one, "10"));
   CHECK (clients[one].MenuId == MenuId::None);
 
-  // ...teamselect and classselect tours add single bots...
+  // ...teamselect tours add single bots...
   open (one);
   CHECK (pick (one, "1"));
   open (one);
@@ -1641,8 +1641,6 @@ TEST_CASE ("unit/control_menuflow") {
   CHECK (pick (one, "2"));
   CHECK (pick (one, "2"));
   CHECK (clients[one].MenuId == MenuId::TeamSelect);
-  CHECK (pick (one, "1"));
-  CHECK (clients[one].MenuId == MenuId::TerroristSelect);
   CHECK (pick (one, "1"));
   CHECK (clients[one].MenuId == MenuId::None);
 
@@ -1662,8 +1660,6 @@ TEST_CASE ("unit/control_menuflow") {
   CHECK (pick (one, "2"));
   CHECK (pick (one, "2"));
   CHECK (pick (one, "2"));
-  CHECK (clients[one].MenuId == MenuId::CTSelect);
-  CHECK (pick (one, "1"));
   CHECK (clients[one].MenuId == MenuId::None);
 
   open (one);
