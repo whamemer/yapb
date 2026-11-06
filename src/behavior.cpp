@@ -1048,7 +1048,7 @@ void Bot::Logic () {
     if (prev_origin_.distance_sq (pev->origin) > ystl::sqrf (512.0f)) {
       ClearSearchNodes ();
 
-      stuck_timer_.invalidate ();
+      stuck_.latch.invalidate ();
       nav_timer_.reset ();
 
       // refreshes node with path context, no-op when far from graph

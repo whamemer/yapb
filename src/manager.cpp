@@ -1553,6 +1553,11 @@ int Manager::GetPlayerPriority (edict_t *ent) {
   if (has_flag (bot->current_travel_flags_, PathFlag::Jump)) {
     return bot->Entindex () + kHighPriority;
   }
+
+  // a bot queued behind someone in a choke has waited its turn, the one ahead yields instead
+  if (bot->IsAvoidQueued ()) {
+    return bot->Entindex () + kHighPriority;
+  }
   const auto task = bot->GetTaskId ();
 
   // higher priority if important task
@@ -1886,7 +1891,8 @@ void Bot::NewRound () {
 
   jump_time_ = 0.0f;
   jump_finished_ = false;
-  stuck_timer_.invalidate ();
+  stuck_.latch.invalidate ();
+  stuck_.anchor = false;
 
   say_text_buffer_.time_next_chat = game.Time ();
   say_text_buffer_.entity_index = -1;
