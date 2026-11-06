@@ -21,7 +21,8 @@ enum class NetMsg : int32_t {
   TextMsg = 13,
   ResetHUD = 26,
   ScreenShake = 27,
-  GameRules = 28
+  GameRules = 28,
+  RoundState = 29
 };
 YSTL_ENABLE_ENUM_HASH (NetMsg);
 
@@ -73,6 +74,7 @@ private:
   void NetMsgDeathMsg ();
   void NetMsgHltv ();
   void NetMsgResetHud ();
+  void NetMsgRoundState ();
 
   // the messages of the game (src/dod.cpp, src/dod_class.cpp)
   void NetMsgDodWeaponList ();

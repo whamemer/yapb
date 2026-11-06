@@ -23,23 +23,12 @@ namespace {
 constexpr int32_t kCurWeapon = 12;
 constexpr int32_t kAmmo = 13;
 constexpr int32_t kWeaponList = 14;
-constexpr int32_t kDamage = 15;
-constexpr int32_t kStatusIcon = 16;
-constexpr int32_t kScreenFade = 17;
-constexpr int32_t kVGUIMenu = 18;
-constexpr int32_t kShowMenu = 19;
-constexpr int32_t kBarTime = 20;
-constexpr int32_t kItemStatus = 21;
-constexpr int32_t kNVGToggle = 22;
-constexpr int32_t kFlashBat = 23;
 constexpr int32_t kTextMsg = 24;
-constexpr int32_t kTeamInfo = 25;
-constexpr int32_t kScoreInfo = 26;
-constexpr int32_t kScoreAttrib = 27;
 constexpr int32_t kDeathMsg = 28;
 constexpr int32_t kHLTV = 29;
 constexpr int32_t kResetHUD = 30;
 constexpr int32_t kSayText = 31; // registered without a handler
+constexpr int32_t kRoundState = 32;
 
 // minimal chain, enough for BotManager::create
 void BuildMsgGraph () {
@@ -176,15 +165,6 @@ TEST_CASE ("unit/message_items") {
   CHECK (msgs.Add ("CurWeapon", kCurWeapon) == kCurWeapon);
   CHECK (msgs.Add ("AmmoX", kAmmo) == kAmmo);
   CHECK (msgs.Add ("WeaponList", kWeaponList) == kWeaponList);
-  CHECK (msgs.Add ("Damage", kDamage) == kDamage);
-  CHECK (msgs.Add ("StatusIcon", kStatusIcon) == kStatusIcon);
-  CHECK (msgs.Add ("ScreenFade", kScreenFade) == kScreenFade);
-  CHECK (msgs.Add ("VGUIMenu", kVGUIMenu) == kVGUIMenu);
-  CHECK (msgs.Add ("ShowMenu", kShowMenu) == kShowMenu);
-  CHECK (msgs.Add ("BarTime", kBarTime) == kBarTime);
-  CHECK (msgs.Add ("ItemStatus", kItemStatus) == kItemStatus);
-  CHECK (msgs.Add ("NVGToggle", kNVGToggle) == kNVGToggle);
-  CHECK (msgs.Add ("FlashBat", kFlashBat) == kFlashBat);
 
   bots.Addbot ("ItemBot", Difficulty::Normal, Personality::Normal, Team::CT, Skin::Urban, true);
   HOST_REQUIRE (testhost::PumpBots (engine, 1));
@@ -313,12 +293,10 @@ TEST_CASE ("unit/message_round") {
   BootMessages (engine, cs);
 
   CHECK (msgs.Add ("TextMsg", kTextMsg) == kTextMsg);
-  CHECK (msgs.Add ("TeamInfo", kTeamInfo) == kTeamInfo);
-  CHECK (msgs.Add ("ScoreInfo", kScoreInfo) == kScoreInfo);
-  CHECK (msgs.Add ("ScoreAttrib", kScoreAttrib) == kScoreAttrib);
   CHECK (msgs.Add ("DeathMsg", kDeathMsg) == kDeathMsg);
   CHECK (msgs.Add ("HLTV", kHLTV) == kHLTV);
   CHECK (msgs.Add ("ResetHUD", kResetHUD) == kResetHUD);
+  CHECK (msgs.Add ("RoundState", kRoundState) == kRoundState);
 
   bots.Addbot ("RoundA", Difficulty::Normal, Personality::Normal, Team::Terrorist, Skin::Terror, true);
   bots.Addbot ("RoundB", Difficulty::Normal, Personality::Normal, Team::CT, Skin::Urban, true);
@@ -347,6 +325,20 @@ TEST_CASE ("unit/message_round") {
   CHECK (a->last_victim_ == b->Ent ());
   SendLongs (nullptr, kDeathMsg, { a_idx }); // too short
   CHECK (a->is_alive_);
+
+  // the state of the round: won and drawn rounds are over, the wait and the running round are not
+  SendLongs (nullptr, kRoundState, { 4 });
+  CHECK (game_state.IsRoundOver ());
+  SendLongs (nullptr, kRoundState, { 1 });
+  CHECK (!game_state.IsRoundOver ());
+  SendLongs (nullptr, kRoundState, { 3 });
+  CHECK (game_state.IsRoundOver ());
+  SendLongs (nullptr, kRoundState, { 0 });
+  CHECK (!game_state.IsRoundOver ());
+  SendLongs (nullptr, kRoundState, { 5 });
+  CHECK (game_state.IsRoundOver ());
+  SendLongs (nullptr, kRoundState, {});
+  CHECK (game_state.IsRoundOver ());
 
   // hltv only restarts the round on the fov reset
   const float round_start = game_state.GetRoundStartTime ();

@@ -93,6 +93,20 @@ void MessageDispatch::NetMsgHltv () {
   }
 }
 
+void MessageDispatch::NetMsgRoundState () {
+  // the state of the round of the game, sent to everybody when it changes: 0 the players wait, 1 running, 3 allies won, 4 axis won, 5 draw
+
+  enum args {
+    state = 0,
+    min = 1
+  };
+
+  if (args_.size () < min) {
+    return;
+  }
+  game_state.SetRoundOver (args_[state].long_ >= 3);
+}
+
 void MessageDispatch::NetMsgResetHud () {
   if (bot_) {
     bot_->hud_initialized_ = true;
@@ -121,6 +135,7 @@ MessageDispatch::MessageDispatch () {
   register_entry ("HLTV", NetMsg::HLTV, &MessageDispatch::NetMsgHltv);
   register_entry ("ResetHUD", NetMsg::ResetHUD, &MessageDispatch::NetMsgResetHud);
   register_entry ("GameRules", NetMsg::GameRules, &MessageDispatch::NetMsgGameRules);
+  register_entry ("RoundState", NetMsg::RoundState, &MessageDispatch::NetMsgRoundState);
 
   // we're need next messages ids but we're won't handle them, so they will be removed from wanted list as soon as they get engine ids
   register_entry ("ShowMenu", NetMsg::ShowMenu, nullptr);

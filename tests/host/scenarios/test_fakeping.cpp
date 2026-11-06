@@ -54,8 +54,8 @@ void BootPing (testhost::FakeEngine &engine, testhost::FakeCSApi &cs) {
   gamefuncs_t table {};
   HOST_REQUIRE (GetEntityAPI (&table, 140) != 0);
 
-  // the game binary loader does not enable the pings, the feature stays opt-in
-  game.AddGameFlag (GameFlags::HasFakePings);
+  // the loader enables the pings outside xash3d
+  HOST_REQUIRE (game.Is (GameFlags::HasFakePings));
 
   game.Precache ();
   table.pfnServerActivate (engine.EdictList (), engine.EdictCount (), 16);

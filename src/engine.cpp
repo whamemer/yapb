@@ -839,6 +839,11 @@ bool Game::LoadGameBinary () {
     }
     game_lib_.load (path);
 
+    // enable fake pings on supported platforms only (no fake pings on xash3d)
+    if (!has_flag (game_flags_, GameFlags::Xash3D | GameFlags::Xash3DLegacy)) {
+      game_flags_ |= GameFlags::HasFakePings;
+    }
+
     // try to load gamedll
     if (!game_lib_) {
       // capture the OS error right after the failed load, dlerror is one-shot
