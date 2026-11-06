@@ -283,10 +283,10 @@ void BuildCombatGraph () {
   planner.Init ();
 }
 
-void BootCombat (testhost::FakeEngine &engine, testhost::FakeCSApi &cs) {
+void BootCombat (testhost::FakeEngine &engine, testhost::FakeGameApi &cs) {
   engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
 
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDLL, cs));
+  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, cs));
   cs.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
@@ -329,7 +329,7 @@ edict_t *MakeFoe (ystl::StringRef name, const ystl::Vector &pos) {
 
 TEST_CASE ("unit/combat_senses") {
   testhost::FakeEngine engine;
-  testhost::FakeCSApi cs {};
+  testhost::FakeGameApi cs {};
 
   BootCombat (engine, cs);
 
@@ -481,7 +481,7 @@ TEST_CASE ("unit/combat_senses") {
 
 TEST_CASE ("unit/combat_fire") {
   testhost::FakeEngine engine;
-  testhost::FakeCSApi cs {};
+  testhost::FakeGameApi cs {};
 
   BootCombat (engine, cs);
 
@@ -585,7 +585,7 @@ TEST_CASE ("unit/combat_fire") {
 
 TEST_CASE ("unit/combat_watch") {
   testhost::FakeEngine engine;
-  testhost::FakeCSApi cs {};
+  testhost::FakeGameApi cs {};
 
   BootCombat (engine, cs);
 
@@ -666,7 +666,7 @@ TEST_CASE ("unit/combat_watch") {
 // full engagement: bot spots an enemy, keeps it, and opens fire on a clear lane
 TEST_CASE ("scenario/combat_engagement") {
   testhost::FakeEngine engine;
-  testhost::FakeCSApi cs {};
+  testhost::FakeGameApi cs {};
 
   BootCombat (engine, cs);
 
@@ -737,7 +737,7 @@ TEST_CASE ("scenario/combat_engagement") {
 
 TEST_CASE ("unit/combat_predicates_extra") {
   testhost::FakeEngine engine;
-  testhost::FakeCSApi cs {};
+  testhost::FakeGameApi cs {};
 
   BootCombat (engine, cs);
 
@@ -810,7 +810,7 @@ TEST_CASE ("unit/combat_predicates_extra") {
 
 TEST_CASE ("unit/combat_attack_move") {
   testhost::FakeEngine engine;
-  testhost::FakeCSApi cs {};
+  testhost::FakeGameApi cs {};
 
   BootCombat (engine, cs);
 
@@ -864,7 +864,7 @@ TEST_CASE ("unit/combat_attack_move") {
 
 TEST_CASE ("unit/combat_knife_close_stay") {
   testhost::FakeEngine engine;
-  testhost::FakeCSApi cs {};
+  testhost::FakeGameApi cs {};
 
   BootCombat (engine, cs);
 
@@ -910,7 +910,7 @@ TEST_CASE ("unit/combat_knife_close_stay") {
 
 TEST_CASE ("unit/combat_bulwark") {
   testhost::FakeEngine engine;
-  testhost::FakeCSApi cs {};
+  testhost::FakeGameApi cs {};
 
   BootCombat (engine, cs);
   cv_use_hitbox_enemy_targeting.Set (1);
@@ -1133,7 +1133,7 @@ TEST_CASE ("unit/combat_bulwark") {
 
 TEST_CASE ("unit/combat_lurk") {
   testhost::FakeEngine engine;
-  testhost::FakeCSApi cs {};
+  testhost::FakeGameApi cs {};
 
   BootCombat (engine, cs);
 
@@ -1230,7 +1230,7 @@ TEST_CASE ("unit/combat_lurk") {
 
 TEST_CASE ("unit/combat_notice") {
   testhost::FakeEngine engine;
-  testhost::FakeCSApi cs {};
+  testhost::FakeGameApi cs {};
 
   BootCombat (engine, cs);
 
@@ -1287,7 +1287,7 @@ TEST_CASE ("unit/combat_notice") {
 
 TEST_CASE ("unit/combat_pointblank") {
   testhost::FakeEngine engine;
-  testhost::FakeCSApi cs {};
+  testhost::FakeGameApi cs {};
 
   BootCombat (engine, cs);
 
@@ -1355,7 +1355,7 @@ TEST_CASE ("unit/combat_pointblank") {
 
 TEST_CASE ("unit/combat_sweep") {
   testhost::FakeEngine engine;
-  testhost::FakeCSApi cs {};
+  testhost::FakeGameApi cs {};
 
   BootCombat (engine, cs);
 
@@ -1418,7 +1418,7 @@ TEST_CASE ("unit/combat_sweep") {
 
 TEST_CASE ("unit/combat_barrage") {
   testhost::FakeEngine engine;
-  testhost::FakeCSApi cs {};
+  testhost::FakeGameApi cs {};
 
   BootCombat (engine, cs);
 
@@ -1535,7 +1535,7 @@ TEST_CASE ("unit/combat_barrage") {
 
 TEST_CASE ("unit/combat_vantage") {
   testhost::FakeEngine engine;
-  testhost::FakeCSApi cs {};
+  testhost::FakeGameApi cs {};
 
   BootCombat (engine, cs);
 
@@ -1660,7 +1660,7 @@ TEST_CASE ("unit/combat_vantage") {
 
 TEST_CASE ("unit/combat_ambush") {
   testhost::FakeEngine engine;
-  testhost::FakeCSApi cs {};
+  testhost::FakeGameApi cs {};
 
   BootCombat (engine, cs);
 
@@ -1721,7 +1721,7 @@ TEST_CASE ("unit/combat_ambush") {
 
 TEST_CASE ("unit/combat_obscure") {
   testhost::FakeEngine engine;
-  testhost::FakeCSApi cs {};
+  testhost::FakeGameApi cs {};
 
   BootCombat (engine, cs);
   cv_use_hitbox_enemy_targeting.Set (1);
@@ -1936,7 +1936,7 @@ TEST_CASE ("unit/combat_obscure") {
 
 TEST_CASE ("unit/combat_focus_fire") {
   testhost::FakeEngine engine;
-  testhost::FakeCSApi cs {};
+  testhost::FakeGameApi cs {};
 
   BootCombat (engine, cs);
 

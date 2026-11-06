@@ -67,8 +67,8 @@ TEST_CASE ("unit/support_conf") {
   testhost::FakeEngine engine;
   engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
 
-  testhost::FakeCSApi cs {};
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDLL, cs));
+  testhost::FakeGameApi cs {};
+  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, cs));
   cs.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
@@ -95,15 +95,15 @@ TEST_CASE ("unit/support_conf") {
   // memory files go through pfnLoadFileForMe like on a real server
   conf.SetupMemoryFiles ();
 
-  testhost::CloseFakeCs (cs);
+  testhost::CloseFakeGame (cs);
 }
 
 TEST_CASE ("unit/support_engine") {
   testhost::FakeEngine engine;
   engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
 
-  testhost::FakeCSApi cs {};
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDLL, cs));
+  testhost::FakeGameApi cs {};
+  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, cs));
   cs.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
@@ -205,7 +205,7 @@ TEST_CASE ("unit/support_engine") {
   CHECK (engine.ServerCommands ().size () == commands_before);
 
   table.pfnServerDeactivate ();
-  testhost::CloseFakeCs (cs);
+  testhost::CloseFakeGame (cs);
 }
 
 TEST_CASE ("unit/support_welcome") {
@@ -215,8 +215,8 @@ TEST_CASE ("unit/support_welcome") {
   // listen server: unlocks the welcome path (dedicated servers skip it)
   engine.SetDedicatedServer (false);
 
-  testhost::FakeCSApi cs {};
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDLL, cs));
+  testhost::FakeGameApi cs {};
+  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, cs));
   cs.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
@@ -288,7 +288,7 @@ TEST_CASE ("unit/support_welcome") {
   util.CheckWelcome ();
   CHECK (engine.ServerCommands ().size () > graph_before);
 
-  testhost::CloseFakeCs (cs);
+  testhost::CloseFakeGame (cs);
 }
 
 } // namespace bot

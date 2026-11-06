@@ -27,8 +27,8 @@ TEST_CASE ("unit/engine_game") {
   seed->v.takedamage = DAMAGE_YES;
   seed->v.movetype = MOVETYPE_PUSH;
 
-  testhost::FakeCSApi cs {};
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDIR "/dod/dlls/" YAPB_TEST_DLLSUFFIX, cs));
+  testhost::FakeGameApi cs {};
+  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDIR "/dod/dlls/" YAPB_TEST_DLLSUFFIX, cs));
   cs.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
@@ -282,15 +282,15 @@ TEST_CASE ("unit/engine_game") {
   CHECK (!cv_enable_query_hook.As<bool> ());
 
   table.pfnServerDeactivate ();
-  testhost::CloseFakeCs (cs);
+  testhost::CloseFakeGame (cs);
 }
 
 TEST_CASE ("unit/engine_cvars") {
   testhost::FakeEngine engine;
   engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
 
-  testhost::FakeCSApi cs {};
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDLL, cs));
+  testhost::FakeGameApi cs {};
+  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, cs));
   cs.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
@@ -345,15 +345,15 @@ TEST_CASE ("unit/engine_cvars") {
   }
   CHECK (found_desc);
 
-  testhost::CloseFakeCs (cs);
+  testhost::CloseFakeGame (cs);
 }
 
 TEST_CASE ("unit/engine_state") {
   testhost::FakeEngine engine;
   engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
 
-  testhost::FakeCSApi cs {};
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDIR "/dod/dlls/" YAPB_TEST_DLLSUFFIX, cs));
+  testhost::FakeGameApi cs {};
+  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDIR "/dod/dlls/" YAPB_TEST_DLLSUFFIX, cs));
   cs.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
@@ -488,7 +488,7 @@ TEST_CASE ("unit/engine_state") {
   CHECK (after_reset.x == 500.0f);
 
   table.pfnServerDeactivate ();
-  testhost::CloseFakeCs (cs);
+  testhost::CloseFakeGame (cs);
 }
 
 } // namespace bot

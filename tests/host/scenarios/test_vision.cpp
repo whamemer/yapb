@@ -128,10 +128,10 @@ void BuildVisionGraph () {
   planner.Init ();
 }
 
-void BootVision (testhost::FakeEngine &engine, testhost::FakeCSApi &cs) {
+void BootVision (testhost::FakeEngine &engine, testhost::FakeGameApi &cs) {
   engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
 
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDLL, cs));
+  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, cs));
   cs.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
@@ -159,7 +159,7 @@ void BootVision (testhost::FakeEngine &engine, testhost::FakeCSApi &cs) {
 
 TEST_CASE ("unit/vision_angles") {
   testhost::FakeEngine engine;
-  testhost::FakeCSApi cs {};
+  testhost::FakeGameApi cs {};
 
   BootVision (engine, cs);
 
@@ -251,7 +251,7 @@ TEST_CASE ("unit/vision_angles") {
 
 TEST_CASE ("unit/vision_sees") {
   testhost::FakeEngine engine;
-  testhost::FakeCSApi cs {};
+  testhost::FakeGameApi cs {};
 
   BootVision (engine, cs);
 
@@ -302,7 +302,7 @@ TEST_CASE ("unit/vision_sees") {
 
 TEST_CASE ("unit/vision_aim") {
   testhost::FakeEngine engine;
-  testhost::FakeCSApi cs {};
+  testhost::FakeGameApi cs {};
 
   BootVision (engine, cs);
 
@@ -399,7 +399,7 @@ TEST_CASE ("unit/vision_aim") {
 
 TEST_CASE ("unit/vision_drift") {
   testhost::FakeEngine engine;
-  testhost::FakeCSApi cs {};
+  testhost::FakeGameApi cs {};
 
   BootVision (engine, cs);
 
@@ -444,7 +444,7 @@ TEST_CASE ("unit/vision_drift") {
 
 TEST_CASE ("unit/vision_nav") {
   testhost::FakeEngine engine;
-  testhost::FakeCSApi cs {};
+  testhost::FakeGameApi cs {};
 
   BootVision (engine, cs);
 

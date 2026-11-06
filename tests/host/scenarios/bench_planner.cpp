@@ -91,10 +91,10 @@ void BuildGridGraph (int side) {
   graph.PopulateNodes ();
 }
 
-void Boot (testhost::FakeEngine &engine, testhost::FakeCSApi &cs) {
+void Boot (testhost::FakeEngine &engine, testhost::FakeGameApi &cs) {
   engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
 
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDLL, cs));
+  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, cs));
   cs.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
@@ -162,7 +162,7 @@ public:
 
 TEST_CASE ("bench/planner") {
   testhost::FakeEngine engine;
-  testhost::FakeCSApi cs {};
+  testhost::FakeGameApi cs {};
 
   Boot (engine, cs);
   BuildGridGraph (kGridSide);
@@ -331,7 +331,7 @@ TEST_CASE ("bench/planner") {
   BENCHMARK_END;
 
   ystl::benchmark::deoptimize_value (added);
-  testhost::CloseFakeCs (cs);
+  testhost::CloseFakeGame (cs);
 }
 
 } // namespace bot

@@ -50,10 +50,10 @@ struct ConfigHook {
 
 namespace {
 
-void BootConfig (testhost::FakeEngine &engine, testhost::FakeCSApi &cs) {
+void BootConfig (testhost::FakeEngine &engine, testhost::FakeGameApi &cs) {
   engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
 
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDLL, cs));
+  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, cs));
   cs.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
@@ -138,7 +138,7 @@ void WriteWaveFile (const ystl::String &path) {
 
 TEST_CASE ("unit/config_lookups") {
   testhost::FakeEngine engine;
-  testhost::FakeCSApi cs {};
+  testhost::FakeGameApi cs {};
 
   BootConfig (engine, cs);
 
@@ -180,7 +180,7 @@ TEST_CASE ("unit/config_lookups") {
 
 TEST_CASE ("unit/config_difficulty") {
   testhost::FakeEngine engine;
-  testhost::FakeCSApi cs {};
+  testhost::FakeGameApi cs {};
 
   BootConfig (engine, cs);
   conf.LoadDifficultyConfig ();
@@ -215,7 +215,7 @@ TEST_CASE ("unit/config_difficulty") {
 
 TEST_CASE ("unit/config_files") {
   testhost::FakeEngine engine;
-  testhost::FakeCSApi cs {};
+  testhost::FakeGameApi cs {};
 
   BootConfig (engine, cs);
 
@@ -345,8 +345,8 @@ TEST_CASE ("unit/config_listen") {
   engine.SetDedicatedServer (false);
   engine.SetCvar ("bind_menu_key", "g");
 
-  testhost::FakeCSApi cs {};
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDLL, cs));
+  testhost::FakeGameApi cs {};
+  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, cs));
   cs.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
@@ -369,18 +369,18 @@ TEST_CASE ("unit/config_listen") {
   }
   CHECK (saw_bind);
 
-  testhost::CloseFakeCs (cs);
+  testhost::CloseFakeGame (cs);
 }
 
 TEST_CASE ("unit/config_mainstay") {
   testhost::FakeEngine engine;
-  testhost::FakeCSApi cs {};
+  testhost::FakeGameApi cs {};
 
   // listen boot: the dedicated flag is cached on first query, unlock before anything asks...
   engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
   engine.SetDedicatedServer (false);
 
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDLL, cs));
+  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, cs));
   cs.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
@@ -460,7 +460,7 @@ TEST_CASE ("unit/config_mainstay") {
 
 TEST_CASE ("unit/config_dialogue") {
   testhost::FakeEngine engine;
-  testhost::FakeCSApi cs {};
+  testhost::FakeGameApi cs {};
 
   BootConfig (engine, cs);
 
@@ -509,7 +509,7 @@ TEST_CASE ("unit/config_dialogue") {
 
 TEST_CASE ("unit/config_tongue") {
   testhost::FakeEngine engine;
-  testhost::FakeCSApi cs {};
+  testhost::FakeGameApi cs {};
 
   BootConfig (engine, cs);
 
@@ -598,7 +598,7 @@ TEST_CASE ("unit/config_tongue") {
 
 TEST_CASE ("unit/config_staples") {
   testhost::FakeEngine engine;
-  testhost::FakeCSApi cs {};
+  testhost::FakeGameApi cs {};
 
   BootConfig (engine, cs);
 
@@ -683,11 +683,11 @@ TEST_CASE ("unit/config_staples") {
 
 TEST_CASE ("unit/config_gamedef") {
   testhost::FakeEngine engine;
-  testhost::FakeCSApi cs {};
+  testhost::FakeGameApi cs {};
 
   engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
 
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDLL, cs));
+  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, cs));
   cs.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
@@ -728,7 +728,7 @@ TEST_CASE ("unit/config_gamedef") {
 
 TEST_CASE ("unit/config_versions") {
   testhost::FakeEngine engine;
-  testhost::FakeCSApi cs {};
+  testhost::FakeGameApi cs {};
 
   BootConfig (engine, cs);
 

@@ -85,8 +85,8 @@ TEST_CASE ("unit/graph_core") {
   engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
   testhost::InstallEngineTables (engine);
 
-  testhost::FakeCSApi cs {};
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDLL, cs));
+  testhost::FakeGameApi cs {};
+  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, cs));
   cs.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
@@ -408,15 +408,15 @@ TEST_CASE ("unit/graph_core") {
   sv_gravity.Set (800);
 
   graph.Reset ();
-  testhost::CloseFakeCs (cs);
+  testhost::CloseFakeGame (cs);
 }
 
 TEST_CASE ("unit/graph_edit") {
   testhost::FakeEngine engine;
   engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
 
-  testhost::FakeCSApi cs {};
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDLL, cs));
+  testhost::FakeGameApi cs {};
+  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, cs));
   cs.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
@@ -638,7 +638,7 @@ TEST_CASE ("unit/graph_edit") {
   graph.SetEditFlag (GraphEdit::Off);
   ResetEdit ();
   table.pfnServerDeactivate ();
-  testhost::CloseFakeCs (cs);
+  testhost::CloseFakeGame (cs);
 }
 
 TEST_CASE ("unit/graph_serial") {
@@ -646,8 +646,8 @@ TEST_CASE ("unit/graph_serial") {
   engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
   testhost::InstallEngineTables (engine);
 
-  testhost::FakeCSApi cs {};
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDLL, cs));
+  testhost::FakeGameApi cs {};
+  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, cs));
   cs.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
@@ -744,7 +744,7 @@ TEST_CASE ("unit/graph_serial") {
   CHECK ((graph.paths_[1].end - ystl::Vector (40.0f, 50.0f, 0.0f)).length () < 0.02f);
 
   ResetEdit ();
-  testhost::CloseFakeCs (cs);
+  testhost::CloseFakeGame (cs);
 }
 
 TEST_CASE ("unit/graph_gaps") {
@@ -752,8 +752,8 @@ TEST_CASE ("unit/graph_gaps") {
   engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
   testhost::InstallEngineTables (engine);
 
-  testhost::FakeCSApi cs {};
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDLL, cs));
+  testhost::FakeGameApi cs {};
+  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, cs));
   cs.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
@@ -1036,7 +1036,7 @@ TEST_CASE ("unit/graph_gaps") {
   graph.Reset ();
   bots.Destroy ();
   table.pfnServerDeactivate ();
-  testhost::CloseFakeCs (cs);
+  testhost::CloseFakeGame (cs);
 }
 
 TEST_CASE ("unit/graph_urls") {
@@ -1044,8 +1044,8 @@ TEST_CASE ("unit/graph_urls") {
   engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
   testhost::InstallEngineTables (engine);
 
-  testhost::FakeCSApi cs {};
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDLL, cs));
+  testhost::FakeGameApi cs {};
+  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, cs));
   cs.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
@@ -1134,7 +1134,7 @@ TEST_CASE ("unit/graph_urls") {
   cv_graph_url_upload.Set ("@workers");
 
   bots.Destroy ();
-  testhost::CloseFakeCs (cs);
+  testhost::CloseFakeGame (cs);
 }
 
 TEST_CASE ("unit/graph_walls") {
@@ -1142,8 +1142,8 @@ TEST_CASE ("unit/graph_walls") {
   engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
   testhost::InstallEngineTables (engine);
 
-  testhost::FakeCSApi cs {};
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDLL, cs));
+  testhost::FakeGameApi cs {};
+  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, cs));
   cs.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
@@ -1219,7 +1219,7 @@ TEST_CASE ("unit/graph_walls") {
   CHECK (!mode_walls.HasWalls ());
 
   bots.Destroy ();
-  testhost::CloseFakeCs (cs);
+  testhost::CloseFakeGame (cs);
 }
 
 TEST_CASE ("unit/graph_build") {
@@ -1228,8 +1228,8 @@ TEST_CASE ("unit/graph_build") {
   engine.SetDedicatedServer (false); // listen server: recovered graphs carry a mark
   testhost::InstallEngineTables (engine);
 
-  testhost::FakeCSApi cs {};
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDLL, cs));
+  testhost::FakeGameApi cs {};
+  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, cs));
   cs.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
@@ -1712,7 +1712,7 @@ TEST_CASE ("unit/graph_build") {
   graph.Reset ();
   bots.Destroy ();
   table.pfnServerDeactivate ();
-  testhost::CloseFakeCs (cs);
+  testhost::CloseFakeGame (cs);
 }
 
 TEST_CASE ("unit/graph_import") {
@@ -1720,8 +1720,8 @@ TEST_CASE ("unit/graph_import") {
   engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
   testhost::InstallEngineTables (engine);
 
-  testhost::FakeCSApi cs {};
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDLL, cs));
+  testhost::FakeGameApi cs {};
+  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, cs));
   cs.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
@@ -1869,7 +1869,7 @@ TEST_CASE ("unit/graph_import") {
 
   graph.Reset ();
   bots.Destroy ();
-  testhost::CloseFakeCs (cs);
+  testhost::CloseFakeGame (cs);
 }
 
 TEST_CASE ("unit/graph_frame") {
@@ -1877,8 +1877,8 @@ TEST_CASE ("unit/graph_frame") {
   engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
   testhost::InstallEngineTables (engine);
 
-  testhost::FakeCSApi cs {};
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDLL, cs));
+  testhost::FakeGameApi cs {};
+  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, cs));
   cs.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
@@ -2028,7 +2028,7 @@ TEST_CASE ("unit/graph_frame") {
   graph.Reset ();
   bots.Destroy ();
   table.pfnServerDeactivate ();
-  testhost::CloseFakeCs (cs);
+  testhost::CloseFakeGame (cs);
 }
 
 TEST_CASE ("unit/graph_reach") {
@@ -2036,8 +2036,8 @@ TEST_CASE ("unit/graph_reach") {
   engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
   testhost::InstallEngineTables (engine);
 
-  testhost::FakeCSApi cs {};
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDLL, cs));
+  testhost::FakeGameApi cs {};
+  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, cs));
   cs.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
@@ -2258,7 +2258,7 @@ TEST_CASE ("unit/graph_reach") {
   graph.Reset ();
   bots.Destroy ();
   table.pfnServerDeactivate ();
-  testhost::CloseFakeCs (cs);
+  testhost::CloseFakeGame (cs);
 }
 
 } // namespace bot

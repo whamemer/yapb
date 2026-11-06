@@ -68,10 +68,10 @@ void BuildMsgGraph () {
   planner.Init ();
 }
 
-void BootMessages (testhost::FakeEngine &engine, testhost::FakeCSApi &cs) {
+void BootMessages (testhost::FakeEngine &engine, testhost::FakeGameApi &cs) {
   engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
 
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDLL, cs));
+  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, cs));
   cs.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
@@ -115,7 +115,7 @@ void SendText (edict_t *ent, int32_t type, int32_t first, const char *text) {
 
 TEST_CASE ("unit/message_dispatch") {
   testhost::FakeEngine engine;
-  testhost::FakeCSApi cs {};
+  testhost::FakeGameApi cs {};
 
   BootMessages (engine, cs);
 
@@ -158,7 +158,7 @@ TEST_CASE ("unit/message_dispatch") {
 
 TEST_CASE ("unit/message_items") {
   testhost::FakeEngine engine;
-  testhost::FakeCSApi cs {};
+  testhost::FakeGameApi cs {};
 
   BootMessages (engine, cs);
 
@@ -247,7 +247,7 @@ TEST_CASE ("unit/message_clan_ready") {
   // day of defeat: the server asks the teams for the ready signal of the clan match with a center message to everybody (#clan_ready_rules, the signal is its third argument), and the bots of the
   // teams that have no human answer it with the signal
   testhost::FakeEngine engine;
-  testhost::FakeCSApi cs {};
+  testhost::FakeGameApi cs {};
 
   BootMessages (engine, cs);
 
@@ -263,14 +263,14 @@ TEST_CASE ("unit/message_clan_ready") {
   testhost::SetTeam (allies->Ent (), Team::CT);
   allies->team_ = Team::CT;
 
-  const int base = testhost::CsCalls (cs, "ClientCommand");
+  const int base = testhost::GameCalls (cs, "ClientCommand");
 
   // another text to everybody asks nothing
   SendText (nullptr, kTextMsg, 4, "#clan_warmup_rules");
 
   engine.AdvanceTime (12.0f);
   bots.UpdateClanReady ();
-  CHECK (testhost::CsCalls (cs, "ClientCommand") == base);
+  CHECK (testhost::GameCalls (cs, "ClientCommand") == base);
 
   // the ask: a byte (the center print), the text and the signal
   msgs.Start (nullptr, kTextMsg);
@@ -281,14 +281,14 @@ TEST_CASE ("unit/message_clan_ready") {
 
   engine.AdvanceTime (12.0f);
   bots.UpdateClanReady ();
-  CHECK (testhost::CsCalls (cs, "ClientCommand") == base + 1);
+  CHECK (testhost::GameCalls (cs, "ClientCommand") == base + 1);
 
   bots.Destroy ();
 }
 
 TEST_CASE ("unit/message_round") {
   testhost::FakeEngine engine;
-  testhost::FakeCSApi cs {};
+  testhost::FakeGameApi cs {};
 
   BootMessages (engine, cs);
 

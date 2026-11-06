@@ -17,11 +17,11 @@ namespace bot {
 
 namespace {
 
-void BootRehlds (testhost::FakeEngine &engine, testhost::FakeCSApi &cs, bool dedicated) {
+void BootRehlds (testhost::FakeEngine &engine, testhost::FakeGameApi &cs, bool dedicated) {
   engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
   engine.SetDedicatedServer (dedicated);
 
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDLL, cs));
+  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, cs));
   cs.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
@@ -42,7 +42,7 @@ void BootRehlds (testhost::FakeEngine &engine, testhost::FakeCSApi &cs, bool ded
 
 TEST_CASE ("unit/rehlds_dedicated") {
   testhost::FakeEngine engine;
-  testhost::FakeCSApi cs {};
+  testhost::FakeGameApi cs {};
 
   BootRehlds (engine, cs, true);
   HOST_REQUIRE (game.IsDedicatedServer ());
@@ -67,7 +67,7 @@ TEST_CASE ("unit/rehlds_dedicated") {
 
 TEST_CASE ("unit/rehlds_listen") {
   testhost::FakeEngine engine;
-  testhost::FakeCSApi cs {};
+  testhost::FakeGameApi cs {};
 
   BootRehlds (engine, cs, false);
   HOST_REQUIRE (!game.IsDedicatedServer ());

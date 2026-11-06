@@ -170,10 +170,10 @@ void BuildAnaChain (int count, float spacing) {
   graph.PopulateNodes ();
 }
 
-void BootAnalyze (testhost::FakeEngine &engine, testhost::FakeCSApi &cs) {
+void BootAnalyze (testhost::FakeEngine &engine, testhost::FakeGameApi &cs) {
   engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
 
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDLL, cs));
+  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, cs));
   cs.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
@@ -212,7 +212,7 @@ int CountAnaFlag (NodeFlag flag) {
 
 TEST_CASE ("unit/analyze_cleaner") {
   testhost::FakeEngine engine;
-  testhost::FakeCSApi cs {};
+  testhost::FakeGameApi cs {};
 
   BootAnalyze (engine, cs);
   graph.Reset ();
@@ -338,7 +338,7 @@ TEST_CASE ("unit/analyze_cleaner") {
 
 TEST_CASE ("unit/analyze_finish") {
   testhost::FakeEngine engine;
-  testhost::FakeCSApi cs {};
+  testhost::FakeGameApi cs {};
 
   BootAnalyze (engine, cs);
 
@@ -629,7 +629,7 @@ TEST_CASE ("unit/analyze_seeds") {
   // the seeds of the analysis (spawns, flags, objects) are not made inside the geometry: a seed in a block is moved to the closest place round it where the standing hull fits, and a seed
   // with no such place within 48 units is not made
   testhost::FakeEngine engine;
-  testhost::FakeCSApi cs {};
+  testhost::FakeGameApi cs {};
 
   BootAnalyze (engine, cs);
 
@@ -692,7 +692,7 @@ TEST_CASE ("unit/analyze_seeds") {
 TEST_CASE ("unit/analyze_pieces") {
   // day of defeat: a piece of the graph the bots cannot get into is bridged as a whole, and a route that is not a straight line is found by a search over standing positions
   testhost::FakeEngine engine;
-  testhost::FakeCSApi cs {};
+  testhost::FakeGameApi cs {};
 
   BootAnalyze (engine, cs);
 
@@ -782,7 +782,7 @@ TEST_CASE ("unit/analyze_pieces") {
 TEST_CASE ("unit/analyze_restore") {
   // the link check of day of defeat takes out the links a standing player cannot walk; the ones that are the only way between parts of the graph are put back, and only they
   testhost::FakeEngine engine;
-  testhost::FakeCSApi cs {};
+  testhost::FakeGameApi cs {};
 
   BootAnalyze (engine, cs);
   graph.Reset ();

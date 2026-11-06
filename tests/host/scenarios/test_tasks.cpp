@@ -223,10 +223,10 @@ void BuildTasksGraph () {
   planner.Init ();
 }
 
-void BootTasks (testhost::FakeEngine &engine, testhost::FakeCSApi &cs) {
+void BootTasks (testhost::FakeEngine &engine, testhost::FakeGameApi &cs) {
   engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
 
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDLL, cs));
+  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, cs));
   cs.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
@@ -255,7 +255,7 @@ void BootTasks (testhost::FakeEngine &engine, testhost::FakeCSApi &cs) {
 
 TEST_CASE ("unit/tasks_core") {
   testhost::FakeEngine engine;
-  testhost::FakeCSApi cs {};
+  testhost::FakeGameApi cs {};
 
   BootTasks (engine, cs);
 
@@ -313,7 +313,7 @@ TEST_CASE ("unit/tasks_core") {
 
 TEST_CASE ("unit/tasks_basic") {
   testhost::FakeEngine engine;
-  testhost::FakeCSApi cs {};
+  testhost::FakeGameApi cs {};
 
   BootTasks (engine, cs);
 
@@ -371,11 +371,11 @@ TEST_CASE ("unit/tasks_basic") {
 
 TEST_CASE ("unit/tasks_duty") {
   testhost::FakeEngine engine;
-  testhost::FakeCSApi cs {};
+  testhost::FakeGameApi cs {};
 
   engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
 
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDLL, cs));
+  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, cs));
   cs.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
@@ -450,7 +450,7 @@ TEST_CASE ("unit/tasks_duty") {
 
 TEST_CASE ("unit/tasks_drills") {
   testhost::FakeEngine engine;
-  testhost::FakeCSApi cs {};
+  testhost::FakeGameApi cs {};
 
   BootTasks (engine, cs);
 
@@ -572,7 +572,7 @@ TEST_CASE ("unit/tasks_drills") {
 
 TEST_CASE ("unit/tasks_desires") {
   testhost::FakeEngine engine;
-  testhost::FakeCSApi cs {};
+  testhost::FakeGameApi cs {};
 
   BootTasks (engine, cs);
 
@@ -629,7 +629,7 @@ TEST_CASE ("unit/tasks_desires") {
 
 TEST_CASE ("unit/tasks_seek") {
   testhost::FakeEngine engine;
-  testhost::FakeCSApi cs {};
+  testhost::FakeGameApi cs {};
 
   BootTasks (engine, cs);
 
@@ -707,7 +707,7 @@ TEST_CASE ("unit/tasks_seek") {
 
 TEST_CASE ("unit/tasks_assault") {
   testhost::FakeEngine engine;
-  testhost::FakeCSApi cs {};
+  testhost::FakeGameApi cs {};
 
   BootTasks (engine, cs);
 
@@ -790,7 +790,7 @@ TEST_CASE ("unit/tasks_assault") {
 
 TEST_CASE ("unit/tasks_guard") {
   testhost::FakeEngine engine;
-  testhost::FakeCSApi cs {};
+  testhost::FakeGameApi cs {};
 
   BootTasks (engine, cs);
 
@@ -898,7 +898,7 @@ TEST_CASE ("unit/tasks_guard") {
 
 TEST_CASE ("unit/tasks_shelter") {
   testhost::FakeEngine engine;
-  testhost::FakeCSApi cs {};
+  testhost::FakeGameApi cs {};
 
   BootTasks (engine, cs);
 
@@ -931,7 +931,7 @@ TEST_CASE ("unit/tasks_shelter") {
 
 TEST_CASE ("unit/tasks_covert") {
   testhost::FakeEngine engine;
-  testhost::FakeCSApi cs {};
+  testhost::FakeGameApi cs {};
 
   BootTasks (engine, cs);
 
@@ -1051,7 +1051,7 @@ TEST_CASE ("unit/tasks_covert") {
 
 TEST_CASE ("unit/tasks_flame") {
   testhost::FakeEngine engine;
-  testhost::FakeCSApi cs {};
+  testhost::FakeGameApi cs {};
 
   BootTasks (engine, cs);
 
@@ -1098,10 +1098,10 @@ TEST_CASE ("unit/tasks_flame") {
 
 TEST_CASE ("unit/tasks_frost") {
   testhost::FakeEngine engine;
-  testhost::FakeCSApi cs {};
+  testhost::FakeGameApi cs {};
 
   engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDLL, cs));
+  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, cs));
   cs.reset ();
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
   HOST_REQUIRE (cs.entered () != 0);
@@ -1209,7 +1209,7 @@ TEST_CASE ("unit/tasks_frost") {
 
 TEST_CASE ("unit/tasks_novel") {
   testhost::FakeEngine engine;
-  testhost::FakeCSApi cs {};
+  testhost::FakeGameApi cs {};
 
   BootTasks (engine, cs);
 

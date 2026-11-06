@@ -1,5 +1,5 @@
 #
-# YaPB test host: fake engine executable + fake cs gamedll
+# YaPB test host: fake engine executable + fake game library
 #
 # SPDX-License-Identifier: Unlicense
 #
@@ -25,23 +25,23 @@ set_target_properties(yapb_static PROPERTIES
 # no process-wide dlsym detour in the harness
 target_compile_definitions(yapb_static PRIVATE LINKENT_STATIC)
 
-# --- fake cs gamedll (dlopen'ed by yapb_static at runtime, never linked) ---
+# --- fake game library (dlopen'ed by yapb_static at runtime, never linked) ---
 if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(arm64|ARM64|aarch64)$")
-    set(FAKECS_SUFFIX "_arm64")
+    set(FAKEGAME_SUFFIX "_arm64")
 else()
-    set(FAKECS_SUFFIX "_amd64")
+    set(FAKEGAME_SUFFIX "_amd64")
 endif()
 
 if(WIN32)
-    set(FAKECS_EXT ".dll")
+    set(FAKEGAME_EXT ".dll")
 elseif(APPLE)
-    set(FAKECS_EXT ".dylib")
+    set(FAKEGAME_EXT ".dylib")
 else()
-    set(FAKECS_EXT ".so")
+    set(FAKEGAME_EXT ".so")
 endif()
 
-function(add_fake_cs_variant target)
-    add_library(${target} SHARED fake_cs/fake_cs.cpp)
+function(add_fake_game_variant target)
+    add_library(${target} SHARED fake_game/fake_game.cpp)
 
     set_target_properties(${target} PROPERTIES
         PREFIX ""
@@ -74,23 +74,23 @@ function(add_fake_cs_variant target)
     endif()
 endfunction()
 
-add_fake_cs_variant(fake_cs)
-target_compile_definitions(fake_cs PRIVATE YSTL_TESTS)
+add_fake_game_variant(fake_game)
+target_compile_definitions(fake_game PRIVATE YSTL_TESTS)
 
 # stage each variant where Game::loadCSBinary looks
 set(TEST_GAMEDIR "${CMAKE_CURRENT_BINARY_DIR}/gamedir")
 
-function(stage_fake_cs target subdir)
+function(stage_fake_game target subdir)
     add_custom_command(TARGET ${target} POST_BUILD
         COMMAND ${CMAKE_COMMAND} -E make_directory "${CMAKE_CURRENT_BINARY_DIR}/${subdir}/dod/dlls"
         COMMAND ${CMAKE_COMMAND} -E copy $<TARGET_FILE:${target}>
-            "${CMAKE_CURRENT_BINARY_DIR}/${subdir}/dod/dlls/dod${FAKECS_SUFFIX}${FAKECS_EXT}"
+            "${CMAKE_CURRENT_BINARY_DIR}/${subdir}/dod/dlls/dod${FAKEGAME_SUFFIX}${FAKEGAME_EXT}"
         COMMENT "Staging ${target} into ${subdir}"
         VERBATIM
     )
 endfunction()
 
-stage_fake_cs(fake_cs gamedir)
+stage_fake_game(fake_game gamedir)
 
 # --- test host executable (fake engine + scenarios) ---
 file(GLOB YAPB_TEST_SCENARIOS CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/scenarios/*.cpp")
@@ -130,8 +130,8 @@ if(CLANG_OR_GCC)
 endif()
 target_compile_definitions(yapb_testhost PRIVATE
   "YAPB_TEST_GAMEDIR=\"${TEST_GAMEDIR}\""
-  "YAPB_TEST_GAMEDLL=\"${TEST_GAMEDIR}/dod/dlls/dod${FAKECS_SUFFIX}${FAKECS_EXT}\""
-  "YAPB_TEST_DLLSUFFIX=\"dod${FAKECS_SUFFIX}${FAKECS_EXT}\""
+  "YAPB_TEST_GAMEDLL=\"${TEST_GAMEDIR}/dod/dlls/dod${FAKEGAME_SUFFIX}${FAKEGAME_EXT}\""
+  "YAPB_TEST_DLLSUFFIX=\"dod${FAKEGAME_SUFFIX}${FAKEGAME_EXT}\""
   YSTL_TESTS
 )
 
@@ -147,7 +147,7 @@ else()
     target_link_libraries(yapb_testhost PRIVATE yapb_static dl m pthread)
 endif()
 
-add_dependencies(yapb_testhost fake_cs)
+add_dependencies(yapb_testhost fake_game)
 
 # one ctest entry per scenario: singletons have no reset,
 # so scenarios must never share a process
@@ -165,9 +165,9 @@ add_custom_command(
         "-DTEST_OUTPUT=${DISCOVERED_TESTS}"
         "-DTEST_GAMEDIR=${TEST_GAMEDIR}"
         "-DTEST_WINDOWS=${WIN32}"
-        "-DTEST_DLLSUFFIX=dod${FAKECS_SUFFIX}${FAKECS_EXT}"
+        "-DTEST_DLLSUFFIX=dod${FAKEGAME_SUFFIX}${FAKEGAME_EXT}"
         -P "${PROJECT_SOURCE_DIR}/tests/cmake/DiscoverTests.cmake"
-    DEPENDS yapb_testhost fake_cs
+    DEPENDS yapb_testhost fake_game
     COMMENT "Discovering yapb test cases"
     VERBATIM
 )
@@ -178,7 +178,7 @@ set_property(DIRECTORY APPEND PROPERTY TEST_INCLUDE_FILES "${DISCOVERED_TESTS}")
 
 add_custom_target(run-tests
     COMMAND ${CMAKE_CTEST_COMMAND} --output-on-failure
-    DEPENDS discover_yapb_tests fake_cs
+    DEPENDS discover_yapb_tests fake_game
     WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
     COMMENT "Running yapb test host"
     USES_TERMINAL

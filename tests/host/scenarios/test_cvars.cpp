@@ -25,9 +25,9 @@ ConVarReg *FindReg (ystl::StringRef name) {
   return nullptr;
 }
 
-void Boot (testhost::FakeEngine &engine, testhost::FakeCSApi &cs) {
+void Boot (testhost::FakeEngine &engine, testhost::FakeGameApi &cs) {
   engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDLL, cs));
+  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, cs));
   cs.reset ();
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
   HOST_REQUIRE (cs.entered () != 0);
@@ -75,7 +75,7 @@ TEST_CASE ("unit/cvars_desc_defaults") {
 
 TEST_CASE ("unit/cvars_registry") {
   testhost::FakeEngine engine;
-  testhost::FakeCSApi cs {};
+  testhost::FakeGameApi cs {};
   Boot (engine, cs);
 
   // every global cvar is described once, with a valid self pointer
@@ -112,12 +112,12 @@ TEST_CASE ("unit/cvars_registry") {
   cvars.Register (true);
   CHECK (cvars.Get ().size () == count);
 
-  testhost::CloseFakeCs (cs);
+  testhost::CloseFakeGame (cs);
 }
 
 TEST_CASE ("unit/cvars_restart") {
   testhost::FakeEngine engine;
-  testhost::FakeCSApi cs {};
+  testhost::FakeGameApi cs {};
   Boot (engine, cs);
 
   cv_quota.Set (5);
@@ -150,12 +150,12 @@ TEST_CASE ("unit/cvars_restart") {
   cvars.Register (true);
   CHECK (cvars.Get ().size () == count);
 
-  testhost::CloseFakeCs (cs);
+  testhost::CloseFakeGame (cs);
 }
 
 TEST_CASE ("unit/cvars_bounds_desc") {
   testhost::FakeEngine engine;
-  testhost::FakeCSApi cs {};
+  testhost::FakeGameApi cs {};
   Boot (engine, cs);
 
   // descriptor bounds are enforced
@@ -178,7 +178,7 @@ TEST_CASE ("unit/cvars_bounds_desc") {
   HOST_REQUIRE (debug != nullptr);
   CHECK (strcmp (debug->info.chars (), "custom description") == 0);
 
-  testhost::CloseFakeCs (cs);
+  testhost::CloseFakeGame (cs);
 }
 
 } // namespace bot

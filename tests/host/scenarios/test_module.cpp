@@ -17,10 +17,10 @@ namespace bot {
 
 namespace {
 
-void BootModule (testhost::FakeEngine &engine, testhost::FakeCSApi &cs) {
+void BootModule (testhost::FakeEngine &engine, testhost::FakeGameApi &cs) {
   engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
 
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDLL, cs));
+  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, cs));
   cs.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
@@ -76,7 +76,7 @@ void BootModule (testhost::FakeEngine &engine, testhost::FakeCSApi &cs) {
 
 TEST_CASE ("unit/module_api") {
   testhost::FakeEngine engine;
-  testhost::FakeCSApi cs {};
+  testhost::FakeGameApi cs {};
 
   BootModule (engine, cs);
 

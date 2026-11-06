@@ -162,10 +162,10 @@ edict_t *CreateHuman (ystl::StringRef name) {
   return ent;
 }
 
-void BootManagerMap (testhost::FakeEngine &engine, testhost::FakeCSApi &cs, const char *map_entity) {
+void BootManagerMap (testhost::FakeEngine &engine, testhost::FakeGameApi &cs, const char *map_entity) {
   engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
 
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDLL, cs));
+  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, cs));
   cs.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
@@ -192,10 +192,10 @@ void BootManagerMap (testhost::FakeEngine &engine, testhost::FakeCSApi &cs, cons
   cv_quota.Set (10);
 }
 
-void BootManager (testhost::FakeEngine &engine, testhost::FakeCSApi &cs) {
+void BootManager (testhost::FakeEngine &engine, testhost::FakeGameApi &cs) {
   engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
 
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDLL, cs));
+  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, cs));
   cs.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
@@ -223,7 +223,7 @@ void BootManager (testhost::FakeEngine &engine, testhost::FakeCSApi &cs) {
 
 TEST_CASE ("unit/manager_create") {
   testhost::FakeEngine engine;
-  testhost::FakeCSApi cs {};
+  testhost::FakeGameApi cs {};
 
   BootManager (engine, cs);
 
@@ -328,7 +328,7 @@ TEST_CASE ("unit/manager_clan_ready") {
   // the clan match of day of defeat waits for every team to say the ready signal in the chat (say "ready", with the quotes the server compares against): the bots of a team with no human
   // in it say it, one bot a team, once for an ask, after a short wait; a team with a human is left to him
   testhost::FakeEngine engine;
-  testhost::FakeCSApi cs {};
+  testhost::FakeGameApi cs {};
 
   BootManager (engine, cs);
 
@@ -359,26 +359,26 @@ TEST_CASE ("unit/manager_clan_ready") {
   CHECK (!game.IsBotCmd ());
 
   // nothing is asked: nothing is said
-  int base = testhost::CsCalls (cs, "ClientCommand");
+  int base = testhost::GameCalls (cs, "ClientCommand");
 
   engine.AdvanceTime (20.0f);
   bots.UpdateClanReady ();
-  CHECK (testhost::CsCalls (cs, "ClientCommand") == base);
+  CHECK (testhost::GameCalls (cs, "ClientCommand") == base);
 
   // asked: the bots wait a little, then one bot of each team says the signal of the server, once
   bots.OnClanReady ("ready");
 
   engine.AdvanceTime (1.0f);
   bots.UpdateClanReady ();
-  CHECK (testhost::CsCalls (cs, "ClientCommand") == base);
+  CHECK (testhost::GameCalls (cs, "ClientCommand") == base);
 
   engine.AdvanceTime (10.0f);
   bots.UpdateClanReady ();
-  CHECK (testhost::CsCalls (cs, "ClientCommand") == base + 2);
+  CHECK (testhost::GameCalls (cs, "ClientCommand") == base + 2);
 
   engine.AdvanceTime (5.0f);
   bots.UpdateClanReady ();
-  CHECK (testhost::CsCalls (cs, "ClientCommand") == base + 2);
+  CHECK (testhost::GameCalls (cs, "ClientCommand") == base + 2);
 
   // the next ask has a human among the allies: he is left to say it, the axis bot answers
   edict_t *human = CreateHuman ("Boss");
@@ -387,18 +387,18 @@ TEST_CASE ("unit/manager_clan_ready") {
   clients.Update ();
   testhost::SetTeam (human, Team::CT);
 
-  base = testhost::CsCalls (cs, "ClientCommand");
+  base = testhost::GameCalls (cs, "ClientCommand");
   bots.OnClanReady ("go");
 
   engine.AdvanceTime (12.0f);
   bots.UpdateClanReady ();
-  CHECK (testhost::CsCalls (cs, "ClientCommand") == base + 1);
+  CHECK (testhost::GameCalls (cs, "ClientCommand") == base + 1);
 
   // the ask is forgotten after two minutes
   engine.AdvanceTime (130.0f);
-  base = testhost::CsCalls (cs, "ClientCommand");
+  base = testhost::GameCalls (cs, "ClientCommand");
   bots.UpdateClanReady ();
-  CHECK (testhost::CsCalls (cs, "ClientCommand") == base);
+  CHECK (testhost::GameCalls (cs, "ClientCommand") == base);
 
 }
 
@@ -406,7 +406,7 @@ TEST_CASE ("unit/manager_voice_orders") {
   // day of defeat: the server only plays the voice commands of the players; for the bots they are orders: stick together (follow), backup, hold, fall back, and the ones that send the
   // bots on (attack, displace, gogogo); the bots within hearing take them, the ones with a post of their own do not, the voice menus give the same commands
   testhost::FakeEngine engine;
-  testhost::FakeCSApi cs {};
+  testhost::FakeGameApi cs {};
 
   BootManager (engine, cs);
 
@@ -462,7 +462,7 @@ TEST_CASE ("unit/manager_voice_orders") {
   CHECK (dod::VoiceName (0) == nullptr);
 
   // a menuselect with no menu opened is no voice command
-  const int base = testhost::CsCalls (cs, "ClientCommand");
+  const int base = testhost::GameCalls (cs, "ClientCommand");
 
   bots.OnPlayerVoice ("menuselect", "6", human);
   CHECK (ManagerHook::Order (*a) == DodOrder::None);
@@ -479,7 +479,7 @@ TEST_CASE ("unit/manager_voice_orders") {
   CHECK (ManagerHook::Order (*enemy) == DodOrder::None);
 
   // the nearest bot answers "yes sir" (a client command of its own), nobody else
-  CHECK (testhost::CsCalls (cs, "ClientCommand") == base + 1);
+  CHECK (testhost::GameCalls (cs, "ClientCommand") == base + 1);
 
   // the choice was used up: another menuselect is nothing; the menu of the second page gives 9 + S: the choice 3 of the menu 2 is the command 12, backup
   bots.OnPlayerVoice ("menuselect", "2", human);
@@ -591,7 +591,7 @@ TEST_CASE ("unit/manager_voice_callouts") {
   // day of defeat: a bot tells its friends what it sees with the voice commands of the game, the way a player does: a machine gun (deployed, or far), a sniper far away, an enemy that
   // looks at the bot; only when friends are near, once for an enemy, not one call after another
   testhost::FakeEngine engine;
-  testhost::FakeCSApi cs {};
+  testhost::FakeGameApi cs {};
 
   BootManager (engine, cs);
 
@@ -633,28 +633,28 @@ TEST_CASE ("unit/manager_voice_callouts") {
   e->pev->iuser3 = kDodStanceProneDeployed;
   ManagerHook::SeeEnemy (*a, e->Ent ());
 
-  int base = testhost::CsCalls (cs, "ClientCommand");
+  int base = testhost::GameCalls (cs, "ClientCommand");
 
   engine.AdvanceTime (10.0f);
   ManagerHook::Callouts (*a);
-  CHECK (testhost::CsCalls (cs, "ClientCommand") == base + 1);
+  CHECK (testhost::GameCalls (cs, "ClientCommand") == base + 1);
   HOST_REQUIRE (ManagerHook::Said (*a) != nullptr);
   CHECK (ystl::StringRef (ManagerHook::Said (*a)) == "voice_mgahead");
 
   // the next one is not at once, and the same enemy is not called out again for a while
   ManagerHook::Callouts (*a);
-  CHECK (testhost::CsCalls (cs, "ClientCommand") == base + 1);
+  CHECK (testhost::GameCalls (cs, "ClientCommand") == base + 1);
 
   engine.AdvanceTime (5.0f);
   ManagerHook::Callouts (*a);
-  CHECK (testhost::CsCalls (cs, "ClientCommand") == base + 1);
+  CHECK (testhost::GameCalls (cs, "ClientCommand") == base + 1);
 
   engine.AdvanceTime (20.0f);
   ManagerHook::Callouts (*a);
-  CHECK (testhost::CsCalls (cs, "ClientCommand") == base + 2);
+  CHECK (testhost::GameCalls (cs, "ClientCommand") == base + 2);
 
   // nobody near to hear it: nothing is said
-  base = testhost::CsCalls (cs, "ClientCommand");
+  base = testhost::GameCalls (cs, "ClientCommand");
   b->pev->origin = ystl::Vector (4000.0f, 0.0f, 0.0f);
   clients.Update ();
   testhost::SetTeam (a->Ent (), Team::CT);
@@ -663,7 +663,7 @@ TEST_CASE ("unit/manager_voice_callouts") {
 
   engine.AdvanceTime (30.0f);
   ManagerHook::Callouts (*a);
-  CHECK (testhost::CsCalls (cs, "ClientCommand") == base);
+  CHECK (testhost::GameCalls (cs, "ClientCommand") == base);
 
   // a rifleman that is not looking at the bot is not called out, one that looks at it is ("enemy ahead")
   b->pev->origin = ystl::Vector (200.0f, 0.0f, 0.0f);
@@ -679,51 +679,51 @@ TEST_CASE ("unit/manager_voice_callouts") {
 
   engine.AdvanceTime (30.0f);
   ManagerHook::Callouts (*a);
-  CHECK (testhost::CsCalls (cs, "ClientCommand") == base);
+  CHECK (testhost::GameCalls (cs, "ClientCommand") == base);
 
   e->pev->v_angle = ystl::Vector (0.0f, 180.0f, 0.0f); // looks at the bot
   e->pev->angles = e->pev->v_angle;
 
   engine.AdvanceTime (30.0f);
   ManagerHook::Callouts (*a);
-  CHECK (testhost::CsCalls (cs, "ClientCommand") == base + 1);
+  CHECK (testhost::GameCalls (cs, "ClientCommand") == base + 1);
   CHECK (ystl::StringRef (ManagerHook::Said (*a)) == "voice_enemyahead");
 
   // a bot that has just been hit by an enemy it does not see tells where the fire comes from, by the way it looks (east here): nothing for an enemy in front (that is "ahead"),
   // "enemy behind" for one behind, "fire left" and "fire right" for one at the side
-  base = testhost::CsCalls (cs, "ClientCommand");
+  base = testhost::GameCalls (cs, "ClientCommand");
   a->pev->v_angle = ystl::Vector (0.0f, 0.0f, 0.0f);
   ManagerHook::HideEnemy (*a);
 
   engine.AdvanceTime (30.0f);
   ManagerHook::SetHurt (*a, game.Time ());
   ManagerHook::Callouts (*a);
-  CHECK (testhost::CsCalls (cs, "ClientCommand") == base); // in front
+  CHECK (testhost::GameCalls (cs, "ClientCommand") == base); // in front
 
   e->pev->origin = ystl::Vector (-700.0f, 0.0f, 0.0f);
   ManagerHook::SetHurt (*a, game.Time ());
   ManagerHook::Callouts (*a);
-  CHECK (testhost::CsCalls (cs, "ClientCommand") == base + 1);
+  CHECK (testhost::GameCalls (cs, "ClientCommand") == base + 1);
   CHECK (ystl::StringRef (ManagerHook::Said (*a)) == "voice_enemybehind");
 
   // the same enemy hits again at once: it is known
   engine.AdvanceTime (4.0f);
   ManagerHook::SetHurt (*a, game.Time ());
   ManagerHook::Callouts (*a);
-  CHECK (testhost::CsCalls (cs, "ClientCommand") == base + 1);
+  CHECK (testhost::GameCalls (cs, "ClientCommand") == base + 1);
 
   engine.AdvanceTime (30.0f);
   e->pev->origin = ystl::Vector (0.0f, 700.0f, 0.0f); // the left hand of a bot that looks east
   ManagerHook::SetHurt (*a, game.Time ());
   ManagerHook::Callouts (*a);
-  CHECK (testhost::CsCalls (cs, "ClientCommand") == base + 2);
+  CHECK (testhost::GameCalls (cs, "ClientCommand") == base + 2);
   CHECK (ystl::StringRef (ManagerHook::Said (*a)) == "voice_fireleft");
 
   engine.AdvanceTime (30.0f);
   e->pev->origin = ystl::Vector (0.0f, -700.0f, 0.0f);
   ManagerHook::SetHurt (*a, game.Time ());
   ManagerHook::Callouts (*a);
-  CHECK (testhost::CsCalls (cs, "ClientCommand") == base + 3);
+  CHECK (testhost::GameCalls (cs, "ClientCommand") == base + 3);
   CHECK (ystl::StringRef (ManagerHook::Said (*a)) == "voice_fireright");
 
   // too far, or the hit is not fresh: nothing is said
@@ -731,12 +731,12 @@ TEST_CASE ("unit/manager_voice_callouts") {
   e->pev->origin = ystl::Vector (0.0f, -2500.0f, 0.0f);
   ManagerHook::SetHurt (*a, game.Time ());
   ManagerHook::Callouts (*a);
-  CHECK (testhost::CsCalls (cs, "ClientCommand") == base + 3);
+  CHECK (testhost::GameCalls (cs, "ClientCommand") == base + 3);
 
   e->pev->origin = ystl::Vector (-700.0f, 0.0f, 0.0f);
   ManagerHook::SetHurt (*a, game.Time () - 5.0f);
   ManagerHook::Callouts (*a);
-  CHECK (testhost::CsCalls (cs, "ClientCommand") == base + 3);
+  CHECK (testhost::GameCalls (cs, "ClientCommand") == base + 3);
 
   bots.Destroy ();
 }
@@ -745,7 +745,7 @@ TEST_CASE ("unit/manager_nest_watch") {
   // day of defeat: a bot that looks at a machine gunner of the enemy with the gun deployed makes a nest of it for its side; when the gunner packs up or dies the nest goes; a bot
   // that has no goal only notes the version of the nests
   testhost::FakeEngine engine;
-  testhost::FakeCSApi cs {};
+  testhost::FakeGameApi cs {};
 
   BootManager (engine, cs);
   dod::ResetNests ();
@@ -827,7 +827,7 @@ TEST_CASE ("unit/manager_spot_value") {
   // day of defeat: a bot at the spot of its role is counted: ten seconds of the hold, an enemy it sees from there (not more often than every ten seconds), the kills and the deaths
   // near the spot; a bot that is away from the spot, or has no spot, counts nothing
   testhost::FakeEngine engine;
-  testhost::FakeCSApi cs {};
+  testhost::FakeGameApi cs {};
 
   BootManager (engine, cs);
   dod::ResetSpotValues ();
@@ -942,7 +942,7 @@ TEST_CASE ("unit/manager_spot_value") {
 
 TEST_CASE ("unit/manager_kicks") {
   testhost::FakeEngine engine;
-  testhost::FakeCSApi cs {};
+  testhost::FakeGameApi cs {};
 
   BootManager (engine, cs);
 
@@ -1084,7 +1084,7 @@ TEST_CASE ("unit/manager_kicks") {
 
 TEST_CASE ("unit/manager_teams") {
   testhost::FakeEngine engine;
-  testhost::FakeCSApi cs {};
+  testhost::FakeGameApi cs {};
 
   BootManager (engine, cs);
 
@@ -1262,7 +1262,7 @@ TEST_CASE ("unit/manager_teams") {
 
 TEST_CASE ("unit/manager_maintain") {
   testhost::FakeEngine engine;
-  testhost::FakeCSApi cs {};
+  testhost::FakeGameApi cs {};
 
   BootManager (engine, cs);
   bots.InitQuota ();
@@ -1352,7 +1352,7 @@ TEST_CASE ("unit/manager_maintain") {
 // issue 681: a noclipping human keeps team and health, so autokill must not fire
 TEST_CASE ("unit/manager_autokill") {
   testhost::FakeEngine engine;
-  testhost::FakeCSApi cs {};
+  testhost::FakeGameApi cs {};
 
   BootManager (engine, cs);
 
@@ -1389,11 +1389,11 @@ TEST_CASE ("unit/manager_autokill") {
   clients.Update ();
   CHECK (bots.GetAliveHumansCount () == 1);
 
-  const int touch_base = testhost::CsCalls (cs, "Touch");
+  const int touch_base = testhost::GameCalls (cs, "Touch");
   bots.MaintainAutoKill ();
   engine.AdvanceTime (6.0f);
   bots.MaintainAutoKill ();
-  CHECK (testhost::CsCalls (cs, "Touch") == touch_base);
+  CHECK (testhost::GameCalls (cs, "Touch") == touch_base);
   CHECK (a->is_alive_ && b->is_alive_);
 
   // control: a truly dead human still arms the timer and the bots die after the delay
@@ -1406,14 +1406,14 @@ TEST_CASE ("unit/manager_autokill") {
   bots.MaintainAutoKill ();
   engine.AdvanceTime (6.0f);
   bots.MaintainAutoKill ();
-  CHECK (testhost::CsCalls (cs, "Touch") > touch_base);
+  CHECK (testhost::GameCalls (cs, "Touch") > touch_base);
 
   bots.Destroy ();
 }
 
 TEST_CASE ("unit/manager_quota") {
   testhost::FakeEngine engine;
-  testhost::FakeCSApi cs {};
+  testhost::FakeGameApi cs {};
 
   BootManager (engine, cs);
   ystl::rg.seed (1234);
@@ -1544,7 +1544,7 @@ TEST_CASE ("unit/manager_quota") {
 
 TEST_CASE ("unit/manager_balance") {
   testhost::FakeEngine engine;
-  testhost::FakeCSApi cs {};
+  testhost::FakeGameApi cs {};
 
   BootManager (engine, cs);
   ystl::rg.seed (1234);
@@ -1612,9 +1612,9 @@ TEST_CASE ("unit/manager_balance") {
   // silent kill-all still touches the killer entity for live bots
   e->is_alive_ = true;
   e->pev->health = 100.0f;
-  const int touch_base = testhost::CsCalls (cs, "Touch");
+  const int touch_base = testhost::GameCalls (cs, "Touch");
   bots.KillAllBots (Team::Invalid, false);
-  CHECK (testhost::CsCalls (cs, "Touch") >= touch_base);
+  CHECK (testhost::GameCalls (cs, "Touch") >= touch_base);
   e->is_alive_ = false;
 
   // priority: tasked bots outrank plain bots
@@ -1631,7 +1631,7 @@ TEST_CASE ("unit/manager_balance") {
 
 TEST_CASE ("unit/manager_round") {
   testhost::FakeEngine engine;
-  testhost::FakeCSApi cs {};
+  testhost::FakeGameApi cs {};
 
   BootManager (engine, cs);
   ystl::rg.seed (1234);
@@ -1698,7 +1698,7 @@ TEST_CASE ("unit/manager_round") {
 
 TEST_CASE ("unit/manager_endgame") {
   testhost::FakeEngine engine;
-  testhost::FakeCSApi cs {};
+  testhost::FakeGameApi cs {};
 
   // separate lifecycle: the defuse map needs its target before activate
   BootManagerMap (engine, cs, "func_bomb_target");
@@ -1734,7 +1734,7 @@ TEST_CASE ("unit/manager_endgame") {
 
 TEST_CASE ("unit/manager_radio") {
   testhost::FakeEngine engine;
-  testhost::FakeCSApi cs {};
+  testhost::FakeGameApi cs {};
 
   BootManager (engine, cs);
   ystl::rg.seed (1234);
@@ -1807,7 +1807,7 @@ TEST_CASE ("unit/manager_radio") {
 
 TEST_CASE ("unit/manager_tick") {
   testhost::FakeEngine engine;
-  testhost::FakeCSApi cs {};
+  testhost::FakeGameApi cs {};
 
   BootManager (engine, cs);
   ystl::rg.seed (1234);
@@ -1871,7 +1871,7 @@ TEST_CASE ("unit/manager_tick") {
 
 TEST_CASE ("unit/manager_difficulty") {
   testhost::FakeEngine engine;
-  testhost::FakeCSApi cs {};
+  testhost::FakeGameApi cs {};
 
   BootManager (engine, cs);
   ystl::rg.seed (1234);
@@ -1956,7 +1956,7 @@ TEST_CASE ("unit/manager_difficulty") {
 
 TEST_CASE ("unit/manager_listing") {
   testhost::FakeEngine engine;
-  testhost::FakeCSApi cs {};
+  testhost::FakeGameApi cs {};
 
   BootManager (engine, cs);
   ystl::rg.seed (1234);
@@ -2006,7 +2006,7 @@ TEST_CASE ("unit/manager_listing") {
 
 TEST_CASE ("unit/manager_origin") {
   testhost::FakeEngine engine;
-  testhost::FakeCSApi cs {};
+  testhost::FakeGameApi cs {};
 
   BootManager (engine, cs);
   ystl::rg.seed (1234);
@@ -2100,7 +2100,7 @@ TEST_CASE ("unit/manager_origin") {
 
 TEST_CASE ("unit/manager_worker") {
   testhost::FakeEngine engine;
-  testhost::FakeCSApi cs {};
+  testhost::FakeGameApi cs {};
 
   BootManager (engine, cs);
   ystl::rg.seed (1234);
@@ -2135,7 +2135,7 @@ TEST_CASE ("unit/manager_worker") {
 
 TEST_CASE ("unit/manager_lock") {
   testhost::FakeEngine engine;
-  testhost::FakeCSApi cs {};
+  testhost::FakeGameApi cs {};
 
   BootManager (engine, cs);
   ystl::rg.seed (1234);
@@ -2208,7 +2208,7 @@ TEST_CASE ("unit/manager_lock") {
 
 TEST_CASE ("unit/manager_teamwork") {
   testhost::FakeEngine engine;
-  testhost::FakeCSApi cs {};
+  testhost::FakeGameApi cs {};
 
   BootManager (engine, cs);
 

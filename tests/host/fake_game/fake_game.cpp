@@ -1,13 +1,13 @@
 //
-// YaPB test host: fake cs gamedll (second mock).
+// YaPB test host: fake game library (second mock).
 //
 // SPDX-License-Identifier: Unlicense
 //
 // Baseline gamefuncs_t that yapb intercepts via GetEntityAPI. Every entry
 // logs its invocation so tests can assert forwarding was not broken.
 // Build-time toggles emulate gamedll variants:
-//   -DFAKECS_MODERN=1  -> exports weapon_famas (modern cs + bot voice)
-//   -DFAKECS_REGAME=1  -> exports trigger_random_unique (regamedll)
+//   -DFAKEGAME_MODERN=1  -> exports weapon_famas (modern cs + bot voice)
+//   -DFAKEGAME_REGAME=1  -> exports trigger_random_unique (regamedll)
 // Containers are ystl only, no std::*.
 //
 
@@ -490,37 +490,37 @@ int Server_GetBlendingInterface (
   return 0;
 }
 
-#if defined(FAKECS_MODERN) && FAKECS_MODERN
+#if defined(FAKEGAME_MODERN) && FAKEGAME_MODERN
 void weapon_famas (entvars_t *pev) {
   (void)pev;
   Record ("weapon_famas");
 }
 #endif
 
-#if defined(FAKECS_REGAME) && FAKECS_REGAME
+#if defined(FAKEGAME_REGAME) && FAKEGAME_REGAME
 void trigger_random_unique (entvars_t *pev) {
   (void)pev;
   Record ("trigger_random_unique");
 }
 #endif
 
-int FakeCS_CallCount () {
+int FakeGame_CallCount () {
   return static_cast<int> (CallLog ().size ());
 }
 
-const char *FakeCS_CallAt (int index) {
+const char *FakeGame_CallAt (int index) {
   if (index < 0 || index >= static_cast<int> (CallLog ().size ())) {
     return "";
   }
   return CallLog ()[static_cast<size_t> (index)].chars ();
 }
 
-void FakeCS_Reset () {
+void FakeGame_Reset () {
   CallLog ().clear ();
   Entered () = 0;
 }
 
-int FakeCS_Entered () {
+int FakeGame_Entered () {
   return Entered ();
 }
 

@@ -3,7 +3,7 @@
 //
 // SPDX-License-Identifier: Unlicense
 //
-// FakeCS resolution via the platform loader (yapb loads the fake gamedll
+// FakeGame resolution via the platform loader (yapb loads the fake gamedll
 // with local visibility, so plain linking against it is impossible by design).
 // ystl only, no std::*.
 //
@@ -19,7 +19,7 @@
 
 #include <ystl/test.h>
 #include "fake_engine.h"
-#include "fake_cs_api.h"
+#include "fake_game_api.h"
 
 #if defined(YSTL_WINDOWS)
   // windows.h defines these as empty legacy macros; the harness (and the
@@ -80,7 +80,7 @@ inline void ModuleClose (ModuleHandle handle) {
 #endif
 }
 
-struct FakeCSApi {
+struct FakeGameApi {
   int (*call_count) () = nullptr;
   const char *(*call_at) (int) = nullptr;
   void (*reset) () = nullptr;
@@ -108,22 +108,22 @@ struct FakeCSApi {
   }
 };
 
-inline bool ResolveFakeCs (const char *path, FakeCSApi &api) {
+inline bool ResolveFakeGame (const char *path, FakeGameApi &api) {
   const auto handle = ModuleOpen (path);
 
   if (!handle) {
     return false;
   }
   api.handle = handle;
-  api.reset = reinterpret_cast<void (*) ()> (ModuleSymbol (handle, "FakeCS_Reset"));
-  api.call_count = reinterpret_cast<int (*) ()> (ModuleSymbol (handle, "FakeCS_CallCount"));
-  api.call_at = reinterpret_cast<const char *(*)(int)> (ModuleSymbol (handle, "FakeCS_CallAt"));
-  api.entered = reinterpret_cast<int (*) ()> (ModuleSymbol (handle, "FakeCS_Entered"));
+  api.reset = reinterpret_cast<void (*) ()> (ModuleSymbol (handle, "FakeGame_Reset"));
+  api.call_count = reinterpret_cast<int (*) ()> (ModuleSymbol (handle, "FakeGame_CallCount"));
+  api.call_at = reinterpret_cast<const char *(*)(int)> (ModuleSymbol (handle, "FakeGame_CallAt"));
+  api.entered = reinterpret_cast<int (*) ()> (ModuleSymbol (handle, "FakeGame_Entered"));
 
   return api.Valid ();
 }
 
-inline void CloseFakeCs (FakeCSApi &api) {
+inline void CloseFakeGame (FakeGameApi &api) {
   if (api.handle) {
     ModuleClose (api.handle);
     api.handle = nullptr;
@@ -187,7 +187,7 @@ inline void SetTeam (edict_t *ent, Team team) {
 }
 
 // exact fake-CS call count by name (buy;menuselect is 2+1)
-inline int CsCalls (FakeCSApi &cs, const char *name) {
+inline int GameCalls (FakeGameApi &cs, const char *name) {
   int count = 0;
 
   for (int i = 0; i < cs.call_count (); ++i) {

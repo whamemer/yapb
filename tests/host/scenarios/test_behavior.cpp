@@ -340,10 +340,10 @@ void BuildBehaviorGraph () {
   planner.Init ();
 }
 
-void BootBehavior (testhost::FakeEngine &engine, testhost::FakeCSApi &cs) {
+void BootBehavior (testhost::FakeEngine &engine, testhost::FakeGameApi &cs) {
   engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
 
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDLL, cs));
+  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, cs));
   cs.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
@@ -372,7 +372,7 @@ void BootBehavior (testhost::FakeEngine &engine, testhost::FakeCSApi &cs) {
 
 TEST_CASE ("unit/behavior_queue") {
   testhost::FakeEngine engine;
-  testhost::FakeCSApi cs {};
+  testhost::FakeGameApi cs {};
 
   BootBehavior (engine, cs);
 
@@ -414,7 +414,7 @@ TEST_CASE ("unit/behavior_queue") {
 
 TEST_CASE ("unit/behavior_senses") {
   testhost::FakeEngine engine;
-  testhost::FakeCSApi cs {};
+  testhost::FakeGameApi cs {};
 
   BootBehavior (engine, cs);
 
@@ -622,11 +622,11 @@ TEST_CASE ("unit/behavior_senses") {
 
 TEST_CASE ("unit/behavior_map") {
   testhost::FakeEngine engine;
-  testhost::FakeCSApi cs {};
+  testhost::FakeGameApi cs {};
 
   engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
 
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDLL, cs));
+  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, cs));
   cs.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
@@ -696,7 +696,7 @@ TEST_CASE ("unit/behavior_map") {
 
 TEST_CASE ("unit/behavior_frame") {
   testhost::FakeEngine engine;
-  testhost::FakeCSApi cs {};
+  testhost::FakeGameApi cs {};
 
   BootBehavior (engine, cs);
 
@@ -724,7 +724,7 @@ TEST_CASE ("unit/behavior_frame") {
 
 TEST_CASE ("unit/behavior_damage") {
   testhost::FakeEngine engine;
-  testhost::FakeCSApi cs {};
+  testhost::FakeGameApi cs {};
 
   BootBehavior (engine, cs);
 
@@ -807,7 +807,7 @@ TEST_CASE ("unit/behavior_damage") {
 
 TEST_CASE ("unit/behavior_logic") {
   testhost::FakeEngine engine;
-  testhost::FakeCSApi cs {};
+  testhost::FakeGameApi cs {};
 
   BootBehavior (engine, cs);
 
@@ -905,7 +905,7 @@ TEST_CASE ("unit/behavior_logic") {
 
 TEST_CASE ("unit/behavior_predict") {
   testhost::FakeEngine engine;
-  testhost::FakeCSApi cs {};
+  testhost::FakeGameApi cs {};
 
   BootBehavior (engine, cs);
 
@@ -1052,7 +1052,7 @@ TEST_CASE ("unit/behavior_predict") {
 
 TEST_CASE ("unit/behavior_ordnance") {
   testhost::FakeEngine engine;
-  testhost::FakeCSApi cs {};
+  testhost::FakeGameApi cs {};
 
   BootBehavior (engine, cs);
 
@@ -1218,7 +1218,7 @@ TEST_CASE ("unit/behavior_ordnance") {
 
 TEST_CASE ("unit/behavior_dispatch") {
   testhost::FakeEngine engine;
-  testhost::FakeCSApi cs {};
+  testhost::FakeGameApi cs {};
 
   BootBehavior (engine, cs);
 
@@ -1251,7 +1251,7 @@ TEST_CASE ("unit/behavior_dispatch") {
 
 TEST_CASE ("unit/behavior_trauma") {
   testhost::FakeEngine engine;
-  testhost::FakeCSApi cs {};
+  testhost::FakeGameApi cs {};
 
   BootBehavior (engine, cs);
 
@@ -1331,7 +1331,7 @@ TEST_CASE ("unit/behavior_trauma") {
 
 TEST_CASE ("unit/behavior_lifecycle") {
   testhost::FakeEngine engine;
-  testhost::FakeCSApi cs {};
+  testhost::FakeGameApi cs {};
 
   BootBehavior (engine, cs);
 
@@ -1530,10 +1530,10 @@ TEST_CASE ("unit/behavior_lifecycle") {
   const int tk_keep = cv_tkpunish.As<int> ();
   cv_tkpunish.Set (1);
 
-  const int vote_base = testhost::CsCalls (cs, "ClientCommand");
+  const int vote_base = testhost::GameCalls (cs, "ClientCommand");
   BehaviorHook::Update (*bot);
   CHECK (bot->last_vote_kick_ == 3);
-  CHECK (testhost::CsCalls (cs, "ClientCommand") - vote_base == 1);
+  CHECK (testhost::GameCalls (cs, "ClientCommand") - vote_base == 1);
 
   // ...proven killers eat a frag and a slay...
   const int human_idx = game.IndexOfEntity (mate);
@@ -1547,10 +1547,10 @@ TEST_CASE ("unit/behavior_lifecycle") {
 
   // ...map votes go out on their own channel...
   bot->vote_map_ = 7;
-  const int map_base = testhost::CsCalls (cs, "ClientCommand");
+  const int map_base = testhost::GameCalls (cs, "ClientCommand");
   BehaviorHook::Update (*bot);
   CHECK (bot->vote_map_ == 0);
-  CHECK (testhost::CsCalls (cs, "ClientCommand") - map_base == 1);
+  CHECK (testhost::GameCalls (cs, "ClientCommand") - map_base == 1);
 
   // ...parade rest stares and greets...
   bot->pev->health = 100.0f;
@@ -1601,7 +1601,7 @@ TEST_CASE ("unit/behavior_lifecycle") {
 
 TEST_CASE ("unit/behavior_override") {
   testhost::FakeEngine engine;
-  testhost::FakeCSApi cs {};
+  testhost::FakeGameApi cs {};
 
   BootBehavior (engine, cs);
 
@@ -1671,7 +1671,7 @@ TEST_CASE ("unit/behavior_override") {
 
 TEST_CASE ("unit/behavior_breakables") {
   testhost::FakeEngine engine;
-  testhost::FakeCSApi cs {};
+  testhost::FakeGameApi cs {};
 
   engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
 
@@ -1702,7 +1702,7 @@ TEST_CASE ("unit/behavior_breakables") {
   edict_t *near_close = make_brk (170.0f);
   HOST_REQUIRE (brk != nullptr && far_brk != nullptr && near_ign != nullptr && near_close != nullptr);
 
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDLL, cs));
+  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, cs));
   cs.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
@@ -1903,7 +1903,7 @@ TEST_CASE ("unit/behavior_breakables") {
 
 TEST_CASE ("unit/behavior_comms") {
   testhost::FakeEngine engine;
-  testhost::FakeCSApi cs {};
+  testhost::FakeGameApi cs {};
 
   BootBehavior (engine, cs);
 
@@ -1932,7 +1932,7 @@ TEST_CASE ("unit/behavior_comms") {
 
 TEST_CASE ("unit/behavior_hearing2") {
   testhost::FakeEngine engine;
-  testhost::FakeCSApi cs {};
+  testhost::FakeGameApi cs {};
 
   BootBehavior (engine, cs);
 
@@ -2059,7 +2059,7 @@ TEST_CASE ("unit/behavior_hearing2") {
 
 TEST_CASE ("unit/behavior_targeting") {
   testhost::FakeEngine engine;
-  testhost::FakeCSApi cs {};
+  testhost::FakeGameApi cs {};
 
   BootBehavior (engine, cs);
 
@@ -2108,7 +2108,7 @@ TEST_CASE ("unit/behavior_targeting") {
 
 TEST_CASE ("unit/behavior_team_awareness") {
   testhost::FakeEngine engine;
-  testhost::FakeCSApi cs {};
+  testhost::FakeGameApi cs {};
 
   BootBehavior (engine, cs);
 

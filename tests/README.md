@@ -1,6 +1,6 @@
 # YaPB test host
 
-Fake engine executable + fake cs gamedll. Tests only, native gcc/clang/msvc,
+Fake engine executable + fake game library. Tests only, native gcc/clang/msvc,
 x64. No std::* in harness code (ystl only).
 
 ## Layout
@@ -8,16 +8,16 @@ x64. No std::* in harness code (ystl only).
 - `host/fake_engine.{h,cpp}` — fake GoldSource engine: `enginefuncs_t` +
   `globalvars_t`, edict pool, string table, cvars, scriptable traces,
   `Initialise()` resets everything (foolsgoldsource-inspired).
-- `host/fake_cs/fake_cs.cpp` — the fake server library (`fake_cs.so` /
-  `fake_cs.dll`, the name of the target is historical): staged as
+- `host/fake_game/fake_game.cpp` — the fake server library (`fake_game.so` /
+  `fake_game.dll`, the name of the target is historical): staged as
   `gamedir/dod/dlls/dod_<platform>`, the file the bot loads as the server
   library of day of defeat. It is a baseline `gamefuncs_t` that yapb
   intercepts via `GetEntityAPI`; it logs every call, observable through
-  `host/fake_cs_api.h` via the platform loader.
+  `host/fake_game_api.h` via the platform loader.
 - `host/host_main.cpp` — ystl framework runner (`--list-tests`, filter).
-- `host/test_host.h` — shared helpers: `FakeCSApi` resolution,
+- `host/test_host.h` — shared helpers: `FakeGameApi` resolution,
   `HOST_REQUIRE`, entry-point declarations, `testhost::PumpBots`,
-  `testhost::FindBot`, `testhost::CsCalls`, `InstallEngineTables`,
+  `testhost::FindBot`, `testhost::GameCalls`, `InstallEngineTables`,
   `testhost::SetTeam` (the team of a client is `pev->team`: 1 allies,
   2 axis, 3 spectators; the allies are `Team::CT` of the bot, the axis
   `Team::Terrorist`).
@@ -96,7 +96,7 @@ for (int i = 0; i < 100; ++i) {
 - The harness runs with CWD at a per-case scratch dir under the staged
   gamedir (ctest sets `WORKING_DIRECTORY`), like a real server: the install
   root layout stays intact while fixtures and saves never leak across cases.
-- `fake_cs.so` is staged automatically after build into
+- `fake_game.so` is staged automatically after build into
   `<build>/tests/host/gamedir/dod/dlls/`.
 - ystl `REQUIRE` only records failures, it never aborts: hard
   prerequisites must return early (`BOOT_REQUIRE` in test_boot.cpp).
@@ -112,7 +112,7 @@ for (int i = 0; i < 100; ++i) {
     (the `discover_yapb_tests` target runs `--list-tests` via
     `tests/cmake/DiscoverTests.cmake`). Every case runs in its own process with its own `gamedir/work/<id>` directory.
 3. Drive via `FakeEngine` (trace hooks, cvars, `spawnClient`), assert via
-   public bot API + `engine.calls()/heardSounds()/messages()` + FakeCS log.
+   public bot API + `engine.calls()/heardSounds()/messages()` + FakeGame log.
 
 Run one case with the name printed by `--list-tests`:
 
@@ -136,7 +136,7 @@ mirrored), so `ctest -j` is safe: fixtures and saves never cross cases.
 - File header names every case: `unit/<prod>_<suffix>` (one `TEST_CASE`
   per prod area; `boot/`, `forward/`, `tier0/`, `gamedll/`, `scenario/`
   prefixes for the non-unit ones).
-- Shared harness helpers live in `host/test_host.h` (`FakeCSApi`
+- Shared harness helpers live in `host/test_host.h` (`FakeGameApi`
   resolution, `HOST_REQUIRE`, entry-point declarations,
   `installEngineTables`, `testhost::pumpBots`, `testhost::findBot`,
   `testhost::csCalls`): no per-file copies.

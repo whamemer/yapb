@@ -59,10 +59,10 @@ void BuildVisGraph (int count) {
   planner.Init ();
 }
 
-void BootVis (testhost::FakeEngine &engine, testhost::FakeCSApi &cs) {
+void BootVis (testhost::FakeEngine &engine, testhost::FakeGameApi &cs) {
   engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
 
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDLL, cs));
+  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, cs));
   cs.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
@@ -109,7 +109,7 @@ void MirrorVisFile () {
 
 TEST_CASE ("unit/vistable_build") {
   testhost::FakeEngine engine;
-  testhost::FakeCSApi cs {};
+  testhost::FakeGameApi cs {};
 
   BootVis (engine, cs);
 
@@ -161,7 +161,7 @@ TEST_CASE ("unit/vistable_build") {
 
 TEST_CASE ("unit/vistable_serial") {
   testhost::FakeEngine engine;
-  testhost::FakeCSApi cs {};
+  testhost::FakeGameApi cs {};
 
   BootVis (engine, cs);
   BuildVisGraph (8); // storage loader rejects smaller graphs as damaged

@@ -106,10 +106,10 @@ void BuildChatGraph () {
   planner.Init ();
 }
 
-void BootChat (testhost::FakeEngine &engine, testhost::FakeCSApi &cs) {
+void BootChat (testhost::FakeEngine &engine, testhost::FakeGameApi &cs) {
   engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
 
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDLL, cs));
+  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, cs));
   cs.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
@@ -150,7 +150,7 @@ void InjectKeyword (const char *keyword, const char *reply) {
 
 TEST_CASE ("unit/chatlib_text") {
   testhost::FakeEngine engine;
-  testhost::FakeCSApi cs {};
+  testhost::FakeGameApi cs {};
 
   BootChat (engine, cs);
 
@@ -236,7 +236,7 @@ TEST_CASE ("unit/chatlib_text") {
 
 TEST_CASE ("unit/chatlib_bot") {
   testhost::FakeEngine engine;
-  testhost::FakeCSApi cs {};
+  testhost::FakeGameApi cs {};
 
   BootChat (engine, cs);
   InjectKeyword ("XYZZYQ", "Hi there");
@@ -379,7 +379,7 @@ TEST_CASE ("unit/chatlib_bot") {
 
 TEST_CASE ("unit/chat_api") {
   testhost::FakeEngine engine;
-  testhost::FakeCSApi cs {};
+  testhost::FakeGameApi cs {};
 
   BootChat (engine, cs);
 
@@ -532,7 +532,7 @@ TEST_CASE ("unit/chat_api") {
 }
 TEST_CASE ("unit/chatlib_banks") {
   testhost::FakeEngine engine;
-  testhost::FakeCSApi cs {};
+  testhost::FakeGameApi cs {};
 
   BootChat (engine, cs);
 

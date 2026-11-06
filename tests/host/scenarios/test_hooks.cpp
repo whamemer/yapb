@@ -19,10 +19,10 @@ namespace bot {
 
 namespace {
 
-void BootHooks (testhost::FakeEngine &engine, testhost::FakeCSApi &cs) {
+void BootHooks (testhost::FakeEngine &engine, testhost::FakeGameApi &cs) {
   engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
 
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDLL, cs));
+  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, cs));
   cs.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
@@ -89,7 +89,7 @@ int32_t SendQuery (const ystl::SmallArray<uint8_t> &packet) {
 
 TEST_CASE ("unit/hooks_query") {
   testhost::FakeEngine engine;
-  testhost::FakeCSApi cs {};
+  testhost::FakeGameApi cs {};
 
   BootHooks (engine, cs);
 

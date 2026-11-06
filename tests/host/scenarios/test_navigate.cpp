@@ -584,8 +584,8 @@ TEST_CASE ("unit/navigate_avoid_pin") {
   testhost::FakeEngine engine;
   engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
 
-  testhost::FakeCSApi cs {};
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDLL, cs));
+  testhost::FakeGameApi cs {};
+  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, cs));
   cs.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
@@ -788,15 +788,15 @@ TEST_CASE ("unit/navigate_avoid_pin") {
   NavigateHook::SetHindranceEnt (*bot, nullptr);
   bots.Destroy ();
   table.pfnServerDeactivate ();
-  testhost::CloseFakeCs (cs);
+  testhost::CloseFakeGame (cs);
 }
 
 TEST_CASE ("unit/navigate_path") {
   testhost::FakeEngine engine;
   engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
 
-  testhost::FakeCSApi cs {};
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDLL, cs));
+  testhost::FakeGameApi cs {};
+  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, cs));
   cs.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
@@ -892,15 +892,15 @@ TEST_CASE ("unit/navigate_path") {
   NavigateHook::SyncPath (*bot, 2, 2, FindPathType::Fast);
 
   table.pfnServerDeactivate ();
-  testhost::CloseFakeCs (cs);
+  testhost::CloseFakeGame (cs);
 }
 
 TEST_CASE ("scenario/navigate_walk") {
   testhost::FakeEngine engine;
   engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
 
-  testhost::FakeCSApi cs {};
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDLL, cs));
+  testhost::FakeGameApi cs {};
+  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, cs));
   cs.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
@@ -1006,7 +1006,7 @@ TEST_CASE ("scenario/navigate_walk") {
   CHECK (path_type == FindPathType::Fast || path_type == FindPathType::Optimal);
 
   table.pfnServerDeactivate ();
-  testhost::CloseFakeCs (cs);
+  testhost::CloseFakeGame (cs);
 }
 
 TEST_CASE ("unit/navigate_move") {
@@ -1032,8 +1032,8 @@ TEST_CASE ("unit/navigate_move") {
   edict_t *enemy = engine.SpawnClient ("VisibleEnemy");
   HOST_REQUIRE (enemy != nullptr);
 
-  testhost::FakeCSApi cs {};
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDLL, cs));
+  testhost::FakeGameApi cs {};
+  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, cs));
   cs.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
@@ -1311,7 +1311,7 @@ TEST_CASE ("unit/navigate_move") {
   CHECK (NavigateHook::StrafeSpeed (*bot) == -100.0f); // zero input keeps the old value
 
   table.pfnServerDeactivate ();
-  testhost::CloseFakeCs (cs);
+  testhost::CloseFakeGame (cs);
 }
 
 TEST_CASE ("unit/navigate_gaps") {
@@ -1324,8 +1324,8 @@ TEST_CASE ("unit/navigate_gaps") {
   const float door_pos[3] = { 400.0f, 0.0f, 0.0f };
   engine.Funcs ().pfnSetOrigin (door, door_pos);
 
-  testhost::FakeCSApi cs {};
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDLL, cs));
+  testhost::FakeGameApi cs {};
+  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, cs));
   cs.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
@@ -1730,15 +1730,15 @@ TEST_CASE ("unit/navigate_gaps") {
 
   bots.Destroy ();
   table.pfnServerDeactivate ();
-  testhost::CloseFakeCs (cs);
+  testhost::CloseFakeGame (cs);
 }
 
 TEST_CASE ("unit/navigate_avoid_commit") {
   testhost::FakeEngine engine;
   engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
 
-  testhost::FakeCSApi cs {};
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDLL, cs));
+  testhost::FakeGameApi cs {};
+  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, cs));
   cs.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
@@ -1850,15 +1850,15 @@ TEST_CASE ("unit/navigate_avoid_commit") {
 
   bots.Destroy ();
   table.pfnServerDeactivate ();
-  testhost::CloseFakeCs (cs);
+  testhost::CloseFakeGame (cs);
 }
 
 TEST_CASE ("unit/navigate_cover") {
   testhost::FakeEngine engine;
   engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
 
-  testhost::FakeCSApi cs {};
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDLL, cs));
+  testhost::FakeGameApi cs {};
+  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, cs));
   cs.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
@@ -1998,15 +1998,15 @@ TEST_CASE ("unit/navigate_cover") {
   walker->pev->waterlevel = 0;
 
   table.pfnServerDeactivate ();
-  testhost::CloseFakeCs (cs);
+  testhost::CloseFakeGame (cs);
 }
 
 TEST_CASE ("unit/navigate_ladder_strafe") {
   testhost::FakeEngine engine;
   engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
 
-  testhost::FakeCSApi cs {};
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDLL, cs));
+  testhost::FakeGameApi cs {};
+  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, cs));
   cs.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
@@ -2040,7 +2040,7 @@ TEST_CASE ("unit/navigate_ladder_strafe") {
   CHECK ((bot->pev->button & IN_MOVERIGHT) != 0);
 
   table.pfnServerDeactivate ();
-  testhost::CloseFakeCs (cs);
+  testhost::CloseFakeGame (cs);
 }
 
 TEST_CASE ("unit/navigate_defend_cover") {
@@ -2050,8 +2050,8 @@ TEST_CASE ("unit/navigate_defend_cover") {
   edict_t *bomb_target = engine.SpawnEntity ("func_bomb_target");
   HOST_REQUIRE (bomb_target != nullptr);
 
-  testhost::FakeCSApi cs {};
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDLL, cs));
+  testhost::FakeGameApi cs {};
+  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, cs));
   cs.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
@@ -2077,15 +2077,15 @@ TEST_CASE ("unit/navigate_defend_cover") {
   CHECK (graph.Exists (NavigateHook::CoverNode (*bot, 1000.0f)));
 
   table.pfnServerDeactivate ();
-  testhost::CloseFakeCs (cs);
+  testhost::CloseFakeGame (cs);
 }
 
 TEST_CASE ("unit/navigate_camp_aim") {
   testhost::FakeEngine engine;
   engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
 
-  testhost::FakeCSApi cs {};
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDLL, cs));
+  testhost::FakeGameApi cs {};
+  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, cs));
   cs.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
@@ -2125,7 +2125,7 @@ TEST_CASE ("unit/navigate_camp_aim") {
   NavigateHook::StrafeSpeedRaw (*bot, -100.0f);
 
   table.pfnServerDeactivate ();
-  testhost::CloseFakeCs (cs);
+  testhost::CloseFakeGame (cs);
 }
 
 TEST_CASE ("unit/navigate_bulk") {
@@ -2135,8 +2135,8 @@ TEST_CASE ("unit/navigate_bulk") {
   edict_t *door = engine.SpawnEntity ("func_door");
   HOST_REQUIRE (door != nullptr);
 
-  testhost::FakeCSApi cs {};
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDLL, cs));
+  testhost::FakeGameApi cs {};
+  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, cs));
   cs.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
@@ -2366,15 +2366,15 @@ TEST_CASE ("unit/navigate_bulk") {
   NavigateHook::SetLiftEntity (*bot, nullptr);
 
   table.pfnServerDeactivate ();
-  testhost::CloseFakeCs (cs);
+  testhost::CloseFakeGame (cs);
 }
 
 TEST_CASE ("unit/navigate_locomotion") {
   testhost::FakeEngine engine;
   engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
 
-  testhost::FakeCSApi cs {};
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDLL, cs));
+  testhost::FakeGameApi cs {};
+  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, cs));
   cs.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
@@ -2422,7 +2422,7 @@ TEST_CASE ("unit/navigate_locomotion") {
   graph.paths_[0].flags &= ~NodeFlag::Crouch;
 
   table.pfnServerDeactivate ();
-  testhost::CloseFakeCs (cs);
+  testhost::CloseFakeGame (cs);
 }
 
 // crouch nodes duck; only an open camp/goal node stands
@@ -2430,8 +2430,8 @@ TEST_CASE ("unit/navigate_crouch") {
   testhost::FakeEngine engine;
   engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
 
-  testhost::FakeCSApi cs {};
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDLL, cs));
+  testhost::FakeGameApi cs {};
+  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, cs));
   cs.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
@@ -2530,15 +2530,15 @@ TEST_CASE ("unit/navigate_crouch") {
   engine.SetTraceLineHook (nullptr);
 
   table.pfnServerDeactivate ();
-  testhost::CloseFakeCs (cs);
+  testhost::CloseFakeGame (cs);
 }
 
 TEST_CASE ("unit/navigate_nodes_extra") {
   testhost::FakeEngine engine;
   engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
 
-  testhost::FakeCSApi cs {};
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDLL, cs));
+  testhost::FakeGameApi cs {};
+  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, cs));
   cs.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
@@ -2581,7 +2581,7 @@ TEST_CASE ("unit/navigate_nodes_extra") {
   CHECK (NavigateHook::LookupBtn (*bot, "none", true) == nullptr);
 
   table.pfnServerDeactivate ();
-  testhost::CloseFakeCs (cs);
+  testhost::CloseFakeGame (cs);
 }
 
 // overshoot predict: a fully blocked bot (zero velocity) must not count an exact
@@ -2590,8 +2590,8 @@ TEST_CASE ("unit/navigate_jump_predict") {
   testhost::FakeEngine engine;
   engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
 
-  testhost::FakeCSApi cs {};
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDLL, cs));
+  testhost::FakeGameApi cs {};
+  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, cs));
   cs.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
@@ -2637,7 +2637,7 @@ TEST_CASE ("unit/navigate_jump_predict") {
   CHECK (bot->GetCurrentNodeIndex () == 2);
 
   table.pfnServerDeactivate ();
-  testhost::CloseFakeCs (cs);
+  testhost::CloseFakeGame (cs);
 }
 
 // apex-timed takeoff: a marginal rising jump link is retimed so the arc apex
@@ -2646,8 +2646,8 @@ TEST_CASE ("unit/navigate_jump_retime") {
   testhost::FakeEngine engine;
   engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
 
-  testhost::FakeCSApi cs {};
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDLL, cs));
+  testhost::FakeGameApi cs {};
+  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, cs));
   cs.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
@@ -2802,15 +2802,15 @@ TEST_CASE ("unit/navigate_jump_retime") {
   engine.SetTraceLineHook (nullptr);
 
   table.pfnServerDeactivate ();
-  testhost::CloseFakeCs (cs);
+  testhost::CloseFakeGame (cs);
 }
 
 TEST_CASE ("unit/navigate_avoid2") {
   testhost::FakeEngine engine;
   engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
 
-  testhost::FakeCSApi cs {};
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDLL, cs));
+  testhost::FakeGameApi cs {};
+  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, cs));
   cs.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
@@ -2941,7 +2941,7 @@ TEST_CASE ("unit/navigate_avoid2") {
 
   bots.Destroy ();
   table.pfnServerDeactivate ();
-  testhost::CloseFakeCs (cs);
+  testhost::CloseFakeGame (cs);
 }
 
 TEST_CASE ("unit/navigate_lift2") {
@@ -2953,8 +2953,8 @@ TEST_CASE ("unit/navigate_lift2") {
   const float door_pos[3] = { 400.0f, 0.0f, 0.0f };
   engine.Funcs ().pfnSetOrigin (door, door_pos);
 
-  testhost::FakeCSApi cs {};
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDLL, cs));
+  testhost::FakeGameApi cs {};
+  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, cs));
   cs.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
@@ -3075,7 +3075,7 @@ TEST_CASE ("unit/navigate_lift2") {
 
   bots.Destroy ();
   table.pfnServerDeactivate ();
-  testhost::CloseFakeCs (cs);
+  testhost::CloseFakeGame (cs);
 }
 
 TEST_CASE ("unit/navigate_strafe") {
@@ -3087,8 +3087,8 @@ TEST_CASE ("unit/navigate_strafe") {
   edict_t *door = engine.SpawnEntity ("func_door");
   HOST_REQUIRE (door != nullptr);
 
-  testhost::FakeCSApi cs {};
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDLL, cs));
+  testhost::FakeGameApi cs {};
+  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, cs));
   cs.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
@@ -3246,7 +3246,7 @@ TEST_CASE ("unit/navigate_strafe") {
   bot->pev->movetype = MOVETYPE_WALK;
 
   table.pfnServerDeactivate ();
-  testhost::CloseFakeCs (cs);
+  testhost::CloseFakeGame (cs);
 }
 
 TEST_CASE ("unit/navigate_routing") {
@@ -3258,8 +3258,8 @@ TEST_CASE ("unit/navigate_routing") {
   edict_t *door = engine.SpawnEntity ("func_door");
   HOST_REQUIRE (door != nullptr);
 
-  testhost::FakeCSApi cs {};
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDLL, cs));
+  testhost::FakeGameApi cs {};
+  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, cs));
   cs.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
@@ -3430,7 +3430,7 @@ TEST_CASE ("unit/navigate_routing") {
   NavigateHook::SetJumpSeq (*bot, false);
 
   table.pfnServerDeactivate ();
-  testhost::CloseFakeCs (cs);
+  testhost::CloseFakeGame (cs);
 }
 
 TEST_CASE ("unit/navigate_frame") {
@@ -3442,8 +3442,8 @@ TEST_CASE ("unit/navigate_frame") {
   const float door_pos[3] = { 150.0f, 0.0f, 0.0f };
   engine.Funcs ().pfnSetOrigin (door, door_pos);
 
-  testhost::FakeCSApi cs {};
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDLL, cs));
+  testhost::FakeGameApi cs {};
+  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, cs));
   cs.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
@@ -3583,15 +3583,15 @@ TEST_CASE ("unit/navigate_frame") {
 
   bots.Destroy ();
   table.pfnServerDeactivate ();
-  testhost::CloseFakeCs (cs);
+  testhost::CloseFakeGame (cs);
 }
 
 TEST_CASE ("unit/navigate_bastion") {
   testhost::FakeEngine engine;
   engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
 
-  testhost::FakeCSApi cs {};
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDLL, cs));
+  testhost::FakeGameApi cs {};
+  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, cs));
   cs.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
@@ -3875,7 +3875,7 @@ TEST_CASE ("unit/navigate_bastion") {
 
   bots.Destroy ();
   table.pfnServerDeactivate ();
-  testhost::CloseFakeCs (cs);
+  testhost::CloseFakeGame (cs);
 }
 
 TEST_CASE ("unit/navigate_pinnacle") {
@@ -3888,8 +3888,8 @@ TEST_CASE ("unit/navigate_pinnacle") {
   const float door_pos[3] = { 190.0f, 0.0f, 0.0f };
   engine.Funcs ().pfnSetOrigin (door, door_pos);
 
-  testhost::FakeCSApi cs {};
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDLL, cs));
+  testhost::FakeGameApi cs {};
+  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, cs));
   cs.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
@@ -4310,7 +4310,7 @@ TEST_CASE ("unit/navigate_pinnacle") {
 
   bots.Destroy ();
   table.pfnServerDeactivate ();
-  testhost::CloseFakeCs (cs);
+  testhost::CloseFakeGame (cs);
 }
 
 TEST_CASE ("unit/navigate_harbor") {
@@ -4334,8 +4334,8 @@ TEST_CASE ("unit/navigate_harbor") {
   const float panel_pos[3] = { 210.0f, 0.0f, 0.0f };
   engine.Funcs ().pfnSetOrigin (panel, panel_pos);
 
-  testhost::FakeCSApi cs {};
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDLL, cs));
+  testhost::FakeGameApi cs {};
+  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, cs));
   cs.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
@@ -4680,7 +4680,7 @@ TEST_CASE ("unit/navigate_harbor") {
 
   bots.Destroy ();
   table.pfnServerDeactivate ();
-  testhost::CloseFakeCs (cs);
+  testhost::CloseFakeGame (cs);
 }
 
 TEST_CASE ("unit/navigate_vanguard") {
@@ -4691,8 +4691,8 @@ TEST_CASE ("unit/navigate_vanguard") {
   edict_t *hostage_seed = engine.SpawnEntity ("hostage_entity");
   HOST_REQUIRE (hostage_seed != nullptr);
 
-  testhost::FakeCSApi cs {};
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDLL, cs));
+  testhost::FakeGameApi cs {};
+  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, cs));
   cs.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
@@ -4985,7 +4985,7 @@ TEST_CASE ("unit/navigate_vanguard") {
 
   bots.Destroy ();
   table.pfnServerDeactivate ();
-  testhost::CloseFakeCs (cs);
+  testhost::CloseFakeGame (cs);
 }
 
 TEST_CASE ("unit/navigate_summit") {
@@ -4998,8 +4998,8 @@ TEST_CASE ("unit/navigate_summit") {
   edict_t *door = engine.SpawnEntity ("func_door");
   HOST_REQUIRE (door != nullptr);
 
-  testhost::FakeCSApi cs {};
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDLL, cs));
+  testhost::FakeGameApi cs {};
+  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, cs));
   cs.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
@@ -5606,15 +5606,15 @@ TEST_CASE ("unit/navigate_summit") {
 
   bots.Destroy ();
   table.pfnServerDeactivate ();
-  testhost::CloseFakeCs (cs);
+  testhost::CloseFakeGame (cs);
 }
 
 TEST_CASE ("unit/navigate_relay") {
   testhost::FakeEngine engine;
   engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
 
-  testhost::FakeCSApi cs {};
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDLL, cs));
+  testhost::FakeGameApi cs {};
+  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, cs));
   cs.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
@@ -5768,7 +5768,7 @@ TEST_CASE ("unit/navigate_relay") {
 
   mode_walls.Reset ();
   table.pfnServerDeactivate ();
-  testhost::CloseFakeCs (cs);
+  testhost::CloseFakeGame (cs);
 }
 
 TEST_CASE ("unit/dod_input") {
@@ -5777,8 +5777,8 @@ TEST_CASE ("unit/dod_input") {
   testhost::FakeEngine engine;
   engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
 
-  testhost::FakeCSApi cs {};
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDLL, cs));
+  testhost::FakeGameApi cs {};
+  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, cs));
   cs.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
@@ -5902,7 +5902,7 @@ TEST_CASE ("unit/dod_input") {
   CHECK (!NavigateHook::DodSprint (*bot));
 
   table.pfnServerDeactivate ();
-  testhost::CloseFakeCs (cs);
+  testhost::CloseFakeGame (cs);
 }
 
 } // namespace bot

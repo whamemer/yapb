@@ -22,10 +22,10 @@ TEST_CASE ("boot/full_cycle") {
   testhost::FakeEngine engine;
   engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
 
-  // preload the staged fake gamedll globally so FakeCS_* resolve;
+  // preload the staged fake gamedll globally so FakeGame_* resolve;
   // yapb loads the same file afterwards (refcounted, same image)
-  testhost::FakeCSApi cs {};
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDLL, cs));
+  testhost::FakeGameApi cs {};
+  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, cs));
   cs.reset ();
 
   // engine -> bot linkage (runs postload + cs binary load + hook install)
@@ -54,7 +54,7 @@ TEST_CASE ("boot/full_cycle") {
   table.pfnServerDeactivate ();
   CHECK (cs.HasCall ("ServerDeactivate"));
 
-  testhost::CloseFakeCs (cs);
+  testhost::CloseFakeGame (cs);
 }
 
 } // namespace bot

@@ -58,10 +58,10 @@ void BuildControlGraph () {
   planner.Init ();
 }
 
-void BootControl (testhost::FakeEngine &engine, testhost::FakeCSApi &cs) {
+void BootControl (testhost::FakeEngine &engine, testhost::FakeGameApi &cs) {
   engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
 
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDLL, cs));
+  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, cs));
   cs.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
@@ -173,7 +173,7 @@ void PrepControlBot (Bot *bot, const ystl::Vector &pos) {
 
 TEST_CASE ("unit/control_cmds") {
   testhost::FakeEngine engine;
-  testhost::FakeCSApi cs {};
+  testhost::FakeGameApi cs {};
 
   BootControl (engine, cs);
 
@@ -356,7 +356,7 @@ TEST_CASE ("unit/control_cmds") {
 
 TEST_CASE ("unit/control_graph") {
   testhost::FakeEngine engine;
-  testhost::FakeCSApi cs {};
+  testhost::FakeGameApi cs {};
 
   BootControl (engine, cs);
   CleanupControlFiles ();
@@ -563,7 +563,7 @@ TEST_CASE ("unit/control_graph") {
 
 TEST_CASE ("unit/control_debug") {
   testhost::FakeEngine engine;
-  testhost::FakeCSApi cs {};
+  testhost::FakeGameApi cs {};
 
   BootControl (engine, cs);
 
@@ -614,14 +614,14 @@ TEST_CASE ("unit/control_debug") {
   DrainPrints (engine);
   CHECK (PrintedSince (engine, mark, "Multiple players"));
 
-  const int kill_base = testhost::CsCalls (cs, "ClientKill");
+  const int kill_base = testhost::GameCalls (cs, "ClientKill");
   mark = PrintMark (engine);
   RunCmd (engine, { "yb", "debug", "slay", "DbgOne" });
   DrainPrints (engine);
   CHECK (PrintedSince (engine, mark, "Slaying player"));
-  CHECK (testhost::CsCalls (cs, "ClientKill") == kill_base + 1); // stub only records
+  CHECK (testhost::GameCalls (cs, "ClientKill") == kill_base + 1); // stub only records
 
-  one->v.health = 0.0f; // fake_cs cannot kill, help it along
+  one->v.health = 0.0f; // fake_game cannot kill, help it along
   mark = PrintMark (engine);
   RunCmd (engine, { "yb", "debug", "slay", "DbgOne" });
   DrainPrints (engine);
@@ -791,7 +791,7 @@ TEST_CASE ("unit/control_debug") {
 
 TEST_CASE ("unit/control_botops") {
   testhost::FakeEngine engine;
-  testhost::FakeCSApi cs {};
+  testhost::FakeGameApi cs {};
 
   BootControl (engine, cs);
 
@@ -1003,16 +1003,16 @@ TEST_CASE ("unit/control_botops") {
   slayee->v.movetype = MOVETYPE_WALK;
   clients.Update ();
 
-  const int kills_before = testhost::CsCalls (cs, "ClientKill");
+  const int kills_before = testhost::GameCalls (cs, "ClientKill");
   mark = PrintMark (engine);
   RunCmd (engine, { "yb", "debug", "slay", "host" });
   DrainPrints (engine);
   CHECK (PrintedSince (engine, mark, "listenserver"));
-  CHECK (testhost::CsCalls (cs, "ClientKill") == kills_before);
+  CHECK (testhost::GameCalls (cs, "ClientKill") == kills_before);
 
   RunCmd (engine, { "yb", "debug", "slay", "1" });
   DrainPrints (engine);
-  CHECK (testhost::CsCalls (cs, "ClientKill") == kills_before + 1);
+  CHECK (testhost::GameCalls (cs, "ClientKill") == kills_before + 1);
 
   mark = PrintMark (engine);
   RunCmd (engine, { "yb", "debug", "slay", "99" });
@@ -1201,7 +1201,7 @@ TEST_CASE ("unit/control_botops") {
 
 TEST_CASE ("unit/control_nodeops") {
   testhost::FakeEngine engine;
-  testhost::FakeCSApi cs {};
+  testhost::FakeGameApi cs {};
 
   BootControl (engine, cs);
   CleanupControlFiles ();
@@ -1465,7 +1465,7 @@ TEST_CASE ("unit/control_nodeops") {
 
 TEST_CASE ("unit/control_menuflow") {
   testhost::FakeEngine engine;
-  testhost::FakeCSApi cs {};
+  testhost::FakeGameApi cs {};
 
   BootControl (engine, cs);
 
@@ -1837,7 +1837,7 @@ TEST_CASE ("unit/control_menuflow") {
 
 TEST_CASE ("unit/control_pageflow") {
   testhost::FakeEngine engine;
-  testhost::FakeCSApi cs {};
+  testhost::FakeGameApi cs {};
 
   BootControl (engine, cs);
   CleanupControlFiles ();

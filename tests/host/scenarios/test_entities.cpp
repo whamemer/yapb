@@ -285,10 +285,10 @@ void worldspawn (entvars_t *pev);
 
 namespace {
 
-void BootEntities (testhost::FakeEngine &engine, testhost::FakeCSApi &cs) {
+void BootEntities (testhost::FakeEngine &engine, testhost::FakeGameApi &cs) {
   engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
 
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDLL, cs));
+  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, cs));
   cs.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
@@ -315,7 +315,7 @@ void ForwardProbe (entvars_t *) {
 
 TEST_CASE ("unit/entities_forward") {
   testhost::FakeEngine engine;
-  testhost::FakeCSApi cs {};
+  testhost::FakeGameApi cs {};
 
   BootEntities (engine, cs);
 

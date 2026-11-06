@@ -68,10 +68,10 @@ void BuildPracticeGraph () {
   planner.Init ();
 }
 
-void BootPractice (testhost::FakeEngine &engine, testhost::FakeCSApi &cs) {
+void BootPractice (testhost::FakeEngine &engine, testhost::FakeGameApi &cs) {
   engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
 
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDLL, cs));
+  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, cs));
   cs.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
@@ -109,7 +109,7 @@ void RebuildVisForPractice () {
 
 TEST_CASE ("unit/practice_storage") {
   testhost::FakeEngine engine;
-  testhost::FakeCSApi cs {};
+  testhost::FakeGameApi cs {};
 
   BootPractice (engine, cs);
 
@@ -207,7 +207,7 @@ TEST_CASE ("unit/practice_storage") {
 
 TEST_CASE ("unit/practice_update") {
   testhost::FakeEngine engine;
-  testhost::FakeCSApi cs {};
+  testhost::FakeGameApi cs {};
 
   BootPractice (engine, cs);
   practice.Load ();

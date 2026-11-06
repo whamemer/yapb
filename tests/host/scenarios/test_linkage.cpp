@@ -17,10 +17,10 @@ namespace bot {
 
 namespace {
 
-void BootLinkage (testhost::FakeEngine &engine, testhost::FakeCSApi &cs, gamefuncs_t &table) {
+void BootLinkage (testhost::FakeEngine &engine, testhost::FakeGameApi &cs, gamefuncs_t &table) {
   engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
 
-  HOST_REQUIRE (testhost::ResolveFakeCs (YAPB_TEST_GAMEDLL, cs));
+  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, cs));
   cs.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
@@ -40,7 +40,7 @@ void BootLinkage (testhost::FakeEngine &engine, testhost::FakeCSApi &cs, gamefun
 
 TEST_CASE ("unit/linkage_tables") {
   testhost::FakeEngine engine;
-  testhost::FakeCSApi cs {};
+  testhost::FakeGameApi cs {};
   gamefuncs_t table {};
 
   BootLinkage (engine, cs, table);
