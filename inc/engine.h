@@ -652,6 +652,13 @@ struct ActiveGrenade {
   GrenadeKind kind {};
 };
 
+// hashes an edict by its entity index
+struct EdictHash {
+  uint32_t operator() (const edict_t *key) const noexcept {
+    return Game::instance ().IndexOfEntity (key);
+  }
+};
+
 // offload bot manager class from things it shouldn't do
 class GameState final : public ystl::Singleton<GameState> {
 private:

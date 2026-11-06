@@ -1779,6 +1779,9 @@ void Bot::NewRound () {
 
   change_view_timer_.start (rg.chance (25) ? mp_freezetime.As<float> () : 0.0f);
   aim_error_timer_.start (0.0f);
+  aim_focus_deg_ = 0.0f;
+  aim_focus_dir_.clear ();
+  aim_focus_time_ = game.Time ();
 
   view_distance_ = Frustum::kMaxViewDistance;
   max_view_distance_ = Frustum::kMaxViewDistance;
@@ -1893,6 +1896,7 @@ void Bot::NewRound () {
   jump_finished_ = false;
   stuck_.latch.invalidate ();
   stuck_.anchor = false;
+  notice_progress_.clear ();
 
   say_text_buffer_.time_next_chat = game.Time ();
   say_text_buffer_.entity_index = -1;

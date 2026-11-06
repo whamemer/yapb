@@ -176,6 +176,15 @@ private:
   // how long the bot keeps tracking an enemy after losing sight
   float EnemyMemorySpan () const;
 
+  // advance the noticing meter for a visible player and report whether it is filled
+  bool IsEnemyNoticed (edict_t *player);
+
+  // noticing speed per second for a visible player, from distance, motion, cover and skill
+  float NoticeRate (edict_t *player);
+
+  // aim focus error: grows while the target sweeps across the view, fades while it rests
+  ystl::Vector GetAimFocusOffset (edict_t *target, float distance);
+
   // check if body parts are visible for aiming
   bool CheckBodyParts (edict_t *target);
 

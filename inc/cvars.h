@@ -297,6 +297,24 @@ inline ConVar cv_voice_commands {
   }
 };
 
+inline ConVar cv_notice_model {
+  {
+    .name = "notice_model",
+    .value = "1",
+    .info = "Visible enemies must fill a noticing meter (distance, motion, cover, skill) before a bot picks them as a new target.",
+    .bounded = true,
+  }
+};
+
+inline ConVar cv_aim_drift {
+  {
+    .name = "aim_drift",
+    .value = "1",
+    .info = "Lets a bot that is not fighting slowly drift its view, so a standing bot looks alive.",
+    .bounded = true,
+  }
+};
+
 inline ConVar cv_check_darkness {
   {
     .name = "check_darkness",
