@@ -2522,22 +2522,36 @@ CommandResult Control::MenuGraphType (int item) {
 
   switch (item) {
   case 1:
-  case 2:
-  case 3:
-  case 4:
-  case 5:
-  case 6:
-  case 7:
-    graph.Add (static_cast<NodeAddFlag> (item - 1));
+    graph.Add (NodeAddFlag::Normal);
     ShowMenu (MenuId::NodeType);
     break;
 
-  case 8:
+  case 2:
+    graph.Add (NodeAddFlag::TOnly);
+    ShowMenu (MenuId::NodeType);
+    break;
+
+  case 3:
+    graph.Add (NodeAddFlag::CTOnly);
+    ShowMenu (MenuId::NodeType);
+    break;
+
+  case 4:
+    graph.Add (NodeAddFlag::Camp);
+    ShowMenu (MenuId::NodeType);
+    break;
+
+  case 5:
+    graph.Add (NodeAddFlag::CampEnd);
+    ShowMenu (MenuId::NodeType);
+    break;
+
+  case 6:
     graph.Add (NodeAddFlag::Goal);
     ShowMenu (MenuId::NodeType);
     break;
 
-  case 9:
+  case 7:
     graph.StartLearnJump ();
     ShowMenu (MenuId::NodeType);
     break;
@@ -2594,11 +2608,6 @@ CommandResult Control::MenuGraphFlag (int item) {
 
   switch (item) {
   case 1:
-    graph.ToggleFlags (NodeFlag::NoHostage);
-    ShowMenu (MenuId::NodeFlag);
-    break;
-
-  case 2:
     if (has_flag (graph[nearest].flags, NodeFlag::CTOnly)) {
       graph.ToggleFlags (NodeFlag::CTOnly);
       graph.ToggleFlags (NodeFlag::TerroristOnly);
@@ -2609,7 +2618,7 @@ CommandResult Control::MenuGraphFlag (int item) {
     ShowMenu (MenuId::NodeFlag);
     break;
 
-  case 3:
+  case 2:
     if (has_flag (graph[nearest].flags, NodeFlag::TerroristOnly)) {
       graph.ToggleFlags (NodeFlag::TerroristOnly);
       graph.ToggleFlags (NodeFlag::CTOnly);
@@ -2620,27 +2629,22 @@ CommandResult Control::MenuGraphFlag (int item) {
     ShowMenu (MenuId::NodeFlag);
     break;
 
-  case 4:
+  case 3:
     graph.ToggleFlags (NodeFlag::Lift);
     ShowMenu (MenuId::NodeFlag);
     break;
 
-  case 5:
+  case 4:
     graph.ToggleFlags (NodeFlag::Sniper);
     ShowMenu (MenuId::NodeFlag);
     break;
 
-  case 6:
+  case 5:
     graph.ToggleFlags (NodeFlag::Goal);
     ShowMenu (MenuId::NodeFlag);
     break;
 
-  case 7:
-    graph.ToggleFlags (NodeFlag::Rescue);
-    ShowMenu (MenuId::NodeFlag);
-    break;
-
-  case 8:
+  case 6:
     if (!has_flag (graph[nearest].flags, NodeFlag::Crouch)) {
       graph.ToggleFlags (NodeFlag::Crouch);
       graph[nearest].origin.z += -18.0f;
@@ -2653,7 +2657,7 @@ CommandResult Control::MenuGraphFlag (int item) {
     ShowMenu (MenuId::NodeFlag);
     break;
 
-  case 9:
+  case 7:
     // if the node doesn't have a camp flag, set it and open the camp directions selection menu
     if (!has_flag (graph[nearest].flags, NodeFlag::Camp)) {
       graph.ToggleFlags (NodeFlag::Camp);
@@ -3608,17 +3612,15 @@ void Control::CreateMenus () {
     &Control::MenuGraphRadius);
 
   // nodes add menu
-  menus_.emplace (MenuId::NodeType, keys (9),
+  menus_.emplace (MenuId::NodeType, keys (7),
     "\\yNode Type\\w\n\n"
     "1. Normal\n"
-    "\\r2. Terrorist important\n"
-    "3. Counter-Terrorist important\n"
-    "\\w4. Block with hostage / Ladder\n"
-    "\\y5. Rescue zone\n"
-    "\\w6. Camping\n"
-    "7. Camp end\n"
-    "\\r8. Map goal\n"
-    "\\w9. Jump\n\n"
+    "\\r2. Axis important\n"
+    "3. Allies important\n"
+    "\\w4. Camping\n"
+    "5. Camp end\n"
+    "\\r6. Map goal\n"
+    "\\w7. Jump\n\n"
     "0. Exit",
     &Control::MenuGraphType);
 
@@ -3632,17 +3634,15 @@ void Control::CreateMenus () {
     &Control::MenuGraphDebug);
 
   // set node flag menu
-  menus_.emplace (MenuId::NodeFlag, keys (9),
+  menus_.emplace (MenuId::NodeFlag, keys (7),
     "\\yToggle Node Flags\\w\n\n"
-    "1. Block with hostage\n"
-    "2. Terrorists specific\n"
-    "3. CTs specific\n"
-    "4. Use elevator\n"
-    "5. Sniper point (\\yfor camp points only!\\w)\n"
-    "6. Map goal\n"
-    "7. Rescue zone\n"
-    "8. Crouch down\n"
-    "9. Camp point\n\n"
+    "1. Axis specific\n"
+    "2. Allies specific\n"
+    "3. Use elevator\n"
+    "4. Sniper point (\\yfor camp points only!\\w)\n"
+    "5. Map goal\n"
+    "6. Crouch down\n"
+    "7. Camp point\n\n"
     "0. Exit",
     &Control::MenuGraphFlag);
 

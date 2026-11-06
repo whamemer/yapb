@@ -19,16 +19,16 @@ enum class NodeFlag : int32_t {
   Lift = ystl::bit (1), // wait for lift to be down before approaching this node
   Crouch = ystl::bit (2), // must crouch to reach this node
   Crossing = ystl::bit (3), // a target node
-  Goal = ystl::bit (4), // mission goal point (bomb, hostage etc.)
+  Goal = ystl::bit (4), // mission goal point
   Ladder = ystl::bit (5), // node is on ladder
-  Rescue = ystl::bit (6), // node is a hostage rescue point
+  Rescue = ystl::bit (6), // reserved, a hostage rescue point of counter-strike (the graph file format keeps the bit)
   Camp = ystl::bit (7), // node is a camping point
-  NoHostage = ystl::bit (8), // only use this node if no hostage
+  NoHostage = ystl::bit (8), // reserved, only with no hostage in counter-strike (the graph file format keeps the bit)
   DoubleJump = ystl::bit (9), // bot help's another bot (requster) to get somewhere (using djump)
   Narrow = ystl::bit (10), // node is inside some small space (corridor or such)
   Sniper = ystl::bit (28), // it's a specific sniper point
-  TerroristOnly = ystl::bit (29), // it's a specific terrorist point
-  CTOnly = ystl::bit (30), // it's a specific ct point
+  TerroristOnly = ystl::bit (29), // it's a specific axis point
+  CTOnly = ystl::bit (30), // it's a specific allies point
 };
 YSTL_ENABLE_ENUM_FLAGS (NodeFlag);
 
@@ -81,8 +81,6 @@ enum class NodeAddFlag : int32_t {
   Normal = 0,
   TOnly = 1,
   CTOnly = 2,
-  NoHostage = 3,
-  Rescue = 4,
   Camp = 5,
   CampEnd = 6,
   JumpStart = 9,
@@ -103,7 +101,6 @@ enum class PointType : int32_t {
   Goal,
   Camp,
   Sniper,
-  Rescue,
   Count
 };
 

@@ -260,7 +260,6 @@ TEST_CASE ("unit/graph_core") {
   CHECK (Graph::FlagToPointType (NodeFlag::Goal) == PointType::Goal);
   CHECK (Graph::FlagToPointType (NodeFlag::Camp) == PointType::Camp);
   CHECK (Graph::FlagToPointType (NodeFlag::Sniper) == PointType::Sniper);
-  CHECK (Graph::FlagToPointType (NodeFlag::Rescue) == PointType::Rescue);
   CHECK (Graph::FlagToPointType (NodeFlag::Button) == PointType::Count);
   CHECK (Graph::FlagToPointType (NodeFlag::TerroristOnly | NodeFlag::Goal) == PointType::Terrorist);
 
@@ -461,14 +460,12 @@ TEST_CASE ("unit/graph_edit") {
 
   graph.Add (NodeAddFlag::TOnly, ystl::Vector (200.0f, 0.0f, 0.0f));
   graph.Add (NodeAddFlag::CTOnly, ystl::Vector (300.0f, 0.0f, 0.0f));
-  graph.Add (NodeAddFlag::NoHostage, ystl::Vector (400.0f, 0.0f, 0.0f));
-  graph.Add (NodeAddFlag::Rescue, ystl::Vector (500.0f, 0.0f, 0.0f));
+  graph.Add (NodeAddFlag::Normal, ystl::Vector (400.0f, 0.0f, 0.0f));
+  graph.Add (NodeAddFlag::Normal, ystl::Vector (500.0f, 0.0f, 0.0f));
   graph.Add (NodeAddFlag::Goal, ystl::Vector (600.0f, 0.0f, 0.0f));
   HOST_REQUIRE (graph.Length () == 6);
   CHECK (has_flag (graph.paths_[1].flags, NodeFlag::Crossing | NodeFlag::TerroristOnly));
   CHECK (has_flag (graph.paths_[2].flags, NodeFlag::Crossing | NodeFlag::CTOnly));
-  CHECK (has_flag (graph.paths_[3].flags, NodeFlag::NoHostage));
-  CHECK (has_flag (graph.paths_[4].flags, NodeFlag::Rescue));
   CHECK (has_flag (graph.paths_[5].flags, NodeFlag::Goal));
 
   // camp nodes record the editor angles, camp-end updates them

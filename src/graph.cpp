@@ -614,14 +614,6 @@ void Graph::Add (NodeAddFlag type, const ystl::Vector &pos) {
     path->flags |= NodeFlag::CTOnly;
     break;
 
-  case NodeAddFlag::NoHostage:
-    path->flags |= NodeFlag::NoHostage;
-    break;
-
-  case NodeAddFlag::Rescue:
-    path->flags |= NodeFlag::Rescue;
-    break;
-
   case NodeAddFlag::Camp:
     path->flags |= NodeFlag::Crossing;
     path->flags |= NodeFlag::Camp;
@@ -1107,10 +1099,8 @@ void Graph::ShowStats () {
   int terr_points = 0;
   int ct_points = 0;
   int goal_points = 0;
-  int rescue_points = 0;
   int camp_points = 0;
   int sniper_points = 0;
-  int no_hostage_points = 0;
 
   for (const auto &path : paths_) {
     if (has_flag (path.flags, NodeFlag::TerroristOnly)) {
@@ -1125,10 +1115,6 @@ void Graph::ShowStats () {
       ++goal_points;
     }
 
-    if (has_flag (path.flags, NodeFlag::Rescue)) {
-      ++rescue_points;
-    }
-
     if (has_flag (path.flags, NodeFlag::Camp)) {
       ++camp_points;
     }
@@ -1136,16 +1122,11 @@ void Graph::ShowStats () {
     if (has_flag (path.flags, NodeFlag::Sniper)) {
       ++sniper_points;
     }
-
-    if (has_flag (path.flags, NodeFlag::NoHostage)) {
-      ++no_hostage_points;
-    }
   }
 
-  Msg ("Nodes: %d - T Points: %d", paths_.size (), terr_points);
-  Msg ("CT Points: %d - Goal Points: %d", ct_points, goal_points);
-  Msg ("Rescue Points: %d - Camp Points: %d", rescue_points, camp_points);
-  Msg ("Block Hostage Points: %d - Sniper Points: %d", no_hostage_points, sniper_points);
+  Msg ("Nodes: %d - Axis Points: %d", paths_.size (), terr_points);
+  Msg ("Allies Points: %d - Goal Points: %d", ct_points, goal_points);
+  Msg ("Camp Points: %d - Sniper Points: %d", camp_points, sniper_points);
 }
 
 void Graph::ShowFileInfo () {
@@ -1508,7 +1489,7 @@ void Graph::CalculatePathRadius (int index) {
   auto &path = paths_[index];
   ystl::Vector start {}, direction {};
 
-  if (has_flag (path.flags, NodeFlag::Ladder | NodeFlag::Goal | NodeFlag::Camp | NodeFlag::Rescue | NodeFlag::Crouch) || jump_learn_node_) {
+  if (has_flag (path.flags, NodeFlag::Ladder | NodeFlag::Goal | NodeFlag::Camp | NodeFlag::Crouch) || jump_learn_node_) {
     path.radius = 0.0f;
     return;
   }
@@ -1737,9 +1718,6 @@ PointType Graph::FlagToPointType (NodeFlag flag) {
   }
   else if (has_flag (flag, NodeFlag::Sniper)) {
     return PointType::Sniper;
-  }
-  else if (has_flag (flag, NodeFlag::Rescue)) {
-    return PointType::Rescue;
   }
   return PointType::Count; // invalid
 }
@@ -2787,9 +2765,6 @@ void Graph::Frame () {
         else if (has_flag (path.flags, NodeFlag::Ladder)) {
           node_color = { 128, 64, 0 };
         }
-        else if (has_flag (path.flags, NodeFlag::Rescue)) {
-          node_color = { 255, 255, 255 };
-        }
         else if (has_flag (path.flags, NodeFlag::Camp)) {
           if (has_flag (path.flags, NodeFlag::TerroristOnly)) {
             node_color = { 255, 160, 160 };
@@ -2817,9 +2792,6 @@ void Graph::Frame () {
         // check the colors
         if (has_flag (path.flags, NodeFlag::Sniper)) {
           node_flag_color = { 130, 87, 0 };
-        }
-        else if (has_flag (path.flags, NodeFlag::NoHostage)) {
-          node_flag_color = { 255, 255, 255 };
         }
         else if (has_flag (path.flags, NodeFlag::Lift)) {
           node_flag_color = { 255, 0, 255 };
@@ -3022,14 +2994,12 @@ void Graph::Frame () {
       add_flag (NodeFlag::Lift, "LIFT");
       add_flag (NodeFlag::Crouch, "CROUCH");
       add_flag (NodeFlag::Camp, "CAMP");
-      add_flag (NodeFlag::TerroristOnly, "TERRORIST");
-      add_flag (NodeFlag::CTOnly, "CT");
+      add_flag (NodeFlag::TerroristOnly, "AXIS");
+      add_flag (NodeFlag::CTOnly, "ALLIES");
       add_flag (NodeFlag::Sniper, "SNIPER");
       add_flag (NodeFlag::Goal, "GOAL");
       add_flag (NodeFlag::Ladder, "LADDER");
-      add_flag (NodeFlag::Rescue, "RESCUE");
       add_flag (NodeFlag::DoubleJump, "JUMPHELP");
-      add_flag (NodeFlag::NoHostage, "NOHOSTAGE");
 
       if (jump_point) {
         flags += " JUMP";
@@ -3562,7 +3532,7 @@ void Graph::SeedBasicNodes () {
 
     do {
       if (GetNearestNoBuckets (point, 50.0f) == kInvalidNodeIndex) {
-        Add (NodeAddFlag::NoHostage, point);
+        Add (NodeAddFlag::Normal, point);
       }
       point.z += 160.0f;
     } while (point.z < down.z - 40.0f);
@@ -3570,19 +3540,15 @@ void Graph::SeedBasicNodes () {
     point = down + ystl::Vector (0.0f, 0.0f, 38.0f);
 
     if (GetNearestNoBuckets (point, 50.0f) == kInvalidNodeIndex) {
-      Add (NodeAddFlag::NoHostage, point);
+      Add (NodeAddFlag::Normal, point);
     }
     is_on_ladder_ = false;
 
     return EntitySearchResult::Continue;
   });
 
-  auto_create_for_entity (NodeAddFlag::Normal, "info_player_deathmatch"); // then terrortist spawnpoints
-  auto_create_for_entity (NodeAddFlag::Normal, "info_player_start"); // then add ct spawnpoints
-  auto_create_for_entity (NodeAddFlag::Normal, "info_vip_start"); // then vip spawnpoint
-
-  auto_create_for_entity (NodeAddFlag::Normal, "armoury_entity"); // weapons on the map ?
-
+  auto_create_for_entity (NodeAddFlag::Normal, "info_player_deathmatch"); // the generic spawnpoints
+  auto_create_for_entity (NodeAddFlag::Normal, "info_player_start");
 }
 
 void Graph::StartLearnJump () {

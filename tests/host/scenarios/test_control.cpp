@@ -1942,22 +1942,19 @@ TEST_CASE ("unit/control_pageflow") {
   const int flag_node = graph.GetEditorNearest ();
   const float z_before = graph[flag_node].origin.z;
 
-  CHECK (pick (editor, "1"));
-  CHECK (clients[editor].MenuId == MenuId::NodeFlag);
-
   graph.paths_[static_cast<size_t> (flag_node)].flags |= NodeFlag::CTOnly;
-  CHECK (pick (editor, "2")); // CT holder swaps to the Terrorists
+  CHECK (pick (editor, "1")); // allies holder swaps to the axis
   CHECK (clients[editor].MenuId == MenuId::NodeFlag);
-  CHECK (pick (editor, "3")); // Terrorist holder swaps back to CT
+  CHECK (pick (editor, "2")); // axis holder swaps back to the allies
   CHECK (clients[editor].MenuId == MenuId::NodeFlag);
 
-  for (const char *item : { "4", "5", "6", "7" }) {
+  for (const char *item : { "3", "4", "5" }) {
     CHECK (pick (editor, item));
     CHECK (clients[editor].MenuId == MenuId::NodeFlag);
   }
-  CHECK (pick (editor, "8")); // crouch dips the node
+  CHECK (pick (editor, "6")); // crouch dips the node
   CHECK (graph[graph.GetEditorNearest ()].origin.z == z_before - 18.0f);
-  CHECK (pick (editor, "9")); // camp opens directions
+  CHECK (pick (editor, "7")); // camp opens directions
   CHECK (clients[editor].MenuId == MenuId::CampDirections);
 
   CHECK (pick (editor, "1"));
@@ -1967,9 +1964,9 @@ TEST_CASE ("unit/control_pageflow") {
   CHECK (clients[editor].MenuId == MenuId::None);
 
   RunCmdAs (engine, editor, { "yb", "g", "flags" });
-  CHECK (pick (editor, "9")); // camp off, back to flags
+  CHECK (pick (editor, "7")); // camp off, back to flags
   CHECK (clients[editor].MenuId == MenuId::NodeFlag);
-  CHECK (pick (editor, "8")); // crouch back up
+  CHECK (pick (editor, "6")); // crouch back up
   CHECK (graph[graph.GetEditorNearest ()].origin.z == z_before);
 
   // ...radius tour pins one value, exit closes...
@@ -1989,9 +1986,9 @@ TEST_CASE ("unit/control_pageflow") {
   CHECK (graph.Length () == 9);
 
   editor->v.origin = ystl::Vector (5020.0f, 0.0f, 0.0f);
-  CHECK (pick (editor, "8"));
+  CHECK (pick (editor, "6"));
   CHECK (graph.Length () == 10);
-  CHECK (pick (editor, "9"));
+  CHECK (pick (editor, "7"));
   CHECK (pick (editor, "10"));
   editor->v.origin = graph[0].origin;
 

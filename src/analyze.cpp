@@ -760,9 +760,6 @@ float GraphAnalyze::NodeImportance (int index) const {
   if (has_flag (path.flags, NodeFlag::Ladder)) {
     importance += 500.0f;
   }
-  if (has_flag (path.flags, NodeFlag::Rescue)) {
-    importance += 500.0f;
-  }
   if (has_flag (path.flags, NodeFlag::Camp)) {
     importance += 300.0f;
   }
@@ -864,7 +861,7 @@ void GraphAnalyze::BypassNode (int index) {
 
 bool GraphAnalyze::PassRemoveCollinear () {
   constexpr float kCollinearTolerance = 32.0f;
-  constexpr auto kProtected = NodeFlag::Goal | NodeFlag::Ladder | NodeFlag::Camp | NodeFlag::Rescue | NodeFlag::Button;
+  constexpr auto kProtected = NodeFlag::Goal | NodeFlag::Ladder | NodeFlag::Camp | NodeFlag::Button;
 
   for (int i = 0; i < graph.Length (); ++i) {
     if (i == 0 || optimized_nodes_[i] || has_flag (graph[i].flags, kProtected)) {
@@ -914,7 +911,7 @@ bool GraphAnalyze::PassRemoveCollinear () {
 
 bool GraphAnalyze::PassRemoveDuplicates () {
   constexpr float kDuplicateDistance = 128.0f * 0.3f;
-  constexpr auto kProtected = NodeFlag::Goal | NodeFlag::Ladder | NodeFlag::Camp | NodeFlag::Rescue | NodeFlag::Button;
+  constexpr auto kProtected = NodeFlag::Goal | NodeFlag::Ladder | NodeFlag::Camp | NodeFlag::Button;
 
   for (int i = 0; i < graph.Length (); ++i) {
     if (i == 0 || optimized_nodes_[i] || has_flag (graph[i].flags, kProtected) || HasJumpLink (i)) {
@@ -948,7 +945,7 @@ bool GraphAnalyze::PassRemoveDuplicates () {
 }
 
 bool GraphAnalyze::PassRemoveUnconnected () {
-  constexpr auto kProtected = NodeFlag::Goal | NodeFlag::Rescue;
+  constexpr auto kProtected = NodeFlag::Goal;
 
   for (int i = 0; i < graph.Length (); ++i) {
     if (i == 0 || optimized_nodes_[i] || has_flag (graph[i].flags, kProtected)) {
@@ -2415,7 +2412,7 @@ bool GraphAnalyze::MarkCampsSlice () {
   constexpr float kCampSpacing = 400.0f; // min distance between camp nodes
   constexpr int kMaxCamps = 64; // global cap
 
-  constexpr auto kProtected = NodeFlag::Goal | NodeFlag::Ladder | NodeFlag::Camp | NodeFlag::Rescue | NodeFlag::Button;
+  constexpr auto kProtected = NodeFlag::Goal | NodeFlag::Ladder | NodeFlag::Camp | NodeFlag::Button;
 
   // previously accepted spots carry over via their flags
   ystl::SmallArray<ystl::Vector> accepted {};
@@ -2436,7 +2433,7 @@ bool GraphAnalyze::MarkCampsSlice () {
     }
     auto &path = graph[i];
 
-    if (has_flag (path.flags, kProtected) || has_flag (path.flags, NodeFlag::NoHostage) || HasJumpLink (i)) {
+    if (has_flag (path.flags, kProtected) || HasJumpLink (i)) {
       continue;
     }
     const ystl::Vector eye = path.origin + ystl::Vector { 0.0f, 0.0f, 28.0f };
