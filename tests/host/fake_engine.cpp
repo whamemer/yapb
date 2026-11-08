@@ -353,7 +353,6 @@ void FakeEngine::Initialise (const char *game_dir, int max_clients) {
   // game cvars a real gamedll registers before the bot ever reads them;
   // without these, GameRef lookups (mp_footsteps et al.) stay null
   AddServerCvar ("mp_footsteps", "1");
-  AddServerCvar ("mp_c4timer", "35");
   AddServerCvar ("mp_roundtime", "2.5");
   AddServerCvar ("mp_timelimit", "0");
   AddServerCvar ("mp_freezetime", "6");
