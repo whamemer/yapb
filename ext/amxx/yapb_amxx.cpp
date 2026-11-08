@@ -110,11 +110,11 @@ cell AMX_NATIVE_CALL yb_get_bot_count (AMX *amx, cell *params) {
  *
  * @param difficulty    Difficulty, see YBDifficulty.
  * @param personality   Personality, see YBPersonality.
- * @param team          CS team, see CsTeams.
+ * @param team          Team of the game: 1 for the allies, 2 for the axis, anything else for any.
  *
  * @return              1 if the request is queued, 0 otherwise.
  */
-// @native bool:yb_add_bot(YBDifficulty:difficulty = YBDifficulty:YB_DIFFICULTY_NORMAL, YBPersonality:personality = YBPersonality:YB_PERSONALITY_NORMAL, CsTeams:team = CS_TEAM_UNASSIGNED);
+// @native bool:yb_add_bot(YBDifficulty:difficulty = YBDifficulty:YB_DIFFICULTY_NORMAL, YBPersonality:personality = YBPersonality:YB_PERSONALITY_NORMAL, team = 0);
 cell AMX_NATIVE_CALL yb_add_bot (AMX *amx, cell *params) {
   auto api = yapb.Api ();
 

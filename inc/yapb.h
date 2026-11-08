@@ -742,7 +742,7 @@ public:
   entvars_t *pev {};
 
   int index_ {}; // saved bot index
-  CSTeam wanted_team_ {}; // player team bot wants select
+  GameTeam wanted_team_ {}; // player team bot wants select
   Difficulty difficulty_ {}; // bots hard level
   bool diff_locked_ {}; // manual difficulty, keep it fixed against cvar/auto changes
 

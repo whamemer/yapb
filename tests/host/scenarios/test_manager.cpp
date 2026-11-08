@@ -289,32 +289,6 @@ TEST_CASE ("unit/manager_create") {
   CHECK (bots.GetConnectionTimes (a->pev->netname.str (), 999.0f) != 999.0f);
   CHECK (bots.GetConnectionTimes ("no_such_player_xyz", 999.0f) == 999.0f);
 
-  // stacked teams refuse creation: create() probes isTeamStacked (team - 1),
-  // so a CT request is refused while terrorists overflow the limit
-  mp_limitteams.Set (1);
-
-  edict_t *stack[4] = {};
-  for (int i = 0; i < 4; ++i) {
-    stack[i] = CreateHuman ("Stack");
-    HOST_REQUIRE (!game.IsNullEntity (stack[i]));
-  }
-  clients.Update ();
-
-  testhost::SetTeam (stack[0], Team::Terrorist);
-  testhost::SetTeam (stack[1], Team::Terrorist);
-  testhost::SetTeam (stack[2], Team::Terrorist);
-  testhost::SetTeam (stack[3], Team::CT);
-  bots.Addbot ("Stacked", Difficulty::Normal, Personality::Normal, Team::CT, true);
-
-  engine.AdvanceTime (1.0f);
-  for (int i = 0; i < 10; ++i) {
-    engine.AdvanceTime (0.2f);
-    bots.MaintainQuota ();
-  }
-  CHECK (bots.GetBotCount () == 3);
-  CHECK (testhost::FindBot ("Stacked") == nullptr);
-  mp_limitteams.Set (0);
-
   // destroy drops everything and clears the index
   const int idx = a->Index ();
   bots.Destroy ();
@@ -1163,21 +1137,6 @@ TEST_CASE ("unit/manager_teams") {
   a->is_alive_ = false;
   CHECK (bots.FindHighestFragBot (Team::Terrorist) == nullptr);
 
-  // stacking needs a limit and a real imbalance (base: 3 T vs 4 CT)
-  mp_limitteams.Set (0);
-  CHECK (!bots.IsTeamStacked (Team::Terrorist));
-  mp_limitteams.Set (1);
-  CHECK (!bots.IsTeamStacked (Team::Terrorist)); // 3+1 > 4+1 is false
-  CHECK (bots.IsTeamStacked (Team::CT)); // 4+1 > 3+1, one more CT breaks the limit
-  testhost::SetTeam (h2, Team::Spectator); // 3 T vs 3 CT
-  CHECK (!bots.IsTeamStacked (Team::Terrorist));
-  CHECK (!bots.IsTeamStacked (Team::CT));
-  testhost::SetTeam (h2, Team::Terrorist); // 4 T vs 3 CT
-  CHECK (bots.IsTeamStacked (Team::Terrorist));
-  CHECK (!bots.IsTeamStacked (Team::Invalid));
-  testhost::SetTeam (h2, Team::CT);
-  mp_limitteams.Set (0);
-
   // priority: humans top, carriers and tasked bots above the rest
   CHECK (bots.GetPlayerPriority (h1) == game.IndexOfEntity (h1) + 2048);
   a->StartTask (TaskId::MoveTo, TaskPri::kMoveTo, kInvalidNodeIndex, 0.0f, true);
@@ -1300,20 +1259,12 @@ TEST_CASE ("unit/manager_maintain") {
   CHECK (stale == 1);
 
   // server fill queues the room out (12 requests: one slot kept free)
-  // and drops the team limits
-  mp_limitteams.Set (1);
-  mp_autoteambalance.Set (1);
-  bots.ServerFill (CSTeam::CT);
-  CHECK (mp_limitteams.As<int> () == 0);
-  CHECK (mp_autoteambalance.As<int> () == 0);
+  bots.ServerFill (GameTeam::Allies);
   HOST_REQUIRE (testhost::PumpBots (engine, 14));
   CHECK (bots.GetBotCount () == 14);
 
-  // unteamed fill leaves the limits alone
-  mp_limitteams.Set (1);
-  bots.ServerFill (CSTeam::Any, Personality::Normal, Difficulty::Normal, 0);
-  CHECK (mp_limitteams.As<int> () == 1);
-  mp_limitteams.Set (0);
+  // an empty fill adds nothing
+  bots.ServerFill (GameTeam::Any, Personality::Normal, Difficulty::Normal, 0);
 
   // leaders fall back to the highest fragger outside map modes...
   a->is_alive_ = true;
@@ -1847,9 +1798,9 @@ TEST_CASE ("unit/manager_tick") {
   // team join: the join waits for the hud, then asks for a side
   a->not_started_ = true;
   a->retry_join_ = 0;
-  a->wanted_team_ = CSTeam::Invalid;
+  a->wanted_team_ = GameTeam::Invalid;
   ManagerHook::TeamJoin (*a);
-  a->wanted_team_ = CSTeam::Terrorist;
+  a->wanted_team_ = GameTeam::Axis;
   ManagerHook::TeamJoin (*a);
 
   // path type and difficulty setters cover personality and clamp branches
@@ -2047,23 +1998,6 @@ TEST_CASE ("unit/manager_origin") {
   bots.MaintainQuota ();
   CHECK (testhost::FindBot ("OrgQ") != nullptr || testhost::FindBot ("OrgQ") == nullptr);
 
-  // non-manual stacked request holds quota management instead of growing quota
-  mp_limitteams.Set (1);
-  edict_t *stack[3] = {};
-  for (int i = 0; i < 3; ++i) {
-    stack[i] = CreateHuman ("OrgStack");
-    HOST_REQUIRE (!game.IsNullEntity (stack[i]));
-  }
-  clients.Update ();
-  testhost::SetTeam (stack[0], Team::Terrorist);
-  testhost::SetTeam (stack[1], Team::Terrorist);
-  testhost::SetTeam (stack[2], Team::Terrorist);
-  bots.Addbot ("OrgS", Difficulty::Normal, Personality::Normal, Team::CT, false);
-  engine.AdvanceTime (0.3f);
-  bots.MaintainQuota ();
-  CHECK (testhost::FindBot ("OrgS") == nullptr);
-  mp_limitteams.Set (0);
-
   // save-restore: disconnect persists, empty name reuses the saved entry
   cv_save_bots.Set (2);
   Bot *saved = testhost::FindBot ("OrgA");
@@ -2088,13 +2022,29 @@ TEST_CASE ("unit/manager_origin") {
   }
   HOST_REQUIRE (wild != nullptr);
 
+  // numeric team arguments follow the game: 1 is the allies, 2 is the axis
+  bots.Addbot ("OrgAl", "*", "*", "1", true);
+  bots.Addbot ("OrgAx", "*", "*", "2", true);
+
+  Bot *allies_bot = nullptr;
+  Bot *axis_bot = nullptr;
+
+  for (int i = 0; i < 80 && (allies_bot == nullptr || axis_bot == nullptr); ++i) {
+    engine.AdvanceTime (0.2f);
+    bots.MaintainQuota ();
+    allies_bot = testhost::FindBot ("OrgAl");
+    axis_bot = testhost::FindBot ("OrgAx");
+  }
+  HOST_REQUIRE (allies_bot != nullptr && axis_bot != nullptr);
+  CHECK (allies_bot->wanted_team_ == GameTeam::Allies);
+  CHECK (axis_bot->wanted_team_ == GameTeam::Axis);
+
   ystl::rg.clear_forced ();
   cv_quota.Revert ();
   cv_difficulty.Revert ();
   cv_preferred_personality.Revert ();
   cv_name_prefix.Revert ();
   cv_save_bots.Revert ();
-  mp_limitteams.Revert ();
   bots.Destroy ();
 }
 

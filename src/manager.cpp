@@ -127,10 +127,6 @@ CreateResult Manager::Create (ystl::StringRef name, Difficulty difficulty, Perso
     ctrl.Msg ("Graph has been changed. Load graph again...");
     return CreateResult::GraphError;
   }
-  else if (team != Team::Invalid && IsTeamStacked (team - 1)) {
-    ctrl.Msg ("Desired team is stacked. Unable to proceed with bot creation.");
-    return CreateResult::TeamStacked;
-  }
 
   if (difficulty < Difficulty::Noob || difficulty > Difficulty::Expert) {
     difficulty = static_cast<Difficulty> (cv_difficulty.As<int> ());
@@ -505,7 +501,7 @@ void Manager::Addbot (
 
   Request request { .manual = manual,
     .diff_locked = manual && explicit_difficulty,
-    .team = util.ConvertFromCsTeam (static_cast<CSTeam> (handle_param (team))),
+    .team = util.ConvertFromGameTeam (static_cast<GameTeam> (handle_param (team))),
     .personality = static_cast<Personality> (handle_param (personality)),
     .difficulty = difficulty_value,
     .name = name.empty () || name == any ? ystl::StringRef ("\0") : name };
@@ -556,11 +552,6 @@ void Manager::MaintainQuota () {
     }
     else if (create_result == CreateResult::MaxPlayersReached) {
       ctrl.Msg ("Maximum players reached (%d/%d). Unable to create Bot.", max_clients, max_clients);
-      add_requests_.clear ();
-    }
-    else if (create_result == CreateResult::TeamStacked) {
-      ctrl.Msg ("Could not add bot to the game: Team is stacked (to disable this check, set mp_limitteams and mp_autoteambalance to zero and "
-                "restart the round)");
       add_requests_.clear ();
     }
 
@@ -859,7 +850,7 @@ void Manager::InitQuota () {
   add_requests_.clear ();
 }
 
-void Manager::ServerFill (CSTeam team, Personality personality, Difficulty difficulty, int num_to_add) {
+void Manager::ServerFill (GameTeam team, Personality personality, Difficulty difficulty, int num_to_add) {
   // this function fill server with bots, with specified team & personality
 
   const auto keep_slots = cv_autovacate_keep_slots.As<int> ();
@@ -871,19 +862,15 @@ void Manager::ServerFill (CSTeam team, Personality personality, Difficulty diffi
   if (GetBotCount () >= max_clients - GetHumansCount ()) {
     return;
   }
-  if (team == CSTeam::Terrorist || team == CSTeam::CT) {
-    mp_limitteams.Set (0);
-    mp_autoteambalance.Set (0);
-  }
-  else {
-    team = CSTeam::Any;
+  if (team != GameTeam::Allies && team != GameTeam::Axis) {
+    team = GameTeam::Any;
   }
   const auto max_to_add = max_clients - (GetHumansCount () + GetBotCount ());
 
-  constexpr char kTeams[ystl::to_underlying (CSTeam::Any) + 1][12] = {
+  constexpr char kTeams[ystl::to_underlying (GameTeam::Any) + 1][12] = {
     "",
-    { "Terrorists" },
-    { "CTs" },
+    { "Allies" },
+    { "Axis" },
     "",
     "",
     { "Random" },
@@ -896,7 +883,7 @@ void Manager::ServerFill (CSTeam team, Personality personality, Difficulty diffi
   }
 
   for (int i = 0; i < to_add; ++i) {
-    Addbot ("", difficulty, personality, util.ConvertFromCsTeam (team), true);
+    Addbot ("", difficulty, personality, util.ConvertFromGameTeam (team), true);
   }
   ctrl.Msg ("Fill server with %s bots...", &kTeams[ystl::to_underlying (team)][0]);
 }
@@ -1476,7 +1463,7 @@ Bot::Bot (edict_t *bot, Difficulty difficulty, Personality personality, Team tea
   kicked_by_rotation_ = false;
 
   // assign team and class
-  wanted_team_ = util.ConvertFromCsTeam (team);
+  wanted_team_ = util.ConvertFromGameTeam (team);
 
   tasks_.Reserve (ystl::to_underlying (TaskId::Num));
 
@@ -1562,25 +1549,6 @@ int Manager::GetPlayerPriority (edict_t *ent) {
     return bot->Entindex () + kHighPriority;
   }
   return bot->Entindex ();
-}
-
-bool Manager::IsTeamStacked (Team team) {
-  if (team != Team::CT && team != Team::Terrorist) {
-    return false;
-  }
-  const int limit_teams = mp_limitteams.As<int> ();
-
-  if (!limit_teams) {
-    return false;
-  }
-  ystl::FixedArray<int32_t, ystl::to_underlying (Team::Num)> team_counts = { 0 };
-
-  for (const auto &client : clients) {
-    if (client.IsUsed () && client.team2 != Team::Unassigned && client.team2 != Team::Spectator) {
-      ++team_counts[client.team2];
-    }
-  }
-  return team_counts[team] + 1 > team_counts[team == Team::CT ? Team::Terrorist : Team::CT] + limit_teams;
 }
 
 void Manager::DisconnectBot (Bot *bot) {
@@ -2058,22 +2026,22 @@ void Bot::UpdateTeamJoin () {
     // the side asked for by yb add_all, yb add_axi or yb_join_team: the allies are the ct side of the bot, the axis the terrorist one
     auto side = wanted_team_;
 
-    if (side == CSTeam::Invalid) {
+    if (side == GameTeam::Invalid) {
       const auto join = cv_join_team.As<ystl::StringRef> ();
 
       if (join == "all" || join == "allies") {
-        side = CSTeam::CT;
+        side = GameTeam::Allies;
       }
       else if (join == "axi" || join == "axis") {
-        side = CSTeam::Terrorist;
+        side = GameTeam::Axis;
       }
     }
 
     // the server may refuse the side, then the bot takes the team with less players
     if (retry_join_ > 30) {
-      side = CSTeam::Invalid;
+      side = GameTeam::Invalid;
     }
-    IssueCommand ("jointeam %d", side == CSTeam::CT ? 1 : (side == CSTeam::Terrorist ? 2 : 5)); // 5 is the automatic choice of the team with less players
+    IssueCommand ("jointeam %d", side == GameTeam::Allies || side == GameTeam::Axis ? ystl::to_underlying (side) : 5); // 5 is the automatic choice of the team with less players
   }
 }
 

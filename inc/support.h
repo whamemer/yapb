@@ -75,26 +75,26 @@ public:
     return ViewDot (ent, pos) >= ystl::cosf (ystl::deg2rad ((ent->v.fov > 0 ? ent->v.fov : 90.0f) * 0.5f));
   }
 
-  // converts csteam to team
-  Team ConvertFromCsTeam (CSTeam team) {
-    if (team == CSTeam::CT) {
+  // converts the side of the game to the team of the bot (the allies are the ct side of the bot, the axis the terrorist one)
+  Team ConvertFromGameTeam (GameTeam team) {
+    if (team == GameTeam::Allies) {
       return Team::CT;
     }
-    else if (team == CSTeam::Terrorist) {
+    else if (team == GameTeam::Axis) {
       return Team::Terrorist;
     }
     return Team::Invalid;
   }
 
-  // converts team to csteam
-  CSTeam ConvertFromCsTeam (Team team) {
+  // converts the team of the bot to the side of the game
+  GameTeam ConvertFromGameTeam (Team team) {
     if (team == Team::CT) {
-      return CSTeam::CT;
+      return GameTeam::Allies;
     }
     else if (team == Team::Terrorist) {
-      return CSTeam::Terrorist;
+      return GameTeam::Axis;
     }
-    return CSTeam::Invalid;
+    return GameTeam::Invalid;
   }
 };
 

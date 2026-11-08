@@ -39,8 +39,6 @@ HEADER = '''//
 
 #define _yapb_included
 
-#include <cstrike>
-
 #pragma reqlib yapb
 #if !defined AMXMODX_NOAUTOLOAD
   #pragma loadlib yapb

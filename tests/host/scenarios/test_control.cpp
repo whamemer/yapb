@@ -1472,8 +1472,6 @@ TEST_CASE ("unit/control_menuflow") {
   const int quota_before = cv_quota.As<int> ();
   const int debug_before = cv_debug.As<int> ();
   const ystl::String fun_before = cv_fun_mode.As<ystl::StringRef> ();
-  const float limitteams_before = mp_limitteams.As<float> ();
-  const float autobal_before = mp_autoteambalance.As<float> ();
 
   auto pick = [&] (edict_t *who, const char *item) -> bool {
     ystl::Array<ystl::String> args {};
@@ -1829,8 +1827,6 @@ TEST_CASE ("unit/control_menuflow") {
   cv_quota.Set (quota_before);
   cv_debug.Set (debug_before);
   cv_fun_mode.Set (fun_before.chars ());
-  mp_limitteams.Set (limitteams_before);
-  mp_autoteambalance.Set (autobal_before);
   ctrl.SetIssuer (nullptr);
   bots.Destroy ();
 }

@@ -1208,26 +1208,6 @@ inline ConVar mp_footsteps {
   }
 };
 
-inline ConVar mp_limitteams {
-  {
-    .name = "mp_limitteams",
-    .value = nullptr,
-    .type = Var::GameRef,
-    .reg_missing = true,
-    .reg_val = "2",
-  }
-};
-
-inline ConVar mp_autoteambalance {
-  {
-    .name = "mp_autoteambalance",
-    .value = nullptr,
-    .type = Var::GameRef,
-    .reg_missing = true,
-    .reg_val = "1",
-  }
-};
-
 inline ConVar mp_roundtime {
   {
     .name = "mp_roundtime",

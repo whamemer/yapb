@@ -11,7 +11,7 @@
 //   yb_look <target> [reset] force/reset look target
 //   yb_goal <target> <node>  send bot to a graph node
 //   yb_path <target>         print the bot current path
-//   yb_add [t|ct]            add a bot
+//   yb_add [allies|axis]     add a bot
 //   yb_graph                 graph info + nearest node to you
 //
 
@@ -192,17 +192,18 @@ public cmd_path (id, level, cid) {
   return PLUGIN_HANDLED;
 }
 
-// yb_add [t|ct]
+// yb_add [allies|axis]
 public cmd_add (id, level, cid) {
-  new arg[8], CsTeams:team = CS_TEAM_UNASSIGNED;
+  // the teams of the game: 1 is the allies, 2 is the axis, 0 is any
+  new arg[8], team = 0;
 
   read_argv (1, arg, charsmax (arg));
 
-  if (equali (arg, "t")) {
-    team = CS_TEAM_T;
+  if (equali (arg, "allies")) {
+    team = 1;
   }
-  else if (equali (arg, "ct")) {
-    team = CS_TEAM_CT;
+  else if (equali (arg, "axis")) {
+    team = 2;
   }
 
   if (!yb_add_bot (YBDifficulty:YB_DIFFICULTY_NORMAL, YBPersonality:YB_PERSONALITY_NORMAL, team)) {

@@ -456,15 +456,8 @@ public:
 
   // adds a bot, returns true when the request is queued
   virtual bool AddBot (const char *name, int difficulty, int personality, int team) override {
-    Team bot_team = Team::Unassigned;
-
-    if (team == 1) {
-      bot_team = Team::Terrorist;
-    }
-    else if (team == 2) {
-      bot_team = Team::CT;
-    }
-    bots.Addbot (name, static_cast<Difficulty> (difficulty), static_cast<Personality> (personality), bot_team, false);
+    bots.Addbot (name, static_cast<Difficulty> (difficulty), static_cast<Personality> (personality),
+      util.ConvertFromGameTeam (static_cast<GameTeam> (team)), false);
 
     return true;
   }

@@ -278,20 +278,20 @@ public:
       }
       return static_cast<Personality> (args_[index].as<int> ());
     }
-    else if constexpr (ystl::is_same_v<U, CSTeam>) {
+    else if constexpr (ystl::is_same_v<U, GameTeam>) {
       if (!HasArg (index)) {
-        return CSTeam::Invalid;
+        return GameTeam::Invalid;
       }
       const auto side = Arg<ystl::StringRef> (index);
 
       // the allies are the ct side of the bot, the axis the terrorist one
       if (side == "all" || side == "allies") {
-        return CSTeam::CT;
+        return GameTeam::Allies;
       }
       else if (side == "axi" || side == "axis") {
-        return CSTeam::Terrorist;
+        return GameTeam::Axis;
       }
-      return static_cast<CSTeam> (args_[index].as<int> ());
+      return static_cast<GameTeam> (args_[index].as<int> ());
     }
     else if constexpr (ystl::is_same_v<U, Team>) {
       if (!HasArg (index)) {

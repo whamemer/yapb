@@ -20,12 +20,12 @@ enum class Team : int32_t {
 };
 YSTL_ENABLE_ENUM_ARITHMETIC (Team);
 
-// counter-strike team id's (used by gamedll, for reference)
-enum class CSTeam : int32_t {
+// the sides the way the game numbers them (pev->team, the jointeam command, the team arguments of the commands and of the natives)
+enum class GameTeam : int32_t {
   Unassigned = 0,
-  Terrorist,
-  CT,
-  Spectator,
+  Allies = 1,
+  Axis = 2,
+  Spectator = 3,
   Any = 5,
   Invalid = -1,
 };

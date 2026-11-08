@@ -38,10 +38,10 @@ CommandResult Control::CmdAddBot () {
 
   // if team is specified, modify args to set team
   if (Arg<ystl::StringRef> (alias).ends_with ("_all")) {
-    args_.set (team, "2");
+    args_.set (team, "1");
   }
   else if (Arg<ystl::StringRef> (alias).ends_with ("_axi")) {
-    args_.set (team, "1");
+    args_.set (team, "2");
   }
 
   // if high-skilled bot is requested set personality to rusher and max-out difficulty
@@ -61,10 +61,10 @@ CommandResult Control::CmdKickBot () {
   };
 
   // if team is specified, kick from specified tram
-  if (Arg<ystl::StringRef> (alias).ends_with ("_all") || Arg<int> (team) == 2 || Arg<ystl::StringRef> (team) == "all") {
+  if (Arg<ystl::StringRef> (alias).ends_with ("_all") || Arg<GameTeam> (team) == GameTeam::Allies) {
     bots.KickFromTeam (Team::CT);
   }
-  else if (Arg<ystl::StringRef> (alias).ends_with ("_axi") || Arg<int> (team) == 1 || Arg<ystl::StringRef> (team) == "axi") {
+  else if (Arg<ystl::StringRef> (alias).ends_with ("_axi") || Arg<GameTeam> (team) == GameTeam::Axis) {
     bots.KickFromTeam (Team::Terrorist);
   }
   else {
@@ -84,10 +84,10 @@ CommandResult Control::CmdKickBots () {
   const auto kick_instant = Arg<ystl::StringRef> (instant) == "instant";
 
   // if team is specified, kick from specified tram
-  if (Arg<ystl::StringRef> (alias).ends_with ("_all") || Arg<int> (team) == 2 || Arg<ystl::StringRef> (team) == "all") {
+  if (Arg<ystl::StringRef> (alias).ends_with ("_all") || Arg<GameTeam> (team) == GameTeam::Allies) {
     bots.KickFromTeam (Team::CT, true);
   }
-  else if (Arg<ystl::StringRef> (alias).ends_with ("_axi") || Arg<int> (team) == 1 || Arg<ystl::StringRef> (team) == "axi") {
+  else if (Arg<ystl::StringRef> (alias).ends_with ("_axi") || Arg<GameTeam> (team) == GameTeam::Axis) {
     bots.KickFromTeam (Team::Terrorist, true);
   }
   else {
@@ -108,10 +108,10 @@ CommandResult Control::CmdKillBots () {
   bool silent_kill = HasArg (silent) && Arg<ystl::StringRef> (silent).starts_with ("si");
 
   // if team is specified, kick from specified tram
-  if (Arg<ystl::StringRef> (alias).ends_with ("_all") || Arg<int> (team) == 2 || Arg<ystl::StringRef> (team) == "all") {
+  if (Arg<ystl::StringRef> (alias).ends_with ("_all") || Arg<GameTeam> (team) == GameTeam::Allies) {
     bots.KillAllBots (Team::CT, silent_kill);
   }
-  else if (Arg<ystl::StringRef> (alias).ends_with ("_axi") || Arg<int> (team) == 1 || Arg<ystl::StringRef> (team) == "axi") {
+  else if (Arg<ystl::StringRef> (alias).ends_with ("_axi") || Arg<GameTeam> (team) == GameTeam::Axis) {
     bots.KillAllBots (Team::Terrorist, silent_kill);
   }
   else {
@@ -132,7 +132,7 @@ CommandResult Control::CmdFill () {
   if (!HasArg (team)) {
     return CommandResult::BadFormat;
   }
-  bots.ServerFill (Arg<CSTeam> (team), HasArg (personality) ? Arg<Personality> (personality) : Personality::Invalid,
+  bots.ServerFill (Arg<GameTeam> (team), HasArg (personality) ? Arg<Personality> (personality) : Personality::Invalid,
     HasArg (difficulty) ? Arg<Difficulty> (difficulty) : Difficulty::Invalid, HasArg (count) ? Arg<int> (count) : -1);
 
   return CommandResult::Handled;
@@ -2196,7 +2196,7 @@ CommandResult Control::MenuPersonality (int item) {
     case 3:
     case 4:
       bots.ServerFill (
-        static_cast<CSTeam> (menu_server_fill_team_), static_cast<Personality> (item - 2), static_cast<Difficulty> (inter_menu_data_[0]));
+        static_cast<GameTeam> (menu_server_fill_team_), static_cast<Personality> (item - 2), static_cast<Difficulty> (inter_menu_data_[0]));
       CloseMenu ();
       break;
 
@@ -2261,12 +2261,6 @@ CommandResult Control::MenuTeamSelect (int item) {
   if (is_menu_fill_command_) {
     CloseMenu (); // reset menu display
 
-    if (item < 3) {
-      // turn off cvars if specified team
-      mp_limitteams.Set (0);
-      mp_autoteambalance.Set (0);
-    }
-
     switch (item) {
     case 1:
     case 2:
@@ -2290,7 +2284,7 @@ CommandResult Control::MenuTeamSelect (int item) {
     inter_menu_data_[1] = item;
 
     bots.Addbot ("", static_cast<Difficulty> (inter_menu_data_[0]), static_cast<Personality> (inter_menu_data_[3]),
-      util.ConvertFromCsTeam (static_cast<CSTeam> (inter_menu_data_[1])), true);
+      util.ConvertFromGameTeam (static_cast<GameTeam> (inter_menu_data_[1])), true);
     break;
 
   case 10:
@@ -3132,7 +3126,7 @@ void Control::KickBotByMenu (int requested_page) {
     }
     menu_keys |= static_cast<uint32_t> (ystl::bit (menu_slot));
 
-    const ystl::StringRef team_suffix = (bot->team_ == Team::CT) ? " \\y(CT)\\w" : " \\r(T)\\w";
+    const ystl::StringRef team_suffix = (bot->team_ == Team::CT) ? " \\y(Allies)\\w" : " \\r(Axis)\\w";
     menu_text.appendf ("\\r%1.1d. \\w%s%s\n", menu_slot + 1, bot->pev->netname.chars (), team_suffix);
   }
   menu_text.append ("\n");
@@ -3552,8 +3546,8 @@ void Control::CreateMenus () {
   // team select menu
   menus_.emplace (MenuId::TeamSelect, keys (5),
     "\\ySelect a Team\\w\n\n"
-    "1. Axis\n"
-    "2. Allies\n\n"
+    "1. Allies\n"
+    "2. Axis\n\n"
     "5. Auto-select\n\n"
     "0. Exit",
     &Control::MenuTeamSelect);

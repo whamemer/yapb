@@ -13,8 +13,7 @@ namespace bot {
 enum class CreateResult : int32_t {
   Success,
   MaxPlayersReached,
-  GraphError,
-  TeamStacked
+  GraphError
 };
 
 // how many simultaneous enemy contacts a team keeps (so bots can spread over them)
@@ -146,7 +145,7 @@ public:
   void Addbot (ystl::StringRef name, Difficulty difficulty, Personality personality, Team team, bool manual);
   void Addbot (
     ystl::StringRef name, ystl::StringRef difficulty, ystl::StringRef personality, ystl::StringRef team, bool manual);
-  void ServerFill (CSTeam team, Personality personality = Personality::Normal, Difficulty difficulty = Difficulty::Invalid, int num_to_add = -1);
+  void ServerFill (GameTeam team, Personality personality = Personality::Normal, Difficulty difficulty = Difficulty::Invalid, int num_to_add = -1);
   void KickEveryone (bool instant = false, bool zero_quota = true, bool silent = false);
   void KickBot (int index);
   void KickFromTeam (Team team, bool remove_all = false);
@@ -169,7 +168,6 @@ public:
   void DisconnectBot (Bot *bot);
   void HandleDeath (edict_t *killer, edict_t *victim);
   void CheckNeedsToBeKicked ();
-  bool IsTeamStacked (Team team);
   bool KickRandom (bool dec_quota = true, Team from_team = Team::Unassigned);
   bool BalancedKickRandom (bool dec_quota);
 public:

@@ -20,12 +20,12 @@ namespace bot {
 
 TEST_CASE ("unit/support_pure") {
   // team conversions, both directions plus invalid
-  CHECK (util.ConvertFromCsTeam (CSTeam::CT) == Team::CT);
-  CHECK (util.ConvertFromCsTeam (CSTeam::Terrorist) == Team::Terrorist);
-  CHECK (util.ConvertFromCsTeam (CSTeam::Invalid) == Team::Invalid);
-  CHECK (util.ConvertFromCsTeam (Team::CT) == CSTeam::CT);
-  CHECK (util.ConvertFromCsTeam (Team::Terrorist) == CSTeam::Terrorist);
-  CHECK (util.ConvertFromCsTeam (Team::Invalid) == CSTeam::Invalid);
+  CHECK (util.ConvertFromGameTeam (GameTeam::Allies) == Team::CT);
+  CHECK (util.ConvertFromGameTeam (GameTeam::Axis) == Team::Terrorist);
+  CHECK (util.ConvertFromGameTeam (GameTeam::Invalid) == Team::Invalid);
+  CHECK (util.ConvertFromGameTeam (Team::CT) == GameTeam::Allies);
+  CHECK (util.ConvertFromGameTeam (Team::Terrorist) == GameTeam::Axis);
+  CHECK (util.ConvertFromGameTeam (Team::Invalid) == GameTeam::Invalid);
 
   // handmade eye: facing +X, eyes at z 28, 90-degree fov
   edict_t eye {};

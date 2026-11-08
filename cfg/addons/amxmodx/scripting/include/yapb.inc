@@ -14,8 +14,6 @@
 
 #define _yapb_included
 
-#include <cstrike>
-
 #pragma reqlib yapb
 #if !defined AMXMODX_NOAUTOLOAD
   #pragma loadlib yapb
@@ -130,11 +128,11 @@ native yb_get_bot_count();
  *
  * @param difficulty    Difficulty, see YBDifficulty.
  * @param personality   Personality, see YBPersonality.
- * @param team          CS team, see CsTeams.
+ * @param team          Team of the game: 1 for the allies, 2 for the axis, anything else for any.
  *
  * @return              1 if the request is queued, 0 otherwise.
  */
-native bool:yb_add_bot(YBDifficulty:difficulty = YBDifficulty:YB_DIFFICULTY_NORMAL, YBPersonality:personality = YBPersonality:YB_PERSONALITY_NORMAL, CsTeams:team = CS_TEAM_UNASSIGNED);
+native bool:yb_add_bot(YBDifficulty:difficulty = YBDifficulty:YB_DIFFICULTY_NORMAL, YBPersonality:personality = YBPersonality:YB_PERSONALITY_NORMAL, team = 0);
 
 /**
  * Checks whether the player is a YaPB bot.
