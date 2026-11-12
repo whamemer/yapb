@@ -143,7 +143,7 @@ mirrored), so `ctest -j` is safe: fixtures and saves never cross cases.
 - Per-file helpers use short names inside `namespace {`:
   `boot<X>` (full server prefix + file fixtures), `build<X>Graph`,
   plus whatever the cases need (`createHuman`, `runCmd`, ...).
-- Full boots all assert `cs.entered () != 0` after `GiveFnptrsToDll`;
+- Full boots all assert `gamedll.entered () != 0` after `GiveFnptrsToDll`;
   tables-only boots use `installEngineTables` instead.
 - Private prod access goes through one `Bot<X>Hook` struct per file,
   friended in prod headers as `// test-only accessor (defined in

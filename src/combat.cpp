@@ -534,8 +534,6 @@ bool Bot::LookupEnemies () {
       set = game.GetVisibilitySet (this, true);
     }
 
-    // ignore shielded enemies, while we have real one
-
     if (cv_attack_monsters) {
       // search the world for monsters
       for (const auto &interesting : game_state.GetInterestingEntities ()) {

@@ -20,12 +20,12 @@ TEST_CASE ("unit/engine_light") {
   testhost::FakeEngine engine;
   engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
 
-  testhost::FakeGameApi cs {};
-  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDIR "/dod/dlls/" YAPB_TEST_DLLSUFFIX, cs));
-  cs.reset ();
+  testhost::FakeGameApi gamedll {};
+  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDIR "/dod/dlls/" YAPB_TEST_DLLSUFFIX, gamedll));
+  gamedll.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
-  HOST_REQUIRE (cs.entered () != 0);
+  HOST_REQUIRE (gamedll.entered () != 0);
 
   // GameRef sky cvars resolve through the precache pass
   game.Precache ();
@@ -143,7 +143,7 @@ TEST_CASE ("unit/engine_light") {
   engine.SetCvar ("sv_skycolor_b", "255");
   CHECK (illum.GetSkyColor () == 255.0f);
 
-  testhost::CloseFakeGame (cs);
+  testhost::CloseFakeGame (gamedll);
 }
 
 } // namespace bot

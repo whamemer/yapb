@@ -170,22 +170,22 @@ void BuildAnaChain (int count, float spacing) {
   graph.PopulateNodes ();
 }
 
-void BootAnalyze (testhost::FakeEngine &engine, testhost::FakeGameApi &cs) {
+void BootAnalyze (testhost::FakeEngine &engine, testhost::FakeGameApi &gamedll) {
   engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
 
-  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, cs));
-  cs.reset ();
+  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, gamedll));
+  gamedll.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
-  HOST_REQUIRE (cs.entered () != 0);
+  HOST_REQUIRE (gamedll.entered () != 0);
 
   gamefuncs_t table {};
   HOST_REQUIRE (GetEntityAPI (&table, 140) != 0);
 
   game.Precache ();
 
-  // demolition flag before activation, goal marking needs the map type
-  HOST_REQUIRE (engine.SpawnEntity ("func_bomb_target") != nullptr);
+  // a map entity before activation
+  HOST_REQUIRE (engine.SpawnEntity ("info_doddetect") != nullptr);
   table.pfnServerActivate (engine.EdictList (), engine.EdictCount (), 16);
 
   if (analyzer.IsAnalyzing ()) {
@@ -212,9 +212,9 @@ int CountAnaFlag (NodeFlag flag) {
 
 TEST_CASE ("unit/analyze_cleaner") {
   testhost::FakeEngine engine;
-  testhost::FakeGameApi cs {};
+  testhost::FakeGameApi gamedll {};
 
-  BootAnalyze (engine, cs);
+  BootAnalyze (engine, gamedll);
   graph.Reset ();
 
   // triplet center: tight angular cluster so the 40/80-degree gates
@@ -338,9 +338,9 @@ TEST_CASE ("unit/analyze_cleaner") {
 
 TEST_CASE ("unit/analyze_finish") {
   testhost::FakeEngine engine;
-  testhost::FakeGameApi cs {};
+  testhost::FakeGameApi gamedll {};
 
-  BootAnalyze (engine, cs);
+  BootAnalyze (engine, gamedll);
 
   // ...finish flags accept numbers and names, unknown words clear...
   cv_graph_analyze_on_finish.Set ("all");
@@ -629,9 +629,9 @@ TEST_CASE ("unit/analyze_seeds") {
   // the seeds of the analysis (spawns, flags, objects) are not made inside the geometry: a seed in a block is moved to the closest place round it where the standing hull fits, and a seed
   // with no such place within 48 units is not made
   testhost::FakeEngine engine;
-  testhost::FakeGameApi cs {};
+  testhost::FakeGameApi gamedll {};
 
-  BootAnalyze (engine, cs);
+  BootAnalyze (engine, gamedll);
 
   graph.Reset ();
 
@@ -656,7 +656,7 @@ TEST_CASE ("unit/analyze_seeds") {
   graph.SeedBasicNodes ();
   AnalyzeHook::SetAnalyzing (false);
 
-  // the free spawn and the moved one are nodes, the buried point is not (the bomb target the test host makes is a goal of counter-strike, it has a node of its own)
+  // the free spawn and the moved one are nodes, the buried point is not (the map entity the test host makes has no node)
   int free_node = kInvalidNodeIndex, moved_node = kInvalidNodeIndex;
   int buried_nodes = 0;
 
@@ -692,9 +692,9 @@ TEST_CASE ("unit/analyze_seeds") {
 TEST_CASE ("unit/analyze_pieces") {
   // day of defeat: a piece of the graph the bots cannot get into is bridged as a whole, and a route that is not a straight line is found by a search over standing positions
   testhost::FakeEngine engine;
-  testhost::FakeGameApi cs {};
+  testhost::FakeGameApi gamedll {};
 
-  BootAnalyze (engine, cs);
+  BootAnalyze (engine, gamedll);
 
   // a pocket: four nodes joined among themselves, with a way out into the main chain and none in
   graph.Reset ();
@@ -782,9 +782,9 @@ TEST_CASE ("unit/analyze_pieces") {
 TEST_CASE ("unit/analyze_restore") {
   // the link check of day of defeat takes out the links a standing player cannot walk; the ones that are the only way between parts of the graph are put back, and only they
   testhost::FakeEngine engine;
-  testhost::FakeGameApi cs {};
+  testhost::FakeGameApi gamedll {};
 
-  BootAnalyze (engine, cs);
+  BootAnalyze (engine, gamedll);
   graph.Reset ();
 
   // a chain 0-1-2-3-4 with a longer shortcut 1-3, every link both ways

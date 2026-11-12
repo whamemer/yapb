@@ -361,7 +361,7 @@ void Bot::PrepareChatMessage (ystl::StringRef message) {
         return humanized_name (player_index);
       }
       else if (!needs_enemy && team_ == client.team) {
-        if (game.IsPlayerEntity (pev->dmg_inflictor) && game.GetRealPlayerTeam (pev->dmg_inflictor) == team_) {
+        if (game.IsPlayerEntity (pev->dmg_inflictor) && game.GetPlayerTeam (pev->dmg_inflictor) == team_) {
 
           return humanized_name (game.IndexOfPlayer (pev->dmg_inflictor));
         }

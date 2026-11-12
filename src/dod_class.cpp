@@ -85,7 +85,7 @@ int Bot::DodPickClass (int exclude) const {
     }
     ++on_class[played];
 
-    if (client.team2 == team_) {
+    if (client.team == team_) {
       if (const auto *entry = dod::FindClass (played)) {
         ++in_role[static_cast<int> (entry->role)];
       }

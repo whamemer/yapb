@@ -27,12 +27,12 @@ TEST_CASE ("unit/engine_game") {
   seed->v.takedamage = DAMAGE_YES;
   seed->v.movetype = MOVETYPE_PUSH;
 
-  testhost::FakeGameApi cs {};
-  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDIR "/dod/dlls/" YAPB_TEST_DLLSUFFIX, cs));
-  cs.reset ();
+  testhost::FakeGameApi gamedll {};
+  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDIR "/dod/dlls/" YAPB_TEST_DLLSUFFIX, gamedll));
+  gamedll.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
-  HOST_REQUIRE (cs.entered () != 0);
+  HOST_REQUIRE (gamedll.entered () != 0);
 
   gamefuncs_t table {};
   HOST_REQUIRE (GetEntityAPI (&table, 140) != 0);
@@ -157,7 +157,7 @@ TEST_CASE ("unit/engine_game") {
   HOST_REQUIRE (cmder != nullptr);
   game.Command (cmder, "say %s", "hi");
   game.PrepareBotArgs (cmder);
-  CHECK (cs.HasCall ("ClientCommand"));
+  CHECK (gamedll.HasCall ("ClientCommand"));
   CHECK (!game.IsBotCmd ());
 
   // engine command registration lands in the engine table
@@ -260,7 +260,7 @@ TEST_CASE ("unit/engine_game") {
 
   // gamedll team index is the real team shifted by one
   clients.Update ();
-  CHECK (game.GetPlayerTeamGame (cmder) == game.GetRealPlayerTeam (cmder) + Team::Allies);
+  CHECK (game.GetPlayerTeamGame (cmder) == game.GetPlayerTeam (cmder) + Team::Allies);
 
   // developer mode follows the developer cvar
   CHECK (!game.IsDeveloperMode ());
@@ -279,19 +279,19 @@ TEST_CASE ("unit/engine_game") {
   CHECK (!cv_enable_query_hook.As<bool> ());
 
   table.pfnServerDeactivate ();
-  testhost::CloseFakeGame (cs);
+  testhost::CloseFakeGame (gamedll);
 }
 
 TEST_CASE ("unit/engine_cvars") {
   testhost::FakeEngine engine;
   engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
 
-  testhost::FakeGameApi cs {};
-  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, cs));
-  cs.reset ();
+  testhost::FakeGameApi gamedll {};
+  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, gamedll));
+  gamedll.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
-  HOST_REQUIRE (cs.entered () != 0);
+  HOST_REQUIRE (gamedll.entered () != 0);
 
   // registered name carries the bot prefix
   CHECK (strstr (cv_display_welcome_text.Name ().chars (), "display_welcome_text") != nullptr);
@@ -342,19 +342,19 @@ TEST_CASE ("unit/engine_cvars") {
   }
   CHECK (found_desc);
 
-  testhost::CloseFakeGame (cs);
+  testhost::CloseFakeGame (gamedll);
 }
 
 TEST_CASE ("unit/engine_state") {
   testhost::FakeEngine engine;
   engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
 
-  testhost::FakeGameApi cs {};
-  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDIR "/dod/dlls/" YAPB_TEST_DLLSUFFIX, cs));
-  cs.reset ();
+  testhost::FakeGameApi gamedll {};
+  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDIR "/dod/dlls/" YAPB_TEST_DLLSUFFIX, gamedll));
+  gamedll.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
-  HOST_REQUIRE (cs.entered () != 0);
+  HOST_REQUIRE (gamedll.entered () != 0);
 
   gamefuncs_t table {};
   HOST_REQUIRE (GetEntityAPI (&table, 140) != 0);
@@ -480,7 +480,7 @@ TEST_CASE ("unit/engine_state") {
   CHECK (after_reset.x == 500.0f);
 
   table.pfnServerDeactivate ();
-  testhost::CloseFakeGame (cs);
+  testhost::CloseFakeGame (gamedll);
 }
 
 } // namespace bot

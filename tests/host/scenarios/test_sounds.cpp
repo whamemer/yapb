@@ -37,14 +37,14 @@ void BuildSoundGraph () {
   planner.Init ();
 }
 
-void BootSounds (testhost::FakeEngine &engine, testhost::FakeGameApi &cs) {
+void BootSounds (testhost::FakeEngine &engine, testhost::FakeGameApi &gamedll) {
   engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
 
-  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, cs));
-  cs.reset ();
+  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, gamedll));
+  gamedll.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
-  HOST_REQUIRE (cs.entered () != 0);
+  HOST_REQUIRE (gamedll.entered () != 0);
 
   gamefuncs_t table {};
   HOST_REQUIRE (GetEntityAPI (&table, 140) != 0);
@@ -68,9 +68,9 @@ void BootSounds (testhost::FakeEngine &engine, testhost::FakeGameApi &cs) {
 
 TEST_CASE ("unit/sounds_classify") {
   testhost::FakeEngine engine;
-  testhost::FakeGameApi cs {};
+  testhost::FakeGameApi gamedll {};
 
-  BootSounds (engine, cs);
+  BootSounds (engine, gamedll);
 
   bots.Addbot ("SndB", Difficulty::Normal, Personality::Normal, Team::Allies, true);
   HOST_REQUIRE (testhost::PumpBots (engine, 1));
@@ -218,9 +218,9 @@ TEST_CASE ("unit/sounds_classify") {
 
 TEST_CASE ("unit/sounds_sim") {
   testhost::FakeEngine engine;
-  testhost::FakeGameApi cs {};
+  testhost::FakeGameApi gamedll {};
 
-  BootSounds (engine, cs);
+  BootSounds (engine, gamedll);
 
   bots.Addbot ("SndS", Difficulty::Normal, Personality::Normal, Team::Allies, true);
   HOST_REQUIRE (testhost::PumpBots (engine, 1));

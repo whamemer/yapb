@@ -223,14 +223,14 @@ void BuildTasksGraph () {
   planner.Init ();
 }
 
-void BootTasks (testhost::FakeEngine &engine, testhost::FakeGameApi &cs) {
+void BootTasks (testhost::FakeEngine &engine, testhost::FakeGameApi &gamedll) {
   engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
 
-  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, cs));
-  cs.reset ();
+  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, gamedll));
+  gamedll.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
-  HOST_REQUIRE (cs.entered () != 0);
+  HOST_REQUIRE (gamedll.entered () != 0);
 
   gamefuncs_t table {};
   HOST_REQUIRE (GetEntityAPI (&table, 140) != 0);
@@ -255,9 +255,9 @@ void BootTasks (testhost::FakeEngine &engine, testhost::FakeGameApi &cs) {
 
 TEST_CASE ("unit/tasks_core") {
   testhost::FakeEngine engine;
-  testhost::FakeGameApi cs {};
+  testhost::FakeGameApi gamedll {};
 
-  BootTasks (engine, cs);
+  BootTasks (engine, gamedll);
 
   bots.Addbot ("TskB", Difficulty::Normal, Personality::Normal, Team::Axis, true);
   HOST_REQUIRE (testhost::PumpBots (engine, 1));
@@ -313,9 +313,9 @@ TEST_CASE ("unit/tasks_core") {
 
 TEST_CASE ("unit/tasks_basic") {
   testhost::FakeEngine engine;
-  testhost::FakeGameApi cs {};
+  testhost::FakeGameApi gamedll {};
 
-  BootTasks (engine, cs);
+  BootTasks (engine, gamedll);
 
   bots.Addbot ("TskP", Difficulty::Normal, Personality::Normal, Team::Axis, true);
   HOST_REQUIRE (testhost::PumpBots (engine, 1));
@@ -371,23 +371,23 @@ TEST_CASE ("unit/tasks_basic") {
 
 TEST_CASE ("unit/tasks_duty") {
   testhost::FakeEngine engine;
-  testhost::FakeGameApi cs {};
+  testhost::FakeGameApi gamedll {};
 
   engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
 
-  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, cs));
-  cs.reset ();
+  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, gamedll));
+  gamedll.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
-  HOST_REQUIRE (cs.entered () != 0);
+  HOST_REQUIRE (gamedll.entered () != 0);
 
   gamefuncs_t table {};
   HOST_REQUIRE (GetEntityAPI (&table, 140) != 0);
 
   game.Precache ();
 
-  // demolition flag before activation: defuse paths need a live bomb origin
-  HOST_REQUIRE (engine.SpawnEntity ("func_bomb_target") != nullptr);
+  // a map entity before activation
+  HOST_REQUIRE (engine.SpawnEntity ("info_doddetect") != nullptr);
   table.pfnServerActivate (engine.EdictList (), engine.EdictCount (), 16);
 
   if (analyzer.IsAnalyzing ()) {
@@ -450,9 +450,9 @@ TEST_CASE ("unit/tasks_duty") {
 
 TEST_CASE ("unit/tasks_drills") {
   testhost::FakeEngine engine;
-  testhost::FakeGameApi cs {};
+  testhost::FakeGameApi gamedll {};
 
-  BootTasks (engine, cs);
+  BootTasks (engine, gamedll);
 
   bots.Addbot ("TskD", Difficulty::Normal, Personality::Normal, Team::Axis, true);
   HOST_REQUIRE (testhost::PumpBots (engine, 1));
@@ -572,9 +572,9 @@ TEST_CASE ("unit/tasks_drills") {
 
 TEST_CASE ("unit/tasks_desires") {
   testhost::FakeEngine engine;
-  testhost::FakeGameApi cs {};
+  testhost::FakeGameApi gamedll {};
 
-  BootTasks (engine, cs);
+  BootTasks (engine, gamedll);
 
   bots.Addbot ("TskD", Difficulty::Normal, Personality::Normal, Team::Axis, true);
   HOST_REQUIRE (testhost::PumpBots (engine, 1));
@@ -629,9 +629,9 @@ TEST_CASE ("unit/tasks_desires") {
 
 TEST_CASE ("unit/tasks_seek") {
   testhost::FakeEngine engine;
-  testhost::FakeGameApi cs {};
+  testhost::FakeGameApi gamedll {};
 
-  BootTasks (engine, cs);
+  BootTasks (engine, gamedll);
 
   bots.Addbot ("SkA", Difficulty::Normal, Personality::Normal, Team::Axis, true);
   HOST_REQUIRE (testhost::PumpBots (engine, 1));
@@ -707,9 +707,9 @@ TEST_CASE ("unit/tasks_seek") {
 
 TEST_CASE ("unit/tasks_assault") {
   testhost::FakeEngine engine;
-  testhost::FakeGameApi cs {};
+  testhost::FakeGameApi gamedll {};
 
-  BootTasks (engine, cs);
+  BootTasks (engine, gamedll);
 
   bots.Addbot ("AsA", Difficulty::Normal, Personality::Normal, Team::Axis, true);
   HOST_REQUIRE (testhost::PumpBots (engine, 1));
@@ -790,9 +790,9 @@ TEST_CASE ("unit/tasks_assault") {
 
 TEST_CASE ("unit/tasks_guard") {
   testhost::FakeEngine engine;
-  testhost::FakeGameApi cs {};
+  testhost::FakeGameApi gamedll {};
 
-  BootTasks (engine, cs);
+  BootTasks (engine, gamedll);
 
   bots.Addbot ("GdA", Difficulty::Normal, Personality::Normal, Team::Axis, true);
   HOST_REQUIRE (testhost::PumpBots (engine, 1));
@@ -898,9 +898,9 @@ TEST_CASE ("unit/tasks_guard") {
 
 TEST_CASE ("unit/tasks_shelter") {
   testhost::FakeEngine engine;
-  testhost::FakeGameApi cs {};
+  testhost::FakeGameApi gamedll {};
 
-  BootTasks (engine, cs);
+  BootTasks (engine, gamedll);
 
   bots.Addbot ("ShA", Difficulty::Normal, Personality::Normal, Team::Axis, true);
   HOST_REQUIRE (testhost::PumpBots (engine, 1));
@@ -931,9 +931,9 @@ TEST_CASE ("unit/tasks_shelter") {
 
 TEST_CASE ("unit/tasks_covert") {
   testhost::FakeEngine engine;
-  testhost::FakeGameApi cs {};
+  testhost::FakeGameApi gamedll {};
 
-  BootTasks (engine, cs);
+  BootTasks (engine, gamedll);
 
   bots.Addbot ("CvA", Difficulty::Normal, Personality::Normal, Team::Axis, true);
   HOST_REQUIRE (testhost::PumpBots (engine, 1));
@@ -1051,9 +1051,9 @@ TEST_CASE ("unit/tasks_covert") {
 
 TEST_CASE ("unit/tasks_flame") {
   testhost::FakeEngine engine;
-  testhost::FakeGameApi cs {};
+  testhost::FakeGameApi gamedll {};
 
-  BootTasks (engine, cs);
+  BootTasks (engine, gamedll);
 
   bots.Addbot ("FlA", Difficulty::Normal, Personality::Normal, Team::Axis, true);
   HOST_REQUIRE (testhost::PumpBots (engine, 1));
@@ -1098,13 +1098,13 @@ TEST_CASE ("unit/tasks_flame") {
 
 TEST_CASE ("unit/tasks_frost") {
   testhost::FakeEngine engine;
-  testhost::FakeGameApi cs {};
+  testhost::FakeGameApi gamedll {};
 
   engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
-  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, cs));
-  cs.reset ();
+  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, gamedll));
+  gamedll.reset ();
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
-  HOST_REQUIRE (cs.entered () != 0);
+  HOST_REQUIRE (gamedll.entered () != 0);
   gamefuncs_t table {};
   HOST_REQUIRE (GetEntityAPI (&table, 140) != 0);
   game.Precache ();
@@ -1209,9 +1209,9 @@ TEST_CASE ("unit/tasks_frost") {
 
 TEST_CASE ("unit/tasks_novel") {
   testhost::FakeEngine engine;
-  testhost::FakeGameApi cs {};
+  testhost::FakeGameApi gamedll {};
 
-  BootTasks (engine, cs);
+  BootTasks (engine, gamedll);
 
   bots.Addbot ("NvA", Difficulty::Normal, Personality::Normal, Team::Axis, true);
   HOST_REQUIRE (testhost::PumpBots (engine, 1));

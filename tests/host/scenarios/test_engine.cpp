@@ -218,12 +218,12 @@ TEST_CASE ("unit/engine_entities") {
   glass->v.takedamage = DAMAGE_YES;
   glass->v.movetype = MOVETYPE_PUSH;
 
-  testhost::FakeGameApi cs {};
-  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, cs));
-  cs.reset ();
+  testhost::FakeGameApi gamedll {};
+  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, gamedll));
+  gamedll.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
-  HOST_REQUIRE (cs.entered () != 0);
+  HOST_REQUIRE (gamedll.entered () != 0);
 
   // the engine places worldspawn first and spawns it before other entities
   game.OnSpawnEntity (engine.EdictList ());
@@ -399,11 +399,11 @@ TEST_CASE ("unit/engine_entities") {
 
   // teams: null is unassigned, fresh clients have no team yet
   CHECK (game.GetPlayerTeam (nullptr) == Team::Unassigned);
-  CHECK (game.GetRealPlayerTeam (nullptr) == Team::Unassigned);
+  CHECK (game.GetPlayerTeam (nullptr) == Team::Unassigned);
 
   clients.Update ();
   CHECK (game.GetPlayerTeam (player) == Team::Unassigned);
-  CHECK (game.GetRealPlayerTeam (player) == Team::Unassigned);
+  CHECK (game.GetPlayerTeam (player) == Team::Unassigned);
 
   // entity search by class, break-early and sphere variants
   const float t1pos[3] = { 100.0f, 0.0f, 0.0f };
@@ -447,7 +447,7 @@ TEST_CASE ("unit/engine_entities") {
   CHECK (wide > 2 && saw_both);
 
   table.pfnServerDeactivate ();
-  testhost::CloseFakeGame (cs);
+  testhost::CloseFakeGame (gamedll);
 }
 
 TEST_CASE ("unit/engine_round") {
@@ -455,12 +455,12 @@ TEST_CASE ("unit/engine_round") {
   engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
   testhost::InstallEngineTables (engine);
 
-  testhost::FakeGameApi cs {};
-  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, cs));
-  cs.reset ();
+  testhost::FakeGameApi gamedll {};
+  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, gamedll));
+  gamedll.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
-  HOST_REQUIRE (cs.entered () != 0);
+  HOST_REQUIRE (gamedll.entered () != 0);
 
   // GameRef timing cvars resolve through the precache pass
   game.Precache ();
@@ -500,11 +500,11 @@ TEST_CASE ("unit/engine_round") {
   CHECK (game_state.IsRoundTimeLow (1000.0f));
   CHECK (!game_state.IsRoundTimeLow (10.0f));
 
-  testhost::CloseFakeGame (cs);
+  testhost::CloseFakeGame (gamedll);
 }
 
 TEST_CASE ("unit/engine_visibility") {
-  // hermetic visibility + software renderer + trace model, no cs load
+  // hermetic visibility + software renderer + trace model, no gamedll load
   testhost::FakeEngine engine;
   engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
   testhost::InstallEngineTables (engine);
@@ -608,11 +608,11 @@ TEST_CASE ("unit/engine_spawn") {
   brk->v.takedamage = DAMAGE_YES;
   brk->v.movetype = MOVETYPE_PUSH;
 
-  testhost::FakeGameApi cs {};
-  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, cs));
-  cs.reset ();
+  testhost::FakeGameApi gamedll {};
+  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, gamedll));
+  gamedll.reset ();
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
-  HOST_REQUIRE (cs.entered () != 0);
+  HOST_REQUIRE (gamedll.entered () != 0);
   game.Precache ();
   gamefuncs_t table {};
   HOST_REQUIRE (GetEntityAPI (&table, 140) != 0);
@@ -666,7 +666,7 @@ TEST_CASE ("unit/engine_spawn") {
   CHECK (game.GetSpawnCount (Team::Axis) == 1);
 
   table.pfnServerDeactivate ();
-  testhost::CloseFakeGame (cs);
+  testhost::CloseFakeGame (gamedll);
   bots.Destroy ();
 }
 
@@ -674,11 +674,11 @@ TEST_CASE ("unit/engine_hud") {
   // long splits + hud + box, full prefix
   testhost::FakeEngine engine;
   engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
-  testhost::FakeGameApi cs {};
-  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, cs));
-  cs.reset ();
+  testhost::FakeGameApi gamedll {};
+  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, gamedll));
+  gamedll.reset ();
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
-  HOST_REQUIRE (cs.entered () != 0);
+  HOST_REQUIRE (gamedll.entered () != 0);
   game.Precache ();
   gamefuncs_t table {};
   HOST_REQUIRE (GetEntityAPI (&table, 140) != 0);
@@ -732,7 +732,7 @@ TEST_CASE ("unit/engine_hud") {
   CHECK (engine.Messages ().size () > box_before + 10);
 
   table.pfnServerDeactivate ();
-  testhost::CloseFakeGame (cs);
+  testhost::CloseFakeGame (gamedll);
   bots.Destroy ();
 }
 
@@ -740,11 +740,11 @@ TEST_CASE ("unit/engine_command") {
   // bot command parsing edges, full prefix without level
   testhost::FakeEngine engine;
   engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
-  testhost::FakeGameApi cs {};
-  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, cs));
-  cs.reset ();
+  testhost::FakeGameApi gamedll {};
+  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, gamedll));
+  gamedll.reset ();
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
-  HOST_REQUIRE (cs.entered () != 0);
+  HOST_REQUIRE (gamedll.entered () != 0);
   gamefuncs_t table {};
   HOST_REQUIRE (GetEntityAPI (&table, 140) != 0);
   edict_t *cmder = engine.SpawnClient ("Cmder");
@@ -752,24 +752,24 @@ TEST_CASE ("unit/engine_command") {
 
   // quoted say keeps the inner text
   game.Command (cmder, "say \"hi there\"");
-  CHECK (cs.HasCall ("ClientCommand"));
+  CHECK (gamedll.HasCall ("ClientCommand"));
   CHECK (!game.IsBotCmd ());
   // quoted non-say joins command and value
   game.Command (cmder, "menuselect \"1\"");
-  CHECK (cs.HasCall ("ClientCommand"));
+  CHECK (gamedll.HasCall ("ClientCommand"));
   // multi part with separators
   game.Command (cmder, "say hi; say bye");
-  CHECK (cs.HasCall ("ClientCommand"));
+  CHECK (gamedll.HasCall ("ClientCommand"));
   // empty parts are skipped
   game.Command (cmder, "; say hi;;");
-  CHECK (cs.HasCall ("ClientCommand"));
+  CHECK (gamedll.HasCall ("ClientCommand"));
   // whitespace say trims, plain token runs alone
   game.Command (cmder, "say hi there");
-  CHECK (cs.HasCall ("ClientCommand"));
+  CHECK (gamedll.HasCall ("ClientCommand"));
   game.Command (cmder, "jointeam 1");
-  CHECK (cs.HasCall ("ClientCommand"));
+  CHECK (gamedll.HasCall ("ClientCommand"));
   game.Command (cmder, "jointeam");
-  CHECK (cs.HasCall ("ClientCommand"));
+  CHECK (gamedll.HasCall ("ClientCommand"));
 
   // engine command lands in the table
   game.RegisterEngineCommand ("testcmd_xyz2", [] () {});
@@ -782,7 +782,7 @@ TEST_CASE ("unit/engine_command") {
   }
   CHECK (saw_cmd);
 
-  testhost::CloseFakeGame (cs);
+  testhost::CloseFakeGame (gamedll);
   bots.Destroy ();
 }
 
@@ -794,11 +794,11 @@ TEST_CASE ("unit/engine_flag") {
   engine.SetCvar ("host_hl25_extended_structs", "1");
   engine.SetCvar ("sv_userinfo_transmitted_fields", "1");
   engine.SetCvar ("sv_rcon_whitelist_address", "1");
-  testhost::FakeGameApi cs {};
-  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDIR "/dod/dlls/" YAPB_TEST_DLLSUFFIX, cs));
-  cs.reset ();
+  testhost::FakeGameApi gamedll {};
+  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDIR "/dod/dlls/" YAPB_TEST_DLLSUFFIX, gamedll));
+  gamedll.reset ();
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
-  HOST_REQUIRE (cs.entered () != 0);
+  HOST_REQUIRE (gamedll.entered () != 0);
 
   // postload picked up the flags
   CHECK (game.Is (GameFlags::AnniversaryHL25));
@@ -829,7 +829,7 @@ TEST_CASE ("unit/engine_flag") {
   cv_show_latency.Revert ();
   engine.SetDedicatedServer (true);
 
-  testhost::CloseFakeGame (cs);
+  testhost::CloseFakeGame (gamedll);
   bots.Destroy ();
 }
 
@@ -842,11 +842,11 @@ TEST_CASE ("unit/engine_bounds") {
   engine.SetDedicatedServer (false);
   engine.SetCvar ("sv_userinfo_transmitted_fields", "1");
   engine.SetCvar ("sv_rcon_whitelist_address", "1");
-  testhost::FakeGameApi cs {};
-  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, cs));
-  cs.reset ();
+  testhost::FakeGameApi gamedll {};
+  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, gamedll));
+  gamedll.reset ();
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
-  HOST_REQUIRE (cs.entered () != 0);
+  HOST_REQUIRE (gamedll.entered () != 0);
   engine.SetDedicatedServer (true);
 
   // normal type hits the server flag, revert with no pointer is a no-op
@@ -959,7 +959,7 @@ TEST_CASE ("unit/engine_bounds") {
   CHECK (!game.Is25thAnniversaryUpdate ());
   CHECK (game.IsGoldClientListenServer ());
 
-  testhost::CloseFakeGame (cs);
+  testhost::CloseFakeGame (gamedll);
   bots.Destroy ();
 }
 
@@ -984,11 +984,11 @@ TEST_CASE ("unit/engine_probe") {
   seedless->v.movetype = MOVETYPE_PUSH;
   CHECK (!game.IsBreakableEntity (seedless, false));
 
-  testhost::FakeGameApi cs {};
-  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, cs));
-  cs.reset ();
+  testhost::FakeGameApi gamedll {};
+  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, gamedll));
+  gamedll.reset ();
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
-  HOST_REQUIRE (cs.entered () != 0);
+  HOST_REQUIRE (gamedll.entered () != 0);
   game.Precache ();
   gamefuncs_t table {};
   HOST_REQUIRE (GetEntityAPI (&table, 140) != 0);
@@ -1024,7 +1024,7 @@ TEST_CASE ("unit/engine_probe") {
   game.AddGameFlag (GameFlags::Xash3D);
   table.pfnServerDeactivate ();
   game.ClearGameFlag (GameFlags::Xash3D);
-  testhost::CloseFakeGame (cs);
+  testhost::CloseFakeGame (gamedll);
   bots.Destroy ();
 }
 
@@ -1033,12 +1033,12 @@ TEST_CASE ("unit/engine_postload") {
   testhost::FakeEngine engine;
   engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
   game.AddGameFlag (GameFlags::Metamod);
-  testhost::FakeGameApi cs {};
-  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, cs));
-  cs.reset ();
+  testhost::FakeGameApi gamedll {};
+  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, gamedll));
+  gamedll.reset ();
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
   // under metamod the gamedll is not entered
-  CHECK (cs.entered () == 0);
+  CHECK (gamedll.entered () == 0);
   CHECK (game.Lib ().handle () == nullptr);
   game.ClearGameFlag (GameFlags::Metamod);
   // android mobility also stops before the gamedll

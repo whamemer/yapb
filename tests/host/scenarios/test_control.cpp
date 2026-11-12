@@ -58,14 +58,14 @@ void BuildControlGraph () {
   planner.Init ();
 }
 
-void BootControl (testhost::FakeEngine &engine, testhost::FakeGameApi &cs) {
+void BootControl (testhost::FakeEngine &engine, testhost::FakeGameApi &gamedll) {
   engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
 
-  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, cs));
-  cs.reset ();
+  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, gamedll));
+  gamedll.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
-  HOST_REQUIRE (cs.entered () != 0);
+  HOST_REQUIRE (gamedll.entered () != 0);
 
   gamefuncs_t table {};
   HOST_REQUIRE (GetEntityAPI (&table, 140) != 0);
@@ -173,9 +173,9 @@ void PrepControlBot (Bot *bot, const ystl::Vector &pos) {
 
 TEST_CASE ("unit/control_cmds") {
   testhost::FakeEngine engine;
-  testhost::FakeGameApi cs {};
+  testhost::FakeGameApi gamedll {};
 
-  BootControl (engine, cs);
+  BootControl (engine, gamedll);
 
   // foreign prefixes never reach us...
   {
@@ -356,9 +356,9 @@ TEST_CASE ("unit/control_cmds") {
 
 TEST_CASE ("unit/control_graph") {
   testhost::FakeEngine engine;
-  testhost::FakeGameApi cs {};
+  testhost::FakeGameApi gamedll {};
 
-  BootControl (engine, cs);
+  BootControl (engine, gamedll);
   CleanupControlFiles ();
 
   // graph help via the full name (must not be shadowed by the earlier
@@ -540,7 +540,9 @@ TEST_CASE ("unit/control_graph") {
 
   // ...offline refresh degrades to a message, menus open for editors...
   mark = PrintMark (engine);
+  cv_graph_url.Set ("@github"); // the downloads are off by default in the fork
   RunCmd (engine, { "yb", "g", "refresh" });
+  cv_graph_url.Set ("");
   DrainPrints (engine);
   CHECK (PrintedSince (engine, mark, "append"));
 
@@ -564,9 +566,9 @@ TEST_CASE ("unit/control_graph") {
 
 TEST_CASE ("unit/control_debug") {
   testhost::FakeEngine engine;
-  testhost::FakeGameApi cs {};
+  testhost::FakeGameApi gamedll {};
 
-  BootControl (engine, cs);
+  BootControl (engine, gamedll);
 
   // secureCompare is exact and length-checked...
   CHECK (ctrl.SecureCompare ("secret", "secret"));
@@ -615,12 +617,12 @@ TEST_CASE ("unit/control_debug") {
   DrainPrints (engine);
   CHECK (PrintedSince (engine, mark, "Multiple players"));
 
-  const int kill_base = testhost::GameCalls (cs, "ClientKill");
+  const int kill_base = testhost::GameCalls (gamedll, "ClientKill");
   mark = PrintMark (engine);
   RunCmd (engine, { "yb", "debug", "slay", "DbgOne" });
   DrainPrints (engine);
   CHECK (PrintedSince (engine, mark, "Slaying player"));
-  CHECK (testhost::GameCalls (cs, "ClientKill") == kill_base + 1); // stub only records
+  CHECK (testhost::GameCalls (gamedll, "ClientKill") == kill_base + 1); // stub only records
 
   one->v.health = 0.0f; // fake_game cannot kill, help it along
   mark = PrintMark (engine);
@@ -677,11 +679,11 @@ TEST_CASE ("unit/control_debug") {
   bot->pev->netname = string_t (engine.AllocString ("4TestBot"));
 
   const ystl::String bot_name = bot->pev->netname.chars ();
-  const int cs_base = cs.call_count ();
+  const int cs_base = gamedll.call_count ();
   mark = PrintMark (engine);
   RunCmd (engine, { "yb", "debug", "exec", bot_name.chars (), "say hi" });
   DrainPrints (engine);
-  CHECK (cs.call_count () > cs_base);
+  CHECK (gamedll.call_count () > cs_base);
   CHECK (PrintedSince (engine, mark, "Executed command"));
 
   mark = PrintMark (engine);
@@ -792,9 +794,9 @@ TEST_CASE ("unit/control_debug") {
 
 TEST_CASE ("unit/control_botops") {
   testhost::FakeEngine engine;
-  testhost::FakeGameApi cs {};
+  testhost::FakeGameApi gamedll {};
 
-  BootControl (engine, cs);
+  BootControl (engine, gamedll);
 
   const int quota_before = cv_quota.As<int> ();
   const ystl::String fun_before = cv_fun_mode.As<ystl::StringRef> ();
@@ -1004,16 +1006,16 @@ TEST_CASE ("unit/control_botops") {
   slayee->v.movetype = MOVETYPE_WALK;
   clients.Update ();
 
-  const int kills_before = testhost::GameCalls (cs, "ClientKill");
+  const int kills_before = testhost::GameCalls (gamedll, "ClientKill");
   mark = PrintMark (engine);
   RunCmd (engine, { "yb", "debug", "slay", "host" });
   DrainPrints (engine);
   CHECK (PrintedSince (engine, mark, "listenserver"));
-  CHECK (testhost::GameCalls (cs, "ClientKill") == kills_before);
+  CHECK (testhost::GameCalls (gamedll, "ClientKill") == kills_before);
 
   RunCmd (engine, { "yb", "debug", "slay", "1" });
   DrainPrints (engine);
-  CHECK (testhost::GameCalls (cs, "ClientKill") == kills_before + 1);
+  CHECK (testhost::GameCalls (gamedll, "ClientKill") == kills_before + 1);
 
   mark = PrintMark (engine);
   RunCmd (engine, { "yb", "debug", "slay", "99" });
@@ -1202,9 +1204,9 @@ TEST_CASE ("unit/control_botops") {
 
 TEST_CASE ("unit/control_nodeops") {
   testhost::FakeEngine engine;
-  testhost::FakeGameApi cs {};
+  testhost::FakeGameApi gamedll {};
 
-  BootControl (engine, cs);
+  BootControl (engine, gamedll);
   CleanupControlFiles ();
 
   HOST_REQUIRE (engine.SpawnEntity ("info_player_allies") != nullptr);
@@ -1427,7 +1429,9 @@ TEST_CASE ("unit/control_nodeops") {
 
   // ...offline refresh degrades to the append hint...
   mark = PrintMark (engine);
+  cv_graph_url.Set ("@github"); // the downloads are off by default in the fork
   RunCmd (engine, { "yb", "g", "refresh" });
+  cv_graph_url.Set ("");
   DrainPrints (engine);
   CHECK (PrintedSince (engine, mark, "append"));
 
@@ -1460,9 +1464,9 @@ TEST_CASE ("unit/control_nodeops") {
 
 TEST_CASE ("unit/control_menuflow") {
   testhost::FakeEngine engine;
-  testhost::FakeGameApi cs {};
+  testhost::FakeGameApi gamedll {};
 
-  BootControl (engine, cs);
+  BootControl (engine, gamedll);
 
   const int quota_before = cv_quota.As<int> ();
   const int debug_before = cv_debug.As<int> ();
@@ -1828,9 +1832,9 @@ TEST_CASE ("unit/control_menuflow") {
 
 TEST_CASE ("unit/control_pageflow") {
   testhost::FakeEngine engine;
-  testhost::FakeGameApi cs {};
+  testhost::FakeGameApi gamedll {};
 
-  BootControl (engine, cs);
+  BootControl (engine, gamedll);
   CleanupControlFiles ();
 
   const int goal_before = cv_debug_goal.As<int> ();

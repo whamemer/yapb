@@ -707,7 +707,7 @@ private:
     return weapon_type_ == WeaponType::SMG;
   }
 
-  // check if using heavy weapon (m249)
+  // check if using heavy weapon (a machine gun)
   bool UsesHeavy () const {
     return weapon_type_ == WeaponType::Heavy;
   }

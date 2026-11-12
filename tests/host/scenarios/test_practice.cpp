@@ -68,14 +68,14 @@ void BuildPracticeGraph () {
   planner.Init ();
 }
 
-void BootPractice (testhost::FakeEngine &engine, testhost::FakeGameApi &cs) {
+void BootPractice (testhost::FakeEngine &engine, testhost::FakeGameApi &gamedll) {
   engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
 
-  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, cs));
-  cs.reset ();
+  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, gamedll));
+  gamedll.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
-  HOST_REQUIRE (cs.entered () != 0);
+  HOST_REQUIRE (gamedll.entered () != 0);
 
   gamefuncs_t table {};
   HOST_REQUIRE (GetEntityAPI (&table, 140) != 0);
@@ -109,9 +109,9 @@ void RebuildVisForPractice () {
 
 TEST_CASE ("unit/practice_storage") {
   testhost::FakeEngine engine;
-  testhost::FakeGameApi cs {};
+  testhost::FakeGameApi gamedll {};
 
-  BootPractice (engine, cs);
+  BootPractice (engine, gamedll);
 
   // cold storage answers defaults and swallows writes
   CHECK (practice.GetValue (Team::Axis, 1, 1) == 0);
@@ -207,9 +207,9 @@ TEST_CASE ("unit/practice_storage") {
 
 TEST_CASE ("unit/practice_update") {
   testhost::FakeEngine engine;
-  testhost::FakeGameApi cs {};
+  testhost::FakeGameApi gamedll {};
 
-  BootPractice (engine, cs);
+  BootPractice (engine, gamedll);
   practice.Load ();
 
   bots.Addbot ("PracVictim", Difficulty::Normal, Personality::Normal, Team::Axis, true);

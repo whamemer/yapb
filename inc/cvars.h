@@ -275,17 +275,6 @@ inline ConVar cv_user_follow_percent {
   }
 };
 
-inline ConVar cv_user_max_followers {
-  {
-    .name = "user_max_followers",
-    .value = "1",
-    .info = "Specifies how many bots can follow a single user.",
-    .bounded = true,
-    .min = 0.0f,
-    .max = static_cast<float> (kGameMaxPlayers / 4),
-  }
-};
-
 inline ConVar cv_voice_commands {
   {
     .name = "voice_commands",
@@ -319,7 +308,7 @@ inline ConVar cv_check_darkness {
   {
     .name = "check_darkness",
     .value = "1",
-    .info = "Allows or disallows the bot to check the environment for darkness, thus allowing or not allowing the use of flashlights or NVG.",
+    .info = "Allows or disallows the bot to check the environment for darkness: an enemy that stands in a dark place is harder to see.",
     .bounded = true,
   }
 };
@@ -387,15 +376,6 @@ inline ConVar cv_attack_monsters {
     .name = "attack_monsters",
     .value = "0",
     .info = "Allows or disallows bots to attack monsters.",
-    .bounded = true,
-  }
-};
-
-inline ConVar cv_ignore_objectives {
-  {
-    .name = "ignore_objectives",
-    .value = "0",
-    .info = "Allows or disallows bots to do map objectives, i.e. plant/defuse bombs, and save hostages.",
     .bounded = true,
   }
 };
@@ -829,7 +809,7 @@ inline ConVar cv_camping_allowed {
   {
     .name = "camping_allowed",
     .value = "1",
-    .info = "Allows or disallows bots to camp. Doesn't affect bomb/hostage defending tasks.",
+    .info = "Allows or disallows bots to camp.",
     .bounded = true,
   }
 };
@@ -878,7 +858,7 @@ inline ConVar cv_graph_fixcamp {
 inline ConVar cv_graph_url {
   {
     .name = "graph_url",
-    .value = "@github",
+    .value = "",
     .info = "Specifies the base URL from which bots download a missing graph. The 'graph/<map>.graph' path is appended automatically. Set to empty to disable downloads.\nAllowed values: '@github', '@russia', '@http', or any full base URL.\nIf '@github', CDN raw over https (unavailable on builds without TLS).\nIf '@russia', sourcecraft download over https, for regions with github issues (unavailable on builds without TLS).\nIf '@http' (or '@legacy'), legacy server over plain http.",
   }
 };
@@ -886,7 +866,7 @@ inline ConVar cv_graph_url {
 inline ConVar cv_graph_url_upload {
   {
     .name = "graph_url_upload",
-    .value = "@workers",
+    .value = "",
     .info = "Specifies the base URL to which bots upload graphs. The file is POSTed to the base URL as-is. Set to empty to disable uploads.\nAllowed values: '@workers', '@russia', '@http', or any full base URL.\nIf '@workers', cloudflare worker over https (falls back to '@http' on builds without TLS).\nIf '@russia', yandex worker copy over https (falls back to '@http' on builds without TLS).\nIf '@http' (or '@legacy'), legacy server over plain http.\nAutomatic collection is requested from the server root and requires https, otherwise it's skipped.",
   }
 };

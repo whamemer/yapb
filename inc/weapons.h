@@ -44,9 +44,6 @@ enum class Reload : int32_t {
 };
 YSTL_ENABLE_ENUM_ARITHMETIC (Reload);
 
-// grenade model names
-inline constexpr ystl::StringRef kExplosiveModelName = "hegrenade.mdl";
-
 // bot reload data
 struct ReloadData {
   Reload state {}; // current reload state

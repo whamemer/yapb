@@ -285,14 +285,14 @@ void worldspawn (entvars_t *pev);
 
 namespace {
 
-void BootEntities (testhost::FakeEngine &engine, testhost::FakeGameApi &cs) {
+void BootEntities (testhost::FakeEngine &engine, testhost::FakeGameApi &gamedll) {
   engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
 
-  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, cs));
-  cs.reset ();
+  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, gamedll));
+  gamedll.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
-  HOST_REQUIRE (cs.entered () != 0);
+  HOST_REQUIRE (gamedll.entered () != 0);
 
   gamefuncs_t table {};
   HOST_REQUIRE (GetEntityAPI (&table, 140) != 0);
@@ -315,9 +315,9 @@ void ForwardProbe (entvars_t *) {
 
 TEST_CASE ("unit/entities_forward") {
   testhost::FakeEngine engine;
-  testhost::FakeGameApi cs {};
+  testhost::FakeGameApi gamedll {};
 
-  BootEntities (engine, cs);
+  BootEntities (engine, gamedll);
 
   // ...unresolvable names leave the slot null and never call...
   {

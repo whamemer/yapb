@@ -59,14 +59,14 @@ void BuildVisGraph (int count) {
   planner.Init ();
 }
 
-void BootVis (testhost::FakeEngine &engine, testhost::FakeGameApi &cs) {
+void BootVis (testhost::FakeEngine &engine, testhost::FakeGameApi &gamedll) {
   engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
 
-  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, cs));
-  cs.reset ();
+  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, gamedll));
+  gamedll.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
-  HOST_REQUIRE (cs.entered () != 0);
+  HOST_REQUIRE (gamedll.entered () != 0);
 
   gamefuncs_t table {};
   HOST_REQUIRE (GetEntityAPI (&table, 140) != 0);
@@ -109,9 +109,9 @@ void MirrorVisFile () {
 
 TEST_CASE ("unit/vistable_build") {
   testhost::FakeEngine engine;
-  testhost::FakeGameApi cs {};
+  testhost::FakeGameApi gamedll {};
 
-  BootVis (engine, cs);
+  BootVis (engine, gamedll);
 
   // fresh table answers nothing but stays ready and harmless
   vistab.Rebuild (); // no rebuild requested, immediate return
@@ -161,9 +161,9 @@ TEST_CASE ("unit/vistable_build") {
 
 TEST_CASE ("unit/vistable_serial") {
   testhost::FakeEngine engine;
-  testhost::FakeGameApi cs {};
+  testhost::FakeGameApi gamedll {};
 
-  BootVis (engine, cs);
+  BootVis (engine, gamedll);
   BuildVisGraph (8); // storage loader rejects smaller graphs as damaged
   vistab.StartRebuild ();
   HOST_REQUIRE (FinishRebuild ());

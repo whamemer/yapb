@@ -25,12 +25,12 @@ ConVarReg *FindReg (ystl::StringRef name) {
   return nullptr;
 }
 
-void Boot (testhost::FakeEngine &engine, testhost::FakeGameApi &cs) {
+void Boot (testhost::FakeEngine &engine, testhost::FakeGameApi &gamedll) {
   engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
-  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, cs));
-  cs.reset ();
+  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, gamedll));
+  gamedll.reset ();
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
-  HOST_REQUIRE (cs.entered () != 0);
+  HOST_REQUIRE (gamedll.entered () != 0);
 }
 
 } // namespace
@@ -75,8 +75,8 @@ TEST_CASE ("unit/cvars_desc_defaults") {
 
 TEST_CASE ("unit/cvars_registry") {
   testhost::FakeEngine engine;
-  testhost::FakeGameApi cs {};
-  Boot (engine, cs);
+  testhost::FakeGameApi gamedll {};
+  Boot (engine, gamedll);
 
   // every global cvar is described once, with a valid self pointer
   CHECK (cvars.Get ().size () >= 100);
@@ -111,13 +111,13 @@ TEST_CASE ("unit/cvars_registry") {
   cvars.Register (true);
   CHECK (cvars.Get ().size () == count);
 
-  testhost::CloseFakeGame (cs);
+  testhost::CloseFakeGame (gamedll);
 }
 
 TEST_CASE ("unit/cvars_restart") {
   testhost::FakeEngine engine;
-  testhost::FakeGameApi cs {};
-  Boot (engine, cs);
+  testhost::FakeGameApi gamedll {};
+  Boot (engine, gamedll);
 
   cv_quota.Set (5);
   CHECK (cv_quota.As<int> () == 5);
@@ -149,13 +149,13 @@ TEST_CASE ("unit/cvars_restart") {
   cvars.Register (true);
   CHECK (cvars.Get ().size () == count);
 
-  testhost::CloseFakeGame (cs);
+  testhost::CloseFakeGame (gamedll);
 }
 
 TEST_CASE ("unit/cvars_bounds_desc") {
   testhost::FakeEngine engine;
-  testhost::FakeGameApi cs {};
-  Boot (engine, cs);
+  testhost::FakeGameApi gamedll {};
+  Boot (engine, gamedll);
 
   // descriptor bounds are enforced
   cv_difficulty.Set (10.0f);
@@ -177,7 +177,7 @@ TEST_CASE ("unit/cvars_bounds_desc") {
   HOST_REQUIRE (debug != nullptr);
   CHECK (strcmp (debug->info.chars (), "custom description") == 0);
 
-  testhost::CloseFakeGame (cs);
+  testhost::CloseFakeGame (gamedll);
 }
 
 } // namespace bot

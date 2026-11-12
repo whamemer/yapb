@@ -385,15 +385,6 @@ Team Game::GetPlayerTeam (edict_t *ent) const {
   return clients[IndexOfPlayer (ent)].team;
 }
 
-Team Game::GetRealPlayerTeam (edict_t *ent) const {
-  // gets the player team (real in ffa)
-
-  if (IsNullEntity (ent)) {
-    return Team::Unassigned;
-  }
-  return clients[IndexOfPlayer (ent)].team2;
-}
-
 void Game::SetPlayerStartDrawModels () {
   static ystl::HashMap<ystl::String, ystl::String> models {
     { "info_player_allies", "models/player/us-inf/us-inf.mdl"     },
@@ -1780,7 +1771,7 @@ void GameState::UpdateActiveGrenade () {
 
     auto kind = GrenadeKind::Other;
 
-    if (model == kExplosiveModelName || model == "grenade.mdl" || model == "stick.mdl" || model == "mills.mdl") {
+    if (model == "grenade.mdl" || model == "stick.mdl" || model == "mills.mdl") {
       kind = GrenadeKind::Explosive;
     }
     active_grenades_.push (ActiveGrenade { e, kind });
@@ -1803,8 +1794,7 @@ void GameState::UpdateInterestingEntities () {
   game.SearchEntities (nullptr, kInfiniteDistance, [&] (edict_t *e) {
     auto classname = e->v.classname.str ();
 
-    if (classname.starts_with ("weaponbox") || classname.starts_with ("grenade") || classname.starts_with ("weapon_shield") ||
-        game.IsItemEntity (e) || classname.starts_with ("armoury")) {
+    if (classname.starts_with ("weaponbox") || classname.starts_with ("grenade") || game.IsItemEntity (e)) {
       interesting_entities_.push (InterestingEntity { e, EntityKind::Pickup });
     }
 

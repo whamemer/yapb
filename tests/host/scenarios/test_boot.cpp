@@ -24,18 +24,18 @@ TEST_CASE ("boot/full_cycle") {
 
   // preload the staged fake gamedll globally so FakeGame_* resolve;
   // yapb loads the same file afterwards (refcounted, same image)
-  testhost::FakeGameApi cs {};
-  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, cs));
-  cs.reset ();
+  testhost::FakeGameApi gamedll {};
+  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, gamedll));
+  gamedll.reset ();
 
-  // engine -> bot linkage (runs postload + cs binary load + hook install)
+  // engine -> bot linkage (runs postload + gamedll binary load + hook install)
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
-  HOST_REQUIRE (cs.entered () != 0);
-  CHECK (cs.HasCall ("GiveFnptrsToDll"));
+  HOST_REQUIRE (gamedll.entered () != 0);
+  CHECK (gamedll.HasCall ("GiveFnptrsToDll"));
 
   gamefuncs_t table {};
   HOST_REQUIRE (GetEntityAPI (&table, 140) != 0);
-  CHECK (cs.HasCall ("GetEntityAPI"));
+  CHECK (gamedll.HasCall ("GetEntityAPI"));
 
   newgamefuncs_t newtable {};
   int new_version = 0;
@@ -43,18 +43,18 @@ TEST_CASE ("boot/full_cycle") {
 
   // level lifecycle
   table.pfnServerActivate (engine.EdictList (), engine.EdictCount (), 16);
-  CHECK (cs.HasCall ("ServerActivate"));
+  CHECK (gamedll.HasCall ("ServerActivate"));
 
   for (int frame = 0; frame < 100; ++frame) {
     engine.AdvanceTime (0.01f);
     table.pfnStartFrame ();
   }
-  CHECK (cs.HasCall ("StartFrame"));
+  CHECK (gamedll.HasCall ("StartFrame"));
 
   table.pfnServerDeactivate ();
-  CHECK (cs.HasCall ("ServerDeactivate"));
+  CHECK (gamedll.HasCall ("ServerDeactivate"));
 
-  testhost::CloseFakeGame (cs);
+  testhost::CloseFakeGame (gamedll);
 }
 
 } // namespace bot

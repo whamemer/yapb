@@ -18,14 +18,14 @@ namespace bot {
 
 namespace {
 
-void BootFun (testhost::FakeEngine &engine, testhost::FakeGameApi &cs) {
+void BootFun (testhost::FakeEngine &engine, testhost::FakeGameApi &gamedll) {
   engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
 
-  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, cs));
-  cs.reset ();
+  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, gamedll));
+  gamedll.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
-  HOST_REQUIRE (cs.entered () != 0);
+  HOST_REQUIRE (gamedll.entered () != 0);
 
   gamefuncs_t table {};
   HOST_REQUIRE (GetEntityAPI (&table, 140) != 0);
@@ -63,9 +63,9 @@ void BootFun (testhost::FakeEngine &engine, testhost::FakeGameApi &cs) {
 
 TEST_CASE ("unit/funmode_modes") {
   testhost::FakeEngine engine;
-  testhost::FakeGameApi cs {};
+  testhost::FakeGameApi gamedll {};
 
-  BootFun (engine, cs);
+  BootFun (engine, gamedll);
 
   // keyword table parses case-insensitively, strangers miss
   CHECK (FunMode::ParseMode ("imsober") == FunModeId::Off);

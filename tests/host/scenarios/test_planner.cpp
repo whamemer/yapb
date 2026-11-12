@@ -78,14 +78,14 @@ void BuildPlannerGraph () {
   HOST_REQUIRE (island == 8 && spur == 9 && close == 10);
 }
 
-void BootPlanner (testhost::FakeEngine &engine, testhost::FakeGameApi &cs) {
+void BootPlanner (testhost::FakeEngine &engine, testhost::FakeGameApi &gamedll) {
   engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
 
-  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, cs));
-  cs.reset ();
+  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, gamedll));
+  gamedll.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
-  HOST_REQUIRE (cs.entered () != 0);
+  HOST_REQUIRE (gamedll.entered () != 0);
 
   gamefuncs_t table {};
   HOST_REQUIRE (GetEntityAPI (&table, 140) != 0);
@@ -113,9 +113,9 @@ int FindLinkSlot (int from, int to) {
 
 TEST_CASE ("unit/planner_search") {
   testhost::FakeEngine engine;
-  testhost::FakeGameApi cs {};
+  testhost::FakeGameApi gamedll {};
 
-  BootPlanner (engine, cs);
+  BootPlanner (engine, gamedll);
   BuildPlannerGraph ();
 
   // distance heuristics across all five modes, axis exact...
@@ -305,9 +305,9 @@ TEST_CASE ("unit/dod_nests_planner") {
   // day of defeat: the machine gun nests of the enemy. A gunner on the bipod that a bot has seen makes the nodes in its field of fire dearer for the side of the bot, so the planner takes
   // the way round; the nest is forgotten after 45 seconds, when the gunner is gone, and it does not count for the side of the gunner
   testhost::FakeEngine engine;
-  testhost::FakeGameApi cs {};
+  testhost::FakeGameApi gamedll {};
 
-  BootPlanner (engine, cs);
+  BootPlanner (engine, gamedll);
 
   const float saved_turn = cv_path_turn_penalty.As<float> ();
   cv_path_turn_penalty.Set (0.0f);
@@ -471,9 +471,9 @@ TEST_CASE ("unit/dod_nests_planner") {
 
 TEST_CASE ("unit/planner_stale_graph") {
   testhost::FakeEngine engine;
-  testhost::FakeGameApi cs {};
+  testhost::FakeGameApi gamedll {};
 
-  BootPlanner (engine, cs);
+  BootPlanner (engine, gamedll);
   BuildPlannerGraph ();
 
   AStarAlgo stale (graph.Length ());

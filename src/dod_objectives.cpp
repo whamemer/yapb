@@ -1013,7 +1013,7 @@ void dod::UpdateObjects () {
       g_object_carrier[k] = 0;
 
       for (const auto &client : clients) {
-        if (!client.IsUsed () || !game.IsAliveEntity (client.ent) || SideOf (client.team2) == object.owner) {
+        if (!client.IsUsed () || !game.IsAliveEntity (client.ent) || SideOf (client.team) == object.owner) {
           continue;
         }
         const float distance = client.ent->v.origin.distance_sq (object.ent->v.origin);

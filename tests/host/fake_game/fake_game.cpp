@@ -5,9 +5,6 @@
 //
 // Baseline gamefuncs_t that yapb intercepts via GetEntityAPI. Every entry
 // logs its invocation so tests can assert forwarding was not broken.
-// Build-time toggles emulate gamedll variants:
-//   -DFAKEGAME_MODERN=1  -> exports weapon_famas (modern cs + bot voice)
-//   -DFAKEGAME_REGAME=1  -> exports trigger_random_unique (regamedll)
 // Containers are ystl only, no std::*.
 //
 
@@ -210,7 +207,7 @@ void ParmsChangeLevel () {
 
 const char *GetGameDescription () {
   Record (__func__);
-  return "Fake-CS";
+  return "Fake-DoD";
 }
 
 void PlayerCustomization (edict_t *ent, struct customization_t *cust) {
@@ -489,20 +486,6 @@ int Server_GetBlendingInterface (
 
   return 0;
 }
-
-#if defined(FAKEGAME_MODERN) && FAKEGAME_MODERN
-void weapon_famas (entvars_t *pev) {
-  (void)pev;
-  Record ("weapon_famas");
-}
-#endif
-
-#if defined(FAKEGAME_REGAME) && FAKEGAME_REGAME
-void trigger_random_unique (entvars_t *pev) {
-  (void)pev;
-  Record ("trigger_random_unique");
-}
-#endif
 
 int FakeGame_CallCount () {
   return static_cast<int> (CallLog ().size ());

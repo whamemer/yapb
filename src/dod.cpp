@@ -383,7 +383,7 @@ void Bot::SelectBestWeapon () {
 
 void Bot::DodTrackDamage () {
   // day of defeat sends no damage message to the player: the loss of health and the inflictor in the entvars tell the same, and the
-  // bot turns to the shooter, gets angry or afraid as the bot of counter-strike does
+  // bot turns to the shooter, gets angry or afraid
   const float health = pev->health;
 
   if (dod_health_ > 0.0f && health > 0.0f && health < dod_health_) {

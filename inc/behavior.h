@@ -7,7 +7,7 @@
 
 #pragma once
 
-// game start messages for counter-strike
+// the kinds of the chat messages
 namespace bot {
 
 enum class Msg : int32_t {
@@ -33,7 +33,7 @@ enum class AimFlags : uint32_t {
   Camp = ystl::bit (1), // aim at camp vector
   PredictPath = ystl::bit (2), // aim at predicted path
   LastEnemy = ystl::bit (3), // aim at last enemy
-  Entity = ystl::bit (4), // aim at entity like buttons, hostages
+  Entity = ystl::bit (4), // aim at entity like buttons
   Enemy = ystl::bit (5), // aim at enemy
   Grenade = ystl::bit (6), // aim for grenade throw
   Override = ystl::bit (7), // overrides all others

@@ -17,15 +17,15 @@ namespace bot {
 
 namespace {
 
-void BootRehlds (testhost::FakeEngine &engine, testhost::FakeGameApi &cs, bool dedicated) {
+void BootRehlds (testhost::FakeEngine &engine, testhost::FakeGameApi &gamedll, bool dedicated) {
   engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
   engine.SetDedicatedServer (dedicated);
 
-  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, cs));
-  cs.reset ();
+  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, gamedll));
+  gamedll.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
-  HOST_REQUIRE (cs.entered () != 0);
+  HOST_REQUIRE (gamedll.entered () != 0);
 
   gamefuncs_t table {};
   HOST_REQUIRE (GetEntityAPI (&table, 140) != 0);
@@ -42,9 +42,9 @@ void BootRehlds (testhost::FakeEngine &engine, testhost::FakeGameApi &cs, bool d
 
 TEST_CASE ("unit/rehlds_dedicated") {
   testhost::FakeEngine engine;
-  testhost::FakeGameApi cs {};
+  testhost::FakeGameApi gamedll {};
 
-  BootRehlds (engine, cs, true);
+  BootRehlds (engine, gamedll, true);
   HOST_REQUIRE (game.IsDedicatedServer ());
 
   // ...bad indices and empty reasons never touch the api...
@@ -67,9 +67,9 @@ TEST_CASE ("unit/rehlds_dedicated") {
 
 TEST_CASE ("unit/rehlds_listen") {
   testhost::FakeEngine engine;
-  testhost::FakeGameApi cs {};
+  testhost::FakeGameApi gamedll {};
 
-  BootRehlds (engine, cs, false);
+  BootRehlds (engine, gamedll, false);
   HOST_REQUIRE (!game.IsDedicatedServer ());
 
   // ...listen servers never carry rehlds (dedicated-only fast path)...

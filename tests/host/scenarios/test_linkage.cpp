@@ -17,14 +17,14 @@ namespace bot {
 
 namespace {
 
-void BootLinkage (testhost::FakeEngine &engine, testhost::FakeGameApi &cs, gamefuncs_t &table) {
+void BootLinkage (testhost::FakeEngine &engine, testhost::FakeGameApi &gamedll, gamefuncs_t &table) {
   engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
 
-  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, cs));
-  cs.reset ();
+  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, gamedll));
+  gamedll.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
-  HOST_REQUIRE (cs.entered () != 0);
+  HOST_REQUIRE (gamedll.entered () != 0);
 
   HOST_REQUIRE (GetEntityAPI (&table, 140) != 0);
 
@@ -40,10 +40,10 @@ void BootLinkage (testhost::FakeEngine &engine, testhost::FakeGameApi &cs, gamef
 
 TEST_CASE ("unit/linkage_tables") {
   testhost::FakeEngine engine;
-  testhost::FakeGameApi cs {};
+  testhost::FakeGameApi gamedll {};
   gamefuncs_t table {};
 
-  BootLinkage (engine, cs, table);
+  BootLinkage (engine, gamedll, table);
 
   // ...game init runs the config load plus the version banner...
   table.pfnGameInit ();

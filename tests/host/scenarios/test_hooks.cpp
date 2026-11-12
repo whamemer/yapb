@@ -19,14 +19,14 @@ namespace bot {
 
 namespace {
 
-void BootHooks (testhost::FakeEngine &engine, testhost::FakeGameApi &cs) {
+void BootHooks (testhost::FakeEngine &engine, testhost::FakeGameApi &gamedll) {
   engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
 
-  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, cs));
-  cs.reset ();
+  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, gamedll));
+  gamedll.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
-  HOST_REQUIRE (cs.entered () != 0);
+  HOST_REQUIRE (gamedll.entered () != 0);
 
   gamefuncs_t table {};
   HOST_REQUIRE (GetEntityAPI (&table, 140) != 0);
@@ -89,9 +89,9 @@ int32_t SendQuery (const ystl::SmallArray<uint8_t> &packet) {
 
 TEST_CASE ("unit/hooks_query") {
   testhost::FakeEngine engine;
-  testhost::FakeGameApi cs {};
+  testhost::FakeGameApi gamedll {};
 
-  BootHooks (engine, cs);
+  BootHooks (engine, gamedll);
 
   // buffer primitives: reads advance, writes land on the last read...
   {

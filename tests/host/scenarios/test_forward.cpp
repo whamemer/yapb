@@ -20,12 +20,12 @@ TEST_CASE ("forward/hooks") {
   testhost::FakeEngine engine;
   engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
 
-  testhost::FakeGameApi cs {};
-  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, cs));
-  cs.reset ();
+  testhost::FakeGameApi gamedll {};
+  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, gamedll));
+  gamedll.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
-  HOST_REQUIRE (cs.entered () != 0);
+  HOST_REQUIRE (gamedll.entered () != 0);
 
   gamefuncs_t table {};
   HOST_REQUIRE (GetEntityAPI (&table, 140) != 0);
@@ -35,14 +35,14 @@ TEST_CASE ("forward/hooks") {
   HOST_REQUIRE (GetNewDLLFunctions (&newtable, &new_version) != 0);
 
   table.pfnServerActivate (engine.EdictList (), engine.EdictCount (), 16);
-  HOST_REQUIRE (cs.HasCall ("ServerActivate"));
+  HOST_REQUIRE (gamedll.HasCall ("ServerActivate"));
 
   // entity spawn forwards (runs precache + spawn notify on the bot side)
   const float wall_origin[3] = { 100.0f, 0.0f, 0.0f };
   edict_t *wall = engine.SpawnEntity ("func_wall", wall_origin);
   HOST_REQUIRE (wall != nullptr);
   table.pfnSpawn (wall);
-  CHECK (cs.HasCall ("Spawn"));
+  CHECK (gamedll.HasCall ("Spawn"));
 
   // client lifecycle forwards
   edict_t *client = engine.SpawnClient ("Player1");
@@ -51,10 +51,10 @@ TEST_CASE ("forward/hooks") {
   char reject[128] = {};
   const int connected = table.pfnClientConnect (client, "Player1", "127.0.0.1", reject);
   CHECK (connected != 0);
-  CHECK (cs.HasCall ("ClientConnect Player1"));
+  CHECK (gamedll.HasCall ("ClientConnect Player1"));
 
   table.pfnClientPutInServer (client);
-  CHECK (cs.HasCall ("ClientPutInServer"));
+  CHECK (gamedll.HasCall ("ClientPutInServer"));
 
   // plain chat command is not a bot command: captured and forwarded
   ystl::Array<ystl::String> args {};
@@ -62,14 +62,14 @@ TEST_CASE ("forward/hooks") {
   args.push ("hello");
   engine.SetCmdArgs (args);
   table.pfnClientCommand (client);
-  CHECK (cs.HasCall ("ClientCommand"));
+  CHECK (gamedll.HasCall ("ClientCommand"));
 
   // touch forwards
   const float other_origin[3] = { 200.0f, 0.0f, 0.0f };
   edict_t *other = engine.SpawnEntity ("func_wall", other_origin);
   HOST_REQUIRE (other != nullptr);
   table.pfnTouch (wall, other);
-  CHECK (cs.HasCall ("Touch"));
+  CHECK (gamedll.HasCall ("Touch"));
 
   // unbreakable glass keyvalue is filtered on the bot side, then forwarded
   const float breakable_origin[3] = { 300.0f, 0.0f, 0.0f };
@@ -82,36 +82,36 @@ TEST_CASE ("forward/hooks") {
   char material[8] = { '7', 0 };
   kvd.szValue = material;
   table.pfnKeyValue (breakable, &kvd);
-  CHECK (cs.HasCall ("KeyValue"));
+  CHECK (gamedll.HasCall ("KeyValue"));
 
   // new-dll table carries the baseline through (bot overwrites it with its
   // own hook only on non-legacy games); a call must reach the gamedll
   HOST_REQUIRE (newtable.pfnOnFreeEntPrivateData != nullptr);
   newtable.pfnOnFreeEntPrivateData (breakable);
-  CHECK (cs.HasCall ("OnFreeEntPrivateData"));
+  CHECK (gamedll.HasCall ("OnFreeEntPrivateData"));
 
   // frames + disconnect + shutdown forward
   for (int frame = 0; frame < 10; ++frame) {
     engine.AdvanceTime (0.01f);
     table.pfnStartFrame ();
   }
-  CHECK (cs.HasCall ("StartFrame"));
+  CHECK (gamedll.HasCall ("StartFrame"));
 
   table.pfnClientDisconnect (client);
-  CHECK (cs.HasCall ("ClientDisconnect"));
+  CHECK (gamedll.HasCall ("ClientDisconnect"));
 
   table.pfnServerDeactivate ();
-  CHECK (cs.HasCall ("ServerDeactivate"));
+  CHECK (gamedll.HasCall ("ServerDeactivate"));
 
   // baseline saw everything in engine order
-  const int spawn = cs.CallIndex ("Spawn");
-  const int connect = cs.CallIndex ("ClientConnect");
-  const int put_in_server = cs.CallIndex ("ClientPutInServer");
-  const int command = cs.CallIndex ("ClientCommand");
-  const int touch = cs.CallIndex ("Touch");
-  const int key_value = cs.CallIndex ("KeyValue");
-  const int disconnect = cs.CallIndex ("ClientDisconnect");
-  const int deactivate = cs.CallIndex ("ServerDeactivate");
+  const int spawn = gamedll.CallIndex ("Spawn");
+  const int connect = gamedll.CallIndex ("ClientConnect");
+  const int put_in_server = gamedll.CallIndex ("ClientPutInServer");
+  const int command = gamedll.CallIndex ("ClientCommand");
+  const int touch = gamedll.CallIndex ("Touch");
+  const int key_value = gamedll.CallIndex ("KeyValue");
+  const int disconnect = gamedll.CallIndex ("ClientDisconnect");
+  const int deactivate = gamedll.CallIndex ("ServerDeactivate");
 
   CHECK (spawn >= 0);
   CHECK (connect > spawn);
@@ -122,7 +122,7 @@ TEST_CASE ("forward/hooks") {
   CHECK (disconnect > key_value);
   CHECK (deactivate > disconnect);
 
-  testhost::CloseFakeGame (cs);
+  testhost::CloseFakeGame (gamedll);
 }
 
 } // namespace bot

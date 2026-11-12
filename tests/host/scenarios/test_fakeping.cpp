@@ -42,14 +42,14 @@ void BuildPingGraph () {
   planner.Init ();
 }
 
-void BootPing (testhost::FakeEngine &engine, testhost::FakeGameApi &cs) {
+void BootPing (testhost::FakeEngine &engine, testhost::FakeGameApi &gamedll) {
   engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
 
-  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDIR "/dod/dlls/" YAPB_TEST_DLLSUFFIX, cs));
-  cs.reset ();
+  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDIR "/dod/dlls/" YAPB_TEST_DLLSUFFIX, gamedll));
+  gamedll.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
-  HOST_REQUIRE (cs.entered () != 0);
+  HOST_REQUIRE (gamedll.entered () != 0);
 
   gamefuncs_t table {};
   HOST_REQUIRE (GetEntityAPI (&table, 140) != 0);
@@ -76,9 +76,9 @@ void BootPing (testhost::FakeEngine &engine, testhost::FakeGameApi &cs) {
 
 TEST_CASE ("unit/fakeping_calc") {
   testhost::FakeEngine engine;
-  testhost::FakeGameApi cs {};
+  testhost::FakeGameApi gamedll {};
 
-  BootPing (engine, cs);
+  BootPing (engine, gamedll);
 
   // feature needs the capability flag plus full latency display
   cv_show_latency.Set (0);

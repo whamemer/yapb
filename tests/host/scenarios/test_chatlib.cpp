@@ -106,14 +106,14 @@ void BuildChatGraph () {
   planner.Init ();
 }
 
-void BootChat (testhost::FakeEngine &engine, testhost::FakeGameApi &cs) {
+void BootChat (testhost::FakeEngine &engine, testhost::FakeGameApi &gamedll) {
   engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
 
-  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, cs));
-  cs.reset ();
+  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, gamedll));
+  gamedll.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
-  HOST_REQUIRE (cs.entered () != 0);
+  HOST_REQUIRE (gamedll.entered () != 0);
 
   gamefuncs_t table {};
   HOST_REQUIRE (GetEntityAPI (&table, 140) != 0);
@@ -150,9 +150,9 @@ void InjectKeyword (const char *keyword, const char *reply) {
 
 TEST_CASE ("unit/chatlib_text") {
   testhost::FakeEngine engine;
-  testhost::FakeGameApi cs {};
+  testhost::FakeGameApi gamedll {};
 
-  BootChat (engine, cs);
+  BootChat (engine, gamedll);
 
   // clan tags strip pairwise, nothing else moves
   ystl::String tagged = "[TAG]Name";
@@ -236,9 +236,9 @@ TEST_CASE ("unit/chatlib_text") {
 
 TEST_CASE ("unit/chatlib_bot") {
   testhost::FakeEngine engine;
-  testhost::FakeGameApi cs {};
+  testhost::FakeGameApi gamedll {};
 
-  BootChat (engine, cs);
+  BootChat (engine, gamedll);
   InjectKeyword ("XYZZYQ", "Hi there");
 
   bots.Addbot ("ChatB", Difficulty::Normal, Personality::Normal, Team::Axis, true);
@@ -379,9 +379,9 @@ TEST_CASE ("unit/chatlib_bot") {
 
 TEST_CASE ("unit/chat_api") {
   testhost::FakeEngine engine;
-  testhost::FakeGameApi cs {};
+  testhost::FakeGameApi gamedll {};
 
-  BootChat (engine, cs);
+  BootChat (engine, gamedll);
 
   bots.Addbot ("ChatApi", Difficulty::Normal, Personality::Normal, Team::Axis, true);
   HOST_REQUIRE (testhost::PumpBots (engine, 1));
@@ -532,9 +532,9 @@ TEST_CASE ("unit/chat_api") {
 }
 TEST_CASE ("unit/chatlib_banks") {
   testhost::FakeEngine engine;
-  testhost::FakeGameApi cs {};
+  testhost::FakeGameApi gamedll {};
 
-  BootChat (engine, cs);
+  BootChat (engine, gamedll);
 
   // english unlocks the typo dice and the chs/cht branches stay out
   cv_language.Set ("en");

@@ -81,6 +81,7 @@
     <ClInclude Include="..\inc\control.h" />
     <ClInclude Include="..\inc\cvars.h" />
     <ClInclude Include="..\inc\debug.h" />
+    <ClInclude Include="..\inc\dod.h" />
     <ClInclude Include="..\inc\engine.h" />
     <ClInclude Include="..\inc\fakeping.h" />
     <ClInclude Include="..\inc\funmode.h" />
@@ -93,9 +94,9 @@
     <ClInclude Include="..\inc\planner.h" />
     <ClInclude Include="..\inc\practice.h" />
     <ClInclude Include="..\inc\product.h" />
-    <ClInclude Include="..\inc\radio.h" />
     <ClInclude Include="..\inc\rehlds.h" />
     <ClInclude Include="..\inc\sounds.h" />
+    <ClInclude Include="..\inc\speech.h" />
     <ClInclude Include="..\inc\storage.h" />
     <ClInclude Include="..\inc\support.h" />
     <ClInclude Include="..\inc\tasks.h" />
@@ -126,6 +127,12 @@
     <ClCompile Include="..\src\debug.cpp">
       <ObjectFileName>$(IntDir)yapb_debug.obj</ObjectFileName>
     </ClCompile>
+    <ClCompile Include="..\src\dod.cpp" />
+    <ClCompile Include="..\src\dod_class.cpp" />
+    <ClCompile Include="..\src\dod_nests.cpp" />
+    <ClCompile Include="..\src\dod_objectives.cpp" />
+    <ClCompile Include="..\src\dod_orders.cpp" />
+    <ClCompile Include="..\src\dod_spotvalue.cpp" />
     <ClCompile Include="..\src\engine.cpp" />
     <ClCompile Include="..\src\fakeping.cpp" />
     <ClCompile Include="..\src\funmode.cpp" />

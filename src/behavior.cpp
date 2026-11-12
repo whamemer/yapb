@@ -241,7 +241,7 @@ edict_t *Bot::LookupBreakable () {
     if (!ystl::fequal (tr.fraction, 1.0f)) {
       auto hit = tr.hit;
 
-      // check if this isn't a triggered (bomb) breakable and if it takes damage. if true, shoot the crap!
+      // check if this isn't a triggered breakable and if it takes damage. if true, shoot the crap!
       if (game.IsBreakableEntity (hit)) {
         breakable_origin_ = game.GetEntityOrigin (hit);
         breakable_entity_ = hit;

@@ -18,14 +18,14 @@ namespace bot {
 
 namespace {
 
-void BootStorage (testhost::FakeEngine &engine, testhost::FakeGameApi &cs) {
+void BootStorage (testhost::FakeEngine &engine, testhost::FakeGameApi &gamedll) {
   engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
 
-  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, cs));
-  cs.reset ();
+  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, gamedll));
+  gamedll.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
-  HOST_REQUIRE (cs.entered () != 0);
+  HOST_REQUIRE (gamedll.entered () != 0);
 
   gamefuncs_t table {};
   HOST_REQUIRE (GetEntityAPI (&table, 140) != 0);
@@ -80,9 +80,9 @@ void WriteBytes (ystl::StringRef path, const char *data, size_t length) {
 
 TEST_CASE ("unit/storage_paths") {
   testhost::FakeEngine engine;
-  testhost::FakeGameApi cs {};
+  testhost::FakeGameApi gamedll {};
 
-  BootStorage (engine, cs);
+  BootStorage (engine, gamedll);
 
   // option to file mapping, first match wins, graph is the default
   CHECK (bstor.StorageToBotFile (StorageOption::Graph) == StorageFile::Graph);
@@ -127,9 +127,9 @@ TEST_CASE ("unit/storage_paths") {
 
 TEST_CASE ("unit/storage_io") {
   testhost::FakeEngine engine;
-  testhost::FakeGameApi cs {};
+  testhost::FakeGameApi gamedll {};
 
-  BootStorage (engine, cs);
+  BootStorage (engine, gamedll);
 
   // empty payloads never touch the disk
   ystl::Array<Practice::Entry> empty {};

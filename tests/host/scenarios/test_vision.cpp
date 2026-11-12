@@ -128,14 +128,14 @@ void BuildVisionGraph () {
   planner.Init ();
 }
 
-void BootVision (testhost::FakeEngine &engine, testhost::FakeGameApi &cs) {
+void BootVision (testhost::FakeEngine &engine, testhost::FakeGameApi &gamedll) {
   engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
 
-  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, cs));
-  cs.reset ();
+  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, gamedll));
+  gamedll.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
-  HOST_REQUIRE (cs.entered () != 0);
+  HOST_REQUIRE (gamedll.entered () != 0);
 
   gamefuncs_t table {};
   HOST_REQUIRE (GetEntityAPI (&table, 140) != 0);
@@ -159,9 +159,9 @@ void BootVision (testhost::FakeEngine &engine, testhost::FakeGameApi &cs) {
 
 TEST_CASE ("unit/vision_angles") {
   testhost::FakeEngine engine;
-  testhost::FakeGameApi cs {};
+  testhost::FakeGameApi gamedll {};
 
-  BootVision (engine, cs);
+  BootVision (engine, gamedll);
 
   bots.Addbot ("VisA", Difficulty::Normal, Personality::Normal, Team::Axis, true);
   HOST_REQUIRE (testhost::PumpBots (engine, 1));
@@ -251,9 +251,9 @@ TEST_CASE ("unit/vision_angles") {
 
 TEST_CASE ("unit/vision_sees") {
   testhost::FakeEngine engine;
-  testhost::FakeGameApi cs {};
+  testhost::FakeGameApi gamedll {};
 
-  BootVision (engine, cs);
+  BootVision (engine, gamedll);
 
   bots.Addbot ("VisS", Difficulty::Normal, Personality::Normal, Team::Axis, true);
   HOST_REQUIRE (testhost::PumpBots (engine, 1));
@@ -302,9 +302,9 @@ TEST_CASE ("unit/vision_sees") {
 
 TEST_CASE ("unit/vision_aim") {
   testhost::FakeEngine engine;
-  testhost::FakeGameApi cs {};
+  testhost::FakeGameApi gamedll {};
 
-  BootVision (engine, cs);
+  BootVision (engine, gamedll);
 
   bots.Addbot ("VisM", Difficulty::Normal, Personality::Normal, Team::Axis, true);
   HOST_REQUIRE (testhost::PumpBots (engine, 1));
@@ -399,9 +399,9 @@ TEST_CASE ("unit/vision_aim") {
 
 TEST_CASE ("unit/vision_drift") {
   testhost::FakeEngine engine;
-  testhost::FakeGameApi cs {};
+  testhost::FakeGameApi gamedll {};
 
-  BootVision (engine, cs);
+  BootVision (engine, gamedll);
 
   bots.Addbot ("VisD", Difficulty::Normal, Personality::Normal, Team::Axis, true);
   HOST_REQUIRE (testhost::PumpBots (engine, 1));
@@ -444,9 +444,9 @@ TEST_CASE ("unit/vision_drift") {
 
 TEST_CASE ("unit/vision_nav") {
   testhost::FakeEngine engine;
-  testhost::FakeGameApi cs {};
+  testhost::FakeGameApi gamedll {};
 
-  BootVision (engine, cs);
+  BootVision (engine, gamedll);
 
   // eight nodes for the loader-free flows below
   graph.Reset ();

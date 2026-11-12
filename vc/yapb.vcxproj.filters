@@ -249,7 +249,10 @@
     <ClInclude Include="..\inc\product.h">
       <Filter>inc</Filter>
     </ClInclude>
-    <ClInclude Include="..\inc\radio.h">
+    <ClInclude Include="..\inc\dod.h">
+      <Filter>inc</Filter>
+    </ClInclude>
+    <ClInclude Include="..\inc\speech.h">
       <Filter>inc</Filter>
     </ClInclude>
     <ClInclude Include="..\inc\rehlds.h">
@@ -312,6 +315,24 @@
       <Filter>src</Filter>
     </ClCompile>
     <ClCompile Include="..\src\debug.cpp">
+      <Filter>src</Filter>
+    </ClCompile>
+    <ClCompile Include="..\src\dod.cpp">
+      <Filter>src</Filter>
+    </ClCompile>
+    <ClCompile Include="..\src\dod_class.cpp">
+      <Filter>src</Filter>
+    </ClCompile>
+    <ClCompile Include="..\src\dod_nests.cpp">
+      <Filter>src</Filter>
+    </ClCompile>
+    <ClCompile Include="..\src\dod_objectives.cpp">
+      <Filter>src</Filter>
+    </ClCompile>
+    <ClCompile Include="..\src\dod_orders.cpp">
+      <Filter>src</Filter>
+    </ClCompile>
+    <ClCompile Include="..\src\dod_spotvalue.cpp">
       <Filter>src</Filter>
     </ClCompile>
     <ClCompile Include="..\src\engine.cpp">

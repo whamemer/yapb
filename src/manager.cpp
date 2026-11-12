@@ -421,9 +421,8 @@ void TickManager::RunCommand (Bot *bot) {
   auto input_buttons = static_cast<uint16_t> (bot->pev->button);
   const auto input_impulse = static_cast<uint8_t> (bot->pev->impulse);
 
-  // the secondary fire of the weapons of day of defeat (the deploy of the bazooka and the machine guns, the scope) is not known to the bot
-  // yet, the secondary fire of counter-strike (the zoom, the knife stab, the silencer) deployed the bazooka in the hands of the bot; only
-  // the strike of a rifle with the bayonet or the butt is sent, on purpose, once
+  // the secondary fire of the weapons (the deploy of the bazooka and the machine guns, the scope, the strike of a rifle with the bayonet
+  // or the butt) is sent only when the code of the game asks for it, on purpose, once; a stray one would deploy the bazooka in the hands
   if (!bot->dod_secondary_) {
     input_buttons &= static_cast<uint16_t> (~IN_ATTACK2);
   }
@@ -930,7 +929,7 @@ void Manager::KickFromTeam (Team team, bool remove_all) {
   int remaining = 0;
 
   for (auto &bot : bots_) {
-    if (team == game.GetRealPlayerTeam (bot.Ent ())) {
+    if (team == game.GetPlayerTeam (bot.Ent ())) {
       bot.Kick (remove_all);
 
       if (!remove_all) {
@@ -953,7 +952,7 @@ void Manager::KillAllBots (Team team, bool silent) {
   // this function kills all bots on server (only this dll controlled bots)
 
   for (auto &bot : bots_) {
-    if (team != Team::Invalid && game.GetRealPlayerTeam (bot.Ent ()) != team) {
+    if (team != Team::Invalid && game.GetPlayerTeam (bot.Ent ()) != team) {
       continue;
     }
     bot.Kill ();
@@ -989,7 +988,7 @@ bool Manager::KickRandom (bool dec_quota, Team from_team) {
     if (from_team == Team::Unassigned) {
       return true;
     }
-    return game.GetRealPlayerTeam (bot->Ent ()) == from_team;
+    return game.GetPlayerTeam (bot->Ent ()) == from_team;
   };
 
   // first try to kick the bot that is currently dead
@@ -1094,7 +1093,7 @@ void Manager::ListBots () {
     "frags", "deaths", "alive", "timeleft");
 
   auto bot_team = [] (edict_t *ent) -> ystl::StringRef {
-    const auto team = game.GetRealPlayerTeam (ent);
+    const auto team = game.GetPlayerTeam (ent);
 
     switch (team) {
     case Team::Allies:
@@ -1170,10 +1169,10 @@ ystl::Twin<int, int> Manager::CountTeamPlayers () {
 
   for (const auto &client : clients) {
     if (client.IsUsed ()) {
-      if (client.team2 == Team::Axis) {
+      if (client.team == Team::Axis) {
         ++axis;
       }
-      else if (client.team2 == Team::Allies) {
+      else if (client.team == Team::Allies) {
         ++allies;
       }
     }
@@ -1186,7 +1185,7 @@ Bot *Manager::FindHighestFragBot (Team team) {
 
   // search bots in this team
   for (auto &bot : bots_) {
-    if (bot.is_alive_ && game.GetRealPlayerTeam (bot.Ent ()) == team && (best == nullptr || bot.pev->frags > best->pev->frags)) {
+    if (bot.is_alive_ && game.GetPlayerTeam (bot.Ent ()) == team && (best == nullptr || bot.pev->frags > best->pev->frags)) {
       best = &bot;
     }
   }
@@ -1233,10 +1232,10 @@ void Manager::BalanceBotDifficulties () {
       }
       // check if this is a human player (not a bot)
       if (client.IsHuman ()) {
-        if (client.team2 == Team::Axis) {
+        if (client.team == Team::Axis) {
           has_human_t = true;
         }
-        else if (client.team2 == Team::Allies) {
+        else if (client.team == Team::Allies) {
           has_human_ct = true;
         }
       }
@@ -1491,7 +1490,7 @@ int Manager::GetHumansCount (bool ignore_spectators) {
 
   for (const auto &client : clients) {
     if (client.IsUsed () && client.IsHuman ()) {
-      if (ignore_spectators && client.team2 != Team::Axis && client.team2 != Team::Allies) {
+      if (ignore_spectators && client.team != Team::Axis && client.team != Team::Allies) {
         continue;
       }
       ++count;
@@ -1505,7 +1504,7 @@ int Manager::GetAliveHumansCount () {
 
   // console/cheat noclip keeps the team (unlike a real spectator), so such a human is still in the round
   auto is_still_in_round = [] (const Client &client) {
-    return (client.team2 == Team::Axis || client.team2 == Team::Allies) && client.ent->v.deadflag == DEAD_NO && client.ent->v.health > 0.0f;
+    return (client.team == Team::Axis || client.team == Team::Allies) && client.ent->v.deadflag == DEAD_NO && client.ent->v.health > 0.0f;
   };
 
   int count = 0;
@@ -1581,8 +1580,8 @@ void Manager::DisconnectBot (Bot *bot) {
 }
 
 void Manager::HandleDeath (edict_t *killer, edict_t *victim) {
-  const auto killer_team = game.GetRealPlayerTeam (killer);
-  const auto victim_team = game.GetRealPlayerTeam (victim);
+  const auto killer_team = game.GetPlayerTeam (killer);
+  const auto victim_team = game.GetPlayerTeam (victim);
 
   Bot *killer_bot = nullptr;
   Bot *victim_bot = nullptr;
@@ -2009,7 +2008,7 @@ void Bot::UpdateTeamJoin () {
   if (!not_started_) {
     return;
   }
-  const auto bot_team = game.GetRealPlayerTeam (Ent ());
+  const auto bot_team = game.GetPlayerTeam (Ent ());
 
   // day of defeat has no menus to wait for: the server takes the team and the class as console commands
 
@@ -2062,7 +2061,7 @@ void Manager::CaptureChat (ystl::StringRef cmd, ystl::StringRef arg, edict_t *en
     auto team = Team::Invalid;
 
     if (team_only) {
-      team = game.GetRealPlayerTeam (ent);
+      team = game.GetPlayerTeam (ent);
     }
 
     BotEvent event {
@@ -2078,7 +2077,7 @@ void Manager::CaptureChat (ystl::StringRef cmd, ystl::StringRef arg, edict_t *en
     }
 
     for (const auto &client : clients) {
-      if (!client.IsUsed () || (team != Team::Invalid && team != client.team2) || alive != game.IsAliveEntity (client.ent)) {
+      if (!client.IsUsed () || (team != Team::Invalid && team != client.team) || alive != game.IsAliveEntity (client.ent)) {
         continue;
       }
       auto target = bots[client.ent];

@@ -50,14 +50,14 @@ struct ConfigHook {
 
 namespace {
 
-void BootConfig (testhost::FakeEngine &engine, testhost::FakeGameApi &cs) {
+void BootConfig (testhost::FakeEngine &engine, testhost::FakeGameApi &gamedll) {
   engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
 
-  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, cs));
-  cs.reset ();
+  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, gamedll));
+  gamedll.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
-  HOST_REQUIRE (cs.entered () != 0);
+  HOST_REQUIRE (gamedll.entered () != 0);
 
   gamefuncs_t table {};
   HOST_REQUIRE (GetEntityAPI (&table, 140) != 0);
@@ -138,9 +138,9 @@ void WriteWaveFile (const ystl::String &path) {
 
 TEST_CASE ("unit/config_lookups") {
   testhost::FakeEngine engine;
-  testhost::FakeGameApi cs {};
+  testhost::FakeGameApi gamedll {};
 
-  BootConfig (engine, cs);
+  BootConfig (engine, gamedll);
 
   // noise flags combine comma and space lists, unknowns empty out...
   // ...noise flags combine comma and space lists, unknowns empty out...
@@ -180,9 +180,9 @@ TEST_CASE ("unit/config_lookups") {
 
 TEST_CASE ("unit/config_difficulty") {
   testhost::FakeEngine engine;
-  testhost::FakeGameApi cs {};
+  testhost::FakeGameApi gamedll {};
 
-  BootConfig (engine, cs);
+  BootConfig (engine, gamedll);
   conf.LoadDifficultyConfig ();
 
   // curve never inverts: higher level aims faster and hits harder...
@@ -215,9 +215,9 @@ TEST_CASE ("unit/config_difficulty") {
 
 TEST_CASE ("unit/config_files") {
   testhost::FakeEngine engine;
-  testhost::FakeGameApi cs {};
+  testhost::FakeGameApi gamedll {};
 
-  BootConfig (engine, cs);
+  BootConfig (engine, gamedll);
 
   // missing files never open...
   ystl::MemFile missing {};
@@ -345,12 +345,12 @@ TEST_CASE ("unit/config_listen") {
   engine.SetDedicatedServer (false);
   engine.SetCvar ("bind_menu_key", "g");
 
-  testhost::FakeGameApi cs {};
-  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, cs));
-  cs.reset ();
+  testhost::FakeGameApi gamedll {};
+  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, gamedll));
+  gamedll.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
-  HOST_REQUIRE (cs.entered () != 0);
+  HOST_REQUIRE (gamedll.entered () != 0);
 
   gamefuncs_t table {};
   HOST_REQUIRE (GetEntityAPI (&table, 140) != 0);
@@ -369,22 +369,22 @@ TEST_CASE ("unit/config_listen") {
   }
   CHECK (saw_bind);
 
-  testhost::CloseFakeGame (cs);
+  testhost::CloseFakeGame (gamedll);
 }
 
 TEST_CASE ("unit/config_mainstay") {
   testhost::FakeEngine engine;
-  testhost::FakeGameApi cs {};
+  testhost::FakeGameApi gamedll {};
 
   // listen boot: the dedicated flag is cached on first query, unlock before anything asks...
   engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
   engine.SetDedicatedServer (false);
 
-  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, cs));
-  cs.reset ();
+  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, gamedll));
+  gamedll.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
-  HOST_REQUIRE (cs.entered () != 0);
+  HOST_REQUIRE (gamedll.entered () != 0);
 
   // fixtures next: the server activation runs the first main load, which samples the disable flag...
   WriteConfFile (ConfFile ("custom"), "DisableLogFile = yes\n");
@@ -460,9 +460,9 @@ TEST_CASE ("unit/config_mainstay") {
 
 TEST_CASE ("unit/config_dialogue") {
   testhost::FakeEngine engine;
-  testhost::FakeGameApi cs {};
+  testhost::FakeGameApi gamedll {};
 
-  BootConfig (engine, cs);
+  BootConfig (engine, gamedll);
 
   const int chat_before = cv_chat.As<int> ();
 
@@ -509,9 +509,9 @@ TEST_CASE ("unit/config_dialogue") {
 
 TEST_CASE ("unit/config_tongue") {
   testhost::FakeEngine engine;
-  testhost::FakeGameApi cs {};
+  testhost::FakeGameApi gamedll {};
 
-  BootConfig (engine, cs);
+  BootConfig (engine, gamedll);
 
   const ystl::String language_before = cv_language.As<ystl::StringRef> ();
   cv_language.Set ("xx");
@@ -598,9 +598,9 @@ TEST_CASE ("unit/config_tongue") {
 
 TEST_CASE ("unit/config_staples") {
   testhost::FakeEngine engine;
-  testhost::FakeGameApi cs {};
+  testhost::FakeGameApi gamedll {};
 
-  BootConfig (engine, cs);
+  BootConfig (engine, gamedll);
 
   // the boot fills the fallback roster, so names are always at hand...
   HOST_REQUIRE (conf.PickBotName () != nullptr);
@@ -683,15 +683,15 @@ TEST_CASE ("unit/config_staples") {
 
 TEST_CASE ("unit/config_gamedef") {
   testhost::FakeEngine engine;
-  testhost::FakeGameApi cs {};
+  testhost::FakeGameApi gamedll {};
 
   engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
 
-  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, cs));
-  cs.reset ();
+  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, gamedll));
+  gamedll.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
-  HOST_REQUIRE (cs.entered () != 0);
+  HOST_REQUIRE (gamedll.entered () != 0);
 
   gamefuncs_t table {};
   HOST_REQUIRE (GetEntityAPI (&table, 140) != 0);
@@ -728,9 +728,9 @@ TEST_CASE ("unit/config_gamedef") {
 
 TEST_CASE ("unit/config_versions") {
   testhost::FakeEngine engine;
-  testhost::FakeGameApi cs {};
+  testhost::FakeGameApi gamedll {};
 
-  BootConfig (engine, cs);
+  BootConfig (engine, gamedll);
 
   // the game name is the one of day of defeat, the short one under a pinned roll...
   ystl::rg.force_chance (false);

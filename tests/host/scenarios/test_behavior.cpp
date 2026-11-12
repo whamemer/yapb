@@ -74,7 +74,7 @@ struct BehaviorHook {
     }
     return count;
   }
-  static bool BuyTimerStarted (Bot &bot) {
+  static bool ItemCheckTimerStarted (Bot &bot) {
     return bot.item_check_timer_.started ();
   }
   static edict_t *TargetEntity (Bot &bot) {
@@ -340,14 +340,14 @@ void BuildBehaviorGraph () {
   planner.Init ();
 }
 
-void BootBehavior (testhost::FakeEngine &engine, testhost::FakeGameApi &cs) {
+void BootBehavior (testhost::FakeEngine &engine, testhost::FakeGameApi &gamedll) {
   engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
 
-  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, cs));
-  cs.reset ();
+  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, gamedll));
+  gamedll.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
-  HOST_REQUIRE (cs.entered () != 0);
+  HOST_REQUIRE (gamedll.entered () != 0);
 
   gamefuncs_t table {};
   HOST_REQUIRE (GetEntityAPI (&table, 140) != 0);
@@ -372,9 +372,9 @@ void BootBehavior (testhost::FakeEngine &engine, testhost::FakeGameApi &cs) {
 
 TEST_CASE ("unit/behavior_queue") {
   testhost::FakeEngine engine;
-  testhost::FakeGameApi cs {};
+  testhost::FakeGameApi gamedll {};
 
-  BootBehavior (engine, cs);
+  BootBehavior (engine, gamedll);
 
   bots.Addbot ("MsgA", Difficulty::Normal, Personality::Normal, Team::Axis, true);
   bots.Addbot ("MsgB", Difficulty::Normal, Personality::Normal, Team::Axis, true);
@@ -414,9 +414,9 @@ TEST_CASE ("unit/behavior_queue") {
 
 TEST_CASE ("unit/behavior_senses") {
   testhost::FakeEngine engine;
-  testhost::FakeGameApi cs {};
+  testhost::FakeGameApi gamedll {};
 
-  BootBehavior (engine, cs);
+  BootBehavior (engine, gamedll);
 
   bots.Addbot ("SenseB", Difficulty::Normal, Personality::Normal, Team::Axis, true);
   HOST_REQUIRE (testhost::PumpBots (engine, 1));
@@ -494,7 +494,7 @@ TEST_CASE ("unit/behavior_senses") {
   CHECK (BehaviorHook::HeavyWeight (*bot));
   CHECK (!BehaviorHook::HeavyWeight (*bot));
 
-  // hearing: muted globally, silent world, single fire, defuse preference
+  // hearing: muted globally, silent world, single fire
   cv_ignore_enemies.Set (1);
   BehaviorHook::Hearing (*bot);
   CHECK (BehaviorHook::HeardEnemy (*bot) == nullptr);
@@ -622,15 +622,15 @@ TEST_CASE ("unit/behavior_senses") {
 
 TEST_CASE ("unit/behavior_map") {
   testhost::FakeEngine engine;
-  testhost::FakeGameApi cs {};
+  testhost::FakeGameApi gamedll {};
 
   engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
 
-  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, cs));
-  cs.reset ();
+  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, gamedll));
+  gamedll.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
-  HOST_REQUIRE (cs.entered () != 0);
+  HOST_REQUIRE (gamedll.entered () != 0);
 
   gamefuncs_t table {};
   HOST_REQUIRE (GetEntityAPI (&table, 140) != 0);
@@ -639,8 +639,8 @@ TEST_CASE ("unit/behavior_map") {
 
   // map entities before activation: levelInitialize scans them for
   // map flags and breakables on the same path as every boot
-  edict_t *bomb_target = engine.SpawnEntity ("func_bomb_target");
-  HOST_REQUIRE (bomb_target != nullptr);
+  edict_t *detect = engine.SpawnEntity ("info_doddetect");
+  HOST_REQUIRE (detect != nullptr);
 
   edict_t *brk = engine.SpawnEntity ("func_breakable");
   HOST_REQUIRE (brk != nullptr);
@@ -691,9 +691,9 @@ TEST_CASE ("unit/behavior_map") {
 
 TEST_CASE ("unit/behavior_frame") {
   testhost::FakeEngine engine;
-  testhost::FakeGameApi cs {};
+  testhost::FakeGameApi gamedll {};
 
-  BootBehavior (engine, cs);
+  BootBehavior (engine, gamedll);
 
   bots.Addbot ("FrameB", Difficulty::Normal, Personality::Normal, Team::Axis, true);
   HOST_REQUIRE (testhost::PumpBots (engine, 1));
@@ -719,9 +719,9 @@ TEST_CASE ("unit/behavior_frame") {
 
 TEST_CASE ("unit/behavior_damage") {
   testhost::FakeEngine engine;
-  testhost::FakeGameApi cs {};
+  testhost::FakeGameApi gamedll {};
 
-  BootBehavior (engine, cs);
+  BootBehavior (engine, gamedll);
 
   bots.Addbot ("DmgB", Difficulty::Normal, Personality::Normal, Team::Axis, true);
   HOST_REQUIRE (testhost::PumpBots (engine, 1));
@@ -802,9 +802,9 @@ TEST_CASE ("unit/behavior_damage") {
 
 TEST_CASE ("unit/behavior_logic") {
   testhost::FakeEngine engine;
-  testhost::FakeGameApi cs {};
+  testhost::FakeGameApi gamedll {};
 
-  BootBehavior (engine, cs);
+  BootBehavior (engine, gamedll);
 
   bots.Addbot ("LogB", Difficulty::Normal, Personality::Normal, Team::Axis, true);
   bots.Addbot ("LogD", Difficulty::Normal, Personality::Normal, Team::Axis, true);
@@ -900,9 +900,9 @@ TEST_CASE ("unit/behavior_logic") {
 
 TEST_CASE ("unit/behavior_predict") {
   testhost::FakeEngine engine;
-  testhost::FakeGameApi cs {};
+  testhost::FakeGameApi gamedll {};
 
-  BootBehavior (engine, cs);
+  BootBehavior (engine, gamedll);
 
   bots.Addbot ("PredB", Difficulty::Normal, Personality::Normal, Team::Axis, true);
   HOST_REQUIRE (testhost::PumpBots (engine, 1));
@@ -1047,9 +1047,9 @@ TEST_CASE ("unit/behavior_predict") {
 
 TEST_CASE ("unit/behavior_ordnance") {
   testhost::FakeEngine engine;
-  testhost::FakeGameApi cs {};
+  testhost::FakeGameApi gamedll {};
 
-  BootBehavior (engine, cs);
+  BootBehavior (engine, gamedll);
 
   bots.Addbot ("OrdB", Difficulty::Normal, Personality::Normal, Team::Axis, true);
   HOST_REQUIRE (testhost::PumpBots (engine, 1));
@@ -1079,7 +1079,7 @@ TEST_CASE ("unit/behavior_ordnance") {
   // ...incoming enemy explosives pick a strafe side by geometry...
   edict_t *he = engine.SpawnEntity ("grenade");
   HOST_REQUIRE (he != nullptr);
-  he->v.model = string_t (engine.AllocString ("models/w_hegrenade.mdl"));
+  he->v.model = string_t (engine.AllocString ("models/w_grenade.mdl"));
   he->v.origin = ystl::Vector (300.0f, 100.0f, 28.0f);
   he->v.velocity = ystl::Vector (-300.0f, -100.0f, 0.0f);
   he->v.owner = foe;
@@ -1171,8 +1171,8 @@ TEST_CASE ("unit/behavior_ordnance") {
   CHECK (BehaviorHook::Strafe (*bot) != 0.0f);
   CHECK (BehaviorHook::Move (*bot) == -bot->MaxSpeed ());
 
-  // ...settled smoke on the view axis is evaluated, off-center math holds...
-  he->v.model = string_t (engine.AllocString ("models/w_smokegrenade.mdl"));
+  // ...a settled charge on the view axis is evaluated, off-center math holds...
+  he->v.model = string_t (engine.AllocString ("models/w_satchel.mdl"));
   he->v.origin = ystl::Vector (500.0f, 0.0f, 0.0f);
   he->v.velocity = ystl::Vector (0.0f, 0.0f, 0.0f);
   he->v.flags |= FL_ONGROUND;
@@ -1180,7 +1180,7 @@ TEST_CASE ("unit/behavior_ordnance") {
   engine.AdvanceTime (0.3f);
   game_state.UpdateActiveGrenade ();
 
-  // ...unseen flashes and blind-side shells never register...
+  // ...unseen charges and blind-side shells never register...
   engine.SetTraceLineHook ([] (const float *v1, const float *v2, int no_monsters, edict_t *skip, TraceResult *out) {
     (void)no_monsters;
     (void)skip;
@@ -1191,13 +1191,13 @@ TEST_CASE ("unit/behavior_ordnance") {
 
   edict_t *unseen = engine.SpawnEntity ("grenade");
   HOST_REQUIRE (unseen != nullptr);
-  unseen->v.model = string_t (engine.AllocString ("models/w_flashbang.mdl"));
+  unseen->v.model = string_t (engine.AllocString ("models/w_satchel.mdl"));
   unseen->v.origin = ystl::Vector (500.0f, 0.0f, 28.0f);
   unseen->v.dmgtime = game.Time () + 5.0f;
 
   edict_t *behind_he = engine.SpawnEntity ("grenade");
   HOST_REQUIRE (behind_he != nullptr);
-  behind_he->v.model = string_t (engine.AllocString ("models/w_hegrenade.mdl"));
+  behind_he->v.model = string_t (engine.AllocString ("models/w_grenade.mdl"));
   behind_he->v.origin = ystl::Vector (-300.0f, 0.0f, 28.0f);
   behind_he->v.velocity = ystl::Vector (0.0f, 0.0f, 0.0f);
   behind_he->v.flags |= FL_ONGROUND;
@@ -1213,9 +1213,9 @@ TEST_CASE ("unit/behavior_ordnance") {
 
 TEST_CASE ("unit/behavior_dispatch") {
   testhost::FakeEngine engine;
-  testhost::FakeGameApi cs {};
+  testhost::FakeGameApi gamedll {};
 
-  BootBehavior (engine, cs);
+  BootBehavior (engine, gamedll);
 
   bots.Addbot ("DisA", Difficulty::Normal, Personality::Normal, Team::Axis, true);
   bots.Addbot ("DisB", Difficulty::Normal, Personality::Normal, Team::Axis, true);
@@ -1246,9 +1246,9 @@ TEST_CASE ("unit/behavior_dispatch") {
 
 TEST_CASE ("unit/behavior_trauma") {
   testhost::FakeEngine engine;
-  testhost::FakeGameApi cs {};
+  testhost::FakeGameApi gamedll {};
 
-  BootBehavior (engine, cs);
+  BootBehavior (engine, gamedll);
 
   bots.Addbot ("TrmB", Difficulty::Normal, Personality::Normal, Team::Axis, true);
   HOST_REQUIRE (testhost::PumpBots (engine, 1));
@@ -1326,9 +1326,9 @@ TEST_CASE ("unit/behavior_trauma") {
 
 TEST_CASE ("unit/behavior_lifecycle") {
   testhost::FakeEngine engine;
-  testhost::FakeGameApi cs {};
+  testhost::FakeGameApi gamedll {};
 
-  BootBehavior (engine, cs);
+  BootBehavior (engine, gamedll);
 
   bots.Addbot ("LifeB", Difficulty::Normal, Personality::Normal, Team::Axis, true);
   HOST_REQUIRE (testhost::PumpBots (engine, 1));
@@ -1525,10 +1525,10 @@ TEST_CASE ("unit/behavior_lifecycle") {
   const int tk_keep = cv_tkpunish.As<int> ();
   cv_tkpunish.Set (1);
 
-  const int vote_base = testhost::GameCalls (cs, "ClientCommand");
+  const int vote_base = testhost::GameCalls (gamedll, "ClientCommand");
   BehaviorHook::Update (*bot);
   CHECK (bot->last_vote_kick_ == 3);
-  CHECK (testhost::GameCalls (cs, "ClientCommand") - vote_base == 1);
+  CHECK (testhost::GameCalls (gamedll, "ClientCommand") - vote_base == 1);
 
   // ...proven killers eat a frag and a slay...
   const int human_idx = game.IndexOfEntity (mate);
@@ -1542,10 +1542,10 @@ TEST_CASE ("unit/behavior_lifecycle") {
 
   // ...map votes go out on their own channel...
   bot->vote_map_ = 7;
-  const int map_base = testhost::GameCalls (cs, "ClientCommand");
+  const int map_base = testhost::GameCalls (gamedll, "ClientCommand");
   BehaviorHook::Update (*bot);
   CHECK (bot->vote_map_ == 0);
-  CHECK (testhost::GameCalls (cs, "ClientCommand") - map_base == 1);
+  CHECK (testhost::GameCalls (gamedll, "ClientCommand") - map_base == 1);
 
   // ...parade rest stares and greets...
   bot->pev->health = 100.0f;
@@ -1596,9 +1596,9 @@ TEST_CASE ("unit/behavior_lifecycle") {
 
 TEST_CASE ("unit/behavior_override") {
   testhost::FakeEngine engine;
-  testhost::FakeGameApi cs {};
+  testhost::FakeGameApi gamedll {};
 
-  BootBehavior (engine, cs);
+  BootBehavior (engine, gamedll);
 
   bots.Addbot ("OvrB", Difficulty::Normal, Personality::Normal, Team::Axis, true);
   HOST_REQUIRE (testhost::PumpBots (engine, 1));
@@ -1666,7 +1666,7 @@ TEST_CASE ("unit/behavior_override") {
 
 TEST_CASE ("unit/behavior_breakables") {
   testhost::FakeEngine engine;
-  testhost::FakeGameApi cs {};
+  testhost::FakeGameApi gamedll {};
 
   engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
 
@@ -1697,11 +1697,11 @@ TEST_CASE ("unit/behavior_breakables") {
   edict_t *near_close = make_brk (170.0f);
   HOST_REQUIRE (brk != nullptr && far_brk != nullptr && near_ign != nullptr && near_close != nullptr);
 
-  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, cs));
-  cs.reset ();
+  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, gamedll));
+  gamedll.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
-  HOST_REQUIRE (cs.entered () != 0);
+  HOST_REQUIRE (gamedll.entered () != 0);
 
   gamefuncs_t table {};
   HOST_REQUIRE (GetEntityAPI (&table, 140) != 0);
@@ -1898,9 +1898,9 @@ TEST_CASE ("unit/behavior_breakables") {
 
 TEST_CASE ("unit/behavior_comms") {
   testhost::FakeEngine engine;
-  testhost::FakeGameApi cs {};
+  testhost::FakeGameApi gamedll {};
 
-  BootBehavior (engine, cs);
+  BootBehavior (engine, gamedll);
 
   bots.Addbot ("ComA", Difficulty::Normal, Personality::Normal, Team::Axis, true);
   bots.Addbot ("ComB", Difficulty::Normal, Personality::Normal, Team::Axis, true);
@@ -1927,9 +1927,9 @@ TEST_CASE ("unit/behavior_comms") {
 
 TEST_CASE ("unit/behavior_hearing2") {
   testhost::FakeEngine engine;
-  testhost::FakeGameApi cs {};
+  testhost::FakeGameApi gamedll {};
 
-  BootBehavior (engine, cs);
+  BootBehavior (engine, gamedll);
 
   bots.Addbot ("HearB", Difficulty::Normal, Personality::Normal, Team::Axis, true);
   HOST_REQUIRE (testhost::PumpBots (engine, 1));
@@ -2054,9 +2054,9 @@ TEST_CASE ("unit/behavior_hearing2") {
 
 TEST_CASE ("unit/behavior_targeting") {
   testhost::FakeEngine engine;
-  testhost::FakeGameApi cs {};
+  testhost::FakeGameApi gamedll {};
 
-  BootBehavior (engine, cs);
+  BootBehavior (engine, gamedll);
 
   bots.Addbot ("TgtA", Difficulty::Normal, Personality::Normal, Team::Axis, true);
   bots.Addbot ("TgtB", Difficulty::Normal, Personality::Normal, Team::Axis, true);
@@ -2103,9 +2103,9 @@ TEST_CASE ("unit/behavior_targeting") {
 
 TEST_CASE ("unit/behavior_team_awareness") {
   testhost::FakeEngine engine;
-  testhost::FakeGameApi cs {};
+  testhost::FakeGameApi gamedll {};
 
-  BootBehavior (engine, cs);
+  BootBehavior (engine, gamedll);
 
   bots.Addbot ("AwA", Difficulty::Normal, Personality::Normal, Team::Axis, true);
   HOST_REQUIRE (testhost::PumpBots (engine, 1));

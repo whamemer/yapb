@@ -69,14 +69,14 @@ void BuildMsgGraph () {
   planner.Init ();
 }
 
-void BootMessages (testhost::FakeEngine &engine, testhost::FakeGameApi &cs) {
+void BootMessages (testhost::FakeEngine &engine, testhost::FakeGameApi &gamedll) {
   engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
 
-  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, cs));
-  cs.reset ();
+  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, gamedll));
+  gamedll.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
-  HOST_REQUIRE (cs.entered () != 0);
+  HOST_REQUIRE (gamedll.entered () != 0);
 
   gamefuncs_t table {};
   HOST_REQUIRE (GetEntityAPI (&table, 140) != 0);
@@ -116,9 +116,9 @@ void SendText (edict_t *ent, int32_t type, int32_t first, const char *text) {
 
 TEST_CASE ("unit/message_dispatch") {
   testhost::FakeEngine engine;
-  testhost::FakeGameApi cs {};
+  testhost::FakeGameApi gamedll {};
 
-  BootMessages (engine, cs);
+  BootMessages (engine, gamedll);
 
   // cold dispatcher knows nothing
   CHECK (msgs.Id (NetMsg::TextMsg) == -1);
@@ -159,9 +159,9 @@ TEST_CASE ("unit/message_dispatch") {
 
 TEST_CASE ("unit/message_items") {
   testhost::FakeEngine engine;
-  testhost::FakeGameApi cs {};
+  testhost::FakeGameApi gamedll {};
 
-  BootMessages (engine, cs);
+  BootMessages (engine, gamedll);
 
   CHECK (msgs.Add ("CurWeapon", kCurWeapon) == kCurWeapon);
   CHECK (msgs.Add ("AmmoX", kAmmo) == kAmmo);
@@ -248,9 +248,9 @@ TEST_CASE ("unit/message_clan_ready") {
   // day of defeat: the server asks the teams for the ready signal of the clan match with a center message to everybody (#clan_ready_rules, the signal is its third argument), and the bots of the
   // teams that have no human answer it with the signal
   testhost::FakeEngine engine;
-  testhost::FakeGameApi cs {};
+  testhost::FakeGameApi gamedll {};
 
-  BootMessages (engine, cs);
+  BootMessages (engine, gamedll);
 
   CHECK (msgs.Add ("TextMsg", kTextMsg) == kTextMsg);
 
@@ -264,14 +264,14 @@ TEST_CASE ("unit/message_clan_ready") {
   testhost::SetTeam (allies->Ent (), Team::Allies);
   allies->team_ = Team::Allies;
 
-  const int base = testhost::GameCalls (cs, "ClientCommand");
+  const int base = testhost::GameCalls (gamedll, "ClientCommand");
 
   // another text to everybody asks nothing
   SendText (nullptr, kTextMsg, 4, "#clan_warmup_rules");
 
   engine.AdvanceTime (12.0f);
   bots.UpdateClanReady ();
-  CHECK (testhost::GameCalls (cs, "ClientCommand") == base);
+  CHECK (testhost::GameCalls (gamedll, "ClientCommand") == base);
 
   // the ask: a byte (the center print), the text and the signal
   msgs.Start (nullptr, kTextMsg);
@@ -282,16 +282,16 @@ TEST_CASE ("unit/message_clan_ready") {
 
   engine.AdvanceTime (12.0f);
   bots.UpdateClanReady ();
-  CHECK (testhost::GameCalls (cs, "ClientCommand") == base + 1);
+  CHECK (testhost::GameCalls (gamedll, "ClientCommand") == base + 1);
 
   bots.Destroy ();
 }
 
 TEST_CASE ("unit/message_round") {
   testhost::FakeEngine engine;
-  testhost::FakeGameApi cs {};
+  testhost::FakeGameApi gamedll {};
 
-  BootMessages (engine, cs);
+  BootMessages (engine, gamedll);
 
   CHECK (msgs.Add ("TextMsg", kTextMsg) == kTextMsg);
   CHECK (msgs.Add ("DeathMsg", kDeathMsg) == kDeathMsg);

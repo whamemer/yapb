@@ -19,10 +19,10 @@ If it's problem with AI behaviour, add video to help explain your problem.
 **Environment details:**
  - OS: [e.g. windows 10 / linux debian 10.4]
  - Engine: [e.g. rehlds 3.8.0.702 / vanilla 8684]
- - GameDLL: [e.g. regamedll / vanilla]
+ - GameDLL: [e.g. the restored server library / the original dod.dll]
  - Metamod: [e.g. metamod-r / metamod-p / metamod]
  - Bot Version: [e.g. 4.5]
- - Game mode: [e.g. csdm / public / zombie]
+ - Map: [e.g. dod_flash]
 
 Additionally, please provide list of AMX Mod X plugins: ``amxx plugins`` and list of Metamod plugins: ``meta plugins``.
 

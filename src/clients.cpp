@@ -33,23 +33,22 @@ void ClientManager::Update () {
         client.flags &= ~ClientFlags::Bot;
       }
 
-      // day of defeat has no team info message, the team is in the entvars: 1 allies, 2 axis, 3 spectators, 0 not chosen yet.
-      // the two playable sides take the places of the two counter-strike teams, so everything else works with them as is
+      // the game has no team info message, the team is in the entvars: 1 allies, 2 axis, 3 spectators, 0 not chosen yet
       switch (player->v.team) {
       case 1:
-        client.team2 = client.team = Team::Allies;
+        client.team = Team::Allies;
         break;
 
       case 2:
-        client.team2 = client.team = Team::Axis;
+        client.team = Team::Axis;
         break;
 
       case 3:
-        client.team2 = client.team = Team::Spectator;
+        client.team = Team::Spectator;
         break;
 
       default:
-        client.team2 = client.team = Team::Unassigned;
+        client.team = Team::Unassigned;
         break;
       }
 

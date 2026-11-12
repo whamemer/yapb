@@ -63,16 +63,16 @@ TEST_CASE ("unit/support_pure") {
 }
 
 TEST_CASE ("unit/support_conf") {
-  // light prefix only: postload (logger, cvars, cs load), no server lifecycle
+  // light prefix only: postload (logger, cvars, gamedll load), no server lifecycle
   testhost::FakeEngine engine;
   engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
 
-  testhost::FakeGameApi cs {};
-  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, cs));
-  cs.reset ();
+  testhost::FakeGameApi gamedll {};
+  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, gamedll));
+  gamedll.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
-  HOST_REQUIRE (cs.entered () != 0);
+  HOST_REQUIRE (gamedll.entered () != 0);
 
 
   // fake steam ids are off by default: everything is a plain BOT
@@ -95,19 +95,19 @@ TEST_CASE ("unit/support_conf") {
   // memory files go through pfnLoadFileForMe like on a real server
   conf.SetupMemoryFiles ();
 
-  testhost::CloseFakeGame (cs);
+  testhost::CloseFakeGame (gamedll);
 }
 
 TEST_CASE ("unit/support_engine") {
   testhost::FakeEngine engine;
   engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
 
-  testhost::FakeGameApi cs {};
-  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, cs));
-  cs.reset ();
+  testhost::FakeGameApi gamedll {};
+  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, gamedll));
+  gamedll.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
-  HOST_REQUIRE (cs.entered () != 0);
+  HOST_REQUIRE (gamedll.entered () != 0);
 
   gamefuncs_t table {};
   HOST_REQUIRE (GetEntityAPI (&table, 140) != 0);
@@ -205,7 +205,7 @@ TEST_CASE ("unit/support_engine") {
   CHECK (engine.ServerCommands ().size () == commands_before);
 
   table.pfnServerDeactivate ();
-  testhost::CloseFakeGame (cs);
+  testhost::CloseFakeGame (gamedll);
 }
 
 TEST_CASE ("unit/support_welcome") {
@@ -215,12 +215,12 @@ TEST_CASE ("unit/support_welcome") {
   // listen server: unlocks the welcome path (dedicated servers skip it)
   engine.SetDedicatedServer (false);
 
-  testhost::FakeGameApi cs {};
-  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, cs));
-  cs.reset ();
+  testhost::FakeGameApi gamedll {};
+  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, gamedll));
+  gamedll.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
-  HOST_REQUIRE (cs.entered () != 0);
+  HOST_REQUIRE (gamedll.entered () != 0);
 
   gamefuncs_t table {};
   HOST_REQUIRE (GetEntityAPI (&table, 140) != 0);
@@ -288,7 +288,7 @@ TEST_CASE ("unit/support_welcome") {
   util.CheckWelcome ();
   CHECK (engine.ServerCommands ().size () > graph_before);
 
-  testhost::CloseFakeGame (cs);
+  testhost::CloseFakeGame (gamedll);
 }
 
 } // namespace bot

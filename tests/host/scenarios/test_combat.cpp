@@ -283,14 +283,14 @@ void BuildCombatGraph () {
   planner.Init ();
 }
 
-void BootCombat (testhost::FakeEngine &engine, testhost::FakeGameApi &cs) {
+void BootCombat (testhost::FakeEngine &engine, testhost::FakeGameApi &gamedll) {
   engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
 
-  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, cs));
-  cs.reset ();
+  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, gamedll));
+  gamedll.reset ();
 
   GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
-  HOST_REQUIRE (cs.entered () != 0);
+  HOST_REQUIRE (gamedll.entered () != 0);
 
   gamefuncs_t table {};
   HOST_REQUIRE (GetEntityAPI (&table, 140) != 0);
@@ -329,9 +329,9 @@ edict_t *MakeFoe (ystl::StringRef name, const ystl::Vector &pos) {
 
 TEST_CASE ("unit/combat_senses") {
   testhost::FakeEngine engine;
-  testhost::FakeGameApi cs {};
+  testhost::FakeGameApi gamedll {};
 
-  BootCombat (engine, cs);
+  BootCombat (engine, gamedll);
 
   bots.Addbot ("CbtB", Difficulty::Normal, Personality::Normal, Team::Axis, true);
   HOST_REQUIRE (testhost::PumpBots (engine, 1));
@@ -481,9 +481,9 @@ TEST_CASE ("unit/combat_senses") {
 
 TEST_CASE ("unit/combat_fire") {
   testhost::FakeEngine engine;
-  testhost::FakeGameApi cs {};
+  testhost::FakeGameApi gamedll {};
 
-  BootCombat (engine, cs);
+  BootCombat (engine, gamedll);
 
   bots.Addbot ("CbtF", Difficulty::Normal, Personality::Normal, Team::Axis, true);
   HOST_REQUIRE (testhost::PumpBots (engine, 1));
@@ -585,9 +585,9 @@ TEST_CASE ("unit/combat_fire") {
 
 TEST_CASE ("unit/combat_watch") {
   testhost::FakeEngine engine;
-  testhost::FakeGameApi cs {};
+  testhost::FakeGameApi gamedll {};
 
-  BootCombat (engine, cs);
+  BootCombat (engine, gamedll);
 
   bots.Addbot ("CbtW", Difficulty::Expert, Personality::Normal, Team::Axis, true);
   HOST_REQUIRE (testhost::PumpBots (engine, 1));
@@ -666,9 +666,9 @@ TEST_CASE ("unit/combat_watch") {
 // full engagement: bot spots an enemy, keeps it, and opens fire on a clear lane
 TEST_CASE ("scenario/combat_engagement") {
   testhost::FakeEngine engine;
-  testhost::FakeGameApi cs {};
+  testhost::FakeGameApi gamedll {};
 
-  BootCombat (engine, cs);
+  BootCombat (engine, gamedll);
 
   bots.Addbot ("EngB", Difficulty::Expert, Personality::Rusher, Team::Axis, true);
   HOST_REQUIRE (testhost::PumpBots (engine, 1));
@@ -737,9 +737,9 @@ TEST_CASE ("scenario/combat_engagement") {
 
 TEST_CASE ("unit/combat_predicates_extra") {
   testhost::FakeEngine engine;
-  testhost::FakeGameApi cs {};
+  testhost::FakeGameApi gamedll {};
 
-  BootCombat (engine, cs);
+  BootCombat (engine, gamedll);
 
   bots.Addbot ("CbtX", Difficulty::Normal, Personality::Normal, Team::Axis, true);
   HOST_REQUIRE (testhost::PumpBots (engine, 1));
@@ -810,9 +810,9 @@ TEST_CASE ("unit/combat_predicates_extra") {
 
 TEST_CASE ("unit/combat_attack_move") {
   testhost::FakeEngine engine;
-  testhost::FakeGameApi cs {};
+  testhost::FakeGameApi gamedll {};
 
-  BootCombat (engine, cs);
+  BootCombat (engine, gamedll);
 
   bots.Addbot ("CbtM", Difficulty::Normal, Personality::Normal, Team::Axis, true);
   HOST_REQUIRE (testhost::PumpBots (engine, 1));
@@ -864,9 +864,9 @@ TEST_CASE ("unit/combat_attack_move") {
 
 TEST_CASE ("unit/combat_knife_close_stay") {
   testhost::FakeEngine engine;
-  testhost::FakeGameApi cs {};
+  testhost::FakeGameApi gamedll {};
 
-  BootCombat (engine, cs);
+  BootCombat (engine, gamedll);
 
   bots.Addbot ("KnSt", Difficulty::Normal, Personality::Normal, Team::Axis, true);
   HOST_REQUIRE (testhost::PumpBots (engine, 1));
@@ -910,9 +910,9 @@ TEST_CASE ("unit/combat_knife_close_stay") {
 
 TEST_CASE ("unit/combat_bulwark") {
   testhost::FakeEngine engine;
-  testhost::FakeGameApi cs {};
+  testhost::FakeGameApi gamedll {};
 
-  BootCombat (engine, cs);
+  BootCombat (engine, gamedll);
   cv_use_hitbox_enemy_targeting.Set (1);
 
   bots.Addbot ("BlkB", Difficulty::Normal, Personality::Normal, Team::Axis, true);
@@ -1133,9 +1133,9 @@ TEST_CASE ("unit/combat_bulwark") {
 
 TEST_CASE ("unit/combat_lurk") {
   testhost::FakeEngine engine;
-  testhost::FakeGameApi cs {};
+  testhost::FakeGameApi gamedll {};
 
-  BootCombat (engine, cs);
+  BootCombat (engine, gamedll);
 
   bots.Addbot ("LrkB", Difficulty::Normal, Personality::Normal, Team::Axis, true);
   HOST_REQUIRE (testhost::PumpBots (engine, 1));
@@ -1230,9 +1230,9 @@ TEST_CASE ("unit/combat_lurk") {
 
 TEST_CASE ("unit/combat_notice") {
   testhost::FakeEngine engine;
-  testhost::FakeGameApi cs {};
+  testhost::FakeGameApi gamedll {};
 
-  BootCombat (engine, cs);
+  BootCombat (engine, gamedll);
 
   bots.Addbot ("NtcB", Difficulty::Normal, Personality::Normal, Team::Axis, true);
   HOST_REQUIRE (testhost::PumpBots (engine, 1));
@@ -1287,9 +1287,9 @@ TEST_CASE ("unit/combat_notice") {
 
 TEST_CASE ("unit/combat_pointblank") {
   testhost::FakeEngine engine;
-  testhost::FakeGameApi cs {};
+  testhost::FakeGameApi gamedll {};
 
-  BootCombat (engine, cs);
+  BootCombat (engine, gamedll);
 
   bots.Addbot ("NtcC", Difficulty::Normal, Personality::Normal, Team::Axis, true);
   HOST_REQUIRE (testhost::PumpBots (engine, 1));
@@ -1355,9 +1355,9 @@ TEST_CASE ("unit/combat_pointblank") {
 
 TEST_CASE ("unit/combat_sweep") {
   testhost::FakeEngine engine;
-  testhost::FakeGameApi cs {};
+  testhost::FakeGameApi gamedll {};
 
-  BootCombat (engine, cs);
+  BootCombat (engine, gamedll);
 
   bots.Addbot ("FcsB", Difficulty::Normal, Personality::Normal, Team::Axis, true);
   HOST_REQUIRE (testhost::PumpBots (engine, 1));
@@ -1418,9 +1418,9 @@ TEST_CASE ("unit/combat_sweep") {
 
 TEST_CASE ("unit/combat_barrage") {
   testhost::FakeEngine engine;
-  testhost::FakeGameApi cs {};
+  testhost::FakeGameApi gamedll {};
 
-  BootCombat (engine, cs);
+  BootCombat (engine, gamedll);
 
   bots.Addbot ("BrgB", Difficulty::Expert, Personality::Normal, Team::Axis, true);
   HOST_REQUIRE (testhost::PumpBots (engine, 1));
@@ -1535,9 +1535,9 @@ TEST_CASE ("unit/combat_barrage") {
 
 TEST_CASE ("unit/combat_vantage") {
   testhost::FakeEngine engine;
-  testhost::FakeGameApi cs {};
+  testhost::FakeGameApi gamedll {};
 
-  BootCombat (engine, cs);
+  BootCombat (engine, gamedll);
 
   bots.Addbot ("VntB", Difficulty::Normal, Personality::Normal, Team::Axis, true);
   HOST_REQUIRE (testhost::PumpBots (engine, 1));
@@ -1568,7 +1568,7 @@ TEST_CASE ("unit/combat_vantage") {
   CombatHook::AttackMove (*bot);
   CHECK (CombatHook::MoveSpeed (*bot) == 0.0f);
 
-  // suspect contact holds, vip and reloads back off
+  // suspect contact holds, reloads back off
   bot->enemy_ = foe;
   bot->weapon_type_ = WeaponType::Rifle;
   bot->weapon_type_ = WeaponType::Rifle;
@@ -1660,9 +1660,9 @@ TEST_CASE ("unit/combat_vantage") {
 
 TEST_CASE ("unit/combat_ambush") {
   testhost::FakeEngine engine;
-  testhost::FakeGameApi cs {};
+  testhost::FakeGameApi gamedll {};
 
-  BootCombat (engine, cs);
+  BootCombat (engine, gamedll);
 
   bots.Addbot ("AmbB", Difficulty::Expert, Personality::Normal, Team::Axis, true);
   HOST_REQUIRE (testhost::PumpBots (engine, 1));
@@ -1721,9 +1721,9 @@ TEST_CASE ("unit/combat_ambush") {
 
 TEST_CASE ("unit/combat_obscure") {
   testhost::FakeEngine engine;
-  testhost::FakeGameApi cs {};
+  testhost::FakeGameApi gamedll {};
 
-  BootCombat (engine, cs);
+  BootCombat (engine, gamedll);
   cv_use_hitbox_enemy_targeting.Set (1);
 
   bots.Addbot ("ObsB", Difficulty::Expert, Personality::Rusher, Team::Axis, true);
@@ -1936,9 +1936,9 @@ TEST_CASE ("unit/combat_obscure") {
 
 TEST_CASE ("unit/combat_focus_fire") {
   testhost::FakeEngine engine;
-  testhost::FakeGameApi cs {};
+  testhost::FakeGameApi gamedll {};
 
-  BootCombat (engine, cs);
+  BootCombat (engine, gamedll);
 
   bots.Addbot ("FocusA", Difficulty::Normal, Personality::Normal, Team::Axis, true);
   bots.Addbot ("FocusB", Difficulty::Normal, Personality::Normal, Team::Axis, true);

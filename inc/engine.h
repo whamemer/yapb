@@ -26,7 +26,7 @@ enum class Var : int32_t {
   Xash3D // registrable only on xash3d engine
 };
 
-// supported cs's
+// the engine and the environment the bot runs in
 enum class GameFlags : int32_t {
   None = 0,
   Xash3D = ystl::bit (1), // game is running under the xash engine (additional flag)
@@ -385,12 +385,9 @@ public:
   // gets the player team
   Team GetPlayerTeam (edict_t *ent) const;
 
-  // gets the player team (real in ffa)
-  Team GetRealPlayerTeam (edict_t *ent) const;
-
   // get real gamedll team (matches gamedll indices)
   Team GetPlayerTeamGame (edict_t *ent) const {
-    return GetRealPlayerTeam (ent) + Team::Allies;
+    return GetPlayerTeam (ent) + Team::Allies;
   }
 
   // sets the precache to uninitialized

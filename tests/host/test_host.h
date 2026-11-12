@@ -142,7 +142,7 @@ inline void MakeDirs (ystl::StringRef path) {
   ystl::File::make_path (dir.chars ());
 }
 
-// lightest hermetic prefix: engine tables only, no postload/cs load/lifecycle.
+// lightest hermetic prefix: engine tables only, no postload/gamedll load/lifecycle.
 // enough for graph math, traces, messages, cvar reads and timers
 // (levelInitialize does the same time-source binding on live servers).
 inline void InstallEngineTables (FakeEngine &engine) {
@@ -183,15 +183,15 @@ inline void SetTeam (edict_t *ent, Team team) {
   }
   ent->v.team = team == Team::Allies ? 1 : (team == Team::Axis ? 2 : (team == Team::Spectator ? 3 : 0));
 
-  clients[ent].team = clients[ent].team2 = team;
+  clients[ent].team = team;
 }
 
-// exact fake-CS call count by name (buy;menuselect is 2+1)
-inline int GameCalls (FakeGameApi &cs, const char *name) {
+// exact call count of the fake server library by name
+inline int GameCalls (FakeGameApi &gamedll, const char *name) {
   int count = 0;
 
-  for (int i = 0; i < cs.call_count (); ++i) {
-    if (ystl::StringRef (cs.call_at (i)) == name) {
+  for (int i = 0; i < gamedll.call_count (); ++i) {
+    if (ystl::StringRef (gamedll.call_at (i)) == name) {
       ++count;
     }
   }
