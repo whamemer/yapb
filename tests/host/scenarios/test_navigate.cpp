@@ -4782,7 +4782,7 @@ TEST_CASE ("unit/navigate_vanguard") {
   ystl::SmallArray<int32_t> offensive {};
   offensive.push (1);
 
-  // ...node search skips the invalid, walled, current and off-limits...
+  // ...node search skips the invalid, current and off-limits...
   const int32_t saved_number = graph.paths_[1].number;
   graph.paths_[1].number = 99;
   ystl::Array<int32_t> probe_nodes {};
@@ -4790,16 +4790,11 @@ TEST_CASE ("unit/navigate_vanguard") {
   CHECK (NavigateHook::NextBestEx (*bot, probe_nodes, false));
   graph.paths_[1].number = saved_number;
 
-  edict_t *site_wall = engine.SpawnEntity ("test_effect");
+  edict_t *site_wall = engine.SpawnEntity ("info_target");
   HOST_REQUIRE (site_wall != nullptr);
   site_wall->v.absmin = ystl::Vector (70.0f, -200.0f, -100.0f);
   site_wall->v.absmax = ystl::Vector (130.0f, 200.0f, 100.0f);
   site_wall->v.solid = SOLID_BBOX;
-  mode_walls.OnRoundStart ();
-  HOST_REQUIRE (mode_walls.HasWalls ());
-  CHECK (NavigateHook::NextBestEx (*bot, probe_nodes, false));
-
-  mode_walls.Reset ();
 
   NavigateHook::ChangeNode (*bot, 0);
   probe_nodes.clear ();
@@ -4810,11 +4805,9 @@ TEST_CASE ("unit/navigate_vanguard") {
   probe_nodes.push (4);
   CHECK (NavigateHook::NextBestEx (*bot, probe_nodes, false));
 
-  // ...cover spots behind a wall are skipped, the rest hide us...
+  // ...cover spots hide us from the enemy...
   site_wall->v.absmin = ystl::Vector (150.0f, -200.0f, -100.0f);
   site_wall->v.absmax = ystl::Vector (160.0f, 200.0f, 100.0f);
-  mode_walls.OnRoundStart ();
-  HOST_REQUIRE (mode_walls.HasWalls ());
   NavigateHook::SetEnemyOrigin (*bot, ystl::Vector (400.0f, 0.0f, 0.0f));
   NavigateHook::ChangeNode (*bot, 0);
   CHECK (NavigateHook::CoverNode (*bot, 1000.0f) == 1);
@@ -4834,7 +4827,6 @@ TEST_CASE ("unit/navigate_vanguard") {
   CHECK (NavigateHook::CoverNode (*bot, 1000.0f) == 1);
   engine.SetTraceLineHook (nullptr);
   engine.AdvanceTime (0.15f);
-  mode_walls.Reset ();
 
   // ...the visibility table drives validity, buckets and shortcuts...
   vistab.StartRebuild ();
@@ -4920,34 +4912,14 @@ TEST_CASE ("unit/navigate_vanguard") {
   CHECK (NavigateHook::NearestNode (*bot) == 4);
   bot->pev->origin = ystl::Vector (0.0f, 0.0f, 0.0f);
 
-  // ...walled graphs randomize and measure within the open set...
-  edict_t *far_wall = engine.SpawnEntity ("test_effect");
-  HOST_REQUIRE (far_wall != nullptr);
-  far_wall->v.solid = SOLID_BBOX;
-  far_wall->v.absmin = ystl::Vector (1950.0f, -200.0f, -100.0f);
-  far_wall->v.absmax = ystl::Vector (2050.0f, 200.0f, 100.0f);
-
-  site_wall->v.absmin = ystl::Vector (-50.0f, -200.0f, -100.0f);
-  site_wall->v.absmax = ystl::Vector (350.0f, 200.0f, 100.0f);
-  mode_walls.OnRoundStart ();
-  HOST_REQUIRE (mode_walls.HasWalls ());
+  // ...the random and the farthest nodes exist...
   CHECK (graph.Exists (NavigateHook::RandomNode (*bot, PointType::Count)));
   CHECK (graph.Exists (NavigateHook::FarestNode (*bot, ystl::Vector (5000.0f, 0.0f, 0.0f), 100.0f)));
-  mode_walls.Reset ();
 
-  site_wall->v.absmin = ystl::Vector (250.0f, -200.0f, -100.0f);
-  site_wall->v.absmax = ystl::Vector (260.0f, 200.0f, 100.0f);
-  mode_walls.OnRoundStart ();
-  HOST_REQUIRE (mode_walls.HasWalls ());
-  CHECK (NavigateHook::FarestNode (*bot, ystl::Vector (0.0f, 0.0f, 0.0f), 100.0f) == 2);
-  mode_walls.Reset ();
-
-  // ...defend posts skip walls, campers and spotters, then rate...
+  // ...defend posts skip campers and spotters, then rate...
   NavigateHook::ChangeNode (*bot, 0);
   site_wall->v.absmin = ystl::Vector (150.0f, -200.0f, -100.0f);
   site_wall->v.absmax = ystl::Vector (160.0f, 200.0f, 100.0f);
-  mode_walls.OnRoundStart ();
-  HOST_REQUIRE (mode_walls.HasWalls ());
 
   engine.SetTraceLineHook ([&] (const float *v1, const float *v2, int no_monsters, edict_t *skip, TraceResult *out) {
     (void)v2;
@@ -4961,9 +4933,8 @@ TEST_CASE ("unit/navigate_vanguard") {
     out->pHit = site_wall;
   });
   engine.AdvanceTime (0.15f);
-  const int walled_defend = NavigateHook::DefendNode (*bot, ystl::Vector (300.0f, 0.0f, 0.0f));
-  CHECK (graph.Exists (walled_defend));
-  mode_walls.Reset ();
+  const int traced_defend = NavigateHook::DefendNode (*bot, ystl::Vector (300.0f, 0.0f, 0.0f));
+  CHECK (graph.Exists (traced_defend));
 
   mate->pev->origin = ystl::Vector (0.0f, 0.0f, 0.0f);
   clients.Update ();
@@ -5657,36 +5628,12 @@ TEST_CASE ("unit/navigate_relay") {
   planner.Init ();
   planner.SetPathsCheckFailed (false); // force the astar legs below
 
-  // wall slabs toggled by solidity: nodes 3-9, everything, a gap, nodes 0-8
-  auto make_wall = [&] (float min_x, float max_x) -> edict_t * {
-    edict_t *wall = engine.SpawnEntity ("test_effect");
-
-    if (wall != nullptr) {
-      wall->v.solid = SOLID_NOT;
-      wall->v.absmin = ystl::Vector (min_x, -200.0f, -100.0f);
-      wall->v.absmax = ystl::Vector (max_x, 200.0f, 100.0f);
-    }
-    return wall;
-  };
-  edict_t *wall389 = make_wall (270.0f, 950.0f);
-  HOST_REQUIRE (wall389 != nullptr);
-  edict_t *wall_all = make_wall (-50.0f, 950.0f);
-  HOST_REQUIRE (wall_all != nullptr);
-  edict_t *wall_seg = make_wall (450.0f, 460.0f);
-  HOST_REQUIRE (wall_seg != nullptr);
-  edict_t *wall_big = make_wall (-50.0f, 850.0f);
-  HOST_REQUIRE (wall_big != nullptr);
-
   auto bot = CreateNavBot ("RelayBot", ystl::Vector (0.0f, 0.0f, 0.0f));
   HOST_REQUIRE (bot.get () != nullptr);
   NavigateHook::SetTeam (*bot, Team::Allies);
   NavigateHook::ChangeNode (*bot, 0);
 
-  // ...a sealed destination retargets the search to a free node...
-  wall389->v.solid = SOLID_BBOX;
-  mode_walls.OnRoundStart ();
-  HOST_REQUIRE (mode_walls.HasWalls ());
-
+  // ...a destination on the same piece of the graph gets a path...
   NavigateHook::SyncPath (*bot, 0, 3, FindPathType::Fast);
 
   for (int i = 0; i < 3 && NavigateHook::WalkLength (*bot) == 0; ++i) {
@@ -5694,42 +5641,7 @@ TEST_CASE ("unit/navigate_relay") {
   }
   CHECK (NavigateHook::WalkLength (*bot) > 0);
 
-  // ...a sealed map backs the search off entirely...
-  wall389->v.solid = SOLID_NOT;
-  wall_all->v.solid = SOLID_BBOX;
-  mode_walls.OnRoundStart ();
-  HOST_REQUIRE (mode_walls.HasWalls ());
-
-  NavigateHook::SyncPath (*bot, 0, 3, FindPathType::Fast);
-  CHECK (NavigateHook::WalkLength (*bot) == 0);
-
-  // ...a broken island salvages a reachable node through the walls...
-  wall_all->v.solid = SOLID_NOT;
-  wall_seg->v.solid = SOLID_BBOX;
-  mode_walls.OnRoundStart ();
-  HOST_REQUIRE (mode_walls.HasWalls ());
-
-  NavigateHook::SyncPath (*bot, 0, 9, FindPathType::Fast);
-
-  for (int i = 0; i < 3 && NavigateHook::WalkLength (*bot) == 0; ++i) {
-    NavigateHook::SyncPath (*bot, 0, 9, FindPathType::Fast);
-  }
-  CHECK (NavigateHook::WalkLength (*bot) > 0);
-
-  // ...a sealed crew without a free node abandons the salvage...
-  wall_seg->v.solid = SOLID_NOT;
-  wall_big->v.solid = SOLID_BBOX;
-  mode_walls.OnRoundStart ();
-  HOST_REQUIRE (mode_walls.HasWalls ());
-
-  NavigateHook::SyncPath (*bot, 0, 9, FindPathType::Fast);
-  CHECK (NavigateHook::WalkLength (*bot) == 0);
-
-  // ...a broken island without walls fails closed...
-  wall_big->v.solid = SOLID_NOT;
-  mode_walls.OnRoundStart ();
-  HOST_REQUIRE (!mode_walls.HasWalls ());
-
+  // ...a broken island fails closed...
   NavigateHook::SyncPath (*bot, 0, 9, FindPathType::Fast);
   CHECK (NavigateHook::WalkLength (*bot) == 0);
 
@@ -5761,7 +5673,6 @@ TEST_CASE ("unit/navigate_relay") {
   NavigateHook::RetimeJump (*bot);
   CHECK (NavigateHook::DesiredVelocity (*bot).x == 180.0f);
 
-  mode_walls.Reset ();
   table.pfnServerDeactivate ();
   testhost::CloseFakeGame (gamedll);
 }

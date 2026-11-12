@@ -575,46 +575,8 @@ template <typename... Args> inline void Graph::Debug (int level, const char *fmt
   }
 }
 
-// Mode 2x2 plugin walls (classname "test_effect", solid toggles BBOX/NOT).
-// Auto-detected at runtime, no cvar.
-class ModeWalls final : public ystl::Singleton<ModeWalls> {
-public:
-  static constexpr int kMaxWalls = 64;
-
-  struct Box {
-    ystl::Vector mins {}, maxs {};
-  };
-
-private:
-  Box boxes_[kMaxWalls] {};
-  Box shadow_[kMaxWalls] {};
-  int shadow_count_ {};
-
-  int count_ {};
-
-  bool probed_ {};
-  ystl::IntervalTimer scan_timer_ {};
-  ystl::String classname_ {};
-
-public:
-  void Reset ();
-  void OnRoundStart ();
-  void Frame ();
-
-  bool HasWalls () const;
-  bool IsNodeBlocked (const ystl::Vector &point) const;
-  bool IsSegmentBlocked (const ystl::Vector &a, const ystl::Vector &b) const;
-
-private:
-  void Rescan (bool force);
-  void Publish (const Box *boxes, int count);
-  ystl::StringRef WallClassname ();
-  static bool SegmentHitsBox (const ystl::Vector &a, const ystl::Vector &b, const ystl::Vector &mins, const ystl::Vector &maxs);
-};
-
 // expose globals
 YSTL_EXPOSE_GLOBAL_SINGLETON (Graph, graph);
-YSTL_EXPOSE_GLOBAL_SINGLETON (ModeWalls, mode_walls);
 YSTL_EXPOSE_GLOBAL_SINGLETON (GraphUrlResolver, graph_urls);
 
 } // namespace bot

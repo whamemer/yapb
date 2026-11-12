@@ -612,7 +612,6 @@ void Config::LoadCustomConfig () {
       ystl::StringRef value {};
     } kDefaults[] = {
       { "AMXParachuteCvar",      "sv_parachute"                       },
-      { "ModeWallClassname",     "test_effect"                        },
       { "EnableFakeBotFeatures", "no"                                 },
       { "DisableLogFile",        "no"                                 },
       { "DisableSpawnControl",   "no"                                 },

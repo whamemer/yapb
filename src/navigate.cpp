@@ -2001,11 +2001,6 @@ bool Bot::FindNextBestNodeEx (const ystl::Array<int32_t> &data, bool handle_fail
       continue;
     }
 
-    // skip nodes sealed inside a closed mode wall
-    if (mode_walls.IsNodeBlocked (node.origin)) {
-      continue;
-    }
-
     // skip current node
     if (node.number == current_node_index_) {
       continue;
@@ -2397,39 +2392,18 @@ int Bot::FindNearestNode () {
 }
 
 int Bot::FindRandomNode (PointType type) {
-  int picked = kInvalidNodeIndex;
-
   for (int tries = 0; tries < 8; ++tries) {
     const int candidate = (type == PointType::Count) ? graph.Random () : graph.GetRandomPoint (type);
 
-    if (!graph.Exists (candidate)) {
-      continue;
-    }
-    picked = candidate;
-
-    if (!mode_walls.IsNodeBlocked (graph[candidate].origin)) {
-      break;
+    if (graph.Exists (candidate)) {
+      return candidate;
     }
   }
-  return picked;
+  return kInvalidNodeIndex;
 }
 
 int Bot::FindFarestNode (const ystl::Vector &origin, const float range) {
-  if (!mode_walls.HasWalls ()) {
-    return graph.GetFarest (origin, range);
-  }
-  int index = kInvalidNodeIndex;
-  auto max_distance_sq = ystl::sqrf (range);
-
-  for (const auto &path : graph) {
-    const float distance_sq = path.origin.distance_sq (origin);
-
-    if (distance_sq > max_distance_sq && !mode_walls.IsSegmentBlocked (origin, path.origin)) {
-      index = path.number;
-      max_distance_sq = distance_sq;
-    }
-  }
-  return index != kInvalidNodeIndex ? index : FindRandomNode ();
+  return graph.GetFarest (origin, range);
 }
 
 int Bot::FindDefendNode (const ystl::Vector &origin) {
@@ -2476,11 +2450,6 @@ int Bot::FindDefendNode (const ystl::Vector &origin) {
   for (const auto &path : graph) {
     // exclude ladder & current nodes
     if (has_flag (path.flags, NodeFlag::Ladder) || path.number == src_index || !vistab.Visible (path.number, pos_index)) {
-      continue;
-    }
-
-    // skip parts sealed off by mode walls (vistable refreshes incrementally and may be stale)
-    if (mode_walls.IsSegmentBlocked (pev->origin, path.origin)) {
       continue;
     }
 
@@ -2633,10 +2602,6 @@ int Bot::FindCoverNode (float max_distance) {
       continue;
     }
 
-    // skip cover spots the bot itself cannot reach (vistable may be stale, enemy-side only here)
-    if (mode_walls.IsSegmentBlocked (pev->origin, path.origin)) {
-      continue;
-    }
     bool neighbour_visible = false; // now check neighbour nodes for visibility
 
     for (const auto &enemy : enemies) {
@@ -3702,21 +3667,13 @@ void Bot::FindShortestPath (int src_index, int dest_index, PathWalk &staging, Pa
   meta.chosen_goal_index = src_index;
   meta.goal_value = 0.0f;
 
-  // reject precomputed paths crossing a closed mode wall
-  int prev_node = kInvalidNodeIndex;
-  bool wall_blocked = false;
-
-  const bool success = planner.Find (src_index, dest_index, [&staging, &prev_node, &wall_blocked] (int index) {
-    if (prev_node != kInvalidNodeIndex && !wall_blocked) {
-      wall_blocked = mode_walls.IsSegmentBlocked (graph[prev_node].origin, graph[index].origin);
-    }
-    prev_node = index;
+  const bool success = planner.Find (src_index, dest_index, [&staging] (int index) {
     staging.Add (index);
 
     return true;
   });
 
-  if (success && !wall_blocked) {
+  if (success) {
     meta.has_path = true;
     meta.invalidate_prev_goal = false;
     meta.invalidate_goal_task = false;
@@ -3839,41 +3796,7 @@ void Bot::FindPath (int src_index, int dest_index, FindPathType path_type) {
   meta.goal_value = 0.0f;
   meta.repath_delay = 0.5f;
 
-  // walls may seal the destination node itself; retarget to a free node up-front
-  // instead of running a* towards a point that can never be reached
-  int effective_dest = dest_index;
-  bool dest_swapped = false;
-
-  if (mode_walls.HasWalls () && graph.Exists (effective_dest) && mode_walls.IsNodeBlocked (graph[effective_dest].origin)) {
-    for (int tries = 0; tries < 8; ++tries) {
-      const int alt = FindRandomNode ();
-
-      if (!graph.Exists (alt) || alt == src_index) {
-        continue;
-      }
-
-      if (mode_walls.IsNodeBlocked (graph[alt].origin)) {
-        continue;
-      }
-      effective_dest = alt;
-      dest_swapped = true;
-      break;
-    }
-
-    // every probe is walled in: don't spin a* in a tight loop, back off
-    if (!dest_swapped) {
-      meta.has_path = false;
-      meta.invalidate_prev_goal = true;
-      meta.prev_goal_index = kInvalidNodeIndex;
-      meta.invalidate_goal_task = true;
-      meta.repath_delay = 2.0f;
-
-      ApplyPathResult (staging, meta);
-      return;
-    }
-  }
-
-  const auto result = planner_->Find (team_, src_index, effective_dest, [&staging] (int index) {
+  const auto result = planner_->Find (team_, src_index, dest_index, [&staging] (int index) {
     staging.Add (index);
     return true;
   });
@@ -3882,12 +3805,6 @@ void Bot::FindPath (int src_index, int dest_index, FindPathType path_type) {
   switch (result) {
   case AStarResult::Success:
     staging.Reverse (); // reverse path for path follower
-
-    if (dest_swapped) {
-      meta.update_goal_task = true;
-      meta.goal_task_index = effective_dest;
-      meta.chosen_goal_index = effective_dest;
-    }
     break;
 
   case AStarResult::InternalError:
@@ -3899,58 +3816,9 @@ void Bot::FindPath (int src_index, int dest_index, FindPathType path_type) {
     return;
 
   case AStarResult::Failed: {
-    FindShortestPath (src_index, effective_dest, staging, meta); // a* found no path, try shortest-path algorithm instead
+    FindShortestPath (src_index, dest_index, staging, meta); // a* found no path, try shortest-path algorithm instead
 
     if (meta.has_path) {
-      if (dest_swapped) {
-        meta.update_goal_task = true;
-        meta.goal_task_index = effective_dest;
-        meta.chosen_goal_index = effective_dest;
-      }
-      break;
-    }
-
-    if (mode_walls.HasWalls ()) {
-      bool salvaged = false;
-
-      for (int tries = 0; tries < 8 && !salvaged; ++tries) {
-        const int alt = FindRandomNode ();
-
-        if (!graph.Exists (alt) || alt == src_index || alt == effective_dest) {
-          continue;
-        }
-
-        if (mode_walls.IsNodeBlocked (graph[alt].origin)) {
-          continue;
-        }
-
-        // wall-aware reachability probe (dijkstra while walls are up)
-        if (planner.Dist (src_index, alt) >= static_cast<float> (kInfiniteDistanceLong)) {
-          continue;
-        }
-        FindShortestPath (src_index, alt, staging, meta);
-
-        if (meta.has_path) {
-          meta.update_goal_task = true;
-          meta.goal_task_index = alt;
-          meta.chosen_goal_index = alt;
-          salvaged = true;
-        }
-      }
-
-      if (salvaged) {
-        break;
-      }
-      meta.has_path = false;
-      meta.invalidate_prev_goal = true;
-      meta.prev_goal_index = kInvalidNodeIndex;
-      meta.invalidate_goal_task = true;
-      meta.repath_delay = 2.0f;
-
-      if (ctrl.IsDebug ()) {
-        ystl::logger.error (
-          "A* Search for bot \"%s\" has failed: goal is sealed off by mode walls, will pick a new goal.", pev->netname.chars ());
-      }
       break;
     }
 

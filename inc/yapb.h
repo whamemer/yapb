@@ -319,10 +319,10 @@ private:
   // find nearest graph node to bot position
   int FindNearestNode ();
 
-  // random node fallback that skips nodes sealed inside mode walls
+  // a random node of the graph (of the given type)
   int FindRandomNode (PointType type = PointType::Count);
 
-  // farthest node fallback that skips parts sealed off by mode walls
+  // the farthest node from the origin
   int FindFarestNode (const ystl::Vector &origin, float range = 32.0f);
 
   // find node for taking cover

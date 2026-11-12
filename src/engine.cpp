@@ -215,9 +215,6 @@ void Game::LevelShutdown () {
   // reset graph state
   graph.Reset ();
 
-  // drop cached mode walls, map ents are freed
-  mode_walls.Reset ();
-
   // suspend any analyzer tasks
   analyzer.Suspend ();
 
@@ -964,7 +961,6 @@ void Game::SlowFrame () {
   if (half_second_timer_.elapsed ()) {
 
     // rescan mode 2x2 walls
-    mode_walls.Frame ();
 
     // ensure the server admin is confident about features he's using
     EnsureHealthyGameEnvironment ();
@@ -1748,8 +1744,6 @@ void GameState::RoundStart () {
 
   active_grenades_update_time_.reset ();
   interesting_entities_update_time_.reset ();
-
-  mode_walls.OnRoundStart ();
 }
 
 void GameState::SetRoundState (int state) {
