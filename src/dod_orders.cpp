@@ -22,9 +22,9 @@ constexpr int kVoiceCount = static_cast<int> (sizeof (kVoiceNames) / sizeof (kVo
 constexpr float kHearing = 1200.0f; // how far the bots hear a voice command of a player or of a friend
 constexpr int kBackupResponders = 2; // how many bots answer the call of a bot for backup
 
-// 1 allies, 2 axis: the number the server uses for the teams (the allies are the ct side of the bot)
+// 1 allies, 2 axis: the number the server uses for the teams
 int OrderSide (Team team) {
-  return team == Team::CT ? 1 : 2;
+  return team == Team::Allies ? 1 : 2;
 }
 
 struct Heard {
@@ -135,7 +135,7 @@ void Manager::GiveVoiceOrder (edict_t *caller, int voice) {
   }
   const Team team = clients[caller].team;
 
-  if (team != Team::CT && team != Team::Terrorist) {
+  if (team != Team::Allies && team != Team::Axis) {
     return;
   }
   const ystl::Vector origin = caller->v.origin;

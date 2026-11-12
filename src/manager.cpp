@@ -295,7 +295,7 @@ void Manager::UpdateClanReady () {
     if (clan_ready_said_[side] > 0.0f || now - clan_ready_time_ < clan_ready_delay_[side]) {
       continue;
     }
-    const Team team = side == 0 ? Team::CT : Team::Terrorist;
+    const Team team = side == 0 ? Team::Allies : Team::Axis;
 
     // a human of the team says it when his team is ready, the bots do not hurry him
     bool human = false;
@@ -615,7 +615,7 @@ void Manager::MaintainQuota () {
   else {
     desired_bot_count = ystl::min (desired_bot_count, max_clients - human_players_in_game);
   }
-  auto max_spawn_count = game.GetSpawnCount (Team::Terrorist) + game.GetSpawnCount (Team::CT) - human_players_in_game;
+  auto max_spawn_count = game.GetSpawnCount (Team::Axis) + game.GetSpawnCount (Team::Allies) - human_players_in_game;
 
   // disable spawn control
   if (conf.FetchCustom ("DisableSpawnControl").starts_with ("yes")) {
@@ -644,7 +644,7 @@ void Manager::MaintainQuota () {
 void Manager::MaintainLeaders () {
   // select leader each team somewhere in round start
   if (game_state.GetRoundStartTime () + ystl::rg (1.5f, 3.0f) < game.Time ()) {
-    for (auto team = Team::Terrorist; team < Team::Num; ++team) {
+    for (auto team = Team::Axis; team < Team::Num; ++team) {
       SelectLeaders (team, false);
     }
   }
@@ -711,7 +711,7 @@ void Manager::Reset () {
 
 void Manager::ReportTeamContact (Team team, edict_t *enemy, const ystl::Vector &origin, int count) {
   // keep a rolling set of enemy contacts per team, so bots can spread over the map
-  if ((team != Team::CT && team != Team::Terrorist) || game.IsNullEntity (enemy)) {
+  if ((team != Team::Allies && team != Team::Axis) || game.IsNullEntity (enemy)) {
     return;
   }
   auto &contacts = team_data_[team].contacts;
@@ -743,7 +743,7 @@ void Manager::ReportTeamContact (Team team, edict_t *enemy, const ystl::Vector &
 }
 
 bool Manager::GetTeamContact (Team team, edict_t *&enemy, ystl::Vector &origin, float max_age) const {
-  if (team != Team::CT && team != Team::Terrorist) {
+  if (team != Team::Allies && team != Team::Axis) {
     return false;
   }
   const auto &contacts = team_data_[team].contacts;
@@ -774,7 +774,7 @@ bool Manager::GetTeamContact (Team team, edict_t *&enemy, ystl::Vector &origin, 
 
 bool Manager::TryTeamSpeech (Team team, float gap, SpeechTopic topic, SpeechPriority priority) {
   // serialize team-wide shouts: priority lanes, per-topic cooldowns and one speaker
-  if (team != Team::CT && team != Team::Terrorist) {
+  if (team != Team::Allies && team != Team::Axis) {
     return false;
   }
   auto &td = team_data_[team];
@@ -799,7 +799,7 @@ bool Manager::TryTeamSpeech (Team team, float gap, SpeechTopic topic, SpeechPrio
 
 bool Manager::GetNearestTeamContact (
   Team team, const ystl::Vector &from, edict_t *&enemy, ystl::Vector &origin, float max_age, int *count) const {
-  if (team != Team::CT && team != Team::Terrorist) {
+  if (team != Team::Allies && team != Team::Axis) {
     return false;
   }
   const auto &contacts = team_data_[team].contacts;
@@ -1054,14 +1054,14 @@ bool Manager::KickRandom (bool dec_quota, Team from_team) {
 }
 
 bool Manager::BalancedKickRandom (bool dec_quota) {
-  const auto &[ts, cts] = CountTeamPlayers ();
+  const auto &[axis, allies] = CountTeamPlayers ();
   bool is_kicked = false;
 
-  if (ts > cts) {
-    is_kicked = KickRandom (dec_quota, Team::Terrorist);
+  if (axis > allies) {
+    is_kicked = KickRandom (dec_quota, Team::Axis);
   }
-  else if (ts < cts) {
-    is_kicked = KickRandom (dec_quota, Team::CT);
+  else if (axis < allies) {
+    is_kicked = KickRandom (dec_quota, Team::Allies);
   }
   else {
     is_kicked = KickRandom (dec_quota, Team::Unassigned);
@@ -1097,11 +1097,11 @@ void Manager::ListBots () {
     const auto team = game.GetRealPlayerTeam (ent);
 
     switch (team) {
-    case Team::CT:
-      return "CT";
+    case Team::Allies:
+      return "AL";
 
-    case Team::Terrorist:
-      return "TE";
+    case Team::Axis:
+      return "AX";
 
     case Team::Unassigned:
     default:
@@ -1166,19 +1166,19 @@ float Manager::GetAverageTeamKpd (bool calc_for_bots) {
 }
 
 ystl::Twin<int, int> Manager::CountTeamPlayers () {
-  int ts = 0, cts = 0;
+  int axis = 0, allies = 0;
 
   for (const auto &client : clients) {
     if (client.IsUsed ()) {
-      if (client.team2 == Team::Terrorist) {
-        ++ts;
+      if (client.team2 == Team::Axis) {
+        ++axis;
       }
-      else if (client.team2 == Team::CT) {
-        ++cts;
+      else if (client.team2 == Team::Allies) {
+        ++allies;
       }
     }
   }
-  return { ts, cts };
+  return { axis, allies };
 }
 
 Bot *Manager::FindHighestFragBot (Team team) {
@@ -1233,10 +1233,10 @@ void Manager::BalanceBotDifficulties () {
       }
       // check if this is a human player (not a bot)
       if (client.IsHuman ()) {
-        if (client.team2 == Team::Terrorist) {
+        if (client.team2 == Team::Axis) {
           has_human_t = true;
         }
-        else if (client.team2 == Team::CT) {
+        else if (client.team2 == Team::Allies) {
           has_human_ct = true;
         }
       }
@@ -1257,8 +1257,8 @@ void Manager::BalanceBotDifficulties () {
       }
       // in human-team-only mode, skip bots on teams without humans
       if (human_team_only) {
-        const bool bot_on_t = (bot.team_ == Team::Terrorist);
-        const bool bot_on_ct = (bot.team_ == Team::CT);
+        const bool bot_on_t = (bot.team_ == Team::Axis);
+        const bool bot_on_ct = (bot.team_ == Team::Allies);
 
         // skip bots on teams that have no human players
         if ((bot_on_t && !has_human_t) || (bot_on_ct && !has_human_ct)) {
@@ -1491,7 +1491,7 @@ int Manager::GetHumansCount (bool ignore_spectators) {
 
   for (const auto &client : clients) {
     if (client.IsUsed () && client.IsHuman ()) {
-      if (ignore_spectators && client.team2 != Team::Terrorist && client.team2 != Team::CT) {
+      if (ignore_spectators && client.team2 != Team::Axis && client.team2 != Team::Allies) {
         continue;
       }
       ++count;
@@ -1505,7 +1505,7 @@ int Manager::GetAliveHumansCount () {
 
   // console/cheat noclip keeps the team (unlike a real spectator), so such a human is still in the round
   auto is_still_in_round = [] (const Client &client) {
-    return (client.team2 == Team::Terrorist || client.team2 == Team::CT) && client.ent->v.deadflag == DEAD_NO && client.ent->v.health > 0.0f;
+    return (client.team2 == Team::Axis || client.team2 == Team::Allies) && client.ent->v.deadflag == DEAD_NO && client.ent->v.health > 0.0f;
   };
 
   int count = 0;
@@ -2019,11 +2019,11 @@ void Bot::UpdateTeamJoin () {
     return;
   }
 
-  if (bot_team == Team::Terrorist || bot_team == Team::CT) {
+  if (bot_team == Team::Axis || bot_team == Team::Allies) {
     DodJoinClass ();
   }
   else if (retry_join_++ % 10 == 0) {
-    // the side asked for by yb add_all, yb add_axi or yb_join_team: the allies are the ct side of the bot, the axis the terrorist one
+    // the side asked for by yb add_all, yb add_axi or yb_join_team
     auto side = wanted_team_;
 
     if (side == GameTeam::Invalid) {
@@ -2126,7 +2126,7 @@ void Manager::InitRound () {
   // this is called at the start of each round
 
   // reset the team data and choose the leaders
-  for (auto team = Team::Terrorist; team < Team::Num; ++team) {
+  for (auto team = Team::Axis; team < Team::Num; ++team) {
     SelectLeaders (team, true);
 
     team_data_[team].last_speech_time = 0.0f;

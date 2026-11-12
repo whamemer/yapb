@@ -7,12 +7,12 @@
 
 #pragma once
 
-// counter-strike team id's (internal for bot)
+// the sides of the game the way the bot numbers them (the axis go first, as the indexes of the practice and of the team data)
 namespace bot {
 
 enum class Team : int32_t {
-  Terrorist = 0,
-  CT,
+  Axis = 0,
+  Allies,
   Spectator,
   Unassigned,
   Invalid = -1,

@@ -255,25 +255,25 @@ TEST_CASE ("unit/graph_core") {
   CHECK (graph.CalculateTravelTime (260.0f, ystl::Vector (0.0f, 0.0f, 0.0f), ystl::Vector (260.0f, 0.0f, 50.0f)) == 1.0f);
 
   // flag to point-type mapping, first match wins
-  CHECK (Graph::FlagToPointType (NodeFlag::TerroristOnly) == PointType::Terrorist);
-  CHECK (Graph::FlagToPointType (NodeFlag::CTOnly) == PointType::CT);
+  CHECK (Graph::FlagToPointType (NodeFlag::AxisOnly) == PointType::Axis);
+  CHECK (Graph::FlagToPointType (NodeFlag::AlliesOnly) == PointType::Allies);
   CHECK (Graph::FlagToPointType (NodeFlag::Goal) == PointType::Goal);
   CHECK (Graph::FlagToPointType (NodeFlag::Camp) == PointType::Camp);
   CHECK (Graph::FlagToPointType (NodeFlag::Sniper) == PointType::Sniper);
   CHECK (Graph::FlagToPointType (NodeFlag::Button) == PointType::Count);
-  CHECK (Graph::FlagToPointType (NodeFlag::TerroristOnly | NodeFlag::Goal) == PointType::Terrorist);
+  CHECK (Graph::FlagToPointType (NodeFlag::AxisOnly | NodeFlag::Goal) == PointType::Axis);
 
   // point buckets fill from flags, random draws stay inside
   graph.Reset ();
-  const int t = AddTestNode (ystl::Vector (0.0f, 0.0f, 0.0f), ystl::to_underlying (NodeFlag::TerroristOnly));
+  const int t = AddTestNode (ystl::Vector (0.0f, 0.0f, 0.0f), ystl::to_underlying (NodeFlag::AxisOnly));
   const int g = AddTestNode (ystl::Vector (100.0f, 0.0f, 0.0f), ystl::to_underlying (NodeFlag::Goal));
   graph.PopulateNodes ();
 
-  CHECK (graph.GetPoints (PointType::Terrorist).size () == 1);
-  CHECK (graph.GetPoints (PointType::Terrorist)[0] == t);
+  CHECK (graph.GetPoints (PointType::Axis).size () == 1);
+  CHECK (graph.GetPoints (PointType::Axis)[0] == t);
   CHECK (graph.GetPoints (PointType::Goal).size () == 1);
   CHECK (graph.GetPoints (PointType::Goal)[0] == g);
-  CHECK (graph.GetRandomPoint (PointType::Terrorist) == t);
+  CHECK (graph.GetRandomPoint (PointType::Axis) == t);
   CHECK (graph.GetNodeNumbers ().size () == 2);
   CHECK (graph.GetNodeNumbers ()[0] == t && graph.GetNodeNumbers ()[1] == g);
 
@@ -458,14 +458,14 @@ TEST_CASE ("unit/graph_edit") {
   graph.Add (NodeAddFlag::Normal, ystl::Vector (105.0f, 0.0f, 0.0f)); // too close: denied
   CHECK (graph.Length () == 1);
 
-  graph.Add (NodeAddFlag::TOnly, ystl::Vector (200.0f, 0.0f, 0.0f));
-  graph.Add (NodeAddFlag::CTOnly, ystl::Vector (300.0f, 0.0f, 0.0f));
+  graph.Add (NodeAddFlag::AxisOnly, ystl::Vector (200.0f, 0.0f, 0.0f));
+  graph.Add (NodeAddFlag::AlliesOnly, ystl::Vector (300.0f, 0.0f, 0.0f));
   graph.Add (NodeAddFlag::Normal, ystl::Vector (400.0f, 0.0f, 0.0f));
   graph.Add (NodeAddFlag::Normal, ystl::Vector (500.0f, 0.0f, 0.0f));
   graph.Add (NodeAddFlag::Goal, ystl::Vector (600.0f, 0.0f, 0.0f));
   HOST_REQUIRE (graph.Length () == 6);
-  CHECK (has_flag (graph.paths_[1].flags, NodeFlag::Crossing | NodeFlag::TerroristOnly));
-  CHECK (has_flag (graph.paths_[2].flags, NodeFlag::Crossing | NodeFlag::CTOnly));
+  CHECK (has_flag (graph.paths_[1].flags, NodeFlag::Crossing | NodeFlag::AxisOnly));
+  CHECK (has_flag (graph.paths_[2].flags, NodeFlag::Crossing | NodeFlag::AlliesOnly));
   CHECK (has_flag (graph.paths_[5].flags, NodeFlag::Goal));
 
   // camp nodes record the editor angles, camp-end updates them
@@ -926,10 +926,10 @@ TEST_CASE ("unit/graph_gaps") {
   LinkTestNodes (c0, c2, 200);
   LinkTestNodes (c0, c3, 100);
   LinkTestNodes (c3, c0, 100);
-  graph.paths_[c0].flags |= ystl::to_underlying (NodeFlag::TerroristOnly);
-  graph.paths_[c1].flags |= ystl::to_underlying (NodeFlag::CTOnly);
+  graph.paths_[c0].flags |= ystl::to_underlying (NodeFlag::AxisOnly);
+  graph.paths_[c1].flags |= ystl::to_underlying (NodeFlag::AlliesOnly);
   graph.paths_[c2].flags |= ystl::to_underlying (NodeFlag::Goal);
-  graph.paths_[c3].flags |= ystl::to_underlying (NodeFlag::Rescue);
+  graph.paths_[c3].flags |= ystl::to_underlying (NodeFlag::Reserved6);
   bool ok = graph.CheckNodes (false, false);
   CHECK (ok);
 
@@ -1598,7 +1598,7 @@ TEST_CASE ("unit/graph_build") {
   graph.InitLightLevels (); // no players yet: silent return
   clients[0].ent = editor;
   clients[0].flags |= ClientFlags::Used;
-  testhost::SetTeam (0, Team::Terrorist);
+  testhost::SetTeam (0, Team::Axis);
   graph.InitLightLevels (); // a player is on: refreshes inline
   graph.SyncInitLightLevels (); // direct refresh works the same way
   clients[0].ent = nullptr;
@@ -1653,11 +1653,10 @@ TEST_CASE ("unit/graph_build") {
   ladder->v.absmin = ystl::Vector (0.0f, 0.0f, 0.0f);
   ladder->v.absmax = ystl::Vector (64.0f, 64.0f, 256.0f);
 
-  const char *kinds[] = { "info_player_deathmatch", "info_player_start", "info_vip_start", "armoury_entity", "func_hostage_rescue",
-    "info_hostage_rescue", "func_bomb_target", "info_bomb_target", "hostage_entity", "monster_scientist", "func_vip_safetyzone",
-    "func_escapezone" };
+  const char *kinds[] = { "info_player_deathmatch", "info_player_start", "info_player_allies", "info_player_axis", "dod_control_point",
+    "dod_capture_area", "dod_object" };
 
-  for (size_t i = 0; i < 12; ++i) {
+  for (size_t i = 0; i < 7; ++i) {
     const float base = static_cast<float> (5000 + i * 1000);
     edict_t *first = engine.SpawnEntity (kinds[i]);
     HOST_REQUIRE (first != nullptr);
@@ -1789,13 +1788,14 @@ TEST_CASE ("unit/graph_import") {
   const bool rich = import_doc ("testdata-graph/rich.graph.txt",
     "Meta {\n nodes = 3\n author = Tester\n modified = Bob\n mapSize = 1234\n options = Analyzed, Official\n}\n"
     "Nodes {\n 0 {\n origin = 0.00 0.00 0.00\n radius = 0.0\n light = 200.0\n links = 1,, 2\n"
-    " flags = TerroristOnly, Camp\n camp = 10.00 20.00 30.00 40.00\n }\n"
+    " flags = AxisOnly, Camp\n camp = 10.00 20.00 30.00 40.00\n }\n"
     " 1 {\n origin = 100.00 0.00 0.00\n radius = 32.5\n link {\n to = 2\n distance = 999\n flags = , Jump\n"
     " velocity = 1.00 2.00 3.00\n }\n }\n"
-    " 2 {\n origin = 200.00 0.00 0.00\n radius = 0.0\n }\n}\n");
+    " 2 {\n origin = 200.00 0.00 0.00\n radius = 0.0\n flags = CTOnly, Rescue\n }\n}\n");
   CHECK (rich);
   HOST_REQUIRE (graph.Length () == 3);
-  CHECK (has_flag (graph.paths_[0].flags, NodeFlag::TerroristOnly | NodeFlag::Camp));
+  CHECK (has_flag (graph.paths_[0].flags, NodeFlag::AxisOnly | NodeFlag::Camp));
+  CHECK (has_flag (graph.paths_[2].flags, NodeFlag::AlliesOnly | NodeFlag::Reserved6)); // the names of the old text files are read
   CHECK (graph.paths_[0].light == 200.0f);
   CHECK (graph.IsConnected (0, 1) && graph.IsConnected (0, 2));
   CHECK (graph.paths_[1].links[0].index == 2 && graph.paths_[1].links[0].distance == 999);
@@ -1819,8 +1819,8 @@ TEST_CASE ("unit/graph_import") {
     ystl::to_underlying (NodeFlag::Button | NodeFlag::Lift | NodeFlag::Crouch | NodeFlag::Crossing | NodeFlag::DoubleJump));
   const int x1 = AddTestNode (ystl::Vector (100.0f, 0.0f, 0.0f), ystl::to_underlying (NodeFlag::Camp | NodeFlag::Sniper));
   const int x2 = AddTestNode (
-    ystl::Vector (200.0f, 0.0f, 0.0f), ystl::to_underlying (NodeFlag::Goal | NodeFlag::Rescue | NodeFlag::NoHostage | NodeFlag::TerroristOnly |
-                                                            NodeFlag::CTOnly | NodeFlag::Ladder | NodeFlag::Sniper));
+    ystl::Vector (200.0f, 0.0f, 0.0f), ystl::to_underlying (NodeFlag::Goal | NodeFlag::Reserved6 | NodeFlag::Reserved8 | NodeFlag::AxisOnly |
+                                                            NodeFlag::AlliesOnly | NodeFlag::Ladder | NodeFlag::Sniper));
   graph.paths_[0].light = 200.0f;
   graph.paths_[1].radius = 32.5f;
   graph.paths_[1].start = ystl::Vector (10.0f, 20.0f, 0.0f);
@@ -1900,8 +1900,8 @@ TEST_CASE ("unit/graph_frame") {
 
   // every node color and flag combination lives near the editor viewport
   const int f0 = AddTestNode (ystl::Vector (100.0f, 0.0f, 0.0f),
-    ystl::to_underlying (NodeFlag::Lift | NodeFlag::Crouch | NodeFlag::Camp | NodeFlag::TerroristOnly | NodeFlag::CTOnly | NodeFlag::Sniper |
-                         NodeFlag::Goal | NodeFlag::Ladder | NodeFlag::Rescue | NodeFlag::DoubleJump | NodeFlag::NoHostage));
+    ystl::to_underlying (NodeFlag::Lift | NodeFlag::Crouch | NodeFlag::Camp | NodeFlag::AxisOnly | NodeFlag::AlliesOnly | NodeFlag::Sniper |
+                         NodeFlag::Goal | NodeFlag::Ladder | NodeFlag::Reserved6 | NodeFlag::DoubleJump | NodeFlag::Reserved8));
   graph.paths_[0].radius = 40.0f;
   graph.paths_[0].light = 200.0f;
   const int f1 = AddTestNode (ystl::Vector (140.0f, 0.0f, 0.0f));
@@ -1920,14 +1920,14 @@ TEST_CASE ("unit/graph_frame") {
   graph.paths_[5].end = ystl::Vector (30.0f, 40.0f, 0.0f);
   const int f6 = AddTestNode (ystl::Vector (330.0f, 0.0f, 0.0f)); // zero wayzone: cross marker
   AddTestNode (ystl::Vector (250.0f, 0.0f, 0.0f), ystl::to_underlying (NodeFlag::Ladder));
-  AddTestNode (ystl::Vector (260.0f, 0.0f, 0.0f), ystl::to_underlying (NodeFlag::Rescue));
-  AddTestNode (ystl::Vector (270.0f, 0.0f, 0.0f), ystl::to_underlying (NodeFlag::Camp | NodeFlag::TerroristOnly));
-  AddTestNode (ystl::Vector (280.0f, 0.0f, 0.0f), ystl::to_underlying (NodeFlag::Camp | NodeFlag::CTOnly));
-  AddTestNode (ystl::Vector (290.0f, 0.0f, 0.0f), ystl::to_underlying (NodeFlag::TerroristOnly));
-  AddTestNode (ystl::Vector (310.0f, 0.0f, 0.0f), ystl::to_underlying (NodeFlag::CTOnly));
-  AddTestNode (ystl::Vector (340.0f, 0.0f, 0.0f), ystl::to_underlying (NodeFlag::NoHostage));
+  AddTestNode (ystl::Vector (260.0f, 0.0f, 0.0f), ystl::to_underlying (NodeFlag::Reserved6));
+  AddTestNode (ystl::Vector (270.0f, 0.0f, 0.0f), ystl::to_underlying (NodeFlag::Camp | NodeFlag::AxisOnly));
+  AddTestNode (ystl::Vector (280.0f, 0.0f, 0.0f), ystl::to_underlying (NodeFlag::Camp | NodeFlag::AlliesOnly));
+  AddTestNode (ystl::Vector (290.0f, 0.0f, 0.0f), ystl::to_underlying (NodeFlag::AxisOnly));
+  AddTestNode (ystl::Vector (310.0f, 0.0f, 0.0f), ystl::to_underlying (NodeFlag::AlliesOnly));
+  AddTestNode (ystl::Vector (340.0f, 0.0f, 0.0f), ystl::to_underlying (NodeFlag::Reserved8));
   AddTestNode (ystl::Vector (350.0f, 0.0f, 0.0f), ystl::to_underlying (NodeFlag::Lift));
-  AddTestNode (ystl::Vector (255.0f, 0.0f, 0.0f), ystl::to_underlying (NodeFlag::Rescue));
+  AddTestNode (ystl::Vector (255.0f, 0.0f, 0.0f), ystl::to_underlying (NodeFlag::Reserved6));
   (void)f2;
   (void)f3;
   (void)f4;
@@ -1938,10 +1938,10 @@ TEST_CASE ("unit/graph_frame") {
   graph.SetSearchIndex (f2);
   graph.CachePoint (f3);
   practice.Load ();
-  practice.SetIndex (Team::Terrorist, f0, f0, f1);
-  practice.SetIndex (Team::CT, f0, f0, f1);
-  practice.SetIndex (Team::Terrorist, f1, f1, f0);
-  practice.SetIndex (Team::CT, f1, f1, f0);
+  practice.SetIndex (Team::Axis, f0, f0, f1);
+  practice.SetIndex (Team::Allies, f0, f0, f1);
+  practice.SetIndex (Team::Axis, f1, f1, f0);
+  practice.SetIndex (Team::Allies, f1, f1, f0);
 
   // full draw, timer-gated skip, then redraw after the refresh period
   engine.AdvanceTime (2.0f);

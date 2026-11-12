@@ -101,7 +101,7 @@ TEST_CASE ("unit/module_extra") {
   api->SetBotLookAt (99, nowhere); // no-op, must not crash
 
   // ...a live bot answers the same getters with live data...
-  bots.Addbot ("ModX", Difficulty::Normal, Personality::Normal, Team::CT, true);
+  bots.Addbot ("ModX", Difficulty::Normal, Personality::Normal, Team::Allies, true);
   HOST_REQUIRE (testhost::PumpBots (engine, 1));
 
   Bot *bot = nullptr;
@@ -111,7 +111,7 @@ TEST_CASE ("unit/module_extra") {
     return true;
   });
   HOST_REQUIRE (bot != nullptr);
-  bot->team_ = Team::CT;
+  bot->team_ = Team::Allies;
 
   const int slot = game.IndexOfPlayer (bot->Ent ()) + 1;
   CHECK (api->GetBotPing (slot) >= 0);

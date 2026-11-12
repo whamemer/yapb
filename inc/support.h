@@ -75,23 +75,23 @@ public:
     return ViewDot (ent, pos) >= ystl::cosf (ystl::deg2rad ((ent->v.fov > 0 ? ent->v.fov : 90.0f) * 0.5f));
   }
 
-  // converts the side of the game to the team of the bot (the allies are the ct side of the bot, the axis the terrorist one)
+  // converts the side of the game to the team of the bot
   Team ConvertFromGameTeam (GameTeam team) {
     if (team == GameTeam::Allies) {
-      return Team::CT;
+      return Team::Allies;
     }
     else if (team == GameTeam::Axis) {
-      return Team::Terrorist;
+      return Team::Axis;
     }
     return Team::Invalid;
   }
 
   // converts the team of the bot to the side of the game
   GameTeam ConvertFromGameTeam (Team team) {
-    if (team == Team::CT) {
+    if (team == Team::Allies) {
       return GameTeam::Allies;
     }
-    else if (team == Team::Terrorist) {
+    else if (team == Team::Axis) {
       return GameTeam::Axis;
     }
     return GameTeam::Invalid;

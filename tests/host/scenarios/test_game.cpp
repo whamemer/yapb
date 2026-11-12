@@ -85,24 +85,21 @@ TEST_CASE ("unit/engine_game") {
   CHECK (game.GetLocalEntity () == nullptr);
 
   // spawn counting goes through the spawn hook
-  CHECK (game.GetSpawnCount (Team::CT) == 0);
-  CHECK (game.GetSpawnCount (Team::Terrorist) == 0);
+  CHECK (game.GetSpawnCount (Team::Allies) == 0);
+  CHECK (game.GetSpawnCount (Team::Axis) == 0);
 
-  edict_t *ct_spawn = engine.SpawnEntity ("info_player_start");
-  edict_t *t_spawn = engine.SpawnEntity ("info_player_deathmatch");
-  HOST_REQUIRE (ct_spawn != nullptr && t_spawn != nullptr);
-  table.pfnSpawn (ct_spawn);
-  table.pfnSpawn (t_spawn);
-  CHECK (game.GetSpawnCount (Team::CT) == 1);
-  CHECK (game.GetSpawnCount (Team::Terrorist) == 1);
+  edict_t *allies_spawn = engine.SpawnEntity ("info_player_allies");
+  edict_t *axis_spawn = engine.SpawnEntity ("info_player_axis");
+  HOST_REQUIRE (allies_spawn != nullptr && axis_spawn != nullptr);
+  table.pfnSpawn (allies_spawn);
+  table.pfnSpawn (axis_spawn);
+  CHECK (game.GetSpawnCount (Team::Allies) == 1);
+  CHECK (game.GetSpawnCount (Team::Axis) == 1);
 
   // player-start draw models resolve per spawn class
-  edict_t *vip_spawn = engine.SpawnEntity ("info_vip_start");
-  HOST_REQUIRE (vip_spawn != nullptr);
   game.SetPlayerStartDrawModels ();
-  CHECK (strstr (engine.StringText (ct_spawn->v.model), "urban.mdl") != nullptr);
-  CHECK (strstr (engine.StringText (t_spawn->v.model), "terror.mdl") != nullptr);
-  CHECK (strstr (engine.StringText (vip_spawn->v.model), "vip.mdl") != nullptr);
+  CHECK (strstr (engine.StringText (allies_spawn->v.model), "us-inf.mdl") != nullptr);
+  CHECK (strstr (engine.StringText (axis_spawn->v.model), "axis-inf.mdl") != nullptr);
 
   // unprecaching allows a second precache pass to append again
   const size_t models_before = engine.PrecachedModels ().size ();
@@ -261,9 +258,9 @@ TEST_CASE ("unit/engine_game") {
   game.Print ("hello server");
   CHECK (engine.Calls ().size () > print_before);
 
-  // gamedll team index is the real team shifted by CT
+  // gamedll team index is the real team shifted by one
   clients.Update ();
-  CHECK (game.GetPlayerTeamGame (cmder) == game.GetRealPlayerTeam (cmder) + Team::CT);
+  CHECK (game.GetPlayerTeamGame (cmder) == game.GetRealPlayerTeam (cmder) + Team::Allies);
 
   // developer mode follows the developer cvar
   CHECK (!game.IsDeveloperMode ());
@@ -385,7 +382,7 @@ TEST_CASE ("unit/engine_state") {
   // live grenade shows up after the throttle window
   edict_t *nade = engine.SpawnEntity ("grenade");
   HOST_REQUIRE (nade != nullptr);
-  nade->v.model = string_t (engine.AllocString ("models/p_hegrenade.mdl"));
+  nade->v.model = string_t (engine.AllocString ("models/w_grenade.mdl"));
 
   edict_t *box = engine.SpawnEntity ("weaponbox");
   HOST_REQUIRE (box != nullptr);
@@ -396,9 +393,6 @@ TEST_CASE ("unit/engine_state") {
   edict_t *monster = engine.SpawnEntity ("monster_zombie");
   HOST_REQUIRE (monster != nullptr);
   monster->v.flags = FL_MONSTER;
-
-  edict_t *vip = engine.SpawnEntity ("hostage_entity");
-  HOST_REQUIRE (vip != nullptr);
 
   edict_t *button = engine.SpawnEntity ("func_button");
   HOST_REQUIRE (button != nullptr);
@@ -414,19 +408,17 @@ TEST_CASE ("unit/engine_state") {
   CHECK (game_state.HasInterestingEntities ());
 
   bool saw_nade = false, saw_box = false, saw_item = false, saw_monster = false;
-  bool saw_hostage = false, saw_button = false;
+  bool saw_button = false;
   for (const auto &entry : game_state.GetInterestingEntities ()) {
     const auto ent = entry.ent;
     saw_nade = saw_nade || ent == nade;
     saw_box = saw_box || ent == box;
     saw_item = saw_item || ent == item;
     saw_monster = saw_monster || ent == monster;
-    saw_hostage = saw_hostage || ent == vip;
     saw_button = saw_button || ent == button;
   }
   CHECK (saw_nade && saw_box && saw_item);
   CHECK (!saw_monster); // attack_monsters defaults to off
-  CHECK (!saw_hostage); // no hostage-rescue map flag here
   CHECK (!saw_button); // no button map flag here
 
   // opt-in monsters appear on the next sweep

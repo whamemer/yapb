@@ -19,8 +19,8 @@ x64. No std::* in harness code (ystl only).
   `HOST_REQUIRE`, entry-point declarations, `testhost::PumpBots`,
   `testhost::FindBot`, `testhost::GameCalls`, `InstallEngineTables`,
   `testhost::SetTeam` (the team of a client is `pev->team`: 1 allies,
-  2 axis, 3 spectators; the allies are `Team::CT` of the bot, the axis
-  `Team::Terrorist`).
+  2 axis, 3 spectators; the allies are `Team::Allies` of the bot, the axis
+  `Team::Axis`).
 - `host/scenarios/` — one file per covered production file, one or more
   `TEST_CASE("area/name")` in it. The prefixes: `unit/<prod>_<word>` for
   the files of the bot (`engine`, `game`, `graph`, `analyze`, `navigate`,

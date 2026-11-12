@@ -34,7 +34,7 @@ int g_nest_version = 0;
 int g_nests_seen = 0;
 
 int SideOfTeam (Team team) {
-  return team == Team::CT ? 1 : 2;
+  return team == Team::Allies ? 1 : 2;
 }
 
 } // namespace
@@ -215,7 +215,7 @@ void Bot::DodNestWatch () {
 
     if (owner >= 0) {
       if (game.IsAliveEntity (enemy_) && dod::IsDeployedGunner (enemy_)) {
-        dod::NoteNest (owner, team_ == Team::CT ? 2 : 1, enemy_->v.origin, enemy_->v.v_angle.y);
+        dod::NoteNest (owner, team_ == Team::Allies ? 2 : 1, enemy_->v.origin, enemy_->v.v_angle.y);
       }
       else {
         dod::ForgetNest (owner);

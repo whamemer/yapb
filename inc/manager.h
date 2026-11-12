@@ -201,7 +201,7 @@ public:
   bool TryTeamSpeech (Team team, float gap, SpeechTopic topic = SpeechTopic::Social, SpeechPriority priority = SpeechPriority::Normal);
 
   void ClearTeamContact (Team team) {
-    if (team == Team::CT || team == Team::Terrorist) {
+    if (team == Team::Allies || team == Team::Axis) {
       team_data_[team].contacts = {};
     }
   }

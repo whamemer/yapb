@@ -296,7 +296,7 @@ void Practice::Update () {
     }
   }
 
-  for (auto team = Team::Terrorist; team < Team::Num; ++team) {
+  for (auto team = Team::Axis; team < Team::Num; ++team) {
     team_damage_[team] = static_cast<uint16_t> (ystl::clamp (team_damage_[team] - kHalfDamageVal, 1, kFullDamageVal));
   }
 }
@@ -310,7 +310,7 @@ void Practice::Save () {
   // materialize non-default cells only
   ystl::Array<Entry> entries {};
 
-  for (auto team = Team::Terrorist; team < Team::Num; ++team) {
+  for (auto team = Team::Axis; team < Team::Num; ++team) {
     const auto team_idx = static_cast<uint16_t> (ystl::to_underlying (team));
 
     for (int i = 0; i < n; ++i) {

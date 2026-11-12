@@ -20,7 +20,7 @@ namespace bot {
 
 namespace {
 
-// chain 0 - 7 with an island (8) and a no-hostage spur (9),
+// chain 0 - 7 with an island (8) and a spur (9),
 // plus a close unmatched node (10) for the skip predicates
 void BuildPlannerGraph () {
   graph.Reset ();
@@ -51,7 +51,7 @@ void BuildPlannerGraph () {
     return path.number;
   };
   const int island = add_node (ystl::Vector (2000.0f, 0.0f, 0.0f), 0);
-  const int nohost = add_node (ystl::Vector (800.0f, 0.0f, 0.0f), ystl::to_underlying (NodeFlag::NoHostage));
+  const int spur = add_node (ystl::Vector (800.0f, 0.0f, 0.0f), ystl::to_underlying (NodeFlag::Reserved8));
   const int close = add_node (ystl::Vector (20.0f, 0.0f, 30.0f), 0);
 
   auto link = [] (int from, int to, int distance) {
@@ -69,13 +69,13 @@ void BuildPlannerGraph () {
     link (i, i + 1, 100);
     link (i + 1, i, 100);
   }
-  link (7, nohost, 100);
-  link (nohost, 7, 100);
+  link (7, spur, 100);
+  link (spur, 7, 100);
 
   graph.PopulateNodes ();
   planner.Init ();
 
-  HOST_REQUIRE (island == 8 && nohost == 9 && close == 10);
+  HOST_REQUIRE (island == 8 && spur == 9 && close == 10);
 }
 
 void BootPlanner (testhost::FakeEngine &engine, testhost::FakeGameApi &cs) {
@@ -135,28 +135,28 @@ TEST_CASE ("unit/planner_search") {
   CHECK (plannerHeuristics::safe.H (0, 7) == 0.546875f);
 
   // ...link-distance costs use the caller edge distance, crouch inflates...
-  CHECK (plannerHeuristics::fast.G (Team::CT, 1, 0, 100) == 100.0f);
-  CHECK (plannerHeuristics::fast.G (Team::CT, 1, kInvalidNodeIndex, 0) == 0.0f);
+  CHECK (plannerHeuristics::fast.G (Team::Allies, 1, 0, 100) == 100.0f);
+  CHECK (plannerHeuristics::fast.G (Team::Allies, 1, kInvalidNodeIndex, 0) == 0.0f);
 
   graph.paths_[2].flags |= NodeFlag::Crouch;
-  CHECK (plannerHeuristics::fast.G (Team::CT, 2, 1, 100) == 150.0f);
+  CHECK (plannerHeuristics::fast.G (Team::Allies, 2, 1, 100) == 150.0f);
   graph.paths_[2].flags &= ~NodeFlag::Crouch;
 
 
   // ...kill costs are the team-damage floor without practice data...
   // (unloaded practice still prices every node at 1)
-  CHECK (plannerHeuristics::optimal.G (Team::CT, 1, 0, 0) == 1.0f);
-  CHECK (plannerHeuristics::optimal.G (Team::CT, 1, kInvalidNodeIndex, 0) == 0.0f);
-  CHECK (plannerHeuristics::safe.G (Team::CT, 1, 0, 0) == 0.0f);
+  CHECK (plannerHeuristics::optimal.G (Team::Allies, 1, 0, 0) == 1.0f);
+  CHECK (plannerHeuristics::optimal.G (Team::Allies, 1, kInvalidNodeIndex, 0) == 0.0f);
+  CHECK (plannerHeuristics::safe.G (Team::Allies, 1, 0, 0) == 0.0f);
 
   graph.paths_[2].flags |= NodeFlag::Crouch;
-  CHECK (plannerHeuristics::optimal.G (Team::CT, 2, 1, 0) == 1.5f);
+  CHECK (plannerHeuristics::optimal.G (Team::Allies, 2, 1, 0) == 1.5f);
   graph.paths_[2].flags &= ~NodeFlag::Crouch;
 
   // ...random flavors stay inside their documented bands...
-  const float random_g = plannerHeuristics::diversity.G (Team::CT, 1, 0, 100);
+  const float random_g = plannerHeuristics::diversity.G (Team::Allies, 1, 0, 100);
   CHECK (random_g >= 50.0f && random_g <= 150.0f);
-  CHECK (plannerHeuristics::diversity.G (Team::CT, 1, kInvalidNodeIndex, 0) == 0.0f);
+  CHECK (plannerHeuristics::diversity.G (Team::Allies, 1, kInvalidNodeIndex, 0) == 0.0f);
 
   const float random_h = plannerHeuristics::diversity.H (0, 7);
   CHECK (random_h >= 210.0f && random_h <= 700.0f);
@@ -195,7 +195,7 @@ TEST_CASE ("unit/planner_search") {
   AStarAlgo astar (graph.Length ());
   astar.SetHeuristic (&plannerHeuristics::fast);
 
-  CHECK (astar.Find (Team::CT, 0, 7, sink) == AStarResult::Success);
+  CHECK (astar.Find (Team::Allies, 0, 7, sink) == AStarResult::Success);
   HOST_REQUIRE (seq.size () == 8);
 
   bool ordered = true;
@@ -206,19 +206,19 @@ TEST_CASE ("unit/planner_search") {
   CHECK (ordered);
 
   seq.clear ();
-  CHECK (astar.Find (Team::CT, 2, 2, sink) == AStarResult::Success);
+  CHECK (astar.Find (Team::Allies, 2, 2, sink) == AStarResult::Success);
   CHECK (seq.size () == 1 && seq[0] == 2);
 
-  CHECK (astar.Find (Team::CT, -1, 7, sink) == AStarResult::Failed);
-  CHECK (astar.Find (Team::CT, 0, 99, sink) == AStarResult::Failed);
-  CHECK (astar.Find (Team::CT, 0, 8, sink) == AStarResult::Failed);
+  CHECK (astar.Find (Team::Allies, -1, 7, sink) == AStarResult::Failed);
+  CHECK (astar.Find (Team::Allies, 0, 99, sink) == AStarResult::Failed);
+  CHECK (astar.Find (Team::Allies, 0, 8, sink) == AStarResult::Failed);
 
   AStarAlgo unset (graph.Length ());
-  CHECK (unset.Find (Team::CT, 0, 7, sink) == AStarResult::InternalError);
+  CHECK (unset.Find (Team::Allies, 0, 7, sink) == AStarResult::InternalError);
 
   AStarAlgo tiny (3);
   tiny.SetHeuristic (&plannerHeuristics::fast);
-  CHECK (tiny.Find (Team::CT, 0, 2, sink) == AStarResult::InternalError);
+  CHECK (tiny.Find (Team::Allies, 0, 2, sink) == AStarResult::InternalError);
 
   // ...dijkstra walks it forwards with exact distances...
   DijkstraAlgo dijkstra;
@@ -374,7 +374,7 @@ TEST_CASE ("unit/dod_nests_planner") {
   CHECK (dod::NestCount () == 0);
   CHECK (dod::NestPenalty (1, a, 300) == 0.0f);
 
-  CHECK (astar.Find (Team::CT, s, g, sink) == AStarResult::Success);
+  CHECK (astar.Find (Team::Allies, s, g, sink) == AStarResult::Success);
   HOST_REQUIRE (seq.size () == 3);
   CHECK (seq[1] == a);
 
@@ -405,12 +405,12 @@ TEST_CASE ("unit/dod_nests_planner") {
 
   // the allies take the way round, the axis the straight one
   seq.clear ();
-  CHECK (astar.Find (Team::CT, s, g, sink) == AStarResult::Success);
+  CHECK (astar.Find (Team::Allies, s, g, sink) == AStarResult::Success);
   HOST_REQUIRE (seq.size () == 3);
   CHECK (seq[1] == b);
 
   seq.clear ();
-  CHECK (astar.Find (Team::Terrorist, s, g, sink) == AStarResult::Success);
+  CHECK (astar.Find (Team::Axis, s, g, sink) == AStarResult::Success);
   HOST_REQUIRE (seq.size () == 3);
   CHECK (seq[1] == a);
 
@@ -448,7 +448,7 @@ TEST_CASE ("unit/dod_nests_planner") {
   CHECK (!dod::NestNear (1, ystl::Vector (300.0f, 600.0f, 0.0f), 500.0f));
 
   seq.clear ();
-  CHECK (astar.Find (Team::CT, s, g, sink) == AStarResult::Success);
+  CHECK (astar.Find (Team::Allies, s, g, sink) == AStarResult::Success);
   HOST_REQUIRE (seq.size () == 3);
   CHECK (seq[1] == a);
 
@@ -505,7 +505,7 @@ TEST_CASE ("unit/planner_stale_graph") {
   };
   stale.SetHeuristic (&plannerHeuristics::safe);
 
-  CHECK (stale.Find (Team::CT, 0, 1, sink) == AStarResult::Failed);
+  CHECK (stale.Find (Team::Allies, 0, 1, sink) == AStarResult::Failed);
   CHECK (nodes.empty ());
 }
 

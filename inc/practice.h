@@ -76,7 +76,7 @@ private:
 
   // validate team and bounds (combines common checks)
   bool Valid (Team team, int src, int dst) const noexcept {
-    return (team == Team::Terrorist || team == Team::CT) && InBounds (src, dst);
+    return (team == Team::Axis || team == Team::Allies) && InBounds (src, dst);
   }
 
 public:

@@ -563,7 +563,7 @@ ystl::UniquePtr<Bot> CreateNavBot (const char *name, const ystl::Vector &pos) {
   if (game.IsNullEntity (ent)) {
     return {};
   }
-  auto bot = ystl::make_unique<Bot> (ent, Difficulty::Normal, Personality::Normal, Team::CT, false);
+  auto bot = ystl::make_unique<Bot> (ent, Difficulty::Normal, Personality::Normal, Team::Allies, false);
 
   bot->pev->origin = pos;
   bot->pev->view_ofs = ystl::Vector (0.0f, 0.0f, 28.0f);
@@ -606,9 +606,9 @@ TEST_CASE ("unit/navigate_avoid_pin") {
   bots.InitQuota ();
   cv_quota.Set (10);
 
-  bots.Addbot ("PinA", Difficulty::Normal, Personality::Normal, Team::CT, true);
-  bots.Addbot ("PinB", Difficulty::Normal, Personality::Normal, Team::CT, true);
-  bots.Addbot ("PinC", Difficulty::Normal, Personality::Normal, Team::CT, true);
+  bots.Addbot ("PinA", Difficulty::Normal, Personality::Normal, Team::Allies, true);
+  bots.Addbot ("PinB", Difficulty::Normal, Personality::Normal, Team::Allies, true);
+  bots.Addbot ("PinC", Difficulty::Normal, Personality::Normal, Team::Allies, true);
 
   Bot *bot = nullptr, *mate = nullptr, *far_mate = nullptr;
 
@@ -642,7 +642,7 @@ TEST_CASE ("unit/navigate_avoid_pin") {
 
   // managed bots spawn non-solid with no top speed and no health, avoidance and terrain need all three
   for (Bot *member : { bot, mate, far_mate }) {
-    member->team_ = Team::CT;
+    member->team_ = Team::Allies;
     member->pev->deadflag = DEAD_NO;
     member->pev->health = 100.0f;
     member->pev->takedamage = DAMAGE_YES;
@@ -650,7 +650,7 @@ TEST_CASE ("unit/navigate_avoid_pin") {
     member->pev->maxspeed = 600.0f;
     member->pev->fuser4 = 100.0f;
     member->is_alive_ = true;
-    testhost::SetTeam (member->Ent (), Team::CT);
+    testhost::SetTeam (member->Ent (), Team::Allies);
   }
   clients.Update ();
   far_mate->pev->origin = ystl::Vector (5000.0f, 0.0f, 0.0f);
@@ -1023,8 +1023,8 @@ TEST_CASE ("unit/navigate_move") {
   edict_t *door = engine.SpawnEntity ("func_door");
   HOST_REQUIRE (door != nullptr);
 
-  edict_t *hostage = engine.SpawnEntity ("hostage_entity");
-  HOST_REQUIRE (hostage != nullptr);
+  edict_t *prop = engine.SpawnEntity ("info_target");
+  HOST_REQUIRE (prop != nullptr);
 
   edict_t *wall = engine.SpawnEntity ("func_wall");
   HOST_REQUIRE (wall != nullptr);
@@ -1097,7 +1097,7 @@ TEST_CASE ("unit/navigate_move") {
   CHECK (NavigateHook::BlockedRight (*bot));
   engine.AdvanceTime (0.2f);
 
-  // doors and hostages never count as blockage (clear rays, blocked hull)
+  // a blocked hull with clear rays does not count as blockage (clear rays, blocked hull)
   engine.SetTraceLineHook (nullptr);
   engine.AdvanceTime (0.2f);
   engine.SetTraceHullHook ([&] (const float *v1, const float *v2, int no_monsters, edict_t *skip, TraceResult *out) {
@@ -1117,9 +1117,9 @@ TEST_CASE ("unit/navigate_move") {
     (void)skip;
     testhost::FakeEngine::TraceNoHit (v1, v2, no_monsters, skip, out);
     out->flFraction = 0.5f;
-    out->pHit = hostage;
+    out->pHit = prop;
   });
-  CHECK (NavigateHook::BlockedForward (*bot, forward) == nullptr); // CT skips hostages
+  CHECK (NavigateHook::BlockedForward (*bot, forward) == nullptr);
   engine.SetTraceHullHook (nullptr);
   engine.AdvanceTime (0.2f);
 
@@ -1347,8 +1347,8 @@ TEST_CASE ("unit/navigate_gaps") {
   bots.InitQuota ();
   cv_quota.Set (10);
 
-  bots.Addbot ("NavA", Difficulty::Normal, Personality::Normal, Team::CT, true);
-  bots.Addbot ("NavB", Difficulty::Normal, Personality::Normal, Team::CT, true);
+  bots.Addbot ("NavA", Difficulty::Normal, Personality::Normal, Team::Allies, true);
+  bots.Addbot ("NavB", Difficulty::Normal, Personality::Normal, Team::Allies, true);
 
   Bot *bot = nullptr, *mate = nullptr;
 
@@ -1369,8 +1369,8 @@ TEST_CASE ("unit/navigate_gaps") {
   HOST_REQUIRE (bot != nullptr && mate != nullptr);
 
   // fresh clients join as spectators (correct engine behavior), assign teams
-  bot->team_ = Team::CT;
-  mate->team_ = Team::CT;
+  bot->team_ = Team::Allies;
+  mate->team_ = Team::Allies;
 
   auto prep_bot = [] (Bot *target, const ystl::Vector &pos) {
     target->pev->origin = pos;
@@ -1507,8 +1507,8 @@ TEST_CASE ("unit/navigate_gaps") {
 
   // ...occupancy and reachability read the client list and geometry...
   clients.Update ();
-  testhost::SetTeam (mate->Ent (), Team::CT);
-  testhost::SetTeam (bot->Ent (), Team::CT);
+  testhost::SetTeam (mate->Ent (), Team::Allies);
+  testhost::SetTeam (bot->Ent (), Team::Allies);
 
   CHECK (!NavigateHook::Occupied (*bot, 2, true));
   CHECK (NavigateHook::Reachable (*bot, 2));
@@ -1759,9 +1759,9 @@ TEST_CASE ("unit/navigate_avoid_commit") {
   bots.InitQuota ();
   cv_quota.Set (10);
 
-  bots.Addbot ("AvoA", Difficulty::Normal, Personality::Normal, Team::CT, true);
-  bots.Addbot ("AvoB", Difficulty::Normal, Personality::Normal, Team::CT, true);
-  bots.Addbot ("AvoC", Difficulty::Normal, Personality::Normal, Team::CT, true);
+  bots.Addbot ("AvoA", Difficulty::Normal, Personality::Normal, Team::Allies, true);
+  bots.Addbot ("AvoB", Difficulty::Normal, Personality::Normal, Team::Allies, true);
+  bots.Addbot ("AvoC", Difficulty::Normal, Personality::Normal, Team::Allies, true);
 
   Bot *bot = nullptr, *mate_a = nullptr, *mate_b = nullptr;
 
@@ -1792,14 +1792,14 @@ TEST_CASE ("unit/navigate_avoid_commit") {
     return false;
   });
 
-  bot->team_ = Team::CT;
-  mate_a->team_ = Team::CT;
-  mate_b->team_ = Team::CT;
+  bot->team_ = Team::Allies;
+  mate_a->team_ = Team::Allies;
+  mate_b->team_ = Team::Allies;
 
   // client teams only arrive via TeamInfo messages, publish them here
-  testhost::SetTeam (bot->Ent (), Team::CT);
-  testhost::SetTeam (mate_a->Ent (), Team::CT);
-  testhost::SetTeam (mate_b->Ent (), Team::CT);
+  testhost::SetTeam (bot->Ent (), Team::Allies);
+  testhost::SetTeam (mate_a->Ent (), Team::Allies);
+  testhost::SetTeam (mate_b->Ent (), Team::Allies);
 
   auto prep_bot = [] (Bot *target, const ystl::Vector &pos) {
     target->pev->origin = pos;
@@ -2068,7 +2068,7 @@ TEST_CASE ("unit/navigate_defend_cover") {
 
   auto bot = CreateNavBot ("DefendBot", ystl::Vector (0.0f, 0.0f, 0.0f));
   HOST_REQUIRE (bot.get () != nullptr);
-  bot->team_ = Team::CT;
+  bot->team_ = Team::Allies;
   NavigateHook::ChangeNode (*bot, 0);
 
   // no visibility data: defend falls back to a random node, cover goes blind
@@ -2157,8 +2157,8 @@ TEST_CASE ("unit/navigate_bulk") {
   bots.InitQuota ();
   cv_quota.Set (10);
 
-  bots.Addbot ("BulkA", Difficulty::Normal, Personality::Normal, Team::CT, true);
-  bots.Addbot ("BulkB", Difficulty::Normal, Personality::Normal, Team::CT, true);
+  bots.Addbot ("BulkA", Difficulty::Normal, Personality::Normal, Team::Allies, true);
+  bots.Addbot ("BulkB", Difficulty::Normal, Personality::Normal, Team::Allies, true);
 
   Bot *bot = nullptr, *mate = nullptr;
 
@@ -2178,8 +2178,8 @@ TEST_CASE ("unit/navigate_bulk") {
   }
   HOST_REQUIRE (bot != nullptr && mate != nullptr);
 
-  bot->team_ = Team::CT;
-  mate->team_ = Team::CT;
+  bot->team_ = Team::Allies;
+  mate->team_ = Team::Allies;
 
   auto prep_bulk = [] (Bot *target, const ystl::Vector &pos) {
     target->pev->origin = pos;
@@ -2200,11 +2200,11 @@ TEST_CASE ("unit/navigate_bulk") {
   prep_bulk (bot, ystl::Vector (0.0f, 0.0f, 0.0f));
   prep_bulk (mate, ystl::Vector (60.0f, 0.0f, 0.0f));
 
-  bot->team_ = Team::CT;
-  mate->team_ = Team::CT;
+  bot->team_ = Team::Allies;
+  mate->team_ = Team::Allies;
   clients.Update ();
-  testhost::SetTeam (bot->Ent (), Team::CT);
-  testhost::SetTeam (mate->Ent (), Team::CT);
+  testhost::SetTeam (bot->Ent (), Team::Allies);
+  testhost::SetTeam (mate->Ent (), Team::Allies);
 
   const ystl::Vector forward (1.0f, 0.0f, 0.0f);
 
@@ -2393,7 +2393,7 @@ TEST_CASE ("unit/navigate_locomotion") {
   HOST_REQUIRE (bot.get () != nullptr);
   bot->pev->maxspeed = 270.0f;
   bot->pev->flags |= FL_ONGROUND;
-  bot->team_ = Team::CT;
+  bot->team_ = Team::Allies;
 
   // crouch node ducks; only an open camp/goal node stands
   graph.paths_[0].flags |= NodeFlag::Crouch;
@@ -2450,7 +2450,7 @@ TEST_CASE ("unit/navigate_crouch") {
   HOST_REQUIRE (bot.get () != nullptr);
   bot->pev->maxspeed = 270.0f;
   bot->pev->flags |= FL_ONGROUND;
-  bot->team_ = Team::CT;
+  bot->team_ = Team::Allies;
 
   // a plain crouch node ducks, no geometry probe
   graph.paths_[2].flags |= NodeFlag::Crouch;
@@ -2555,7 +2555,7 @@ TEST_CASE ("unit/navigate_nodes_extra") {
 
   auto bot = CreateNavBot ("NodeXBot", ystl::Vector (0.0f, 0.0f, 0.0f));
   HOST_REQUIRE (bot.get () != nullptr);
-  bot->team_ = Team::CT;
+  bot->team_ = Team::Allies;
 
   // reach time answers from flags, fire, damage and geometry
   NavigateHook::ChangeNode (*bot, 1);
@@ -2610,7 +2610,7 @@ TEST_CASE ("unit/navigate_jump_predict") {
   HOST_REQUIRE (bot.get () != nullptr);
   bot->pev->maxspeed = 270.0f;
   bot->pev->flags |= FL_ONGROUND;
-  bot->team_ = Team::CT;
+  bot->team_ = Team::Allies;
   bot->StartTask (TaskId::MoveTo, 50.0f, 2, 0.0f, false);
 
   // plain arrival at the exact jump node (like 151 -> 150): no travel flags here,
@@ -2734,7 +2734,7 @@ TEST_CASE ("unit/navigate_jump_retime") {
     bot->pev->maxspeed = 600.0f; // the limit of the server at full stamina
     bot->pev->fuser4 = 100.0f;
     bot->pev->flags |= FL_ONGROUND;
-    bot->team_ = Team::CT;
+    bot->team_ = Team::Allies;
     return bot;
   };
 
@@ -2831,8 +2831,8 @@ TEST_CASE ("unit/navigate_avoid2") {
   bots.InitQuota ();
   cv_quota.Set (10);
 
-  bots.Addbot ("Av2A", Difficulty::Normal, Personality::Normal, Team::CT, true);
-  bots.Addbot ("Av2B", Difficulty::Normal, Personality::Normal, Team::CT, true);
+  bots.Addbot ("Av2A", Difficulty::Normal, Personality::Normal, Team::Allies, true);
+  bots.Addbot ("Av2B", Difficulty::Normal, Personality::Normal, Team::Allies, true);
 
   Bot *bot = nullptr, *mate = nullptr;
 
@@ -2859,10 +2859,10 @@ TEST_CASE ("unit/navigate_avoid2") {
     return false;
   });
 
-  bot->team_ = Team::CT;
-  mate->team_ = Team::CT;
-  testhost::SetTeam (bot->Ent (), Team::CT);
-  testhost::SetTeam (mate->Ent (), Team::CT);
+  bot->team_ = Team::Allies;
+  mate->team_ = Team::Allies;
+  testhost::SetTeam (bot->Ent (), Team::Allies);
+  testhost::SetTeam (mate->Ent (), Team::Allies);
 
   auto prep_bot = [] (Bot *target, const ystl::Vector &pos) {
     target->pev->origin = pos;
@@ -2974,8 +2974,8 @@ TEST_CASE ("unit/navigate_lift2") {
 
   bots.InitQuota ();
   cv_quota.Set (10);
-  bots.Addbot ("LiftA", Difficulty::Normal, Personality::Normal, Team::CT, true);
-  bots.Addbot ("LiftB", Difficulty::Normal, Personality::Normal, Team::CT, true);
+  bots.Addbot ("LiftA", Difficulty::Normal, Personality::Normal, Team::Allies, true);
+  bots.Addbot ("LiftB", Difficulty::Normal, Personality::Normal, Team::Allies, true);
 
   Bot *bot = nullptr, *mate = nullptr;
 
@@ -2994,8 +2994,8 @@ TEST_CASE ("unit/navigate_lift2") {
     });
   }
   HOST_REQUIRE (bot != nullptr && mate != nullptr);
-  bot->team_ = Team::CT;
-  mate->team_ = Team::CT;
+  bot->team_ = Team::Allies;
+  mate->team_ = Team::Allies;
 
   auto prep_lift = [] (Bot *target, const ystl::Vector &pos) {
     target->pev->origin = pos;
@@ -3114,7 +3114,7 @@ TEST_CASE ("unit/navigate_strafe") {
   bot->pev->angles = ystl::Vector (0.0f, 0.0f, 0.0f);
   bot->pev->flags |= FL_ONGROUND;
   bot->pev->maxspeed = 270.0f;
-  bot->team_ = Team::CT;
+  bot->team_ = Team::Allies;
   NavigateHook::ChangeNode (*bot, 0);
 
   Trace::Result strafe {};
@@ -3253,8 +3253,6 @@ TEST_CASE ("unit/navigate_routing") {
   testhost::FakeEngine engine;
   engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
 
-  edict_t *hostage_ent = engine.SpawnEntity ("hostage_entity");
-  HOST_REQUIRE (hostage_ent != nullptr);
   edict_t *door = engine.SpawnEntity ("func_door");
   HOST_REQUIRE (door != nullptr);
 
@@ -3279,9 +3277,9 @@ TEST_CASE ("unit/navigate_routing") {
   HOST_REQUIRE (bot.get () != nullptr);
   bot->pev->flags |= FL_ONGROUND;
   bot->pev->maxspeed = 270.0f;
-  NavigateHook::SetTeam (*bot, Team::CT);
+  NavigateHook::SetTeam (*bot, Team::Allies);
 
-  // ...heuristic matrix: fast/optimal/safe/diversity, hostage variants...
+  // ...heuristic matrix: fast/optimal/safe/diversity...
   // (astar may or may not find the chain; the legs still execute)
   NavigateHook::SyncPath (*bot, 0, 3, FindPathType::Fast);
   NavigateHook::SyncPath (*bot, 0, 3, FindPathType::Optimal);
@@ -3334,7 +3332,7 @@ TEST_CASE ("unit/navigate_routing") {
   HOST_REQUIRE (astar_bot.get () != nullptr);
   astar_bot->pev->flags |= FL_ONGROUND;
   astar_bot->pev->maxspeed = 270.0f;
-  NavigateHook::SetTeam (*astar_bot, Team::CT);
+  NavigateHook::SetTeam (*astar_bot, Team::Allies);
   planner.SetPathsCheckFailed (false);
   NavigateHook::SyncPath (*astar_bot, 0, 9, FindPathType::Fast);
   NavigateHook::SyncPath (*astar_bot, 0, 9, FindPathType::Diversity);
@@ -3463,8 +3461,8 @@ TEST_CASE ("unit/navigate_frame") {
 
   bots.InitQuota ();
   cv_quota.Set (10);
-  bots.Addbot ("FrmA", Difficulty::Normal, Personality::Normal, Team::CT, true);
-  bots.Addbot ("FrmB", Difficulty::Normal, Personality::Normal, Team::CT, true);
+  bots.Addbot ("FrmA", Difficulty::Normal, Personality::Normal, Team::Allies, true);
+  bots.Addbot ("FrmB", Difficulty::Normal, Personality::Normal, Team::Allies, true);
 
   Bot *bot = nullptr, *mate = nullptr;
 
@@ -3483,11 +3481,11 @@ TEST_CASE ("unit/navigate_frame") {
     });
   }
   HOST_REQUIRE (bot != nullptr && mate != nullptr);
-  bot->team_ = Team::CT;
-  mate->team_ = Team::CT;
+  bot->team_ = Team::Allies;
+  mate->team_ = Team::Allies;
   clients.Update ();
-  testhost::SetTeam (bot->Ent (), Team::CT);
-  testhost::SetTeam (mate->Ent (), Team::CT);
+  testhost::SetTeam (bot->Ent (), Team::Allies);
+  testhost::SetTeam (mate->Ent (), Team::Allies);
 
   auto prep_frame = [] (Bot *target, const ystl::Vector &pos) {
     target->pev->origin = pos;
@@ -3612,9 +3610,9 @@ TEST_CASE ("unit/navigate_bastion") {
   bots.InitQuota ();
   cv_quota.Set (10);
 
-  bots.Addbot ("BasA", Difficulty::Normal, Personality::Normal, Team::CT, true);
-  bots.Addbot ("BasB", Difficulty::Normal, Personality::Normal, Team::CT, true);
-  bots.Addbot ("BasC", Difficulty::Normal, Personality::Normal, Team::CT, true);
+  bots.Addbot ("BasA", Difficulty::Normal, Personality::Normal, Team::Allies, true);
+  bots.Addbot ("BasB", Difficulty::Normal, Personality::Normal, Team::Allies, true);
+  bots.Addbot ("BasC", Difficulty::Normal, Personality::Normal, Team::Allies, true);
 
   Bot *bot = nullptr, *mate = nullptr, *third = nullptr;
 
@@ -3644,12 +3642,12 @@ TEST_CASE ("unit/navigate_bastion") {
     return false;
   });
 
-  bot->team_ = Team::CT;
-  mate->team_ = Team::CT;
-  third->team_ = Team::CT;
-  testhost::SetTeam (bot->Ent (), Team::CT);
-  testhost::SetTeam (mate->Ent (), Team::CT);
-  testhost::SetTeam (third->Ent (), Team::CT);
+  bot->team_ = Team::Allies;
+  mate->team_ = Team::Allies;
+  third->team_ = Team::Allies;
+  testhost::SetTeam (bot->Ent (), Team::Allies);
+  testhost::SetTeam (mate->Ent (), Team::Allies);
+  testhost::SetTeam (third->Ent (), Team::Allies);
 
   auto prep_bot = [] (Bot *target, const ystl::Vector &pos) {
     target->pev->origin = pos;
@@ -3911,9 +3909,9 @@ TEST_CASE ("unit/navigate_pinnacle") {
   bots.InitQuota ();
   cv_quota.Set (10);
 
-  bots.Addbot ("PinA", Difficulty::Normal, Personality::Normal, Team::CT, true);
-  bots.Addbot ("PinB", Difficulty::Normal, Personality::Normal, Team::CT, true);
-  bots.Addbot ("PinE", Difficulty::Normal, Personality::Normal, Team::Terrorist, true);
+  bots.Addbot ("PinA", Difficulty::Normal, Personality::Normal, Team::Allies, true);
+  bots.Addbot ("PinB", Difficulty::Normal, Personality::Normal, Team::Allies, true);
+  bots.Addbot ("PinE", Difficulty::Normal, Personality::Normal, Team::Axis, true);
 
   Bot *bot = nullptr, *mate = nullptr, *foe = nullptr;
 
@@ -3943,12 +3941,12 @@ TEST_CASE ("unit/navigate_pinnacle") {
     return false;
   });
 
-  bot->team_ = Team::CT;
-  mate->team_ = Team::CT;
-  foe->team_ = Team::Terrorist;
-  testhost::SetTeam (bot->Ent (), Team::CT);
-  testhost::SetTeam (mate->Ent (), Team::CT);
-  testhost::SetTeam (foe->Ent (), Team::Terrorist);
+  bot->team_ = Team::Allies;
+  mate->team_ = Team::Allies;
+  foe->team_ = Team::Axis;
+  testhost::SetTeam (bot->Ent (), Team::Allies);
+  testhost::SetTeam (mate->Ent (), Team::Allies);
+  testhost::SetTeam (foe->Ent (), Team::Axis);
 
   auto prep_pin = [] (Bot *target, const ystl::Vector &pos) {
     target->pev->origin = pos;
@@ -4357,8 +4355,8 @@ TEST_CASE ("unit/navigate_harbor") {
   bots.InitQuota ();
   cv_quota.Set (10);
 
-  bots.Addbot ("HarbA", Difficulty::Normal, Personality::Normal, Team::CT, true);
-  bots.Addbot ("HarbB", Difficulty::Normal, Personality::Normal, Team::CT, true);
+  bots.Addbot ("HarbA", Difficulty::Normal, Personality::Normal, Team::Allies, true);
+  bots.Addbot ("HarbB", Difficulty::Normal, Personality::Normal, Team::Allies, true);
 
   Bot *bot = nullptr, *mate = nullptr;
 
@@ -4385,10 +4383,10 @@ TEST_CASE ("unit/navigate_harbor") {
     return false;
   });
 
-  bot->team_ = Team::CT;
-  mate->team_ = Team::CT;
-  testhost::SetTeam (mate->Ent (), Team::CT);
-  testhost::SetTeam (bot->Ent (), Team::CT);
+  bot->team_ = Team::Allies;
+  mate->team_ = Team::Allies;
+  testhost::SetTeam (mate->Ent (), Team::Allies);
+  testhost::SetTeam (bot->Ent (), Team::Allies);
 
   auto prep_harbor = [] (Bot *target, const ystl::Vector &pos) {
     target->pev->origin = pos;
@@ -4687,9 +4685,6 @@ TEST_CASE ("unit/navigate_vanguard") {
   testhost::FakeEngine engine;
   engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
 
-  // hostage map for the rescue and no-hostage legs below
-  edict_t *hostage_seed = engine.SpawnEntity ("hostage_entity");
-  HOST_REQUIRE (hostage_seed != nullptr);
 
   testhost::FakeGameApi cs {};
   HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, cs));
@@ -4713,10 +4708,10 @@ TEST_CASE ("unit/navigate_vanguard") {
   bots.InitQuota ();
   cv_quota.Set (10);
 
-  bots.Addbot ("VanA", Difficulty::Normal, Personality::Normal, Team::CT, true);
-  bots.Addbot ("VanB", Difficulty::Normal, Personality::Normal, Team::CT, true);
-  bots.Addbot ("VanE1", Difficulty::Normal, Personality::Normal, Team::Terrorist, true);
-  bots.Addbot ("VanE2", Difficulty::Normal, Personality::Normal, Team::Terrorist, true);
+  bots.Addbot ("VanA", Difficulty::Normal, Personality::Normal, Team::Allies, true);
+  bots.Addbot ("VanB", Difficulty::Normal, Personality::Normal, Team::Allies, true);
+  bots.Addbot ("VanE1", Difficulty::Normal, Personality::Normal, Team::Axis, true);
+  bots.Addbot ("VanE2", Difficulty::Normal, Personality::Normal, Team::Axis, true);
 
   Bot *bot = nullptr, *mate = nullptr, *foe1 = nullptr, *foe2 = nullptr;
 
@@ -4749,14 +4744,14 @@ TEST_CASE ("unit/navigate_vanguard") {
     return false;
   });
 
-  bot->team_ = Team::CT;
-  mate->team_ = Team::CT;
-  foe1->team_ = Team::Terrorist;
-  foe2->team_ = Team::Terrorist;
-  testhost::SetTeam (bot->Ent (), Team::CT);
-  testhost::SetTeam (mate->Ent (), Team::CT);
-  testhost::SetTeam (foe1->Ent (), Team::Terrorist);
-  testhost::SetTeam (foe2->Ent (), Team::Terrorist);
+  bot->team_ = Team::Allies;
+  mate->team_ = Team::Allies;
+  foe1->team_ = Team::Axis;
+  foe2->team_ = Team::Axis;
+  testhost::SetTeam (bot->Ent (), Team::Allies);
+  testhost::SetTeam (mate->Ent (), Team::Allies);
+  testhost::SetTeam (foe1->Ent (), Team::Axis);
+  testhost::SetTeam (foe2->Ent (), Team::Axis);
 
   auto prep_van = [] (Bot *target, const ystl::Vector &pos) {
     target->pev->origin = pos;
@@ -4992,9 +4987,9 @@ TEST_CASE ("unit/navigate_summit") {
   testhost::FakeEngine engine;
   engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
 
-  // hostage map plus doors for the alternative and exemption legs
-  edict_t *hostage_seed = engine.SpawnEntity ("hostage_entity");
-  HOST_REQUIRE (hostage_seed != nullptr);
+  // an entity that blocks the hull, plus doors for the alternative and exemption legs
+  edict_t *blocker = engine.SpawnEntity ("info_target");
+  HOST_REQUIRE (blocker != nullptr);
   edict_t *door = engine.SpawnEntity ("func_door");
   HOST_REQUIRE (door != nullptr);
 
@@ -5039,8 +5034,8 @@ TEST_CASE ("unit/navigate_summit") {
   bots.InitQuota ();
   cv_quota.Set (10);
 
-  bots.Addbot ("SumA", Difficulty::Normal, Personality::Normal, Team::CT, true);
-  bots.Addbot ("SumB", Difficulty::Normal, Personality::Normal, Team::CT, true);
+  bots.Addbot ("SumA", Difficulty::Normal, Personality::Normal, Team::Allies, true);
+  bots.Addbot ("SumB", Difficulty::Normal, Personality::Normal, Team::Allies, true);
 
   Bot *bot = nullptr, *mate = nullptr;
 
@@ -5067,10 +5062,10 @@ TEST_CASE ("unit/navigate_summit") {
     return false;
   });
 
-  bot->team_ = Team::CT;
-  mate->team_ = Team::CT;
-  testhost::SetTeam (bot->Ent (), Team::CT);
-  testhost::SetTeam (mate->Ent (), Team::CT);
+  bot->team_ = Team::Allies;
+  mate->team_ = Team::Allies;
+  testhost::SetTeam (bot->Ent (), Team::Allies);
+  testhost::SetTeam (mate->Ent (), Team::Allies);
 
   auto prep_summit = [] (Bot *target, const ystl::Vector &pos) {
     target->pev->origin = pos;
@@ -5259,7 +5254,7 @@ TEST_CASE ("unit/navigate_summit") {
   engine.AdvanceTime (0.15f);
   graph.paths_[0].radius = 0.0f;
 
-  // ...slopes tilt the forward trace, hostages are exempt...
+  // ...slopes tilt the forward trace...
   bot->pev->groundentity = door;
   engine.SetTraceLineHook ([&] (const float *v1, const float *v2, int no_monsters, edict_t *skip, TraceResult *out) {
     (void)no_monsters;
@@ -5290,7 +5285,7 @@ TEST_CASE ("unit/navigate_summit") {
     out->vecEndPos.x = v1[0] + (v2[0] - v1[0]) * 0.5f;
     out->vecEndPos.y = v1[1] + (v2[1] - v1[1]) * 0.5f;
     out->vecEndPos.z = v1[2] + (v2[2] - v1[2]) * 0.5f;
-    out->pHit = hostage_seed;
+    out->pHit = blocker;
   });
   engine.AdvanceTime (0.15f);
   CHECK (NavigateHook::BlockedForward (*bot, ystl::Vector (1.0f, 0.0f, 0.0f)) == nullptr);
@@ -5684,7 +5679,7 @@ TEST_CASE ("unit/navigate_relay") {
 
   auto bot = CreateNavBot ("RelayBot", ystl::Vector (0.0f, 0.0f, 0.0f));
   HOST_REQUIRE (bot.get () != nullptr);
-  NavigateHook::SetTeam (*bot, Team::CT);
+  NavigateHook::SetTeam (*bot, Team::Allies);
   NavigateHook::ChangeNode (*bot, 0);
 
   // ...a sealed destination retargets the search to a free node...

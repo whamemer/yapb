@@ -105,7 +105,7 @@ TEST_CASE ("unit/funmode_modes") {
   fun_mode.SetMode (FunModeId::Off);
 
   // tron/stoned work off the client table, ghosts need real bots
-  bots.Addbot ("FunT", Difficulty::Normal, Personality::Normal, Team::Terrorist, true);
+  bots.Addbot ("FunT", Difficulty::Normal, Personality::Normal, Team::Axis, true);
   HOST_REQUIRE (testhost::PumpBots (engine, 1));
 
   Bot *bot = nullptr;
@@ -124,10 +124,10 @@ TEST_CASE ("unit/funmode_modes") {
   t->v.flags |= FL_ONGROUND;
   c->v.flags |= FL_ONGROUND;
   clients.Update ();
-  testhost::SetTeam (t, Team::Terrorist);
-  testhost::SetTeam (c, Team::CT);
+  testhost::SetTeam (t, Team::Axis);
+  testhost::SetTeam (c, Team::Allies);
 
-  // tron glows red terrorists and blue cts, skipping the glowing
+  // tron glows red axis and blue allies, skipping the glowing
   cv_fun_mode.Set ("tronisback");
   fun_mode.Update ();
   CHECK (t->v.renderfx == kRenderFxGlowShell);

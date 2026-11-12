@@ -205,11 +205,6 @@ TEST_CASE ("unit/engine_entities") {
 
   // map entities before activation: the level scan derives map flags
   // and the breakable seed list from them
-  edict_t *bomb_target = engine.SpawnEntity ("func_bomb_target");
-  HOST_REQUIRE (bomb_target != nullptr);
-  edict_t *vip_zone = engine.SpawnEntity ("func_vip_safetyzone");
-  HOST_REQUIRE (vip_zone != nullptr);
-
   edict_t *seeded = engine.SpawnEntity ("func_breakable");
   HOST_REQUIRE (seeded != nullptr);
   seeded->v.health = 50.0f;
@@ -287,7 +282,7 @@ TEST_CASE ("unit/engine_entities") {
 
   CHECK (!game.IsPlayerEntity (nullptr));
 
-  // monster flag, with the hostage exemption
+  // monster flag
   edict_t *zombie = engine.SpawnEntity ("monster_zombie");
   HOST_REQUIRE (zombie != nullptr);
   zombie->v.flags = FL_MONSTER;
@@ -580,22 +575,14 @@ TEST_CASE ("unit/engine_spawn") {
   // level scan branches + spawn hooks, one activation
   testhost::FakeEngine engine;
   engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
-  edict_t *ct_spawn = engine.SpawnEntity ("info_player_start");
-  HOST_REQUIRE (ct_spawn != nullptr);
-  edict_t *t_spawn = engine.SpawnEntity ("info_player_deathmatch");
-  HOST_REQUIRE (t_spawn != nullptr);
-  edict_t *vip_safe = engine.SpawnEntity ("info_vip_safetyzone");
-  HOST_REQUIRE (vip_safe != nullptr);
-  edict_t *hostage = engine.SpawnEntity ("hostage_entity");
-  HOST_REQUIRE (hostage != nullptr);
-  edict_t *escape = engine.SpawnEntity ("func_escapezone");
-  HOST_REQUIRE (escape != nullptr);
+  edict_t *allies_spawn = engine.SpawnEntity ("info_player_allies");
+  HOST_REQUIRE (allies_spawn != nullptr);
+  edict_t *axis_spawn = engine.SpawnEntity ("info_player_axis");
+  HOST_REQUIRE (axis_spawn != nullptr);
   edict_t *door = engine.SpawnEntity ("func_door");
   HOST_REQUIRE (door != nullptr);
   edict_t *button = engine.SpawnEntity ("func_button");
   HOST_REQUIRE (button != nullptr);
-  edict_t *bomb_target = engine.SpawnEntity ("func_bomb_target");
-  HOST_REQUIRE (bomb_target != nullptr);
   edict_t *brk = engine.SpawnEntity ("func_breakable");
   HOST_REQUIRE (brk != nullptr);
   brk->v.health = 50.0f;
@@ -613,10 +600,10 @@ TEST_CASE ("unit/engine_spawn") {
   table.pfnServerActivate (engine.EdictList (), engine.EdictCount (), 16);
 
   // spawn draw models
-  CHECK (ct_spawn->v.rendermode == kRenderTransAlpha);
-  CHECK (ct_spawn->v.renderamt == 127);
-  CHECK ((ct_spawn->v.effects & EF_NODRAW) != 0);
-  CHECK (t_spawn->v.rendermode == kRenderTransAlpha);
+  CHECK (allies_spawn->v.rendermode == kRenderTransAlpha);
+  CHECK (allies_spawn->v.renderamt == 127);
+  CHECK ((allies_spawn->v.effects & EF_NODRAW) != 0);
+  CHECK (axis_spawn->v.rendermode == kRenderTransAlpha);
   // map flags from the scan
   CHECK (game.MapIs (MapFlags::HasDoors));
   CHECK (game.MapIs (MapFlags::HasButtons));
@@ -644,22 +631,20 @@ TEST_CASE ("unit/engine_spawn") {
   CHECK (game.GetStartEntity () == engine.EdictList ());
 
   // spawn counting through the dll hook
-  CHECK (game.GetSpawnCount (Team::CT) == 0);
-  CHECK (game.GetSpawnCount (Team::Terrorist) == 0);
-  table.pfnSpawn (ct_spawn);
-  table.pfnSpawn (t_spawn);
-  CHECK (game.GetSpawnCount (Team::CT) == 1);
-  CHECK (game.GetSpawnCount (Team::Terrorist) == 1);
-
-  // the spawns of day of defeat count for the same sides (the quota adds no bots when the count is zero)
-  edict_t *allies_spawn = engine.SpawnEntity ("info_player_allies");
-  edict_t *axis_spawn = engine.SpawnEntity ("info_player_axis");
-  HOST_REQUIRE (allies_spawn != nullptr && axis_spawn != nullptr);
-
+  CHECK (game.GetSpawnCount (Team::Allies) == 0);
+  CHECK (game.GetSpawnCount (Team::Axis) == 0);
   table.pfnSpawn (allies_spawn);
   table.pfnSpawn (axis_spawn);
-  CHECK (game.GetSpawnCount (Team::CT) == 2);
-  CHECK (game.GetSpawnCount (Team::Terrorist) == 2);
+  CHECK (game.GetSpawnCount (Team::Allies) == 1);
+  CHECK (game.GetSpawnCount (Team::Axis) == 1);
+
+  // the generic spawns of half-life belong to no side (the quota adds no bots when the count is zero)
+  edict_t *generic_spawn = engine.SpawnEntity ("info_player_deathmatch");
+  HOST_REQUIRE (generic_spawn != nullptr);
+
+  table.pfnSpawn (generic_spawn);
+  CHECK (game.GetSpawnCount (Team::Allies) == 1);
+  CHECK (game.GetSpawnCount (Team::Axis) == 1);
 
   table.pfnServerDeactivate ();
   testhost::CloseFakeGame (cs);

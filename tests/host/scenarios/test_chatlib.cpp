@@ -241,9 +241,9 @@ TEST_CASE ("unit/chatlib_bot") {
   BootChat (engine, cs);
   InjectKeyword ("XYZZYQ", "Hi there");
 
-  bots.Addbot ("ChatB", Difficulty::Normal, Personality::Normal, Team::Terrorist, true);
-  bots.Addbot ("ChatC", Difficulty::Normal, Personality::Normal, Team::Terrorist, true);
-  bots.Addbot ("ChatD", Difficulty::Normal, Personality::Normal, Team::CT, true);
+  bots.Addbot ("ChatB", Difficulty::Normal, Personality::Normal, Team::Axis, true);
+  bots.Addbot ("ChatC", Difficulty::Normal, Personality::Normal, Team::Axis, true);
+  bots.Addbot ("ChatD", Difficulty::Normal, Personality::Normal, Team::Allies, true);
   HOST_REQUIRE (testhost::PumpBots (engine, 3));
 
   Bot *b = testhost::FindBot ("ChatB");
@@ -258,9 +258,9 @@ TEST_CASE ("unit/chatlib_bot") {
   human->v.frags = 10.0f;
   clients.Update ();
 
-  testhost::SetTeam (human, Team::Terrorist);
-  testhost::SetTeam (human, Team::Terrorist);
-  b->team_ = Team::Terrorist;
+  testhost::SetTeam (human, Team::Axis);
+  testhost::SetTeam (human, Team::Axis);
+  b->team_ = Team::Axis;
 
   // chat off freezes the buffer
   ChatHook::ChatBuffer (*b) = "SENTINEL";
@@ -383,7 +383,7 @@ TEST_CASE ("unit/chat_api") {
 
   BootChat (engine, cs);
 
-  bots.Addbot ("ChatApi", Difficulty::Normal, Personality::Normal, Team::Terrorist, true);
+  bots.Addbot ("ChatApi", Difficulty::Normal, Personality::Normal, Team::Axis, true);
   HOST_REQUIRE (testhost::PumpBots (engine, 1));
 
   Bot *bot = testhost::FindBot ("ChatApi");
@@ -395,8 +395,8 @@ TEST_CASE ("unit/chat_api") {
   human->v.health = 100.0f;
   human->v.deadflag = DEAD_NO;
   clients.Update ();
-  testhost::SetTeam (human, Team::Terrorist);
-  testhost::SetTeam (human, Team::Terrorist);
+  testhost::SetTeam (human, Team::Axis);
+  testhost::SetTeam (human, Team::Axis);
   clients.Update ();
 
   cv_chat.Set (1);
@@ -493,11 +493,11 @@ TEST_CASE ("unit/chat_api") {
   CHECK (bot->SetChatMode (BotChatMode::Auto));
   ChatProbe::Reset ();
   bot->is_alive_ = true;
-  bot->team_ = Team::Terrorist;
+  bot->team_ = Team::Axis;
   bot->pev->health = 100.0f;
   bot->pev->deadflag = DEAD_NO;
-  testhost::SetTeam (bot->Ent (), Team::Terrorist);
-  testhost::SetTeam (bot->Ent (), Team::Terrorist);
+  testhost::SetTeam (bot->Ent (), Team::Axis);
+  testhost::SetTeam (bot->Ent (), Team::Axis);
   clients.Update ();
   bot->say_text_buffer_.entity_index = -1;
   bot->say_text_buffer_.say_text.clear ();
@@ -615,14 +615,14 @@ TEST_CASE ("unit/chatlib_banks") {
   // every exact buffer assert below (dice legs are covered above)
   cv_language.Set ("xx");
 
-  bots.Addbot ("BankB", Difficulty::Normal, Personality::Normal, Team::Terrorist, true);
+  bots.Addbot ("BankB", Difficulty::Normal, Personality::Normal, Team::Axis, true);
   HOST_REQUIRE (testhost::PumpBots (engine, 1));
 
   Bot *bot = testhost::FindBot ("BankB");
   HOST_REQUIRE (bot != nullptr);
-  bot->team_ = Team::Terrorist;
+  bot->team_ = Team::Axis;
   clients.Update ();
-  testhost::SetTeam (bot->Ent (), Team::Terrorist);
+  testhost::SetTeam (bot->Ent (), Team::Axis);
 
   edict_t *foe = game.CreateFakeClient ("BankFoe");
   HOST_REQUIRE (!game.IsNullEntity (foe));
@@ -631,7 +631,7 @@ TEST_CASE ("unit/chatlib_banks") {
   foe->v.deadflag = DEAD_NO;
   foe->v.origin = ystl::Vector (300.0f, 0.0f, 0.0f);
   clients.Update ();
-  testhost::SetTeam (foe, Team::CT);
+  testhost::SetTeam (foe, Team::Allies);
 
   edict_t *human = game.CreateFakeClient ("BankHuman");
   HOST_REQUIRE (!game.IsNullEntity (human));
@@ -640,7 +640,7 @@ TEST_CASE ("unit/chatlib_banks") {
   human->v.deadflag = DEAD_NO;
   human->v.origin = ystl::Vector (200.0f, 0.0f, 0.0f);
   clients.Update ();
-  testhost::SetTeam (human, Team::Terrorist);
+  testhost::SetTeam (human, Team::Axis);
 
   // the game name rides the %d marker
   ystl::rg.force_chance (false);

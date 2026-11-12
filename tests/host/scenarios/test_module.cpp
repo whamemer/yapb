@@ -138,7 +138,7 @@ TEST_CASE ("unit/module_api") {
   CHECK (api->GetNodeOrigin (99) == nullptr);
 
   // ...a live bot answers identity, node and goal queries...
-  bots.Addbot ("ModA", Difficulty::Normal, Personality::Normal, Team::CT, true);
+  bots.Addbot ("ModA", Difficulty::Normal, Personality::Normal, Team::Allies, true);
   HOST_REQUIRE (testhost::PumpBots (engine, 1));
 
   Bot *bot = nullptr;
@@ -148,7 +148,7 @@ TEST_CASE ("unit/module_api") {
     return true;
   });
   HOST_REQUIRE (bot != nullptr);
-  bot->team_ = Team::CT;
+  bot->team_ = Team::Allies;
 
   const int slot = game.IndexOfPlayer (bot->Ent ()) + 1;
   CHECK (api->IsBotsInGame ());

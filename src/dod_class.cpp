@@ -56,7 +56,7 @@ int Bot::DodPickClass (int exclude) const {
   // the limits and the masks of the server (mp_limit..., mp_alliesclasses, mp_axisclasses, mp_combinemglimits) let the bot take
   constexpr int kRoles = static_cast<int> (DodClassRole::Count);
 
-  const bool allies = team_ == Team::CT;
+  const bool allies = team_ == Team::Allies;
   const bool brit = (dod_allies_code_ & 4) != 0;
   const bool axis_para = (dod_axis_code_ & 1) != 0;
   const auto faction = allies ? (brit ? DodFaction::Brit : DodFaction::Us) : DodFaction::Axis;

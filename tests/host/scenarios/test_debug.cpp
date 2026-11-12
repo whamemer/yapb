@@ -77,7 +77,7 @@ TEST_CASE ("unit/debug_panel") {
   botdebug.SetString (DebugChannel::Legs, 1, "legs");
 
   // ...a live bot fills every channel from default state...
-  bots.Addbot ("Dbg", Difficulty::Normal, Personality::Normal, Team::CT, true);
+  bots.Addbot ("Dbg", Difficulty::Normal, Personality::Normal, Team::Allies, true);
   HOST_REQUIRE (testhost::PumpBots (engine, 1));
 
   Bot *bot = nullptr;
@@ -87,7 +87,7 @@ TEST_CASE ("unit/debug_panel") {
     return true;
   });
   HOST_REQUIRE (bot != nullptr);
-  bot->team_ = Team::CT;
+  bot->team_ = Team::Allies;
 
   botdebug.Update (bot);
   botdebug.Render (bot->Ent (), "spectator");

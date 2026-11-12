@@ -62,10 +62,10 @@ CommandResult Control::CmdKickBot () {
 
   // if team is specified, kick from specified tram
   if (Arg<ystl::StringRef> (alias).ends_with ("_all") || Arg<GameTeam> (team) == GameTeam::Allies) {
-    bots.KickFromTeam (Team::CT);
+    bots.KickFromTeam (Team::Allies);
   }
   else if (Arg<ystl::StringRef> (alias).ends_with ("_axi") || Arg<GameTeam> (team) == GameTeam::Axis) {
-    bots.KickFromTeam (Team::Terrorist);
+    bots.KickFromTeam (Team::Axis);
   }
   else {
     bots.BalancedKickRandom (true);
@@ -85,10 +85,10 @@ CommandResult Control::CmdKickBots () {
 
   // if team is specified, kick from specified tram
   if (Arg<ystl::StringRef> (alias).ends_with ("_all") || Arg<GameTeam> (team) == GameTeam::Allies) {
-    bots.KickFromTeam (Team::CT, true);
+    bots.KickFromTeam (Team::Allies, true);
   }
   else if (Arg<ystl::StringRef> (alias).ends_with ("_axi") || Arg<GameTeam> (team) == GameTeam::Axis) {
-    bots.KickFromTeam (Team::Terrorist, true);
+    bots.KickFromTeam (Team::Axis, true);
   }
   else {
     bots.KickEveryone (kick_instant);
@@ -109,10 +109,10 @@ CommandResult Control::CmdKillBots () {
 
   // if team is specified, kick from specified tram
   if (Arg<ystl::StringRef> (alias).ends_with ("_all") || Arg<GameTeam> (team) == GameTeam::Allies) {
-    bots.KillAllBots (Team::CT, silent_kill);
+    bots.KillAllBots (Team::Allies, silent_kill);
   }
   else if (Arg<ystl::StringRef> (alias).ends_with ("_axi") || Arg<GameTeam> (team) == GameTeam::Axis) {
-    bots.KillAllBots (Team::Terrorist, silent_kill);
+    bots.KillAllBots (Team::Axis, silent_kill);
   }
   else {
     bots.KillAllBots (Team::Invalid, silent_kill);
@@ -345,7 +345,7 @@ CommandResult Control::CmdDodReport () {
 
   for (auto &bot : bots) {
     if (const auto *entry = dod::FindClass (bot.pev->playerclass)) {
-      ++roles[bot.team_ == Team::CT ? 0 : 1][static_cast<int> (entry->role)];
+      ++roles[bot.team_ == Team::Allies ? 0 : 1][static_cast<int> (entry->role)];
     }
   }
 
@@ -2521,12 +2521,12 @@ CommandResult Control::MenuGraphType (int item) {
     break;
 
   case 2:
-    graph.Add (NodeAddFlag::TOnly);
+    graph.Add (NodeAddFlag::AxisOnly);
     ShowMenu (MenuId::NodeType);
     break;
 
   case 3:
-    graph.Add (NodeAddFlag::CTOnly);
+    graph.Add (NodeAddFlag::AlliesOnly);
     ShowMenu (MenuId::NodeType);
     break;
 
@@ -2602,23 +2602,23 @@ CommandResult Control::MenuGraphFlag (int item) {
 
   switch (item) {
   case 1:
-    if (has_flag (graph[nearest].flags, NodeFlag::CTOnly)) {
-      graph.ToggleFlags (NodeFlag::CTOnly);
-      graph.ToggleFlags (NodeFlag::TerroristOnly);
+    if (has_flag (graph[nearest].flags, NodeFlag::AlliesOnly)) {
+      graph.ToggleFlags (NodeFlag::AlliesOnly);
+      graph.ToggleFlags (NodeFlag::AxisOnly);
     }
     else {
-      graph.ToggleFlags (NodeFlag::TerroristOnly);
+      graph.ToggleFlags (NodeFlag::AxisOnly);
     }
     ShowMenu (MenuId::NodeFlag);
     break;
 
   case 2:
-    if (has_flag (graph[nearest].flags, NodeFlag::TerroristOnly)) {
-      graph.ToggleFlags (NodeFlag::TerroristOnly);
-      graph.ToggleFlags (NodeFlag::CTOnly);
+    if (has_flag (graph[nearest].flags, NodeFlag::AxisOnly)) {
+      graph.ToggleFlags (NodeFlag::AxisOnly);
+      graph.ToggleFlags (NodeFlag::AlliesOnly);
     }
     else {
-      graph.ToggleFlags (NodeFlag::CTOnly);
+      graph.ToggleFlags (NodeFlag::AlliesOnly);
     }
     ShowMenu (MenuId::NodeFlag);
     break;
@@ -3126,7 +3126,7 @@ void Control::KickBotByMenu (int requested_page) {
     }
     menu_keys |= static_cast<uint32_t> (ystl::bit (menu_slot));
 
-    const ystl::StringRef team_suffix = (bot->team_ == Team::CT) ? " \\y(Allies)\\w" : " \\r(Axis)\\w";
+    const ystl::StringRef team_suffix = (bot->team_ == Team::Allies) ? " \\y(Allies)\\w" : " \\r(Axis)\\w";
     menu_text.appendf ("\\r%1.1d. \\w%s%s\n", menu_slot + 1, bot->pev->netname.chars (), team_suffix);
   }
   menu_text.append ("\n");
@@ -3446,7 +3446,7 @@ bool Control::HandleMenuCommands (edict_t *ent) {
 }
 
 void Control::EnableDrawModels (bool enable) {
-  constexpr ystl::FixedArray<ystl::StringRef, 3> entities { "info_player_start", "info_player_deathmatch", "info_vip_start" };
+  constexpr ystl::FixedArray<ystl::StringRef, 2> entities { "info_player_allies", "info_player_axis" };
 
   if (enable) {
     game.SetPlayerStartDrawModels ();

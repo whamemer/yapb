@@ -74,7 +74,7 @@ void MessageDispatch::NetMsgDeathMsg () {
 }
 
 void MessageDispatch::NetMsgHltv () {
-  // this message gets sent when new round is started in modern cs versions
+  // the game sends this message to the spectators (the proxies of hltv); two zeros mean that a new round is started
 
   enum args {
     players = 0,

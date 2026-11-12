@@ -377,13 +377,13 @@ void Bot::TaskNormal () {
         bool camping_allowed = true;
 
         // check if it's not allowed for this team to camp here
-        if (team_ == Team::Terrorist) {
-          if (has_flag (path_flags_, NodeFlag::CTOnly)) {
+        if (team_ == Team::Axis) {
+          if (has_flag (path_flags_, NodeFlag::AlliesOnly)) {
             camping_allowed = false;
           }
         }
         else {
-          if (has_flag (path_flags_, NodeFlag::TerroristOnly)) {
+          if (has_flag (path_flags_, NodeFlag::AxisOnly)) {
             camping_allowed = false;
           }
         }

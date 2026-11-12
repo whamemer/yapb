@@ -284,7 +284,6 @@ public:
       }
       const auto side = Arg<ystl::StringRef> (index);
 
-      // the allies are the ct side of the bot, the axis the terrorist one
       if (side == "all" || side == "allies") {
         return GameTeam::Allies;
       }

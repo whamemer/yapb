@@ -163,7 +163,7 @@ TEST_CASE ("unit/vision_angles") {
 
   BootVision (engine, cs);
 
-  bots.Addbot ("VisA", Difficulty::Normal, Personality::Normal, Team::Terrorist, true);
+  bots.Addbot ("VisA", Difficulty::Normal, Personality::Normal, Team::Axis, true);
   HOST_REQUIRE (testhost::PumpBots (engine, 1));
 
   Bot *bot = testhost::FindBot ("VisA");
@@ -255,7 +255,7 @@ TEST_CASE ("unit/vision_sees") {
 
   BootVision (engine, cs);
 
-  bots.Addbot ("VisS", Difficulty::Normal, Personality::Normal, Team::Terrorist, true);
+  bots.Addbot ("VisS", Difficulty::Normal, Personality::Normal, Team::Axis, true);
   HOST_REQUIRE (testhost::PumpBots (engine, 1));
 
   Bot *bot = testhost::FindBot ("VisS");
@@ -306,7 +306,7 @@ TEST_CASE ("unit/vision_aim") {
 
   BootVision (engine, cs);
 
-  bots.Addbot ("VisM", Difficulty::Normal, Personality::Normal, Team::Terrorist, true);
+  bots.Addbot ("VisM", Difficulty::Normal, Personality::Normal, Team::Axis, true);
   HOST_REQUIRE (testhost::PumpBots (engine, 1));
 
   Bot *bot = testhost::FindBot ("VisM");
@@ -403,7 +403,7 @@ TEST_CASE ("unit/vision_drift") {
 
   BootVision (engine, cs);
 
-  bots.Addbot ("VisD", Difficulty::Normal, Personality::Normal, Team::Terrorist, true);
+  bots.Addbot ("VisD", Difficulty::Normal, Personality::Normal, Team::Axis, true);
   HOST_REQUIRE (testhost::PumpBots (engine, 1));
 
   Bot *bot = testhost::FindBot ("VisD");
@@ -482,7 +482,7 @@ TEST_CASE ("unit/vision_nav") {
   planner.Init ();
   practice.Load ();
 
-  bots.Addbot ("VisN", Difficulty::Normal, Personality::Normal, Team::Terrorist, true);
+  bots.Addbot ("VisN", Difficulty::Normal, Personality::Normal, Team::Axis, true);
   HOST_REQUIRE (testhost::PumpBots (engine, 1));
 
   Bot *bot = testhost::FindBot ("VisN");
@@ -491,7 +491,7 @@ TEST_CASE ("unit/vision_nav") {
   bot->pev->view_ofs = ystl::Vector (0.0f, 0.0f, 28.0f);
   bot->pev->v_angle = ystl::Vector (0.0f, 0.0f, 0.0f);
   bot->pev->flags |= FL_ONGROUND;
-  bot->team_ = Team::Terrorist;
+  bot->team_ = Team::Axis;
 
   edict_t *human = game.CreateFakeClient ("VisEnemy");
   HOST_REQUIRE (!game.IsNullEntity (human));
@@ -499,7 +499,7 @@ TEST_CASE ("unit/vision_nav") {
   human->v.health = 100.0f;
   human->v.origin = ystl::Vector (300.0f, 0.0f, 0.0f);
   clients.Update ();
-  testhost::SetTeam (human, Team::CT);
+  testhost::SetTeam (human, Team::Allies);
 
   // walk the chain like the navigate scenario does
   VisionHook::SyncPath (*bot, 0, 3);
@@ -531,13 +531,13 @@ TEST_CASE ("unit/vision_nav") {
   // danger glances commit above the chord with hotspot math inside
   bots.SetEnemySpotted (true);
   bot->num_enemies_left_ = 1;
-  practice.SetIndex (Team::Terrorist, 0, 0, 3);
+  practice.SetIndex (Team::Axis, 0, 0, 3);
   VisionHook::SetAimFlags (*bot, AimFlags::Nav);
   VisionHook::AimDirection (*bot);
   CHECK (VisionHook::LookAt (*bot) == ystl::Vector (300.0f, 0.0f, 17.0f));
 
   // then the walk lookahead takes the two-node point (past the glance)
-  practice.SetIndex (Team::Terrorist, 0, 0, kInvalidNodeIndex);
+  practice.SetIndex (Team::Axis, 0, 0, kInvalidNodeIndex);
   engine.AdvanceTime (12.0f);
 
   // sloped lookahead stays level with the eyes, so pitch does not step with node z

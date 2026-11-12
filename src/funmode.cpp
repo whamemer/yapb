@@ -105,7 +105,7 @@ void FunMode::OnModeChanged () {
 }
 
 void FunMode::ApplyTron () {
-  // light-cycle glow for everyone, red terrorists, blue cts
+  // light-cycle glow for everyone, red axis, blue allies
   for (const auto &client : clients) {
     if (!client.IsUsed () || game.IsNullEntity (client.ent) || !game.IsAliveEntity (client.ent)) {
       continue;
@@ -117,7 +117,7 @@ void FunMode::ApplyTron () {
     }
     pev.renderfx = kRenderFxGlowShell;
     pev.renderamt = 10.0f;
-    pev.rendercolor = client.team == Team::Terrorist ? ystl::Vector (255.0f, 0.0f, 0.0f) : ystl::Vector (0.0f, 0.0f, 255.0f);
+    pev.rendercolor = client.team == Team::Axis ? ystl::Vector (255.0f, 0.0f, 0.0f) : ystl::Vector (0.0f, 0.0f, 255.0f);
   }
 }
 

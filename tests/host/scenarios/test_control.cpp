@@ -20,7 +20,7 @@ namespace bot {
 
 namespace {
 
-// eight-node flagged chain: T-only, CT-only and goal keep checkNodes happy
+// eight-node flagged chain: axis-only, allies-only and goal keep checkNodes happy
 void BuildControlGraph () {
   graph.Reset ();
 
@@ -35,8 +35,8 @@ void BuildControlGraph () {
     }
     graph.paths_.push (path);
   }
-  graph.paths_[1].flags |= NodeFlag::TerroristOnly;
-  graph.paths_[2].flags |= NodeFlag::CTOnly;
+  graph.paths_[1].flags |= NodeFlag::AxisOnly;
+  graph.paths_[2].flags |= NodeFlag::AlliesOnly;
   graph.paths_[3].flags |= NodeFlag::Goal;
 
   auto link = [] (int from, int to, int distance) {
@@ -166,7 +166,7 @@ void PrepControlBot (Bot *bot, const ystl::Vector &pos) {
   bot->pev->solid = SOLID_BBOX;
   bot->pev->movetype = MOVETYPE_WALK;
   bot->is_alive_ = true;
-  bot->team_ = Team::CT;
+  bot->team_ = Team::Allies;
 }
 
 } // namespace
@@ -850,7 +850,7 @@ TEST_CASE ("unit/control_botops") {
     int seen = 0;
 
     bots.ForEach ([&] (Bot *bot) {
-      const Team want = (seen == 0) ? Team::CT : Team::Terrorist;
+      const Team want = (seen == 0) ? Team::Allies : Team::Axis;
 
       testhost::SetTeam (bot->Ent (), want);
       ++seen;
@@ -864,9 +864,9 @@ TEST_CASE ("unit/control_botops") {
   RunCmd (engine, { "yb", "kick_all" });
   RunCmd (engine, { "yb", "kick_axi" });
   RunCmd (engine, { "yb", "kick", "2" });
-  RunCmd (engine, { "yb", "kick", "ct" });
+  RunCmd (engine, { "yb", "kick", "allies" });
   RunCmd (engine, { "yb", "kick", "1" });
-  RunCmd (engine, { "yb", "kick", "t" });
+  RunCmd (engine, { "yb", "kick", "axis" });
   DrainPrints (engine);
   CHECK (bots.GetBotCount () == 3); // kicks are record-only, the roster stays
 
@@ -1206,9 +1206,8 @@ TEST_CASE ("unit/control_nodeops") {
   BootControl (engine, cs);
   CleanupControlFiles ();
 
-  HOST_REQUIRE (engine.SpawnEntity ("info_player_start") != nullptr);
-  HOST_REQUIRE (engine.SpawnEntity ("info_player_deathmatch") != nullptr);
-  HOST_REQUIRE (engine.SpawnEntity ("info_vip_start") != nullptr);
+  HOST_REQUIRE (engine.SpawnEntity ("info_player_allies") != nullptr);
+  HOST_REQUIRE (engine.SpawnEntity ("info_player_axis") != nullptr);
 
   const int quota_before = cv_quota.As<int> ();
   const float roundtime_before = mp_roundtime.As<float> ();
@@ -1685,16 +1684,16 @@ TEST_CASE ("unit/control_menuflow") {
 
   bots.ForEach ([&] (Bot *bot) {
     PrepControlBot (bot, ystl::Vector (0.0f, 0.0f, 0.0f));
-    testhost::SetTeam (bot->Ent (), Team::CT);
-    testhost::SetTeam (bot->Ent (), Team::CT);
+    testhost::SetTeam (bot->Ent (), Team::Allies);
+    testhost::SetTeam (bot->Ent (), Team::Allies);
     cmd_bot = bot;
     return false;
   });
   HOST_REQUIRE (cmd_bot != nullptr);
   clients.Update (); // resync Alive after the manual prep above
 
-  testhost::SetTeam (one, Team::CT);
-  testhost::SetTeam (one, Team::CT);
+  testhost::SetTeam (one, Team::Allies);
+  testhost::SetTeam (one, Team::Allies);
   one->v.origin = ystl::Vector (100.0f, 0.0f, 0.0f);
 
   RunCmdAs (engine, one, { "yb", "menu", "cmd" });
@@ -1938,7 +1937,7 @@ TEST_CASE ("unit/control_pageflow") {
   const int flag_node = graph.GetEditorNearest ();
   const float z_before = graph[flag_node].origin.z;
 
-  graph.paths_[static_cast<size_t> (flag_node)].flags |= NodeFlag::CTOnly;
+  graph.paths_[static_cast<size_t> (flag_node)].flags |= NodeFlag::AlliesOnly;
   CHECK (pick (editor, "1")); // allies holder swaps to the axis
   CHECK (clients[editor].MenuId == MenuId::NodeFlag);
   CHECK (pick (editor, "2")); // axis holder swaps back to the allies

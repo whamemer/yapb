@@ -390,7 +390,7 @@ public:
 
   // get real gamedll team (matches gamedll indices)
   Team GetPlayerTeamGame (edict_t *ent) const {
-    return GetRealPlayerTeam (ent) + Team::CT;
+    return GetRealPlayerTeam (ent) + Team::Allies;
   }
 
   // sets the precache to uninitialized

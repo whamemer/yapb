@@ -2160,7 +2160,7 @@ void Bot::FindValidNode () {
     constexpr int kMaxDamageValue = PracticeLimit::kDamage;
 
     // increase danger for both teams
-    for (auto team = Team::Terrorist; team < Team::Num; ++team) {
+    for (auto team = Team::Axis; team < Team::Num; ++team) {
       int damage_value = practice.GetDamage (team, current_node_index_, current_node_index_);
       damage_value = ystl::clamp (damage_value + 100, 0, kMaxDamageValue);
 
@@ -3059,7 +3059,7 @@ void Bot::SetPathOrigin () {
 }
 
 edict_t *Bot::IsBlockedForward (const ystl::Vector &normal, bool include_doors) {
-  // checks if bot is blocked in its movement direction (teammates block, doors only when include_doors, hostages never for CT)
+  // checks if bot is blocked in its movement direction (teammates block, doors only when include_doors)
 
   constexpr float kTraceDistance = 24.0f;
   constexpr float kSlopeThreshold = 0.9f;

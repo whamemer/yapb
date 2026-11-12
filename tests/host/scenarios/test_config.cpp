@@ -279,7 +279,7 @@ TEST_CASE ("unit/config_files") {
   edict_t *ent = game.CreateFakeClient ("CfgBot");
   HOST_REQUIRE (!game.IsNullEntity (ent));
 
-  auto bot = ystl::make_unique<Bot> (ent, Difficulty::Normal, Personality::Normal, Team::CT, false);
+  auto bot = ystl::make_unique<Bot> (ent, Difficulty::Normal, Personality::Normal, Team::Allies, false);
   HOST_REQUIRE (bot.get () != nullptr && bot->Index () == 0);
 
   conf.ClearUsedName (bot.get ());

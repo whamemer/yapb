@@ -114,12 +114,7 @@ void Game::LevelInitialize (edict_t *entities, int max) {
     if (classname == "worldspawn") {
       start_entity_ = ent;
     }
-    else if (classname == "info_player_start") {
-      ent->v.rendermode = kRenderTransAlpha; // set its render mode to transparency
-      ent->v.renderamt = 127; // set its transparency amount
-      ent->v.effects |= EF_NODRAW;
-    }
-    else if (classname == "info_player_deathmatch") {
+    else if (classname == "info_player_allies" || classname == "info_player_axis") {
       ent->v.rendermode = kRenderTransAlpha; // set its render mode to transparency
       ent->v.renderamt = 127; // set its transparency amount
       ent->v.effects |= EF_NODRAW;
@@ -142,9 +137,6 @@ void Game::LevelInitialize (edict_t *entities, int max) {
 }
 
 void Game::OnSpawnEntity (edict_t *ent) {
-  constexpr auto kEntityInfoPlayerStart = ystl::StringRef::fnv1a32 ("info_player_start");
-  constexpr auto kEntityInfoVIPStart = ystl::StringRef::fnv1a32 ("info_vip_start");
-  constexpr auto kEntityInfoPlayerDeathmatch = ystl::StringRef::fnv1a32 ("info_player_deathmatch");
   constexpr auto kEntityInfoPlayerAllies = ystl::StringRef::fnv1a32 ("info_player_allies");
   constexpr auto kEntityInfoPlayerAxis = ystl::StringRef::fnv1a32 ("info_player_axis");
   constexpr auto kEntityWorldspawn = ystl::StringRef::fnv1a32 ("worldspawn");
@@ -158,11 +150,11 @@ void Game::OnSpawnEntity (edict_t *ent) {
   if (class_name_hash == kEntityWorldspawn) {
     start_entity_ = ent;
   }
-  else if (class_name_hash == kEntityInfoPlayerStart || class_name_hash == kEntityInfoVIPStart || class_name_hash == kEntityInfoPlayerAllies) {
-    ++spawn_count_[Team::CT]; // the allies of day of defeat are the ct side of the bot
+  else if (class_name_hash == kEntityInfoPlayerAllies) {
+    ++spawn_count_[Team::Allies];
   }
-  else if (class_name_hash == kEntityInfoPlayerDeathmatch || class_name_hash == kEntityInfoPlayerAxis) {
-    ++spawn_count_[Team::Terrorist];
+  else if (class_name_hash == kEntityInfoPlayerAxis) {
+    ++spawn_count_[Team::Axis];
   }
 }
 
@@ -369,7 +361,7 @@ void Game::RegisterEngineCommand (const char *command, void func ()) {
   // check for hl pre 1.1.0.4, as it's doesn't have pfnaddservercommand and many more stuff we need to work
   if (!ystl::plat.is_valid_ptr (engfuncs.pfnAddServerCommand)) {
     ystl::logger.fatal (
-      "%s's minimum HL engine version is 1.1.0.4 and minimum Counter-Strike is Beta 6.5. Please update your engine / game version.",
+      "%s's minimum HL engine version is 1.1.0.4. Please update your engine / game version.",
       product.name);
   }
   else {
@@ -404,9 +396,8 @@ Team Game::GetRealPlayerTeam (edict_t *ent) const {
 
 void Game::SetPlayerStartDrawModels () {
   static ystl::HashMap<ystl::String, ystl::String> models {
-    { "info_player_start",      "models/player/urban/urban.mdl"   },
-    { "info_player_deathmatch", "models/player/terror/terror.mdl" },
-    { "info_vip_start",         "models/player/vip/vip.mdl"       }
+    { "info_player_allies", "models/player/us-inf/us-inf.mdl"     },
+    { "info_player_axis",   "models/player/axis-inf/axis-inf.mdl" }
   };
 
   for (const auto &pair : models) {
@@ -959,7 +950,7 @@ bool Game::Postload () {
     }
     auto tried_libs = ystl::String::join (libs, ", ");
 
-    ystl::logger.fatal ("Failed to load game library for mod '%s'. Tried: [%s]. Supported mods: czero, cstrike, valve, dod. Get help: %s or email %s",
+    ystl::logger.fatal ("Failed to load game library for mod '%s'. Tried: [%s]. The only supported mod is dod. Get help: %s or email %s",
       modname.chars (), tried_libs.chars (), product.url, product.email);
   }
 

@@ -259,13 +259,13 @@ TEST_CASE ("unit/tasks_core") {
 
   BootTasks (engine, cs);
 
-  bots.Addbot ("TskB", Difficulty::Normal, Personality::Normal, Team::Terrorist, true);
+  bots.Addbot ("TskB", Difficulty::Normal, Personality::Normal, Team::Axis, true);
   HOST_REQUIRE (testhost::PumpBots (engine, 1));
 
   Bot *bot = testhost::FindBot ("TskB");
   HOST_REQUIRE (bot != nullptr);
   bot->pev->origin = ystl::Vector (100.0f, 0.0f, 0.0f);
-  bot->team_ = Team::Terrorist;
+  bot->team_ = Team::Axis;
 
   edict_t *foe = game.CreateFakeClient ("TskFoe");
   HOST_REQUIRE (!game.IsNullEntity (foe));
@@ -275,7 +275,7 @@ TEST_CASE ("unit/tasks_core") {
   foe->v.solid = SOLID_BBOX;
   foe->v.takedamage = DAMAGE_YES;
   clients.Update ();
-  testhost::SetTeam (foe, Team::CT);
+  testhost::SetTeam (foe, Team::Allies);
 
   // a button at hand outranks idling...
   edict_t *btn = engine.SpawnEntity ("func_button");
@@ -317,7 +317,7 @@ TEST_CASE ("unit/tasks_basic") {
 
   BootTasks (engine, cs);
 
-  bots.Addbot ("TskP", Difficulty::Normal, Personality::Normal, Team::Terrorist, true);
+  bots.Addbot ("TskP", Difficulty::Normal, Personality::Normal, Team::Axis, true);
   HOST_REQUIRE (testhost::PumpBots (engine, 1));
 
   Bot *bot = testhost::FindBot ("TskP");
@@ -399,7 +399,7 @@ TEST_CASE ("unit/tasks_duty") {
   cv_quota.Set (10);
   practice.Load ();
 
-  bots.Addbot ("TskD", Difficulty::Normal, Personality::Normal, Team::Terrorist, true);
+  bots.Addbot ("TskD", Difficulty::Normal, Personality::Normal, Team::Axis, true);
   HOST_REQUIRE (testhost::PumpBots (engine, 1));
 
   Bot *bot = testhost::FindBot ("TskD");
@@ -407,7 +407,7 @@ TEST_CASE ("unit/tasks_duty") {
   bot->pev->origin = ystl::Vector (100.0f, 0.0f, 0.0f);
   bot->pev->view_ofs = ystl::Vector (0.0f, 0.0f, 28.0f);
   bot->pev->v_angle = ystl::Vector (0.0f, 0.0f, 0.0f);
-  bot->team_ = Team::Terrorist;
+  bot->team_ = Team::Axis;
 
   edict_t *human = game.CreateFakeClient ("DutyHuman");
   HOST_REQUIRE (!game.IsNullEntity (human));
@@ -415,14 +415,14 @@ TEST_CASE ("unit/tasks_duty") {
   human->v.health = 100.0f;
   human->v.origin = ystl::Vector (200.0f, 0.0f, 0.0f);
   clients.Update ();
-  testhost::SetTeam (human, Team::Terrorist);
+  testhost::SetTeam (human, Team::Axis);
 
   // an empty stack keeps normal...
   TasksHook::Execute (*bot); // empty stack keeps normal
   CHECK (bot->GetTaskId () == TaskId::Normal);
 
   // ...unfollowed follows and itemless pickups end at once
-  bot->team_ = Team::Terrorist;
+  bot->team_ = Team::Axis;
   bot->ClearTasks ();
   bot->StartTask (TaskId::FollowUser, TaskPri::kFollowUser, kInvalidNodeIndex, 0.0f, true);
   TasksHook::Execute (*bot);
@@ -454,7 +454,7 @@ TEST_CASE ("unit/tasks_drills") {
 
   BootTasks (engine, cs);
 
-  bots.Addbot ("TskD", Difficulty::Normal, Personality::Normal, Team::Terrorist, true);
+  bots.Addbot ("TskD", Difficulty::Normal, Personality::Normal, Team::Axis, true);
   HOST_REQUIRE (testhost::PumpBots (engine, 1));
 
   Bot *bot = testhost::FindBot ("TskD");
@@ -462,7 +462,7 @@ TEST_CASE ("unit/tasks_drills") {
   bot->pev->origin = ystl::Vector (100.0f, 0.0f, 0.0f);
   bot->pev->view_ofs = ystl::Vector (0.0f, 0.0f, 28.0f);
   bot->pev->v_angle = ystl::Vector (0.0f, 0.0f, 0.0f);
-  bot->team_ = Team::Terrorist;
+  bot->team_ = Team::Axis;
 
   // no enemy to cover from: the task folds back to normal...
   TasksHook::SetLastEnemy (*bot, nullptr);
@@ -576,13 +576,13 @@ TEST_CASE ("unit/tasks_desires") {
 
   BootTasks (engine, cs);
 
-  bots.Addbot ("TskD", Difficulty::Normal, Personality::Normal, Team::Terrorist, true);
+  bots.Addbot ("TskD", Difficulty::Normal, Personality::Normal, Team::Axis, true);
   HOST_REQUIRE (testhost::PumpBots (engine, 1));
 
   Bot *bot = testhost::FindBot ("TskD");
   HOST_REQUIRE (bot != nullptr);
   bot->pev->origin = ystl::Vector (100.0f, 0.0f, 0.0f);
-  bot->team_ = Team::Terrorist;
+  bot->team_ = Team::Axis;
 
   edict_t *foe = game.CreateFakeClient ("TskDoe");
   HOST_REQUIRE (!game.IsNullEntity (foe));
@@ -590,7 +590,7 @@ TEST_CASE ("unit/tasks_desires") {
   foe->v.health = 100.0f;
   foe->v.origin = ystl::Vector (200.0f, 0.0f, 0.0f);
   clients.Update ();
-  testhost::SetTeam (foe, Team::CT);
+  testhost::SetTeam (foe, Team::Allies);
 
   edict_t *pal = game.CreateFakeClient ("TskPal");
   HOST_REQUIRE (!game.IsNullEntity (pal));
@@ -598,7 +598,7 @@ TEST_CASE ("unit/tasks_desires") {
   pal->v.health = 100.0f;
   pal->v.origin = ystl::Vector (100.0f, 0.0f, 0.0f);
   clients.Update ();
-  testhost::SetTeam (pal, Team::Terrorist);
+  testhost::SetTeam (pal, Team::Axis);
 
   // full health zeroes retreat, high aggression prices the hunt at the cap
   bot->health_value_ = 100.0f;
@@ -633,7 +633,7 @@ TEST_CASE ("unit/tasks_seek") {
 
   BootTasks (engine, cs);
 
-  bots.Addbot ("SkA", Difficulty::Normal, Personality::Normal, Team::Terrorist, true);
+  bots.Addbot ("SkA", Difficulty::Normal, Personality::Normal, Team::Axis, true);
   HOST_REQUIRE (testhost::PumpBots (engine, 1));
 
   Bot *bot = testhost::FindBot ("SkA");
@@ -641,7 +641,7 @@ TEST_CASE ("unit/tasks_seek") {
   bot->pev->origin = ystl::Vector (100.0f, 0.0f, 0.0f);
   bot->pev->view_ofs = ystl::Vector (0.0f, 0.0f, 28.0f);
   bot->pev->v_angle = ystl::Vector (0.0f, 0.0f, 0.0f);
-  bot->team_ = Team::Terrorist;
+  bot->team_ = Team::Axis;
 
   edict_t *foe = game.CreateFakeClient ("SkFoe");
   HOST_REQUIRE (!game.IsNullEntity (foe));
@@ -651,7 +651,7 @@ TEST_CASE ("unit/tasks_seek") {
   foe->v.solid = SOLID_BBOX;
   foe->v.takedamage = DAMAGE_YES;
   clients.Update ();
-  testhost::SetTeam (foe, Team::CT);
+  testhost::SetTeam (foe, Team::Allies);
 
   // reached cover turns into a hide with a camp look...
   TasksHook::SetLastEnemy (*bot, foe);
@@ -711,7 +711,7 @@ TEST_CASE ("unit/tasks_assault") {
 
   BootTasks (engine, cs);
 
-  bots.Addbot ("AsA", Difficulty::Normal, Personality::Normal, Team::Terrorist, true);
+  bots.Addbot ("AsA", Difficulty::Normal, Personality::Normal, Team::Axis, true);
   HOST_REQUIRE (testhost::PumpBots (engine, 1));
 
   Bot *bot = testhost::FindBot ("AsA");
@@ -719,7 +719,7 @@ TEST_CASE ("unit/tasks_assault") {
   bot->pev->origin = ystl::Vector (100.0f, 0.0f, 0.0f);
   bot->pev->view_ofs = ystl::Vector (0.0f, 0.0f, 28.0f);
   bot->pev->v_angle = ystl::Vector (0.0f, 0.0f, 0.0f);
-  bot->team_ = Team::Terrorist;
+  bot->team_ = Team::Axis;
 
   edict_t *foe = game.CreateFakeClient ("AsFoe");
   HOST_REQUIRE (!game.IsNullEntity (foe));
@@ -727,7 +727,7 @@ TEST_CASE ("unit/tasks_assault") {
   foe->v.health = 100.0f;
   foe->v.origin = ystl::Vector (300.0f, 0.0f, 0.0f);
   clients.Update ();
-  testhost::SetTeam (foe, Team::CT);
+  testhost::SetTeam (foe, Team::Allies);
 
   edict_t *pal = game.CreateFakeClient ("AsPal");
   HOST_REQUIRE (!game.IsNullEntity (pal));
@@ -735,7 +735,7 @@ TEST_CASE ("unit/tasks_assault") {
   pal->v.health = 100.0f;
   pal->v.origin = ystl::Vector (300.0f, 0.0f, 0.0f);
   clients.Update ();
-  testhost::SetTeam (pal, Team::Terrorist);
+  testhost::SetTeam (pal, Team::Axis);
 
   // knife fighters remember the last known spot as their destination...
   bot->weapon_type_ = WeaponType::Melee;
@@ -794,7 +794,7 @@ TEST_CASE ("unit/tasks_guard") {
 
   BootTasks (engine, cs);
 
-  bots.Addbot ("GdA", Difficulty::Normal, Personality::Normal, Team::Terrorist, true);
+  bots.Addbot ("GdA", Difficulty::Normal, Personality::Normal, Team::Axis, true);
   HOST_REQUIRE (testhost::PumpBots (engine, 1));
 
   Bot *bot = testhost::FindBot ("GdA");
@@ -802,7 +802,7 @@ TEST_CASE ("unit/tasks_guard") {
   bot->pev->origin = ystl::Vector (100.0f, 0.0f, 0.0f);
   bot->pev->view_ofs = ystl::Vector (0.0f, 0.0f, 28.0f);
   bot->pev->v_angle = ystl::Vector (0.0f, 0.0f, 0.0f);
-  bot->team_ = Team::Terrorist;
+  bot->team_ = Team::Axis;
   bot->pev->maxspeed = 270.0f;
 
   // knife rushers slash on the move when the timer lapses...
@@ -902,7 +902,7 @@ TEST_CASE ("unit/tasks_shelter") {
 
   BootTasks (engine, cs);
 
-  bots.Addbot ("ShA", Difficulty::Normal, Personality::Normal, Team::Terrorist, true);
+  bots.Addbot ("ShA", Difficulty::Normal, Personality::Normal, Team::Axis, true);
   HOST_REQUIRE (testhost::PumpBots (engine, 1));
 
   Bot *bot = testhost::FindBot ("ShA");
@@ -911,7 +911,7 @@ TEST_CASE ("unit/tasks_shelter") {
   bot->pev->view_ofs = ystl::Vector (0.0f, 0.0f, 28.0f);
   bot->pev->v_angle = ystl::Vector (0.0f, 0.0f, 0.0f);
   bot->pev->maxspeed = 270.0f;
-  bot->team_ = Team::Terrorist;
+  bot->team_ = Team::Axis;
 
   // clamped blind spray never exceeds the top speed...
   bot->SetNewDifficulty (Difficulty::Expert);
@@ -935,7 +935,7 @@ TEST_CASE ("unit/tasks_covert") {
 
   BootTasks (engine, cs);
 
-  bots.Addbot ("CvA", Difficulty::Normal, Personality::Normal, Team::Terrorist, true);
+  bots.Addbot ("CvA", Difficulty::Normal, Personality::Normal, Team::Axis, true);
   HOST_REQUIRE (testhost::PumpBots (engine, 1));
 
   Bot *bot = testhost::FindBot ("CvA");
@@ -944,7 +944,7 @@ TEST_CASE ("unit/tasks_covert") {
   bot->pev->view_ofs = ystl::Vector (0.0f, 0.0f, 28.0f);
   bot->pev->v_angle = ystl::Vector (0.0f, 0.0f, 0.0f);
   bot->pev->maxspeed = 270.0f;
-  bot->team_ = Team::Terrorist;
+  bot->team_ = Team::Axis;
 
   edict_t *leader = game.CreateFakeClient ("CvLead");
   HOST_REQUIRE (!game.IsNullEntity (leader));
@@ -956,7 +956,7 @@ TEST_CASE ("unit/tasks_covert") {
   leader->v.origin = ystl::Vector (500.0f, 0.0f, 0.0f);
   leader->v.maxspeed = 100.0f;
   clients.Update ();
-  testhost::SetTeam (leader, Team::Terrorist);
+  testhost::SetTeam (leader, Team::Axis);
 
   // dead leaders are dropped at once...
   TasksHook::SetTargetEntity (*bot, nullptr);
@@ -995,7 +995,7 @@ TEST_CASE ("unit/tasks_covert") {
   foe->v.health = 100.0f;
   foe->v.origin = ystl::Vector (600.0f, 0.0f, 0.0f);
   clients.Update ();
-  testhost::SetTeam (foe, Team::CT);
+  testhost::SetTeam (foe, Team::Allies);
   engine.SetTraceLineHook ([foe] (const float *v1, const float *v2, int no_monsters, edict_t *skip, TraceResult *out) {
     (void)v1;
     (void)v2;
@@ -1036,7 +1036,7 @@ TEST_CASE ("unit/tasks_covert") {
   mate->v.origin = ystl::Vector (200.0f, 0.0f, 0.0f);
   mate->v.deadflag = DEAD_NO;
   clients.Update ();
-  testhost::SetTeam (mate, Team::Terrorist);
+  testhost::SetTeam (mate, Team::Axis);
   TasksHook::SetDoubleJumpEntity (*bot, mate);
   TasksHook::SetCurrentNode (*bot, 1);
   TasksHook::FindValid (*bot);
@@ -1055,7 +1055,7 @@ TEST_CASE ("unit/tasks_flame") {
 
   BootTasks (engine, cs);
 
-  bots.Addbot ("FlA", Difficulty::Normal, Personality::Normal, Team::Terrorist, true);
+  bots.Addbot ("FlA", Difficulty::Normal, Personality::Normal, Team::Axis, true);
   HOST_REQUIRE (testhost::PumpBots (engine, 1));
 
   Bot *bot = testhost::FindBot ("FlA");
@@ -1063,7 +1063,7 @@ TEST_CASE ("unit/tasks_flame") {
   bot->pev->origin = ystl::Vector (100.0f, 0.0f, 0.0f);
   bot->pev->view_ofs = ystl::Vector (0.0f, 0.0f, 28.0f);
   bot->pev->v_angle = ystl::Vector (0.0f, 0.0f, 0.0f);
-  bot->team_ = Team::Terrorist;
+  bot->team_ = Team::Axis;
   bot->pev->maxspeed = 270.0f;
 
   // ...close buttons are pressed face to face...
@@ -1126,7 +1126,7 @@ TEST_CASE ("unit/tasks_frost") {
   cv_quota.Set (10);
   practice.Load ();
 
-  bots.Addbot ("FrA", Difficulty::Normal, Personality::Normal, Team::Terrorist, true);
+  bots.Addbot ("FrA", Difficulty::Normal, Personality::Normal, Team::Axis, true);
   HOST_REQUIRE (testhost::PumpBots (engine, 1));
 
   Bot *bot = testhost::FindBot ("FrA");
@@ -1135,7 +1135,7 @@ TEST_CASE ("unit/tasks_frost") {
   bot->pev->view_ofs = ystl::Vector (0.0f, 0.0f, 28.0f);
   bot->pev->v_angle = ystl::Vector (0.0f, 0.0f, 0.0f);
   bot->pev->maxspeed = 270.0f;
-  bot->team_ = Team::Terrorist;
+  bot->team_ = Team::Axis;
   engine.AdvanceTime (6.0f);
 
   // visible foes preempt the glass...
@@ -1145,7 +1145,7 @@ TEST_CASE ("unit/tasks_frost") {
   foe->v.health = 100.0f;
   foe->v.origin = ystl::Vector (200.0f, 0.0f, 0.0f);
   clients.Update ();
-  testhost::SetTeam (foe, Team::CT);
+  testhost::SetTeam (foe, Team::Allies);
   TasksHook::CheckBreakable (*bot, brk);
   HOST_REQUIRE (bot->GetTaskId () == TaskId::ShootBreakable);
   TasksHook::SetEnemy (*bot, foe);
@@ -1213,7 +1213,7 @@ TEST_CASE ("unit/tasks_novel") {
 
   BootTasks (engine, cs);
 
-  bots.Addbot ("NvA", Difficulty::Normal, Personality::Normal, Team::Terrorist, true);
+  bots.Addbot ("NvA", Difficulty::Normal, Personality::Normal, Team::Axis, true);
   HOST_REQUIRE (testhost::PumpBots (engine, 1));
 
   Bot *bot = testhost::FindBot ("NvA");
@@ -1222,7 +1222,7 @@ TEST_CASE ("unit/tasks_novel") {
   bot->pev->view_ofs = ystl::Vector (0.0f, 0.0f, 28.0f);
   bot->pev->v_angle = ystl::Vector (0.0f, 0.0f, 0.0f);
   bot->pev->maxspeed = 270.0f;
-  bot->team_ = Team::Terrorist;
+  bot->team_ = Team::Axis;
 
   // thirsty walkers slow near the noise...
   bot->pev->maxspeed = 270.0f;
@@ -1254,7 +1254,7 @@ TEST_CASE ("unit/tasks_novel") {
   foe->v.health = 100.0f;
   foe->v.origin = ystl::Vector (500.0f, 0.0f, 0.0f);
   clients.Update ();
-  testhost::SetTeam (foe, Team::CT);
+  testhost::SetTeam (foe, Team::Allies);
   bot->health_value_ = 50.0f;
   bot->fear_level_ = 1.0f;
   bot->agression_level_ = 1.0f;

@@ -36,7 +36,7 @@ public:
   ~FunMode () = default;
 
 private:
-  // light-cycle glow for everyone, red terrorists, blue cts
+  // light-cycle glow for everyone, red axis, blue allies
   void ApplyTron ();
 
   // firework sparks around the bots eyes

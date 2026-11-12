@@ -604,14 +604,14 @@ void Graph::Add (NodeAddFlag type, const ystl::Vector &pos) {
   }
 
   switch (type) {
-  case NodeAddFlag::TOnly:
+  case NodeAddFlag::AxisOnly:
     path->flags |= NodeFlag::Crossing;
-    path->flags |= NodeFlag::TerroristOnly;
+    path->flags |= NodeFlag::AxisOnly;
     break;
 
-  case NodeAddFlag::CTOnly:
+  case NodeAddFlag::AlliesOnly:
     path->flags |= NodeFlag::Crossing;
-    path->flags |= NodeFlag::CTOnly;
+    path->flags |= NodeFlag::AlliesOnly;
     break;
 
   case NodeAddFlag::Camp:
@@ -1103,11 +1103,11 @@ void Graph::ShowStats () {
   int sniper_points = 0;
 
   for (const auto &path : paths_) {
-    if (has_flag (path.flags, NodeFlag::TerroristOnly)) {
+    if (has_flag (path.flags, NodeFlag::AxisOnly)) {
       ++terr_points;
     }
 
-    if (has_flag (path.flags, NodeFlag::CTOnly)) {
+    if (has_flag (path.flags, NodeFlag::AlliesOnly)) {
       ++ct_points;
     }
 
@@ -1600,10 +1600,10 @@ void Graph::InitLightLevels () {
   if (paths_.empty () || light_checked_) {
     return;
   }
-  const auto &[ts, cts] = bots.CountTeamPlayers ();
+  const auto &[axis, allies] = bots.CountTeamPlayers ();
 
   // do calculation if some-one is already playing on the server
-  if (!ts && !cts) {
+  if (!axis && !allies) {
     return;
   }
 
@@ -1704,11 +1704,11 @@ void Graph::InitNarrowPlaces () {
 }
 
 PointType Graph::FlagToPointType (NodeFlag flag) {
-  if (has_flag (flag, NodeFlag::TerroristOnly)) {
-    return PointType::Terrorist;
+  if (has_flag (flag, NodeFlag::AxisOnly)) {
+    return PointType::Axis;
   }
-  else if (has_flag (flag, NodeFlag::CTOnly)) {
-    return PointType::CT;
+  else if (has_flag (flag, NodeFlag::AlliesOnly)) {
+    return PointType::Allies;
   }
   else if (has_flag (flag, NodeFlag::Goal)) {
     return PointType::Goal;
@@ -2020,13 +2020,24 @@ static constexpr struct {
   { NodeFlag::Crossing,      "Crossing"      },
   { NodeFlag::Goal,          "Goal"          },
   { NodeFlag::Ladder,        "Ladder"        },
-  { NodeFlag::Rescue,        "Rescue"        },
+  { NodeFlag::Reserved6,     "Reserved6"     },
   { NodeFlag::Camp,          "Camp"          },
-  { NodeFlag::NoHostage,     "NoHostage"     },
+  { NodeFlag::Reserved8,     "Reserved8"     },
   { NodeFlag::DoubleJump,    "DoubleJump"    },
   { NodeFlag::Sniper,        "Sniper"        },
-  { NodeFlag::TerroristOnly, "TerroristOnly" },
-  { NodeFlag::CTOnly,        "CTOnly"        }
+  { NodeFlag::AxisOnly,      "AxisOnly"      },
+  { NodeFlag::AlliesOnly,    "AlliesOnly"    }
+};
+
+// the names the text graph files written before the fork became day of defeat only gave to the same bits, they are read, not written
+static constexpr struct {
+  NodeFlag flag;
+  ystl::StringRef name;
+} kLegacyNodeFlagNames[] = {
+  { NodeFlag::Reserved6,  "Rescue"        },
+  { NodeFlag::Reserved8,  "NoHostage"     },
+  { NodeFlag::AxisOnly,   "TerroristOnly" },
+  { NodeFlag::AlliesOnly, "CTOnly"        }
 };
 
 // names for graph file options, for the text graph format
@@ -2279,6 +2290,12 @@ bool Graph::ImportGraphText (ystl::StringRef file_path) {
             found = true;
             path.flags |= ystl::to_underlying (named.flag);
             break;
+          }
+        }
+        for (const auto &named : kLegacyNodeFlagNames) {
+          if (!found && token == named.name) {
+            found = true;
+            path.flags |= ystl::to_underlying (named.flag);
           }
         }
         if (!found) {
@@ -2766,20 +2783,20 @@ void Graph::Frame () {
           node_color = { 128, 64, 0 };
         }
         else if (has_flag (path.flags, NodeFlag::Camp)) {
-          if (has_flag (path.flags, NodeFlag::TerroristOnly)) {
+          if (has_flag (path.flags, NodeFlag::AxisOnly)) {
             node_color = { 255, 160, 160 };
           }
-          else if (has_flag (path.flags, NodeFlag::CTOnly)) {
+          else if (has_flag (path.flags, NodeFlag::AlliesOnly)) {
             node_color = { 160, 160, 255 };
           }
           else {
             node_color = { 0, 255, 255 };
           }
         }
-        else if (has_flag (path.flags, NodeFlag::TerroristOnly)) {
+        else if (has_flag (path.flags, NodeFlag::AxisOnly)) {
           node_color = { 255, 0, 0 };
         }
-        else if (has_flag (path.flags, NodeFlag::CTOnly)) {
+        else if (has_flag (path.flags, NodeFlag::AlliesOnly)) {
           node_color = { 0, 0, 255 };
         }
         else {
@@ -2931,15 +2948,15 @@ void Graph::Frame () {
 
     // draw the danger directions
     if (!has_changed_) {
-      const int danger_index_t = practice.GetIndex (Team::Terrorist, nearest_index, nearest_index);
-      const int danger_index_ct = practice.GetIndex (Team::CT, nearest_index, nearest_index);
+      const int danger_index_axis = practice.GetIndex (Team::Axis, nearest_index, nearest_index);
+      const int danger_index_allies = practice.GetIndex (Team::Allies, nearest_index, nearest_index);
 
-      if (Exists (danger_index_t)) {
-        game.DrawLine (editor_, path.origin, paths_[danger_index_t].origin, 15, 0, { 255, 0, 0 }, 200, 0, 10,
+      if (Exists (danger_index_axis)) {
+        game.DrawLine (editor_, path.origin, paths_[danger_index_axis].origin, 15, 0, { 255, 0, 0 }, 200, 0, 10,
           DrawLineType::Arrow); // draw a red arrow to this index's danger point
       }
-      if (Exists (danger_index_ct)) {
-        game.DrawLine (editor_, path.origin, paths_[danger_index_ct].origin, 15, 0, { 0, 0, 255 }, 200, 0, 10,
+      if (Exists (danger_index_allies)) {
+        game.DrawLine (editor_, path.origin, paths_[danger_index_allies].origin, 15, 0, { 0, 0, 255 }, 200, 0, 10,
           DrawLineType::Arrow); // draw a blue arrow to this index's danger point
       }
     }
@@ -2994,8 +3011,8 @@ void Graph::Frame () {
       add_flag (NodeFlag::Lift, "LIFT");
       add_flag (NodeFlag::Crouch, "CROUCH");
       add_flag (NodeFlag::Camp, "CAMP");
-      add_flag (NodeFlag::TerroristOnly, "AXIS");
-      add_flag (NodeFlag::CTOnly, "ALLIES");
+      add_flag (NodeFlag::AxisOnly, "AXIS");
+      add_flag (NodeFlag::AlliesOnly, "ALLIES");
       add_flag (NodeFlag::Sniper, "SNIPER");
       add_flag (NodeFlag::Goal, "GOAL");
       add_flag (NodeFlag::Ladder, "LADDER");
@@ -3038,15 +3055,15 @@ void Graph::Frame () {
 
     // if node is not changed display experience also
     if (!has_changed_) {
-      const int danger_index_ct = practice.GetIndex (Team::CT, nearest_index, nearest_index);
-      const int danger_index_t = practice.GetIndex (Team::Terrorist, nearest_index, nearest_index);
+      const int danger_index_allies = practice.GetIndex (Team::Allies, nearest_index, nearest_index);
+      const int danger_index_axis = practice.GetIndex (Team::Axis, nearest_index, nearest_index);
 
       ystl::String practice_text {};
       practice_text.assignf ("      Node practice data (index / damage):\n"
-                             "       CT: %d / %d\n"
-                             "       T:  %d / %d\n\n",
-        danger_index_ct, danger_index_ct != kInvalidNodeIndex ? practice.GetDamage (Team::CT, nearest_index, danger_index_ct) : 0,
-        danger_index_t, danger_index_t != kInvalidNodeIndex ? practice.GetDamage (Team::Terrorist, nearest_index, danger_index_t) : 0);
+                             "       Allies: %d / %d\n"
+                             "       Axis:   %d / %d\n\n",
+        danger_index_allies, danger_index_allies != kInvalidNodeIndex ? practice.GetDamage (Team::Allies, nearest_index, danger_index_allies) : 0,
+        danger_index_axis, danger_index_axis != kInvalidNodeIndex ? practice.GetDamage (Team::Axis, nearest_index, danger_index_axis) : 0);
 
       send_hud_message ({ 255, 255, 255 }, 0.0f, 0.16f, 6, practice_text + time_message);
     }

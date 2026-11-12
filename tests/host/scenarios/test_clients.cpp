@@ -77,13 +77,13 @@ TEST_CASE ("unit/clients_track") {
   CHECK (!clients[first].IsUsedAndNot (first));
 
   // ...teams are sticky and drive the teammate test...
-  testhost::SetTeam (first, Team::Terrorist);
-  testhost::SetTeam (second, Team::Terrorist);
-  CHECK (clients[first].IsTeammate (Team::Terrorist, second));
-  CHECK (!clients[first].IsTeammate (Team::CT, second));
-  CHECK (!clients[first].IsTeammate (Team::Terrorist, first)); // self never matches
-  CHECK (clients[first].IsSameTeam (Team::Terrorist));
-  CHECK (clients[first].IsEnemyTeam (Team::CT));
+  testhost::SetTeam (first, Team::Axis);
+  testhost::SetTeam (second, Team::Axis);
+  CHECK (clients[first].IsTeammate (Team::Axis, second));
+  CHECK (!clients[first].IsTeammate (Team::Allies, second));
+  CHECK (!clients[first].IsTeammate (Team::Axis, first)); // self never matches
+  CHECK (clients[first].IsSameTeam (Team::Axis));
+  CHECK (clients[first].IsEnemyTeam (Team::Allies));
 
   // ...moved origins refresh on the next update...
   const float moved_pos[3] = { 150.0f, 0.0f, 0.0f };
@@ -98,7 +98,7 @@ TEST_CASE ("unit/clients_track") {
   clients.Update ();
   CHECK (clients[first].IsUsed ());
   CHECK (!clients[first].IsUsedAndAlive ());
-  CHECK (!clients[first].IsTeammate (Team::Terrorist, second));
+  CHECK (!clients[first].IsTeammate (Team::Axis, second));
 
   // ...dormant clients drop out entirely...
   first->v.flags |= FL_DORMANT;
@@ -110,7 +110,7 @@ TEST_CASE ("unit/clients_track") {
   // ...const access reads the survivor...
   const ClientManager &frozen = clients;
   CHECK (frozen[second].IsUsedAndAlive ());
-  CHECK (frozen[second].team == Team::Terrorist);
+  CHECK (frozen[second].team == Team::Axis);
 }
 
 } // namespace bot

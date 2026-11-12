@@ -333,7 +333,7 @@ TEST_CASE ("unit/combat_senses") {
 
   BootCombat (engine, cs);
 
-  bots.Addbot ("CbtB", Difficulty::Normal, Personality::Normal, Team::Terrorist, true);
+  bots.Addbot ("CbtB", Difficulty::Normal, Personality::Normal, Team::Axis, true);
   HOST_REQUIRE (testhost::PumpBots (engine, 1));
 
   Bot *bot = testhost::FindBot ("CbtB");
@@ -349,11 +349,11 @@ TEST_CASE ("unit/combat_senses") {
   pal_dead->v.deadflag = DEAD_DEAD;
   clients.Update ();
 
-  testhost::SetTeam (pal_near, Team::Terrorist);
-  testhost::SetTeam (pal_far, Team::Terrorist);
-  testhost::SetTeam (pal_dead, Team::Terrorist);
-  testhost::SetTeam (foe_near, Team::CT);
-  bot->team_ = Team::Terrorist;
+  testhost::SetTeam (pal_near, Team::Axis);
+  testhost::SetTeam (pal_far, Team::Axis);
+  testhost::SetTeam (pal_dead, Team::Axis);
+  testhost::SetTeam (foe_near, Team::Allies);
+  bot->team_ = Team::Axis;
 
   // census skips the self, the far, the dead and the other side
   CHECK (CombatHook::FriendsNear (*bot, bot->pev->origin, 200.0f) == 1);
@@ -457,7 +457,7 @@ TEST_CASE ("unit/combat_senses") {
   HOST_REQUIRE (foe_near2 != nullptr);
   foe_near2->v.health = 100.0f;
   clients.Update ();
-  testhost::SetTeam (foe_near2, Team::CT);
+  testhost::SetTeam (foe_near2, Team::Allies);
   CHECK (CombatHook::Group (*bot, foe_near->v.origin, 500.0f));
   CHECK (!CombatHook::Group (*bot, foe_near->v.origin, 5.0f));
 
@@ -485,7 +485,7 @@ TEST_CASE ("unit/combat_fire") {
 
   BootCombat (engine, cs);
 
-  bots.Addbot ("CbtF", Difficulty::Normal, Personality::Normal, Team::Terrorist, true);
+  bots.Addbot ("CbtF", Difficulty::Normal, Personality::Normal, Team::Axis, true);
   HOST_REQUIRE (testhost::PumpBots (engine, 1));
 
   Bot *bot = testhost::FindBot ("CbtF");
@@ -498,8 +498,8 @@ TEST_CASE ("unit/combat_fire") {
   bot->pev->maxspeed = 270.0f;
   clients.Update ();
 
-  testhost::SetTeam (foe, Team::CT);
-  bot->team_ = Team::Terrorist;
+  testhost::SetTeam (foe, Team::Allies);
+  bot->team_ = Team::Axis;
 
   // scale follows the surface ratio exactly
   bot->pev->maxs = ystl::Vector (16.0f, 16.0f, 72.0f);
@@ -541,7 +541,7 @@ TEST_CASE ("unit/combat_fire") {
   HOST_REQUIRE (pal != nullptr);
   pal->v.health = 100.0f;
   clients.Update ();
-  testhost::SetTeam (pal, Team::Terrorist);
+  testhost::SetTeam (pal, Team::Axis);
 
   const ystl::Vector eye = bot->pev->origin + bot->pev->view_ofs;
   bot->pev->v_angle = ystl::Vector (0.0f, 0.0f, 0.0f);
@@ -589,7 +589,7 @@ TEST_CASE ("unit/combat_watch") {
 
   BootCombat (engine, cs);
 
-  bots.Addbot ("CbtW", Difficulty::Expert, Personality::Normal, Team::Terrorist, true);
+  bots.Addbot ("CbtW", Difficulty::Expert, Personality::Normal, Team::Axis, true);
   HOST_REQUIRE (testhost::PumpBots (engine, 1));
 
   Bot *bot = testhost::FindBot ("CbtW");
@@ -606,11 +606,11 @@ TEST_CASE ("unit/combat_watch") {
   bot->pev->fov = 90.0f;
   clients.Update ();
 
-  testhost::SetTeam (foe, Team::CT);
-  testhost::SetTeam (foe, Team::CT);
-  testhost::SetTeam (pal, Team::Terrorist);
-  testhost::SetTeam (pal, Team::Terrorist);
-  bot->team_ = Team::Terrorist;
+  testhost::SetTeam (foe, Team::Allies);
+  testhost::SetTeam (foe, Team::Allies);
+  testhost::SetTeam (pal, Team::Axis);
+  testhost::SetTeam (pal, Team::Axis);
+  bot->team_ = Team::Axis;
 
   // facing calculations need a fresh frustum first
   CombatHook::BodyAngles (*bot);
@@ -670,7 +670,7 @@ TEST_CASE ("scenario/combat_engagement") {
 
   BootCombat (engine, cs);
 
-  bots.Addbot ("EngB", Difficulty::Expert, Personality::Rusher, Team::Terrorist, true);
+  bots.Addbot ("EngB", Difficulty::Expert, Personality::Rusher, Team::Axis, true);
   HOST_REQUIRE (testhost::PumpBots (engine, 1));
 
   Bot *bot = testhost::FindBot ("EngB");
@@ -686,7 +686,7 @@ TEST_CASE ("scenario/combat_engagement") {
   bot->pev->takedamage = DAMAGE_YES;
   bot->pev->solid = SOLID_BBOX;
   bot->pev->movetype = MOVETYPE_WALK;
-  bot->team_ = Team::Terrorist;
+  bot->team_ = Team::Axis;
   bot->is_alive_ = true;
   bot->not_started_ = false; // pretend the initial join already happened
   CombatHook::SetViewDistance (*bot, 4096.0f);
@@ -705,7 +705,7 @@ TEST_CASE ("scenario/combat_engagement") {
   HOST_REQUIRE (foe != nullptr);
   foe->v.v_angle = ystl::Vector (0.0f, 180.0f, 0.0f); // facing the bot
   clients.Update ();
-  testhost::SetTeam (foe, Team::CT);
+  testhost::SetTeam (foe, Team::Allies);
 
   bool spotted = false;
   bool attacked = false;
@@ -741,7 +741,7 @@ TEST_CASE ("unit/combat_predicates_extra") {
 
   BootCombat (engine, cs);
 
-  bots.Addbot ("CbtX", Difficulty::Normal, Personality::Normal, Team::Terrorist, true);
+  bots.Addbot ("CbtX", Difficulty::Normal, Personality::Normal, Team::Axis, true);
   HOST_REQUIRE (testhost::PumpBots (engine, 1));
 
   Bot *bot = testhost::FindBot ("CbtX");
@@ -753,9 +753,9 @@ TEST_CASE ("unit/combat_predicates_extra") {
   bot->pev->origin = ystl::Vector (100.0f, 0.0f, 0.0f);
   clients.Update ();
 
-  testhost::SetTeam (pal, Team::Terrorist);
-  testhost::SetTeam (foe, Team::CT);
-  bot->team_ = Team::Terrorist;
+  testhost::SetTeam (pal, Team::Axis);
+  testhost::SetTeam (foe, Team::Allies);
+  bot->team_ = Team::Axis;
 
   // free-for-all: no friends, every other player counts as hostile
   CHECK (CombatHook::FriendsNear (*bot, bot->pev->origin, 10000.0f) == 1);
@@ -814,7 +814,7 @@ TEST_CASE ("unit/combat_attack_move") {
 
   BootCombat (engine, cs);
 
-  bots.Addbot ("CbtM", Difficulty::Normal, Personality::Normal, Team::Terrorist, true);
+  bots.Addbot ("CbtM", Difficulty::Normal, Personality::Normal, Team::Axis, true);
   HOST_REQUIRE (testhost::PumpBots (engine, 1));
 
   Bot *bot = testhost::FindBot ("CbtM");
@@ -828,10 +828,10 @@ TEST_CASE ("unit/combat_attack_move") {
   bot->pev->v_angle = ystl::Vector (0.0f, 0.0f, 0.0f);
   bot->pev->maxspeed = 270.0f;
   bot->pev->health = 100.0f;
-  bot->team_ = Team::Terrorist;
+  bot->team_ = Team::Axis;
   bot->enemy_ = foe;
   clients.Update ();
-  testhost::SetTeam (foe, Team::CT);
+  testhost::SetTeam (foe, Team::Allies);
   CombatHook::SetStates (*bot, Sense::SeeingEnemy);
 
   // knife hands steer the destination straight onto the enemy
@@ -868,7 +868,7 @@ TEST_CASE ("unit/combat_knife_close_stay") {
 
   BootCombat (engine, cs);
 
-  bots.Addbot ("KnSt", Difficulty::Normal, Personality::Normal, Team::Terrorist, true);
+  bots.Addbot ("KnSt", Difficulty::Normal, Personality::Normal, Team::Axis, true);
   HOST_REQUIRE (testhost::PumpBots (engine, 1));
 
   Bot *bot = testhost::FindBot ("KnSt");
@@ -884,10 +884,10 @@ TEST_CASE ("unit/combat_knife_close_stay") {
   bot->pev->v_angle = ystl::Vector (0.0f, 0.0f, 0.0f);
   bot->pev->maxspeed = 270.0f;
   bot->pev->health = 100.0f;
-  bot->team_ = Team::Terrorist;
+  bot->team_ = Team::Axis;
   bot->enemy_ = foe;
   clients.Update ();
-  testhost::SetTeam (foe, Team::CT);
+  testhost::SetTeam (foe, Team::Allies);
 
   // point-blank knife with the fight style pinned to stay (full view lost)
   // must not stand still next to the enemy, the safety check may flip direction
@@ -915,7 +915,7 @@ TEST_CASE ("unit/combat_bulwark") {
   BootCombat (engine, cs);
   cv_use_hitbox_enemy_targeting.Set (1);
 
-  bots.Addbot ("BlkB", Difficulty::Normal, Personality::Normal, Team::Terrorist, true);
+  bots.Addbot ("BlkB", Difficulty::Normal, Personality::Normal, Team::Axis, true);
   HOST_REQUIRE (testhost::PumpBots (engine, 1));
 
   Bot *bot = testhost::FindBot ("BlkB");
@@ -929,8 +929,8 @@ TEST_CASE ("unit/combat_bulwark") {
   bot->pev->fov = 90.0f;
   clients.Update ();
 
-  testhost::SetTeam (foe, Team::CT);
-  bot->team_ = Team::Terrorist;
+  testhost::SetTeam (foe, Team::Allies);
+  bot->team_ = Team::Axis;
   CombatHook::BodyAngles (*bot);
 
   // non-glow translucent without gunfire hides, with gunfire it shows (line 67)
@@ -1137,7 +1137,7 @@ TEST_CASE ("unit/combat_lurk") {
 
   BootCombat (engine, cs);
 
-  bots.Addbot ("LrkB", Difficulty::Normal, Personality::Normal, Team::Terrorist, true);
+  bots.Addbot ("LrkB", Difficulty::Normal, Personality::Normal, Team::Axis, true);
   HOST_REQUIRE (testhost::PumpBots (engine, 1));
 
   Bot *bot = testhost::FindBot ("LrkB");
@@ -1152,8 +1152,8 @@ TEST_CASE ("unit/combat_lurk") {
   bot->pev->flags |= FL_ONGROUND;
   clients.Update ();
 
-  testhost::SetTeam (foe, Team::CT);
-  bot->team_ = Team::Terrorist;
+  testhost::SetTeam (foe, Team::Allies);
+  bot->team_ = Team::Axis;
   CombatHook::BodyAngles (*bot);
 
   // null players never count, daddy sees past the cone, backs stay unseen
@@ -1234,7 +1234,7 @@ TEST_CASE ("unit/combat_notice") {
 
   BootCombat (engine, cs);
 
-  bots.Addbot ("NtcB", Difficulty::Normal, Personality::Normal, Team::Terrorist, true);
+  bots.Addbot ("NtcB", Difficulty::Normal, Personality::Normal, Team::Axis, true);
   HOST_REQUIRE (testhost::PumpBots (engine, 1));
 
   Bot *bot = testhost::FindBot ("NtcB");
@@ -1249,8 +1249,8 @@ TEST_CASE ("unit/combat_notice") {
   bot->pev->flags |= FL_ONGROUND;
   clients.Update ();
 
-  clients[foe].team = Team::CT;
-  bot->team_ = Team::Terrorist;
+  clients[foe].team = Team::Allies;
+  bot->team_ = Team::Axis;
   CombatHook::BodyAngles (*bot);
 
   // a fresh foe is not adopted on the first sighting
@@ -1291,7 +1291,7 @@ TEST_CASE ("unit/combat_pointblank") {
 
   BootCombat (engine, cs);
 
-  bots.Addbot ("NtcC", Difficulty::Normal, Personality::Normal, Team::Terrorist, true);
+  bots.Addbot ("NtcC", Difficulty::Normal, Personality::Normal, Team::Axis, true);
   HOST_REQUIRE (testhost::PumpBots (engine, 1));
 
   Bot *bot = testhost::FindBot ("NtcC");
@@ -1306,8 +1306,8 @@ TEST_CASE ("unit/combat_pointblank") {
   bot->pev->flags |= FL_ONGROUND;
   clients.Update ();
 
-  clients[foe].team = Team::CT;
-  bot->team_ = Team::Terrorist;
+  clients[foe].team = Team::Allies;
+  bot->team_ = Team::Axis;
   CombatHook::BodyAngles (*bot);
 
   auto reset_search = [&] {
@@ -1359,7 +1359,7 @@ TEST_CASE ("unit/combat_sweep") {
 
   BootCombat (engine, cs);
 
-  bots.Addbot ("FcsB", Difficulty::Normal, Personality::Normal, Team::Terrorist, true);
+  bots.Addbot ("FcsB", Difficulty::Normal, Personality::Normal, Team::Axis, true);
   HOST_REQUIRE (testhost::PumpBots (engine, 1));
 
   Bot *bot = testhost::FindBot ("FcsB");
@@ -1374,8 +1374,8 @@ TEST_CASE ("unit/combat_sweep") {
   bot->pev->flags |= FL_ONGROUND;
   clients.Update ();
 
-  clients[foe].team = Team::CT;
-  bot->team_ = Team::Terrorist;
+  clients[foe].team = Team::Allies;
+  bot->team_ = Team::Axis;
   CombatHook::BodyAngles (*bot);
 
   // a resting target leaves no focus error
@@ -1422,7 +1422,7 @@ TEST_CASE ("unit/combat_barrage") {
 
   BootCombat (engine, cs);
 
-  bots.Addbot ("BrgB", Difficulty::Expert, Personality::Normal, Team::Terrorist, true);
+  bots.Addbot ("BrgB", Difficulty::Expert, Personality::Normal, Team::Axis, true);
   HOST_REQUIRE (testhost::PumpBots (engine, 1));
 
   Bot *bot = testhost::FindBot ("BrgB");
@@ -1438,8 +1438,8 @@ TEST_CASE ("unit/combat_barrage") {
   bot->pev->punchangle = ystl::Vector (0.0f, 0.0f, 0.0f);
   clients.Update ();
 
-  testhost::SetTeam (foe, Team::CT);
-  bot->team_ = Team::Terrorist;
+  testhost::SetTeam (foe, Team::Allies);
+  bot->team_ = Team::Axis;
   CombatHook::BodyAngles (*bot);
 
   // error needs a live target and an elapsed timer
@@ -1539,7 +1539,7 @@ TEST_CASE ("unit/combat_vantage") {
 
   BootCombat (engine, cs);
 
-  bots.Addbot ("VntB", Difficulty::Normal, Personality::Normal, Team::Terrorist, true);
+  bots.Addbot ("VntB", Difficulty::Normal, Personality::Normal, Team::Axis, true);
   HOST_REQUIRE (testhost::PumpBots (engine, 1));
 
   Bot *bot = testhost::FindBot ("VntB");
@@ -1558,9 +1558,9 @@ TEST_CASE ("unit/combat_vantage") {
   bot->pev->flags |= FL_ONGROUND;
   clients.Update ();
 
-  testhost::SetTeam (foe, Team::CT);
-  testhost::SetTeam (pal, Team::Terrorist);
-  bot->team_ = Team::Terrorist;
+  testhost::SetTeam (foe, Team::Allies);
+  testhost::SetTeam (pal, Team::Axis);
+  bot->team_ = Team::Axis;
   CombatHook::BodyAngles (*bot);
 
   // no enemy needs no strafing
@@ -1640,7 +1640,7 @@ TEST_CASE ("unit/combat_vantage") {
   edict_t *foe2 = MakeFoe ("VntFoe2", ystl::Vector (460.0f, 0.0f, 0.0f));
   HOST_REQUIRE (foe2 != nullptr);
   clients.Update ();
-  testhost::SetTeam (foe2, Team::CT);
+  testhost::SetTeam (foe2, Team::Allies);
   CHECK (CombatHook::Group (*bot, foe->v.origin, 500.0f));
 
   engine.AdvanceTime (0.2f);
@@ -1664,7 +1664,7 @@ TEST_CASE ("unit/combat_ambush") {
 
   BootCombat (engine, cs);
 
-  bots.Addbot ("AmbB", Difficulty::Expert, Personality::Normal, Team::Terrorist, true);
+  bots.Addbot ("AmbB", Difficulty::Expert, Personality::Normal, Team::Axis, true);
   HOST_REQUIRE (testhost::PumpBots (engine, 1));
 
   Bot *bot = testhost::FindBot ("AmbB");
@@ -1683,8 +1683,8 @@ TEST_CASE ("unit/combat_ambush") {
   bot->pev->weapons = static_cast<int> (dod::PrimaryMask ());
   clients.Update ();
 
-  testhost::SetTeam (foe, Team::CT);
-  bot->team_ = Team::Terrorist;
+  testhost::SetTeam (foe, Team::Allies);
+  bot->team_ = Team::Axis;
   CombatHook::BodyAngles (*bot);
   cv_use_engine_pvs_check.Set (0);
 
@@ -1726,7 +1726,7 @@ TEST_CASE ("unit/combat_obscure") {
   BootCombat (engine, cs);
   cv_use_hitbox_enemy_targeting.Set (1);
 
-  bots.Addbot ("ObsB", Difficulty::Expert, Personality::Rusher, Team::Terrorist, true);
+  bots.Addbot ("ObsB", Difficulty::Expert, Personality::Rusher, Team::Axis, true);
   HOST_REQUIRE (testhost::PumpBots (engine, 1));
 
   Bot *bot = testhost::FindBot ("ObsB");
@@ -1741,8 +1741,8 @@ TEST_CASE ("unit/combat_obscure") {
   bot->pev->flags |= FL_ONGROUND;
   clients.Update ();
 
-  testhost::SetTeam (foe, Team::CT);
-  bot->team_ = Team::Terrorist;
+  testhost::SetTeam (foe, Team::Allies);
+  bot->team_ = Team::Axis;
   CombatHook::BodyAngles (*bot);
 
   // hitbox arms answer when the chest is sealed
@@ -1889,7 +1889,7 @@ TEST_CASE ("unit/combat_obscure") {
   CombatHook::InvalidateEnemyUpdate (*bot);
   CHECK (CombatHook::Lookup (*bot) || !CombatHook::Lookup (*bot));
   CombatHook::SetOldButtons (*bot, IN_ATTACK);
-  bots.Addbot ("ObsC", Difficulty::Normal, Personality::Normal, Team::Terrorist, true);
+  bots.Addbot ("ObsC", Difficulty::Normal, Personality::Normal, Team::Axis, true);
   HOST_REQUIRE (testhost::PumpBots (engine, 2));
   CombatHook::InvalidateEnemyUpdate (*bot);
   CHECK (CombatHook::Lookup (*bot) || !CombatHook::Lookup (*bot));
@@ -1940,9 +1940,9 @@ TEST_CASE ("unit/combat_focus_fire") {
 
   BootCombat (engine, cs);
 
-  bots.Addbot ("FocusA", Difficulty::Normal, Personality::Normal, Team::Terrorist, true);
-  bots.Addbot ("FocusB", Difficulty::Normal, Personality::Normal, Team::Terrorist, true);
-  bots.Addbot ("FocusC", Difficulty::Normal, Personality::Normal, Team::Terrorist, true);
+  bots.Addbot ("FocusA", Difficulty::Normal, Personality::Normal, Team::Axis, true);
+  bots.Addbot ("FocusB", Difficulty::Normal, Personality::Normal, Team::Axis, true);
+  bots.Addbot ("FocusC", Difficulty::Normal, Personality::Normal, Team::Axis, true);
   HOST_REQUIRE (testhost::PumpBots (engine, 3));
 
   Bot *a = testhost::FindBot ("FocusA");
@@ -1950,7 +1950,7 @@ TEST_CASE ("unit/combat_focus_fire") {
   Bot *c = testhost::FindBot ("FocusC");
   HOST_REQUIRE (a != nullptr && b != nullptr && c != nullptr);
 
-  a->team_ = b->team_ = c->team_ = Team::Terrorist;
+  a->team_ = b->team_ = c->team_ = Team::Axis;
   a->is_alive_ = b->is_alive_ = c->is_alive_ = true;
   a->pev->origin = ystl::Vector (0.0f, 0.0f, 0.0f);
 

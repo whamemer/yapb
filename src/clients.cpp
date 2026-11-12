@@ -37,11 +37,11 @@ void ClientManager::Update () {
       // the two playable sides take the places of the two counter-strike teams, so everything else works with them as is
       switch (player->v.team) {
       case 1:
-        client.team2 = client.team = Team::CT;
+        client.team2 = client.team = Team::Allies;
         break;
 
       case 2:
-        client.team2 = client.team = Team::Terrorist;
+        client.team2 = client.team = Team::Axis;
         break;
 
       case 3:

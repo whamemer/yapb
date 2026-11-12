@@ -135,7 +135,7 @@ TEST_CASE ("unit/message_dispatch") {
   msgs.EnsureMessages ();
   CHECK (msgs.Id (NetMsg::TextMsg) == kTextMsg);
 
-  bots.Addbot ("DispBot", Difficulty::Normal, Personality::Normal, Team::CT, true);
+  bots.Addbot ("DispBot", Difficulty::Normal, Personality::Normal, Team::Allies, true);
   HOST_REQUIRE (testhost::PumpBots (engine, 1));
 
   Bot *bot = testhost::FindBot ("DispBot");
@@ -166,7 +166,7 @@ TEST_CASE ("unit/message_items") {
   CHECK (msgs.Add ("AmmoX", kAmmo) == kAmmo);
   CHECK (msgs.Add ("WeaponList", kWeaponList) == kWeaponList);
 
-  bots.Addbot ("ItemBot", Difficulty::Normal, Personality::Normal, Team::CT, true);
+  bots.Addbot ("ItemBot", Difficulty::Normal, Personality::Normal, Team::Allies, true);
   HOST_REQUIRE (testhost::PumpBots (engine, 1));
 
   Bot *bot = testhost::FindBot ("ItemBot");
@@ -253,15 +253,15 @@ TEST_CASE ("unit/message_clan_ready") {
 
   CHECK (msgs.Add ("TextMsg", kTextMsg) == kTextMsg);
 
-  bots.Addbot ("ClanAllies", Difficulty::Normal, Personality::Normal, Team::CT, true);
+  bots.Addbot ("ClanAllies", Difficulty::Normal, Personality::Normal, Team::Allies, true);
   HOST_REQUIRE (testhost::PumpBots (engine, 1));
 
   Bot *allies = testhost::FindBot ("ClanAllies");
   HOST_REQUIRE (allies != nullptr);
 
   clients.Update ();
-  testhost::SetTeam (allies->Ent (), Team::CT);
-  allies->team_ = Team::CT;
+  testhost::SetTeam (allies->Ent (), Team::Allies);
+  allies->team_ = Team::Allies;
 
   const int base = testhost::GameCalls (cs, "ClientCommand");
 
@@ -298,8 +298,8 @@ TEST_CASE ("unit/message_round") {
   CHECK (msgs.Add ("ResetHUD", kResetHUD) == kResetHUD);
   CHECK (msgs.Add ("RoundState", kRoundState) == kRoundState);
 
-  bots.Addbot ("RoundA", Difficulty::Normal, Personality::Normal, Team::Terrorist, true);
-  bots.Addbot ("RoundB", Difficulty::Normal, Personality::Normal, Team::CT, true);
+  bots.Addbot ("RoundA", Difficulty::Normal, Personality::Normal, Team::Axis, true);
+  bots.Addbot ("RoundB", Difficulty::Normal, Personality::Normal, Team::Allies, true);
   HOST_REQUIRE (testhost::PumpBots (engine, 2));
 
   Bot *a = testhost::FindBot ("RoundA");
@@ -310,8 +310,8 @@ TEST_CASE ("unit/message_round") {
   b->pev->health = 100.0f;
   clients.Update ();
 
-  testhost::SetTeam (a->Ent (), Team::Terrorist);
-  testhost::SetTeam (b->Ent (), Team::CT);
+  testhost::SetTeam (a->Ent (), Team::Axis);
+  testhost::SetTeam (b->Ent (), Team::Allies);
 
   // death messages route into the manager
   a->is_alive_ = true;

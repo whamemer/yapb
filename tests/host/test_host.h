@@ -181,7 +181,7 @@ inline void SetTeam (edict_t *ent, Team team) {
   if (game.IsNullEntity (ent)) {
     return;
   }
-  ent->v.team = team == Team::CT ? 1 : (team == Team::Terrorist ? 2 : (team == Team::Spectator ? 3 : 0));
+  ent->v.team = team == Team::Allies ? 1 : (team == Team::Axis ? 2 : (team == Team::Spectator ? 3 : 0));
 
   clients[ent].team = clients[ent].team2 = team;
 }

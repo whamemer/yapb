@@ -376,8 +376,8 @@ TEST_CASE ("unit/behavior_queue") {
 
   BootBehavior (engine, cs);
 
-  bots.Addbot ("MsgA", Difficulty::Normal, Personality::Normal, Team::Terrorist, true);
-  bots.Addbot ("MsgB", Difficulty::Normal, Personality::Normal, Team::Terrorist, true);
+  bots.Addbot ("MsgA", Difficulty::Normal, Personality::Normal, Team::Axis, true);
+  bots.Addbot ("MsgB", Difficulty::Normal, Personality::Normal, Team::Axis, true);
   HOST_REQUIRE (testhost::PumpBots (engine, 2));
 
   Bot *a = testhost::FindBot ("MsgA");
@@ -418,7 +418,7 @@ TEST_CASE ("unit/behavior_senses") {
 
   BootBehavior (engine, cs);
 
-  bots.Addbot ("SenseB", Difficulty::Normal, Personality::Normal, Team::Terrorist, true);
+  bots.Addbot ("SenseB", Difficulty::Normal, Personality::Normal, Team::Axis, true);
   HOST_REQUIRE (testhost::PumpBots (engine, 1));
 
   Bot *bot = testhost::FindBot ("SenseB");
@@ -432,9 +432,9 @@ TEST_CASE ("unit/behavior_senses") {
   bot->pev->origin = ystl::Vector (100.0f, 0.0f, 0.0f);
   clients.Update ();
 
-  testhost::SetTeam (human, Team::CT);
-  testhost::SetTeam (human, Team::CT);
-  bot->team_ = Team::Terrorist;
+  testhost::SetTeam (human, Team::Allies);
+  testhost::SetTeam (human, Team::Allies);
+  bot->team_ = Team::Axis;
 
   // reaction timers: daddy zeroes, actual copies, roll stays in range
   bot->SetNewDifficulty (Difficulty::Hard);
@@ -455,7 +455,7 @@ TEST_CASE ("unit/behavior_senses") {
 
   // ...and to the danger index once experience exists
   BehaviorHook::SetCurrent (*bot, 1);
-  practice.SetIndex (Team::Terrorist, 1, 1, 2);
+  practice.SetIndex (Team::Axis, 1, 1, 2);
   CHECK (BehaviorHook::CampDirection (*bot, ystl::Vector (700.0f, 0.0f, 0.0f)) == ystl::Vector (200.0f, 0.0f, 0.0f));
 
   // camp buttons follow fear against the visibility table
@@ -521,7 +521,7 @@ TEST_CASE ("unit/behavior_senses") {
   human2->v.health = 100.0f;
   human2->v.origin = ystl::Vector (210.0f, 0.0f, 0.0f);
   clients.Update ();
-  testhost::SetTeam (human2, Team::CT);
+  testhost::SetTeam (human2, Team::Allies);
 
   Client &hclient2 = clients[human2];
   hclient2.noise.dist = 5000.0f;
@@ -533,13 +533,13 @@ TEST_CASE ("unit/behavior_senses") {
   BehaviorHook::Hearing (*bot);
   CHECK (BehaviorHook::HeardEnemy (*bot) == human2); // 12100 * 0.7 < 40000 * 0.8
 
-  testhost::SetTeam (human, Team::Terrorist);
+  testhost::SetTeam (human, Team::Axis);
 
   // follow needs a visible human teammate, otherwise nothing sticks
-  testhost::SetTeam (human, Team::CT);
+  testhost::SetTeam (human, Team::Allies);
   BehaviorHook::Follow (*bot);
   CHECK (BehaviorHook::TargetEntity (*bot) == nullptr);
-  testhost::SetTeam (human, Team::Terrorist); // same team now, still seen
+  testhost::SetTeam (human, Team::Axis); // same team now, still seen
   BehaviorHook::Follow (*bot);
   CHECK (BehaviorHook::TargetEntity (*bot) == human);
   CHECK (bot->GetTaskId () == TaskId::FollowUser);
@@ -547,15 +547,15 @@ TEST_CASE ("unit/behavior_senses") {
   // conditions aggregate a frame: kill credit, dead-enemy forget, census
   // (a dedicated fresh bot keeps stale orders, timers and enemies out;
   // the leftover live edict counts as a teammate so lookup stays blind)
-  bots.Addbot ("CondB", Difficulty::Normal, Personality::Normal, Team::Terrorist, true);
+  bots.Addbot ("CondB", Difficulty::Normal, Personality::Normal, Team::Axis, true);
   HOST_REQUIRE (testhost::PumpBots (engine, 2));
 
   Bot *cond = testhost::FindBot ("CondB");
   HOST_REQUIRE (cond != nullptr);
-  cond->team_ = Team::Terrorist;
+  cond->team_ = Team::Axis;
 
-  testhost::SetTeam (human, Team::CT);
-  testhost::SetTeam (bot->Ent (), Team::Terrorist);
+  testhost::SetTeam (human, Team::Allies);
+  testhost::SetTeam (bot->Ent (), Team::Axis);
   bot->pev->health = 0.0f;
   bot->pev->deadflag = DEAD_DEAD;
   cond->last_victim_ = human;
@@ -599,7 +599,7 @@ TEST_CASE ("unit/behavior_senses") {
   // ...fresh kills cap the aggression spike...
   bot->agression_level_ = 0.95f;
   bot->last_victim_ = human;
-  testhost::SetTeam (human, Team::CT);
+  testhost::SetTeam (human, Team::Allies);
   BehaviorHook::Conditions (*bot);
   CHECK (bot->agression_level_ == 1.0f);
   CHECK (bot->last_victim_ == nullptr);
@@ -608,7 +608,7 @@ TEST_CASE ("unit/behavior_senses") {
   clients[human].noise.last = game.Time () - 1.0f;
   clients[human2].noise.last = game.Time () - 1.0f;
   engine.AdvanceTime (10.5f); // age out the last heard contact
-  testhost::SetTeam (human2, Team::CT);
+  testhost::SetTeam (human2, Team::Allies);
   human2->v.origin = ystl::Vector (5000.0f, 0.0f, 0.0f);
   clients.Update ();
   BehaviorHook::SetLastEnemy (*bot, human2);
@@ -651,11 +651,6 @@ TEST_CASE ("unit/behavior_map") {
   brk->v.movetype = MOVETYPE_PUSH;
   brk->v.origin = ystl::Vector (400.0f, 0.0f, 0.0f);
 
-  edict_t *hos = engine.SpawnEntity ("hostage_entity");
-  HOST_REQUIRE (hos != nullptr);
-  hos->v.health = 100.0f;
-  hos->v.origin = ystl::Vector (500.0f, 0.0f, 0.0f);
-
   table.pfnServerActivate (engine.EdictList (), engine.EdictCount (), 16);
 
   if (analyzer.IsAnalyzing ()) {
@@ -669,13 +664,13 @@ TEST_CASE ("unit/behavior_map") {
   cv_quota.Set (10);
   practice.Load ();
 
-  bots.Addbot ("MapB", Difficulty::Normal, Personality::Normal, Team::Terrorist, true);
+  bots.Addbot ("MapB", Difficulty::Normal, Personality::Normal, Team::Axis, true);
   HOST_REQUIRE (testhost::PumpBots (engine, 1));
 
   Bot *bot = testhost::FindBot ("MapB");
   HOST_REQUIRE (bot != nullptr);
   bot->pev->origin = ystl::Vector (100.0f, 0.0f, 0.0f);
-  bot->team_ = Team::Terrorist;
+  bot->team_ = Team::Axis;
 
   // explicit touch tracks a breakable straight into the shooting task
   // (past the post-spawn decor grace period, moving at full speed)
@@ -700,7 +695,7 @@ TEST_CASE ("unit/behavior_frame") {
 
   BootBehavior (engine, cs);
 
-  bots.Addbot ("FrameB", Difficulty::Normal, Personality::Normal, Team::Terrorist, true);
+  bots.Addbot ("FrameB", Difficulty::Normal, Personality::Normal, Team::Axis, true);
   HOST_REQUIRE (testhost::PumpBots (engine, 1));
 
   Bot *bot = testhost::FindBot ("FrameB");
@@ -710,7 +705,7 @@ TEST_CASE ("unit/behavior_frame") {
   bot->is_alive_ = true;
   bot->pev->health = 100.0f;
   bot->pev->origin = ystl::Vector (100.0f, 0.0f, 0.0f);
-  bot->team_ = Team::Terrorist;
+  bot->team_ = Team::Axis;
 
   for (int i = 0; i < 10; ++i) {
     engine.AdvanceTime (0.2f);
@@ -728,7 +723,7 @@ TEST_CASE ("unit/behavior_damage") {
 
   BootBehavior (engine, cs);
 
-  bots.Addbot ("DmgB", Difficulty::Normal, Personality::Normal, Team::Terrorist, true);
+  bots.Addbot ("DmgB", Difficulty::Normal, Personality::Normal, Team::Axis, true);
   HOST_REQUIRE (testhost::PumpBots (engine, 1));
 
   Bot *bot = testhost::FindBot ("DmgB");
@@ -742,9 +737,9 @@ TEST_CASE ("unit/behavior_damage") {
   bot->pev->origin = ystl::Vector (100.0f, 0.0f, 0.0f);
   clients.Update ();
 
-  testhost::SetTeam (foe, Team::CT);
-  testhost::SetTeam (foe, Team::CT);
-  bot->team_ = Team::Terrorist;
+  testhost::SetTeam (foe, Team::Allies);
+  testhost::SetTeam (foe, Team::Allies);
+  bot->team_ = Team::Axis;
   bot->health_value_ = 100.0f;
 
   // every hit is stamped, creatures stop right there on junk inflictors
@@ -765,7 +760,7 @@ TEST_CASE ("unit/behavior_damage") {
 
   // ...and lands in the practice storage through the node map
   CHECK (bot->goal_value_ == -50.0f);
-  CHECK (practice.GetDamage (Team::Terrorist, 1, 3) == 7); // 50 / 7, human divisor
+  CHECK (practice.GetDamage (Team::Axis, 1, 3) == 7); // 50 / 7, human divisor
 
   // low health scares instead of angering
   bot->health_value_ = 40.0f;
@@ -789,13 +784,13 @@ TEST_CASE ("unit/behavior_damage") {
 
   // team kills mark the killer as the enemy on the spot
   cv_tkpunish.Set (1);
-  testhost::SetTeam (foe, Team::Terrorist);
+  testhost::SetTeam (foe, Team::Axis);
   bot->enemy_ = nullptr;
   BehaviorHook::Damage (*bot, foe, 20, 0, 4);
   CHECK (bot->enemy_ == foe);
   CHECK (bot->last_enemy_ == foe);
   CHECK (bot->actual_reaction_time_ == 0.0f);
-  testhost::SetTeam (foe, Team::CT);
+  testhost::SetTeam (foe, Team::Allies);
 
   // ...stray damage far from the graph re-seats the search...
   bot->pev->origin = ystl::Vector (5000.0f, 0.0f, 0.0f);
@@ -811,8 +806,8 @@ TEST_CASE ("unit/behavior_logic") {
 
   BootBehavior (engine, cs);
 
-  bots.Addbot ("LogB", Difficulty::Normal, Personality::Normal, Team::Terrorist, true);
-  bots.Addbot ("LogD", Difficulty::Normal, Personality::Normal, Team::Terrorist, true);
+  bots.Addbot ("LogB", Difficulty::Normal, Personality::Normal, Team::Axis, true);
+  bots.Addbot ("LogD", Difficulty::Normal, Personality::Normal, Team::Axis, true);
   HOST_REQUIRE (testhost::PumpBots (engine, 2));
 
   Bot *bot = testhost::FindBot ("LogB");
@@ -823,7 +818,7 @@ TEST_CASE ("unit/behavior_logic") {
   bot->pev->origin = ystl::Vector (100.0f, 0.0f, 0.0f);
   bot->pev->view_ofs = ystl::Vector (0.0f, 0.0f, 28.0f);
   bot->pev->v_angle = ystl::Vector (0.0f, 0.0f, 0.0f);
-  bot->team_ = Team::Terrorist;
+  bot->team_ = Team::Axis;
 
   edict_t *human = game.CreateFakeClient ("LogHuman");
   HOST_REQUIRE (!game.IsNullEntity (human));
@@ -833,7 +828,7 @@ TEST_CASE ("unit/behavior_logic") {
   human->v.takedamage = DAMAGE_YES;
   human->v.origin = ystl::Vector (150.0f, 0.0f, 0.0f);
   clients.Update ();
-  testhost::SetTeam (human, Team::Terrorist);
+  testhost::SetTeam (human, Team::Axis);
 
   // a single frame sets the movement contract and reaction clamps...
   BehaviorHook::Logic (*bot);
@@ -909,12 +904,12 @@ TEST_CASE ("unit/behavior_predict") {
 
   BootBehavior (engine, cs);
 
-  bots.Addbot ("PredB", Difficulty::Normal, Personality::Normal, Team::Terrorist, true);
+  bots.Addbot ("PredB", Difficulty::Normal, Personality::Normal, Team::Axis, true);
   HOST_REQUIRE (testhost::PumpBots (engine, 1));
 
   Bot *bot = testhost::FindBot ("PredB");
   HOST_REQUIRE (bot != nullptr);
-  bot->team_ = Team::Terrorist;
+  bot->team_ = Team::Axis;
   bot->is_alive_ = true;
   bot->pev->health = 100.0f;
   bot->pev->origin = ystl::Vector (100.0f, 0.0f, 0.0f);
@@ -927,7 +922,7 @@ TEST_CASE ("unit/behavior_predict") {
   foe->v.deadflag = DEAD_NO;
   foe->v.origin = ystl::Vector (500.0f, 0.0f, 0.0f);
   clients.Update ();
-  testhost::SetTeam (foe, Team::CT);
+  testhost::SetTeam (foe, Team::Allies);
 
   // visibility must be ready or prediction stays cold
   vistab.StartRebuild ();
@@ -1056,18 +1051,18 @@ TEST_CASE ("unit/behavior_ordnance") {
 
   BootBehavior (engine, cs);
 
-  bots.Addbot ("OrdB", Difficulty::Normal, Personality::Normal, Team::Terrorist, true);
+  bots.Addbot ("OrdB", Difficulty::Normal, Personality::Normal, Team::Axis, true);
   HOST_REQUIRE (testhost::PumpBots (engine, 1));
 
   Bot *bot = testhost::FindBot ("OrdB");
   HOST_REQUIRE (bot != nullptr);
-  bot->team_ = Team::Terrorist;
+  bot->team_ = Team::Axis;
   bot->pev->origin = ystl::Vector (0.0f, 0.0f, 0.0f);
   bot->pev->view_ofs = ystl::Vector (0.0f, 0.0f, 28.0f);
   bot->pev->v_angle = ystl::Vector (0.0f, 0.0f, 0.0f);
   bot->pev->fov = 90.0f;
   clients.Update ();
-  testhost::SetTeam (bot->Ent (), Team::Terrorist);
+  testhost::SetTeam (bot->Ent (), Team::Axis);
 
   edict_t *foe = game.CreateFakeClient ("OrdFoe");
   HOST_REQUIRE (!game.IsNullEntity (foe));
@@ -1075,7 +1070,7 @@ TEST_CASE ("unit/behavior_ordnance") {
   foe->v.health = 100.0f;
   foe->v.origin = ystl::Vector (800.0f, 0.0f, 0.0f);
   clients.Update ();
-  testhost::SetTeam (foe, Team::CT);
+  testhost::SetTeam (foe, Team::Allies);
 
   // ...priming the think interval lets approach math see motion...
   engine.AdvanceTime (0.3f);
@@ -1139,14 +1134,14 @@ TEST_CASE ("unit/behavior_ordnance") {
 
   // ...friendly fire never triggers a dodge...
   Bot *mate = nullptr;
-  bots.Addbot ("OrdM", Difficulty::Normal, Personality::Normal, Team::Terrorist, true);
+  bots.Addbot ("OrdM", Difficulty::Normal, Personality::Normal, Team::Axis, true);
   HOST_REQUIRE (testhost::PumpBots (engine, 2));
   mate = testhost::FindBot ("OrdM");
   HOST_REQUIRE (mate != nullptr);
-  mate->team_ = Team::Terrorist;
+  mate->team_ = Team::Axis;
   clients.Update ();
-  testhost::SetTeam (mate->Ent (), Team::Terrorist);
-  testhost::SetTeam (mate->Ent (), Team::Terrorist);
+  testhost::SetTeam (mate->Ent (), Team::Axis);
+  testhost::SetTeam (mate->Ent (), Team::Axis);
 
   he->v.origin = ystl::Vector (300.0f, 0.0f, 28.0f);
   he->v.velocity = ystl::Vector (-300.0f, 0.0f, 0.0f);
@@ -1222,19 +1217,19 @@ TEST_CASE ("unit/behavior_dispatch") {
 
   BootBehavior (engine, cs);
 
-  bots.Addbot ("DisA", Difficulty::Normal, Personality::Normal, Team::Terrorist, true);
-  bots.Addbot ("DisB", Difficulty::Normal, Personality::Normal, Team::Terrorist, true);
-  bots.Addbot ("DisJ", Difficulty::Normal, Personality::Normal, Team::Terrorist, true);
-  bots.Addbot ("DisV", Difficulty::Normal, Personality::Normal, Team::Terrorist, true);
-  bots.Addbot ("DisD", Difficulty::Normal, Personality::Normal, Team::Terrorist, true);
-  bots.Addbot ("DisN", Difficulty::Normal, Personality::Normal, Team::Terrorist, true);
+  bots.Addbot ("DisA", Difficulty::Normal, Personality::Normal, Team::Axis, true);
+  bots.Addbot ("DisB", Difficulty::Normal, Personality::Normal, Team::Axis, true);
+  bots.Addbot ("DisJ", Difficulty::Normal, Personality::Normal, Team::Axis, true);
+  bots.Addbot ("DisV", Difficulty::Normal, Personality::Normal, Team::Axis, true);
+  bots.Addbot ("DisD", Difficulty::Normal, Personality::Normal, Team::Axis, true);
+  bots.Addbot ("DisN", Difficulty::Normal, Personality::Normal, Team::Axis, true);
   HOST_REQUIRE (testhost::PumpBots (engine, 6));
 
   Bot *a = testhost::FindBot ("DisA");
   Bot *b = testhost::FindBot ("DisB");
   HOST_REQUIRE (a != nullptr && b != nullptr);
-  a->team_ = Team::Terrorist;
-  b->team_ = Team::Terrorist;
+  a->team_ = Team::Axis;
+  b->team_ = Team::Axis;
   a->is_alive_ = true;
   b->is_alive_ = true;
   BehaviorHook::Queue (*a).clear ();
@@ -1255,16 +1250,16 @@ TEST_CASE ("unit/behavior_trauma") {
 
   BootBehavior (engine, cs);
 
-  bots.Addbot ("TrmB", Difficulty::Normal, Personality::Normal, Team::Terrorist, true);
+  bots.Addbot ("TrmB", Difficulty::Normal, Personality::Normal, Team::Axis, true);
   HOST_REQUIRE (testhost::PumpBots (engine, 1));
 
   Bot *bot = testhost::FindBot ("TrmB");
   HOST_REQUIRE (bot != nullptr);
-  bot->team_ = Team::Terrorist;
+  bot->team_ = Team::Axis;
   bot->pev->origin = ystl::Vector (100.0f, 0.0f, 0.0f);
   bot->health_value_ = 100.0f;
   clients.Update ();
-  testhost::SetTeam (bot->Ent (), Team::Terrorist);
+  testhost::SetTeam (bot->Ent (), Team::Axis);
 
   edict_t *foe = game.CreateFakeClient ("TrmFoe");
   HOST_REQUIRE (!game.IsNullEntity (foe));
@@ -1273,7 +1268,7 @@ TEST_CASE ("unit/behavior_trauma") {
   foe->v.deadflag = DEAD_NO;
   foe->v.origin = ystl::Vector (300.0f, 0.0f, 0.0f);
   clients.Update ();
-  testhost::SetTeam (foe, Team::CT);
+  testhost::SetTeam (foe, Team::Allies);
 
   edict_t *user = game.CreateFakeClient ("TrmUser");
   HOST_REQUIRE (!game.IsNullEntity (user));
@@ -1282,7 +1277,7 @@ TEST_CASE ("unit/behavior_trauma") {
   user->v.deadflag = DEAD_NO;
   user->v.origin = ystl::Vector (150.0f, 0.0f, 0.0f);
   clients.Update ();
-  testhost::SetTeam (user, Team::Terrorist);
+  testhost::SetTeam (user, Team::Axis);
 
   // ...monsters anger through the same enemy-fire path...
   edict_t *monster = engine.SpawnEntity ("monster_mortar");
@@ -1335,7 +1330,7 @@ TEST_CASE ("unit/behavior_lifecycle") {
 
   BootBehavior (engine, cs);
 
-  bots.Addbot ("LifeB", Difficulty::Normal, Personality::Normal, Team::Terrorist, true);
+  bots.Addbot ("LifeB", Difficulty::Normal, Personality::Normal, Team::Axis, true);
   HOST_REQUIRE (testhost::PumpBots (engine, 1));
 
   Bot *bot = testhost::FindBot ("LifeB");
@@ -1345,8 +1340,8 @@ TEST_CASE ("unit/behavior_lifecycle") {
   bot->pev->v_angle = ystl::Vector (0.0f, 0.0f, 0.0f);
   bot->pev->maxspeed = 250.0f;
   clients.Update ();
-  testhost::SetTeam (bot->Ent (), Team::Terrorist);
-  testhost::SetTeam (bot->Ent (), Team::Terrorist);
+  testhost::SetTeam (bot->Ent (), Team::Axis);
+  testhost::SetTeam (bot->Ent (), Team::Axis);
 
   edict_t *foe = game.CreateFakeClient ("LifeFoe");
   HOST_REQUIRE (!game.IsNullEntity (foe));
@@ -1355,8 +1350,8 @@ TEST_CASE ("unit/behavior_lifecycle") {
   foe->v.deadflag = DEAD_NO;
   foe->v.origin = ystl::Vector (400.0f, 0.0f, 0.0f);
   clients.Update ();
-  testhost::SetTeam (foe, Team::CT);
-  testhost::SetTeam (foe, Team::CT);
+  testhost::SetTeam (foe, Team::Allies);
+  testhost::SetTeam (foe, Team::Allies);
 
   edict_t *mate = game.CreateFakeClient ("LifeMate");
   HOST_REQUIRE (!game.IsNullEntity (mate));
@@ -1365,8 +1360,8 @@ TEST_CASE ("unit/behavior_lifecycle") {
   mate->v.deadflag = DEAD_NO;
   mate->v.origin = ystl::Vector (2000.0f, 0.0f, 0.0f);
   clients.Update ();
-  testhost::SetTeam (mate, Team::Terrorist);
-  testhost::SetTeam (mate, Team::Terrorist);
+  testhost::SetTeam (mate, Team::Axis);
+  testhost::SetTeam (mate, Team::Axis);
 
   // ...a fresh frame joins the team through the menu flow...
   BehaviorHook::Update (*bot);
@@ -1605,17 +1600,17 @@ TEST_CASE ("unit/behavior_override") {
 
   BootBehavior (engine, cs);
 
-  bots.Addbot ("OvrB", Difficulty::Normal, Personality::Normal, Team::Terrorist, true);
+  bots.Addbot ("OvrB", Difficulty::Normal, Personality::Normal, Team::Axis, true);
   HOST_REQUIRE (testhost::PumpBots (engine, 1));
 
   Bot *bot = testhost::FindBot ("OvrB");
   HOST_REQUIRE (bot != nullptr);
-  bot->team_ = Team::Terrorist;
+  bot->team_ = Team::Axis;
   bot->pev->origin = ystl::Vector (100.0f, 0.0f, 0.0f);
   bot->pev->v_angle = ystl::Vector (0.0f, 0.0f, 0.0f);
   bot->pev->maxspeed = 250.0f;
   clients.Update ();
-  testhost::SetTeam (bot->Ent (), Team::Terrorist);
+  testhost::SetTeam (bot->Ent (), Team::Axis);
 
   edict_t *foe = game.CreateFakeClient ("OvrFoe");
   HOST_REQUIRE (!game.IsNullEntity (foe));
@@ -1624,7 +1619,7 @@ TEST_CASE ("unit/behavior_override") {
   foe->v.deadflag = DEAD_NO;
   foe->v.origin = ystl::Vector (500.0f, 0.0f, 0.0f);
   clients.Update ();
-  testhost::SetTeam (foe, Team::CT);
+  testhost::SetTeam (foe, Team::Allies);
 
   BehaviorHook::SetCurrent (*bot, 1);
 
@@ -1724,12 +1719,12 @@ TEST_CASE ("unit/behavior_breakables") {
   cv_quota.Set (10);
   practice.Load ();
 
-  bots.Addbot ("BrkB", Difficulty::Normal, Personality::Normal, Team::Terrorist, true);
+  bots.Addbot ("BrkB", Difficulty::Normal, Personality::Normal, Team::Axis, true);
   HOST_REQUIRE (testhost::PumpBots (engine, 1));
 
   Bot *bot = testhost::FindBot ("BrkB");
   HOST_REQUIRE (bot != nullptr);
-  bot->team_ = Team::Terrorist;
+  bot->team_ = Team::Axis;
   bot->pev->origin = ystl::Vector (100.0f, 0.0f, 0.0f);
   bot->pev->view_ofs = ystl::Vector (0.0f, 0.0f, 28.0f);
   bot->pev->v_angle = ystl::Vector (0.0f, 0.0f, 0.0f);
@@ -1738,7 +1733,7 @@ TEST_CASE ("unit/behavior_breakables") {
   bot->pev->weapons |= static_cast<int> (dod::PrimaryMask ());
   bot->weapon_type_ = WeaponType::Rifle;
   clients.Update ();
-  testhost::SetTeam (bot->Ent (), Team::Terrorist);
+  testhost::SetTeam (bot->Ent (), Team::Axis);
 
   // ...past the spawn decor grace, interested and looking...
   engine.AdvanceTime (6.0f);
@@ -1832,7 +1827,7 @@ TEST_CASE ("unit/behavior_breakables") {
   foe->v.flags &= ~FL_FAKECLIENT;
   foe->v.health = 100.0f;
   clients.Update ();
-  testhost::SetTeam (foe, Team::CT);
+  testhost::SetTeam (foe, Team::Allies);
 
   BehaviorHook::SetEnemy (*bot, foe);
   BehaviorHook::SetStates (*bot, Sense::SeeingEnemy);
@@ -1907,15 +1902,15 @@ TEST_CASE ("unit/behavior_comms") {
 
   BootBehavior (engine, cs);
 
-  bots.Addbot ("ComA", Difficulty::Normal, Personality::Normal, Team::Terrorist, true);
-  bots.Addbot ("ComB", Difficulty::Normal, Personality::Normal, Team::Terrorist, true);
+  bots.Addbot ("ComA", Difficulty::Normal, Personality::Normal, Team::Axis, true);
+  bots.Addbot ("ComB", Difficulty::Normal, Personality::Normal, Team::Axis, true);
   HOST_REQUIRE (testhost::PumpBots (engine, 2));
 
   Bot *a = testhost::FindBot ("ComA");
   Bot *b = testhost::FindBot ("ComB");
   HOST_REQUIRE (a != nullptr && b != nullptr);
-  a->team_ = Team::Terrorist;
-  b->team_ = Team::Terrorist;
+  a->team_ = Team::Axis;
+  b->team_ = Team::Axis;
   a->is_alive_ = true;
   b->is_alive_ = true;
   BehaviorHook::Queue (*a).clear ();
@@ -1936,12 +1931,12 @@ TEST_CASE ("unit/behavior_hearing2") {
 
   BootBehavior (engine, cs);
 
-  bots.Addbot ("HearB", Difficulty::Normal, Personality::Normal, Team::Terrorist, true);
+  bots.Addbot ("HearB", Difficulty::Normal, Personality::Normal, Team::Axis, true);
   HOST_REQUIRE (testhost::PumpBots (engine, 1));
 
   Bot *bot = testhost::FindBot ("HearB");
   HOST_REQUIRE (bot != nullptr);
-  bot->team_ = Team::Terrorist;
+  bot->team_ = Team::Axis;
   bot->pev->origin = ystl::Vector (100.0f, 0.0f, 0.0f);
   bot->pev->view_ofs = ystl::Vector (0.0f, 0.0f, 28.0f);
   bot->pev->v_angle = ystl::Vector (0.0f, 0.0f, 0.0f);
@@ -1950,7 +1945,7 @@ TEST_CASE ("unit/behavior_hearing2") {
   bot->weapon_type_ = WeaponType::Rifle;
   BehaviorHook::SetWeaponType (*bot, WeaponType::Rifle);
   clients.Update ();
-  testhost::SetTeam (bot->Ent (), Team::Terrorist);
+  testhost::SetTeam (bot->Ent (), Team::Axis);
 
   auto make_noise = [&] (const char *name, const ystl::Vector &origin, Noise type, float dist) -> edict_t * {
     edict_t *human = game.CreateFakeClient (name);
@@ -1963,7 +1958,7 @@ TEST_CASE ("unit/behavior_hearing2") {
     human->v.deadflag = DEAD_NO;
     human->v.origin = origin;
     clients.Update ();
-    testhost::SetTeam (human, Team::CT);
+    testhost::SetTeam (human, Team::Allies);
 
     Client &client = clients[human];
     client.noise.dist = dist;
@@ -2063,15 +2058,15 @@ TEST_CASE ("unit/behavior_targeting") {
 
   BootBehavior (engine, cs);
 
-  bots.Addbot ("TgtA", Difficulty::Normal, Personality::Normal, Team::Terrorist, true);
-  bots.Addbot ("TgtB", Difficulty::Normal, Personality::Normal, Team::Terrorist, true);
+  bots.Addbot ("TgtA", Difficulty::Normal, Personality::Normal, Team::Axis, true);
+  bots.Addbot ("TgtB", Difficulty::Normal, Personality::Normal, Team::Axis, true);
   HOST_REQUIRE (testhost::PumpBots (engine, 2));
 
   Bot *a = testhost::FindBot ("TgtA");
   Bot *b = testhost::FindBot ("TgtB");
   HOST_REQUIRE (a != nullptr && b != nullptr);
 
-  a->team_ = b->team_ = Team::Terrorist;
+  a->team_ = b->team_ = Team::Axis;
   a->is_alive_ = b->is_alive_ = true;
   a->ClearTasks ();
   b->ClearTasks ();
@@ -2112,7 +2107,7 @@ TEST_CASE ("unit/behavior_team_awareness") {
 
   BootBehavior (engine, cs);
 
-  bots.Addbot ("AwA", Difficulty::Normal, Personality::Normal, Team::Terrorist, true);
+  bots.Addbot ("AwA", Difficulty::Normal, Personality::Normal, Team::Axis, true);
   HOST_REQUIRE (testhost::PumpBots (engine, 1));
 
   Bot *a = testhost::FindBot ("AwA");
@@ -2121,7 +2116,7 @@ TEST_CASE ("unit/behavior_team_awareness") {
   edict_t *foe = game.CreateFakeClient ("AwFoe");
   HOST_REQUIRE (!game.IsNullEntity (foe));
 
-  a->team_ = Team::Terrorist;
+  a->team_ = Team::Axis;
   a->is_alive_ = true;
   a->teamwork_level_ = 1.0f; // always react when the contact is valid
   a->pev->origin = ystl::Vector (0.0f, 0.0f, 0.0f);
@@ -2138,7 +2133,7 @@ TEST_CASE ("unit/behavior_team_awareness") {
   a->team_contact_timer_.invalidate ();
 
   // a live contact is investigated
-  bots.ReportTeamContact (Team::Terrorist, foe, foe->v.origin, 1);
+  bots.ReportTeamContact (Team::Axis, foe, foe->v.origin, 1);
   BehaviorHook::TeamAwareness (*a);
   CHECK (a->last_enemy_ == foe);
 
@@ -2151,7 +2146,7 @@ TEST_CASE ("unit/behavior_team_awareness") {
   a->StartTask (TaskId::Normal, TaskPri::kNormal, kInvalidNodeIndex, 0.0f, true);
   a->team_contact_timer_.invalidate ();
 
-  bots.ReportTeamContact (Team::Terrorist, foe, foe->v.origin, 1);
+  bots.ReportTeamContact (Team::Axis, foe, foe->v.origin, 1);
   BehaviorHook::TeamAwareness (*a);
   CHECK (a->last_enemy_ == nullptr);
   CHECK (a->GetTaskId () != TaskId::MoveTo);

@@ -179,9 +179,9 @@ template <typename T> T *FindDef (ystl::Array<T> &defs, edict_t *ent) {
   return &def;
 }
 
-// 1 allies, 2 axis: the number the server uses for the teams, the allies are the ct side of the bot
+// 1 allies, 2 axis: the number the server uses for the teams
 int SideOf (Team team) {
-  return team == Team::CT ? 1 : 2;
+  return team == Team::Allies ? 1 : 2;
 }
 
 bool HasName (const ystl::Array<ystl::String> &names, const ystl::String &name) {
@@ -1293,7 +1293,7 @@ void dod::UpdateGuards () {
   const int count = ystl::min (g_points.size<int> (), kMaxGuardPoints);
 
   for (int side = 1; side <= 2; ++side) {
-    const Team team = side == 1 ? Team::CT : Team::Terrorist;
+    const Team team = side == 1 ? Team::Allies : Team::Axis;
 
     int total = 0;
 

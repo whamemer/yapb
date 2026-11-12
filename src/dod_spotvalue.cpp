@@ -34,7 +34,7 @@ ystl::String ValuesPath () {
 }
 
 int SpotSide (Team team) {
-  return team == Team::CT ? 1 : 2;
+  return team == Team::Allies ? 1 : 2;
 }
 
 SpotCounts *CountsOf (int spot, int side, bool create) {

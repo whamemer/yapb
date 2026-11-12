@@ -205,13 +205,13 @@ TEST_CASE ("bench/planner") {
   const int scan_edge = parent_links[kMaxNodeLinks - 1].distance;
 
   BENCHMARK ("astar/kernel_scan") {
-    const float cost = scan_kernel.G (Team::CT, child, parent, 0);
+    const float cost = scan_kernel.G (Team::Allies, child, parent, 0);
     ystl::benchmark::deoptimize_value (cost);
   }
   BENCHMARK_END;
 
   BENCHMARK ("astar/kernel_direct") {
-    const float cost = plannerHeuristics::fast.G (Team::CT, child, parent, scan_edge);
+    const float cost = plannerHeuristics::fast.G (Team::Allies, child, parent, scan_edge);
     ystl::benchmark::deoptimize_value (cost);
   }
   BENCHMARK_END;
@@ -232,21 +232,21 @@ TEST_CASE ("bench/planner") {
 
   BENCHMARK ("astar/find_fast") {
     const int p = g_pair_index++ & (kPairCount - 1);
-    const auto result = astar.Find (Team::CT, g_pair_src[p], g_pair_dst[p], sink);
+    const auto result = astar.Find (Team::Allies, g_pair_src[p], g_pair_dst[p], sink);
     ystl::benchmark::deoptimize_value (result);
   }
   BENCHMARK_END;
 
   BENCHMARK ("astar/find_scan") {
     const int p = g_pair_index++ & (kPairCount - 1);
-    const auto result = astar_scan.Find (Team::CT, g_pair_src[p], g_pair_dst[p], sink);
+    const auto result = astar_scan.Find (Team::Allies, g_pair_src[p], g_pair_dst[p], sink);
     ystl::benchmark::deoptimize_value (result);
   }
   BENCHMARK_END;
 
   // adjacent pair: search is cheap, per-search fixed cost shows through
   BENCHMARK ("astar/find_short") {
-    const auto result = astar.Find (Team::CT, 0, 1, sink);
+    const auto result = astar.Find (Team::Allies, 0, 1, sink);
     ystl::benchmark::deoptimize_value (result);
   }
   BENCHMARK_END;
@@ -285,7 +285,7 @@ TEST_CASE ("bench/planner") {
 
   BENCHMARK ("astar/find_4096") {
     const int p = g_pair_index++ & (kPairCount - 1);
-    const auto result = astar_big.Find (Team::CT, g_pair_src[p], g_pair_dst[p], sink);
+    const auto result = astar_big.Find (Team::Allies, g_pair_src[p], g_pair_dst[p], sink);
     ystl::benchmark::deoptimize_value (result);
   }
   BENCHMARK_END;
