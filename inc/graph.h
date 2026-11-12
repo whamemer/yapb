@@ -9,7 +9,7 @@
 
 namespace bot {
 
-constexpr int kMaxNodes = 4096; // max nodes per graph
+constexpr int kMaxNodes = 8192; // max nodes per graph
 constexpr int kMaxNodeLinks = 8; // max links for single node
 
 // defines for nodes flags field (32 bits are available)

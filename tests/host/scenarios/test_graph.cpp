@@ -1020,13 +1020,13 @@ TEST_CASE ("unit/graph_gaps") {
   graph.Reset ();
   graph.SetEditFlag (GraphEdit::On);
 
-  for (int i = 0; i < 4096; ++i) {
+  for (int i = 0; i < kMaxNodes; ++i) {
     AddTestNode (ystl::Vector (static_cast<float> (i * 10), 0.0f, 0.0f));
   }
-  CHECK (graph.Length () == 4096);
+  CHECK (graph.Length () == kMaxNodes);
   editor->v.origin = ystl::Vector (100000.0f, 0.0f, 0.0f);
   graph.Add (NodeAddFlag::Normal, ystl::Vector (100000.0f, 0.0f, 0.0f));
-  CHECK (graph.Length () == 4096);
+  CHECK (graph.Length () == kMaxNodes);
 
   graph.SetEditor (nullptr);
   graph.SetEditFlag (GraphEdit::Off);
