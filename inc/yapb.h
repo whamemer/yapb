@@ -220,6 +220,8 @@ private:
   void DodTrackObjects ();
   int DodRoleGoal ();
   void DodTrackProgress ();
+  void DodTrackTurns ();
+  ystl::String DodPurpose ();
   bool DodReachable (int node);
   bool DodObjectiveReached ();
   bool DodPointTaken ();

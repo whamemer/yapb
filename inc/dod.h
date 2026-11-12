@@ -127,6 +127,16 @@ struct DodStuckLink {
   ystl::Vector at {};
 };
 
+// a turn back: a bot that was on its way to a goal and got another goal in the opposite direction before it came near the first one;
+// the turns are counted by what the bot was doing before and after, the report lists the most frequent kinds
+struct DodTurn {
+  ystl::String kind {}; // the task and the purpose before and after
+  int count {};
+  float time {};
+  ystl::Vector at {};
+  ystl::String who {};
+};
+
 // the route round the shortest way from the spawn of a team to a control point: the node of it that is the farthest from the shortest way,
 // how much longer the route is and how far its nodes are from the shortest way on the average
 struct DodFlank {
@@ -281,6 +291,13 @@ int StuckTotal ();
 // a place that does not hold the bots any more is forgotten
 float StandPenalty (int from, int to);
 void SaveStands ();
+
+// the turns back of the bots (see DodTurn) and the number of the goals the bots were given since the map started
+void NoteTrip ();
+void NoteTurn (ystl::StringRef kind, const ystl::Vector &at, ystl::StringRef who);
+const ystl::Array<DodTurn> &Turns ();
+int TurnTotal ();
+int TripTotal ();
 
 // the machine gun nests of the enemy: a gunner with the bipod or the sandbag deployed that a bot of the other side has seen (the bots shout "machine gun ahead", so the whole side knows),
 // remembered for 45 seconds after the last sight; at most eight. A node in the field of fire (50 degrees to both sides of the way the gunner looks, up to 1100 units, in the sight of the

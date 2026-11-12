@@ -95,6 +95,7 @@ void Bot::DoFireWeapons () {
   DodTrackDamage ();
   DodTrackObjects ();
   DodTrackProgress ();
+  DodTrackTurns ();
   DodIdleWeapon ();
   DodOrderTick ();
   DodCallouts ();

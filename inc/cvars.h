@@ -846,6 +846,17 @@ inline ConVar cv_random_knife_attacks {
 };
 
 // graph
+inline ConVar cv_dod_report_interval {
+  {
+    .name = "dod_report_interval",
+    .value = "0",
+    .info = "Writes the report of the map (the same as the dodreport command) every this many seconds. Zero turns it off.",
+    .bounded = true,
+    .min = 0.0f,
+    .max = 3600.0f,
+  }
+};
+
 inline ConVar cv_graph_fixcamp {
   {
     .name = "graph_fixcamp",

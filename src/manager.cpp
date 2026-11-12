@@ -261,6 +261,24 @@ void Manager::Frame () {
   }
 
   UpdateClanReady ();
+
+  // the report of the map on a timer (a server without a player to type the command)
+  if (const float interval = cv_dod_report_interval.As<float> (); interval > 0.0f && !bots_.empty ()) {
+    static float next_report = 0.0f;
+
+    // the clock of the engine starts anew with every map
+    if (next_report > game.Time () + interval) {
+      next_report = 0.0f;
+    }
+
+    if (next_report < 1.0f) {
+      next_report = game.Time () + interval;
+    }
+    else if (game.Time () >= next_report) {
+      next_report = game.Time () + interval;
+      game.ServerCommand ("%s dodreport", product.cmd_pri.chars ());
+    }
+  }
 }
 
 void Manager::OnClanReady (ystl::StringRef signal) {

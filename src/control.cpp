@@ -431,6 +431,35 @@ CommandResult Control::CmdDodReport () {
     }
   }
 
+  // where the bots turned back: a goal in the opposite direction given to a bot that was well on its way to another one
+  {
+    const auto &turns = dod::Turns ();
+
+    Msg ("---- turns: %d times a bot turned back on its way, of %d goals given, %d kinds ----", dod::TurnTotal (), dod::TripTotal (), turns.size<int> ());
+
+    ystl::Array<int> order {};
+
+    for (int i = 0; i < turns.size<int> (); ++i) {
+      order.push (i);
+    }
+    const int shown = ystl::min (30, order.size<int> ());
+
+    for (int k = 0; k < shown; ++k) {
+      int best = k;
+
+      for (int j = k + 1; j < order.size<int> (); ++j) {
+        if (turns[order[j]].count > turns[order[best]].count) {
+          best = j;
+        }
+      }
+      ystl::swap (order[k], order[best]);
+
+      const auto &item = turns[order[k]];
+
+      Msg ("   %3d x  %s, last %s at %.0f %.0f %.0f, %.0f s ago", item.count, item.kind.chars (), item.who.chars (), item.at.x, item.at.y, item.at.z, game.Time () - item.time);
+    }
+  }
+
   // the points, the breakables and the objects, the spots of the annotation and the guards
   Msg ("---- yb dodpoints ----");
   CmdDodPoints ();

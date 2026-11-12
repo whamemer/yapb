@@ -59,6 +59,10 @@ struct DodSandbagDef {
 ystl::Array<DodStuckLink> g_stuck {};
 int g_stuck_total = 0;
 
+ystl::Array<DodTurn> g_turns {};
+int g_turn_total = 0;
+int g_trip_total = 0;
+
 int g_zone_counts[static_cast<int> (DodZoneEvent::Count)] {};
 
 // the links the bots stood still on, for the planner (the stands of the report are in g_stuck): the count of each link, a mark for the nodes such a link starts from (the planner
@@ -755,6 +759,10 @@ void dod::BuildObjectives () {
   g_stuck.clear ();
   g_stuck_total = 0;
 
+  g_turns.clear ();
+  g_turn_total = 0;
+  g_trip_total = 0;
+
   for (auto &count : g_zone_counts) {
     count = 0;
   }
@@ -904,6 +912,52 @@ int dod::ObjectOf (const DodPoint &point) {
 bool dod::ObjectCarried (const DodObject &object) {
   // the object is not drawn while a player carries it
   return !game.IsNullEntity (object.ent) && (object.ent->v.effects & EF_NODRAW) != 0;
+}
+
+void dod::NoteTrip () {
+  ++g_trip_total;
+}
+
+void dod::NoteTurn (ystl::StringRef kind, const ystl::Vector &at, ystl::StringRef who) {
+  constexpr int kKeep = 64;
+
+  ++g_turn_total;
+
+  for (auto &item : g_turns) {
+    if (strcmp (item.kind.chars (), kind.chars ()) == 0) {
+      ++item.count;
+      item.time = game.Time ();
+      item.at = at;
+      item.who.assign (who);
+
+      return;
+    }
+  }
+
+  if (g_turns.size<int> () >= kKeep) {
+    return;
+  }
+  DodTurn turn {};
+
+  turn.kind.assign (kind);
+  turn.count = 1;
+  turn.time = game.Time ();
+  turn.at = at;
+  turn.who.assign (who);
+
+  g_turns.push (ystl::move (turn));
+}
+
+const ystl::Array<DodTurn> &dod::Turns () {
+  return g_turns;
+}
+
+int dod::TurnTotal () {
+  return g_turn_total;
+}
+
+int dod::TripTotal () {
+  return g_trip_total;
 }
 
 void dod::NoteStuck (int from, int to, const ystl::Vector &at, int goal) {
@@ -2351,6 +2405,75 @@ bool Bot::DodObjectiveReached () {
 
   // standing in the area is the capture (the server counts the players inside), the bot holds the place and fights from it
   return hold_here (dod_defend_ ? rg (15.0f, 30.0f) : rg (25.0f, 45.0f));
+}
+
+ystl::String Bot::DodPurpose () {
+  // what the bot is after, for the report of the turns
+  const char *purpose = "no point";
+
+  if (dod_order_ != DodOrder::None) {
+    purpose = "order";
+  }
+  else if (dod_carry_) {
+    purpose = "carry";
+  }
+  else if (dod_recover_) {
+    purpose = "recover";
+  }
+  else if (dod_spot_ >= 0) {
+    purpose = "spot";
+  }
+  else if (dod_flank_ == 1) {
+    purpose = "flank";
+  }
+  else if (dod_point_ >= 0) {
+    purpose = dod_defend_ ? "defend" : (dod_object_ >= 0 ? "fetch" : (dod_destroy_ >= 0 ? "destroy" : "capture"));
+  }
+  ystl::String text {};
+  text.assignf ("%s %s", TaskName (GetTaskId ()).chars (), purpose);
+
+  if (dod_point_ >= 0) {
+    text.appendf (" %d", dod_point_);
+  }
+  return text;
+}
+
+void Bot::DodTrackTurns () {
+  // the goal the bot walks to has changed: when the bot was well on its way, far from the old goal, and the new one lies behind it, that is a turn back
+  if (!is_alive_) {
+    dod_trip_goal_ = kInvalidNodeIndex;
+    return;
+  }
+  const int goal = Task ()->data;
+
+  // a task that has no goal of its own (a fight, a pause) does not end the trip
+  if (!graph.Exists (goal) || goal == dod_trip_goal_) {
+    return;
+  }
+  const ystl::String purpose = DodPurpose ();
+
+  dod::NoteTrip ();
+
+  if (graph.Exists (dod_trip_goal_)) {
+    const auto &old_goal = graph[dod_trip_goal_].origin;
+    const auto &new_goal = graph[goal].origin;
+
+    const float walked = pev->origin.distance2d (dod_trip_from_);
+    const float left = pev->origin.distance2d (old_goal);
+
+    const ystl::Vector to_old = (old_goal - pev->origin).normalize2d ();
+    const ystl::Vector to_new = (new_goal - pev->origin).normalize2d ();
+
+    if (walked > 500.0f && left > 400.0f && pev->origin.distance2d (new_goal) > 400.0f && (to_old | to_new) < -0.25f) {
+      ystl::String kind {};
+      kind.assignf ("%s -> %s%s", dod_trip_purpose_.chars (), purpose.chars (), has_flag (states_, Sense::SeeingEnemy) ? " (enemy in sight)" : "");
+
+      dod::NoteTurn (kind, pev->origin, pev->netname.chars ());
+    }
+  }
+  dod_trip_goal_ = goal;
+  dod_trip_from_ = pev->origin;
+  dod_trip_purpose_ = purpose;
 }
 
 void Bot::DodTrackProgress () {

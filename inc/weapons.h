@@ -149,6 +149,9 @@ public:
   float dod_mark_time_ {}; // and when
   float dod_idle_ {}; // how long it has stood still on a walking task
   bool dod_idle_noted_ {}; // the stand was written down already (once for a stand)
+  int dod_trip_goal_ { -1 }; // the goal node of the walk the bot is on (the turns back are counted against it)
+  ystl::Vector dod_trip_from_ {}; // where the bot was when it got that goal
+  ystl::String dod_trip_purpose_ {}; // and what it was after
   float dod_object_pause_ {}; // the object is left alone until this time (the touch did not take it)
   float dod_jump_time_ {}; // when the last jump was let through: a player has no stamina to hop on and on, so the jumps are spaced out
   bool dod_jump_planned_ {}; // the jump button of this think comes from a link of the graph (not from the answer to a collision)
