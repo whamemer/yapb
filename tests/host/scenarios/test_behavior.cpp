@@ -262,7 +262,7 @@ struct BehaviorHook {
     return bot.last_victim_;
   }
   static void Freezetime (Bot &bot) {
-    bot.LogicDuringFreezetime ();
+    bot.LogicWhileFrozen ();
   }
   static void ExpireChangeView (Bot &bot) {
     bot.change_view_timer_.invalidate ();

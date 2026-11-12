@@ -1208,31 +1208,11 @@ inline ConVar mp_footsteps {
   }
 };
 
-inline ConVar mp_roundtime {
-  {
-    .name = "mp_roundtime",
-    .value = nullptr,
-    .type = Var::GameRef,
-    .reg_missing = true, // the rounds of day of defeat end by the map, not by a timer cvar
-    .reg_val = "5",
-  }
-};
-
 inline ConVar mp_timelimit {
   {
     .name = "mp_timelimit",
     .value = nullptr,
     .type = Var::GameRef,
-  }
-};
-
-inline ConVar mp_freezetime {
-  {
-    .name = "mp_freezetime",
-    .value = nullptr,
-    .type = Var::GameRef,
-    .reg_missing = true,
-    .reg_val = "0",
   }
 };
 

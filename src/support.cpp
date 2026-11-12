@@ -49,7 +49,7 @@ void Support::CheckWelcome () {
   auto receive_ent = game.GetLocalEntity ();
 
   if (game.IsAliveEntity (receive_ent) && !welcome_timer_.started () && need_to_send_msg) {
-    welcome_timer_.start (2.0f + mp_freezetime.As<float> ()); // receive welcome message in four seconds after game has commencing
+    welcome_timer_.start (2.0f); // receive welcome message in two seconds after game has commencing
   }
 
   if (welcome_timer_.started () && welcome_timer_.elapsed () && need_to_send_msg) {

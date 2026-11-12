@@ -1731,10 +1731,9 @@ void GameState::RoundStart () {
   // tell the bots
   bots.InitRound ();
 
-  // calculate the round mid/end in world time
-  time_round_start_ = game.Time () + mp_freezetime.As<float> ();
-  time_round_mid_ = time_round_start_ + mp_roundtime.As<float> () * 60.0f * 0.5f;
-  time_round_end_ = time_round_start_ + mp_roundtime.As<float> () * 60.0f;
+  // the round mid/end in world time, until the timer of the map tells the real ones
+  time_round_start_ = game.Time ();
+  SetRoundTimer (kNominalRoundSeconds);
 
   interesting_entities_.clear ();
   active_grenades_.clear ();
@@ -1745,8 +1744,26 @@ void GameState::RoundStart () {
   mode_walls.OnRoundStart ();
 }
 
+void GameState::SetRoundState (int state) {
+  constexpr int kRunning = 1, kAlliesWon = 3;
+
+  round_over_ = state >= kAlliesWon;
+
+  // the game lets the players go (they stand frozen for some seconds after the restart of the round): the fight starts now
+  if (state == kRunning && round_state_ != kRunning) {
+    time_round_start_ = game.Time ();
+    SetRoundTimer (kNominalRoundSeconds);
+  }
+  round_state_ = state;
+}
+
+void GameState::SetRoundTimer (float seconds_left) {
+  time_round_end_ = game.Time () + ystl::max (seconds_left, 0.0f);
+  time_round_mid_ = time_round_start_ + (time_round_end_ - time_round_start_) * 0.5f;
+}
+
 bool GameState::IsEarlyRound (const float timestamp) const {
-  return time_round_start_ + mp_freezetime.As<float> () + timestamp > game.Time ();
+  return time_round_start_ + timestamp > game.Time ();
 }
 
 void GameState::UpdateActiveGrenade () {

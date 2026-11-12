@@ -1740,7 +1740,7 @@ void Bot::NewRound () {
   look_pitch_.Reset ();
   ideal_angles_ = pev->v_angle;
 
-  change_view_timer_.start (rg.chance (25) ? mp_freezetime.As<float> () : 0.0f);
+  change_view_timer_.start (0.0f);
   aim_error_timer_.start (0.0f);
   aim_focus_deg_ = 0.0f;
   aim_focus_dir_.clear ();
@@ -1782,7 +1782,7 @@ void Bot::NewRound () {
   danger_glance_.invalidate ();
   danger_glance_gap_.invalidate ();
 
-  // clear stale look targets from previous round, else during freezetime bot aims at outdated position
+  // clear stale look targets from previous round, else the frozen bot aims at outdated position
   look_at_.clear ();
   look_at_safe_.clear ();
   look_at_predict_.clear ();

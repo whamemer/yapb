@@ -553,8 +553,8 @@ private:
   // execute all pending tasks by priority
   void ExecuteTasks ();
 
-  // run logic during round freezetime
-  void LogicDuringFreezetime ();
+  // run logic while the game holds the bot frozen (the seconds after the restart of a round)
+  void LogicWhileFrozen ();
 
   // normal behavior task handler
   void TaskNormal ();

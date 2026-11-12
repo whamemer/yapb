@@ -925,14 +925,14 @@ void Bot::Update () {
     Logic (); // execute main code
   }
   else if (MaxSpeed () < 10.0f) {
-    LogicDuringFreezetime ();
+    LogicWhileFrozen ();
   }
   else if (!bot_movement_) {
     ResetMovement ();
   }
 }
 
-void Bot::LogicDuringFreezetime () {
+void Bot::LogicWhileFrozen () {
   if (is_stale_) {
     return;
   }

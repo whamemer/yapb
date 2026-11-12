@@ -849,10 +849,7 @@ CommandResult Control::CmdNodeOn () {
       var.Set (0);
     };
 
-    store_cvar_value (mp_roundtime);
-    store_cvar_value (mp_freezetime);
     store_cvar_value (mp_timelimit);
-
   }
   return CommandResult::Handled;
 }
@@ -873,8 +870,6 @@ CommandResult Control::CmdNodeOff () {
     auto restore_cvar_value = [&] (ConVar &var) {
       var.Set (game_cvar_holder_[var.Name ()]);
     };
-    restore_cvar_value (mp_roundtime);
-    restore_cvar_value (mp_freezetime);
     restore_cvar_value (mp_timelimit);
 
     Msg ("Graph editor has been disabled.");

@@ -104,7 +104,26 @@ void MessageDispatch::NetMsgRoundState () {
   if (args_.size () < min) {
     return;
   }
-  game_state.SetRoundOver (args_[state].long_ >= 3);
+  game_state.SetRoundState (args_[state].long_);
+}
+
+void MessageDispatch::NetMsgTimerStatus () {
+  // the round timer of the map, sent when it starts, stops, every 30 seconds and to a player that joins: is it running, the seconds left
+
+  enum args {
+    running = 0,
+    seconds = 1,
+    min = 2
+  };
+
+  if (args_.size () < min) {
+    return;
+  }
+
+  // a stopped timer tells nothing about the end of the round
+  if (args_[running].long_ != 0 && args_[seconds].float_ > 0.0f) {
+    game_state.SetRoundTimer (args_[seconds].float_);
+  }
 }
 
 void MessageDispatch::NetMsgResetHud () {
@@ -136,6 +155,7 @@ MessageDispatch::MessageDispatch () {
   register_entry ("ResetHUD", NetMsg::ResetHUD, &MessageDispatch::NetMsgResetHud);
   register_entry ("GameRules", NetMsg::GameRules, &MessageDispatch::NetMsgGameRules);
   register_entry ("RoundState", NetMsg::RoundState, &MessageDispatch::NetMsgRoundState);
+  register_entry ("TimerStatus", NetMsg::TimerStatus, &MessageDispatch::NetMsgTimerStatus);
 
   // we're need next messages ids but we're won't handle them, so they will be removed from wanted list as soon as they get engine ids
   register_entry ("ShowMenu", NetMsg::ShowMenu, nullptr);

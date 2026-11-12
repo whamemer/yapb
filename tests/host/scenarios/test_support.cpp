@@ -248,7 +248,7 @@ TEST_CASE ("unit/support_welcome") {
   util.SetNeedForWelcome (true);
   util.CheckWelcome (); // starts the welcome countdown
 
-  engine.AdvanceTime (mp_freezetime.As<float> () + 3.0f);
+  engine.AdvanceTime (3.0f);
   const size_t send_before = engine.ServerCommands ().size ();
   util.CheckWelcome (); // countdown elapsed: speak + chat + hud
 
@@ -282,7 +282,7 @@ TEST_CASE ("unit/support_welcome") {
 
   util.SetNeedForWelcome (true);
   util.CheckWelcome ();
-  engine.AdvanceTime (mp_freezetime.As<float> () + 3.0f);
+  engine.AdvanceTime (3.0f);
 
   const size_t graph_before = engine.ServerCommands ().size ();
   util.CheckWelcome ();

@@ -659,11 +659,15 @@ struct EdictHash {
   }
 };
 
+// the length of a round on the maps that have no round timer: the game has no cvar for it, the round lasts until a side wins
+inline constexpr float kNominalRoundSeconds = 300.0f;
+
 // offload bot manager class from things it shouldn't do
 class GameState final : public ystl::Singleton<GameState> {
 private:
   bool round_over_ {}; // well, round is over>
   bool reset_hud_ {}; // reset hud is called for some one
+  int round_state_ { -1 }; // the last state of the round the game told (RoundState), -1 before the first one
 
   float time_round_start_ {}; // time round has started
   float time_round_end_ {}; // time round ended
@@ -716,6 +720,12 @@ public:
   void SetRoundOver (bool round_over) {
     round_over_ = round_over;
   }
+
+  // the state of the round the game tells: 0 the players wait, 1 running, 3 allies won, 4 axis won, 5 draw
+  void SetRoundState (int state);
+
+  // the timer of the map (dod_round_timer, para_roundtimer) tells how long the round still lasts
+  void SetRoundTimer (float seconds_left);
 
   const ystl::Array<ActiveGrenade> &GetActiveGrenades () {
     return active_grenades_;

@@ -29,6 +29,7 @@ constexpr int32_t kHLTV = 29;
 constexpr int32_t kResetHUD = 30;
 constexpr int32_t kSayText = 31; // registered without a handler
 constexpr int32_t kRoundState = 32;
+constexpr int32_t kTimerStatus = 33;
 
 // minimal chain, enough for BotManager::create
 void BuildMsgGraph () {
@@ -297,6 +298,7 @@ TEST_CASE ("unit/message_round") {
   CHECK (msgs.Add ("HLTV", kHLTV) == kHLTV);
   CHECK (msgs.Add ("ResetHUD", kResetHUD) == kResetHUD);
   CHECK (msgs.Add ("RoundState", kRoundState) == kRoundState);
+  CHECK (msgs.Add ("TimerStatus", kTimerStatus) == kTimerStatus);
 
   bots.Addbot ("RoundA", Difficulty::Normal, Personality::Normal, Team::Axis, true);
   bots.Addbot ("RoundB", Difficulty::Normal, Personality::Normal, Team::Allies, true);
@@ -344,8 +346,23 @@ TEST_CASE ("unit/message_round") {
   const float round_start = game_state.GetRoundStartTime ();
   SendLongs (nullptr, kHLTV, { 1, 1 });
   CHECK (game_state.GetRoundStartTime () == round_start);
+  engine.AdvanceTime (2.0f);
   SendLongs (nullptr, kHLTV, { 0, 0 });
   CHECK (game_state.GetRoundStartTime () != round_start);
+
+  // the round timer of the map: a running one moves the end of the round, a stopped or a short one does not
+  auto send_timer = [] (int32_t running, float seconds) {
+    msgs.Start (nullptr, kTimerStatus);
+    msgs.Collect (running);
+    msgs.Collect (seconds);
+    msgs.Stop ();
+  };
+  send_timer (1, 90.0f);
+  CHECK (ystl::fequal (game_state.GetRoundTimeLeft (), 90.0f));
+  send_timer (0, 0.0f);
+  CHECK (ystl::fequal (game_state.GetRoundTimeLeft (), 90.0f));
+  SendLongs (nullptr, kTimerStatus, { 1 });
+  CHECK (ystl::fequal (game_state.GetRoundTimeLeft (), 90.0f));
 
   // reset hud respawns the carrier and raises the flag
   a->is_alive_ = false;

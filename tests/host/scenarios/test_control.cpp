@@ -432,16 +432,17 @@ TEST_CASE ("unit/control_graph") {
   DrainPrints (engine);
 
   // ...editor display modes store and restore game cvars...
-  const float roundtime_before = mp_roundtime.As<float> ();
+  mp_timelimit.Set (20);
   RunCmd (engine, { "yb", "g", "on" });
   DrainPrints (engine);
   CHECK (graph.HasEditFlag (GraphEdit::On));
-  CHECK (mp_roundtime.As<float> () == 0.0f);
+  CHECK (mp_timelimit.As<float> () == 0.0f);
 
   RunCmd (engine, { "yb", "g", "off" });
   DrainPrints (engine);
   CHECK (!graph.HasEditFlag (GraphEdit::On));
-  CHECK (mp_roundtime.As<float> () == roundtime_before);
+  CHECK (mp_timelimit.As<float> () == 20.0f);
+  mp_timelimit.Set (0);
 
   RunCmdAs (engine, editor, { "yb", "g", "on", "noclip" });
   DrainPrints (engine);
@@ -1210,8 +1211,7 @@ TEST_CASE ("unit/control_nodeops") {
   HOST_REQUIRE (engine.SpawnEntity ("info_player_axis") != nullptr);
 
   const int quota_before = cv_quota.As<int> ();
-  const float roundtime_before = mp_roundtime.As<float> ();
-  const float freezetime_before = mp_freezetime.As<float> ();
+  mp_timelimit.Set (20);
   const float timelimit_before = mp_timelimit.As<float> ();
 
   edict_t *editor = game.CreateFakeClient ("NodeEditor");
@@ -1234,7 +1234,7 @@ TEST_CASE ("unit/control_nodeops") {
   // ...save legs run first on the pristine graph, then the matrix...
   RunCmd (engine, { "yb", "g", "on" });
   CHECK (graph.HasEditFlag (GraphEdit::On));
-  CHECK (mp_roundtime.As<float> () == 0.0f);
+  CHECK (mp_timelimit.As<float> () == 0.0f);
 
   size_t mark = PrintMark (engine);
   RunCmd (engine, { "yb", "g", "save" });
@@ -1260,8 +1260,6 @@ TEST_CASE ("unit/control_nodeops") {
   // ...on/off matrix: one restore pair, then every flag branch...
   RunCmd (engine, { "yb", "g", "off" });
   CHECK (!graph.HasEditFlag (GraphEdit::On));
-  CHECK (mp_roundtime.As<float> () == roundtime_before);
-  CHECK (mp_freezetime.As<float> () == freezetime_before);
   CHECK (mp_timelimit.As<float> () == timelimit_before);
 
   RunCmd (engine, { "yb", "g", "on", "display" });
@@ -1453,9 +1451,7 @@ TEST_CASE ("unit/control_nodeops") {
 
   RunCmd (engine, { "yb", "g", "release_editor" });
 
-  mp_roundtime.Set (roundtime_before);
-  mp_freezetime.Set (freezetime_before);
-  mp_timelimit.Set (timelimit_before);
+  mp_timelimit.Set (0);
   cv_quota.Set (quota_before);
   ctrl.SetIssuer (nullptr);
   CleanupControlFiles ();

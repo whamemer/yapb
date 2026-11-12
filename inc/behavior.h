@@ -173,7 +173,7 @@ protected:
   float full_think_interval_ {}; // bot full think interval, heavy weight operations, 1.0 / think_fps
 
 public:
-  ystl::CountdownTimer change_view_timer_ {}; // timestamp to change look at while at freezetime
+  ystl::CountdownTimer change_view_timer_ {}; // timestamp to change look at while frozen
   float base_agression_level_ {}; // base aggression level (on initializing)
   float base_fear_level_ {}; // base fear level (on initializing)
   float agression_level_ {}; // dynamic aggression level (in game)

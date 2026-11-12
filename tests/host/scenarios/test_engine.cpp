@@ -465,17 +465,36 @@ TEST_CASE ("unit/engine_round") {
   // GameRef timing cvars resolve through the precache pass
   game.Precache ();
 
-  // freezetime 6 s, roundtime 2.5 min on top of the frozen clock
+  // a map without a round timer: the nominal five minutes on top of the frozen clock
   game_state.RoundStart ();
-  CHECK (game_state.GetRoundStartTime () == 7.0f);
-  CHECK (game_state.GetRoundMidTime () == 82.0f);
-  CHECK (game_state.GetRoundEndTime () == 157.0f);
-  CHECK (game_state.GetRoundTimeLeft () == 156.0f);
+  CHECK (game_state.GetRoundStartTime () == 1.0f);
+  CHECK (game_state.GetRoundMidTime () == 151.0f);
+  CHECK (game_state.GetRoundEndTime () == 301.0f);
+  CHECK (game_state.GetRoundTimeLeft () == 300.0f);
   CHECK (!game_state.IsRoundOver ());
 
-  CHECK (game_state.IsEarlyRound (0.0f));
+  CHECK (!game_state.IsEarlyRound (0.0f));
   CHECK (game_state.IsEarlyRound (5.0f));
   CHECK (!game_state.IsEarlyRound (-100.0f));
+
+  // the timer of the map tells the real end, the middle follows
+  game_state.SetRoundTimer (100.0f);
+  CHECK (game_state.GetRoundEndTime () == 101.0f);
+  CHECK (game_state.GetRoundMidTime () == 51.0f);
+  game_state.SetRoundTimer (kNominalRoundSeconds);
+
+  // the game lets the players go some seconds after the restart: the round starts then, the same state again changes nothing
+  engine.AdvanceTime (5.0f);
+  game_state.SetRoundState (1);
+  CHECK (game_state.GetRoundStartTime () == 6.0f);
+  CHECK (game_state.GetRoundEndTime () == 306.0f);
+  engine.AdvanceTime (5.0f);
+  game_state.SetRoundState (1);
+  CHECK (game_state.GetRoundStartTime () == 6.0f);
+  game_state.SetRoundState (3);
+  CHECK (game_state.IsRoundOver ());
+  game_state.SetRoundState (0);
+  CHECK (!game_state.IsRoundOver ());
 
   // round end is far on a fresh round: low only against wide thresholds
   CHECK (game_state.IsRoundTimeLow (1000.0f));

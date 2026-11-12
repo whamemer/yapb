@@ -1610,7 +1610,7 @@ TEST_CASE ("unit/manager_round") {
   // round start plus time passes elects leaders outside map modes
   ystl::rg.force_chance (true);
   game_state.RoundStart ();
-  engine.AdvanceTime (mp_freezetime.As<float> () + 4.0f); // past freeze + elect window
+  engine.AdvanceTime (4.0f); // past the elect window
   bots.MaintainLeaders ();
   bool any_leader = false;
   bots.ForEach ([&] (Bot *bot) {
