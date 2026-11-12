@@ -454,7 +454,7 @@ void Storage::UnlinkFromDisk (bool only_training_data, bool silence_messages) {
       ystl::plat.remove_file (item.chars ());
 
       if (!silence_messages) {
-        ctrl.Msg ("ystl::File %s, has been deleted from the hard disk", item);
+        ctrl.Msg ("File %s, has been deleted from the hard disk", item);
       }
     }
     else if (!silence_messages) {

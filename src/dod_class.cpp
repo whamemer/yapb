@@ -245,6 +245,11 @@ void Bot::DodJoinClass () {
   if (game.IsAliveEntity (Ent ()) || game.Time () - dod_class_time_ > 8.0f) {
     dod_class_tries_ = 0;
     not_started_ = false;
+
+    // the bot is in the game: some of them greet the others when they see somebody
+    if (rg.chance (20)) {
+      need_to_send_welcome_chat_ = true;
+    }
   }
 }
 

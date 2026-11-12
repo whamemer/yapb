@@ -643,7 +643,7 @@ CommandResult Control::CmdCvars () {
     cfg.open (cfg_path, "wt");
 
     if (!cfg) {
-      Msg ("Unable to write cvars to config file. ystl::File not accessible");
+      Msg ("Unable to write cvars to config file. File not accessible");
       return CommandResult::Handled;
     }
     cfg.puts ("//\n");
@@ -955,9 +955,7 @@ CommandResult Control::CmdNodeSave () {
   else {
     if (graph.CheckNodes (false)) {
       graph.SaveGraphData ();
-      Msg ("All nodes has been saved and written to disk.\n*** Please don't forget to share your work by typing \"%s g upload\". Thank you! "
-           "***",
-        product.cmd_pri);
+      Msg ("All nodes has been saved and written to disk.");
     }
     else {
       Msg ("Could not save nodes to disk. Graph check has failed.");
