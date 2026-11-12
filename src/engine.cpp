@@ -1735,9 +1735,8 @@ void GameState::RoundStart () {
   // tell the bots
   bots.InitRound ();
 
-  // the round mid/end in world time, until the timer of the map tells the real ones
-  time_round_start_ = game.Time ();
-  SetRoundTimer (kNominalRoundSeconds);
+  // the round is endless until the timer of the map tells its end
+  StartEndlessRound ();
 
   interesting_entities_.clear ();
   active_grenades_.clear ();
@@ -1753,13 +1752,21 @@ void GameState::SetRoundState (int state) {
 
   // the game lets the players go (they stand frozen for some seconds after the restart of the round): the fight starts now
   if (state == kRunning && round_state_ != kRunning) {
-    time_round_start_ = game.Time ();
-    SetRoundTimer (kNominalRoundSeconds);
+    StartEndlessRound ();
   }
   round_state_ = state;
 }
 
+void GameState::StartEndlessRound () {
+  round_timed_ = false;
+
+  time_round_start_ = game.Time ();
+  time_round_mid_ = time_round_start_ + kRoundOpeningSeconds;
+  time_round_end_ = time_round_mid_;
+}
+
 void GameState::SetRoundTimer (float seconds_left) {
+  round_timed_ = true;
   time_round_end_ = game.Time () + ystl::max (seconds_left, 0.0f);
   time_round_mid_ = time_round_start_ + (time_round_end_ - time_round_start_) * 0.5f;
 }

@@ -234,6 +234,9 @@ void OnObjectiveKeyValue (edict_t *ent, const KeyValueData *kvd);
 void BuildObjectives ();
 const ystl::Array<DodPoint> &Points ();
 
+// does the team own more points of the map than the enemy does
+bool HoldsMorePoints (Team team);
+
 // who owns the point now: 0 nobody, 1 allies, 2 axis
 int PointOwner (const DodPoint &point);
 bool PointCanCapture (const DodPoint &point, int side);

@@ -1394,7 +1394,8 @@ TEST_CASE ("unit/navigate_gaps") {
   // mate outranks us with a camp task, so avoidance tracks it
   mate->StartTask (TaskId::Camp, TaskPri::kCamp, kInvalidNodeIndex, 0.0f, true);
 
-  // rush timing: fresh round state reads low, personalities split...
+  // rush timing: the timer of the map is about to run out, personalities split...
+  game_state.SetRoundTimer (10.0f);
   NavigateHook::SetPersonality (*bot, Personality::Rusher);
   CHECK (NavigateHook::Rush (*bot));
 

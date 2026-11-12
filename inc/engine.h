@@ -656,14 +656,16 @@ struct EdictHash {
   }
 };
 
-// the length of a round on the maps that have no round timer: the game has no cvar for it, the round lasts until a side wins
-inline constexpr float kNominalRoundSeconds = 300.0f;
+// the opening of a round that has no timer: such a round lasts until a side wins, it has no middle and no end, the bots
+// take this time after the start for its first half (they do not sit down and do not go hunting yet)
+inline constexpr float kRoundOpeningSeconds = 150.0f;
 
 // offload bot manager class from things it shouldn't do
 class GameState final : public ystl::Singleton<GameState> {
 private:
   bool round_over_ {}; // well, round is over>
   bool reset_hud_ {}; // reset hud is called for some one
+  bool round_timed_ {}; // the map runs a round timer (the side that holds the points wins when it runs out)
   int round_state_ { -1 }; // the last state of the round the game told (RoundState), -1 before the first one
 
   float time_round_start_ {}; // time round has started
@@ -694,12 +696,22 @@ public:
     return time_round_end_;
   }
 
+  // does the map run a round timer: the rounds of the other maps are endless
+  bool HasRoundTimer () const {
+    return round_timed_;
+  }
+
+  // the seconds till the timer of the map runs out, the seconds since the start of an endless round
+  float GetRoundClock () const {
+    return round_timed_ ? time_round_end_ - Game::instance ().Time () : Game::instance ().Time () - time_round_start_;
+  }
+
   float GetRoundTimeLeft () const {
-    return time_round_end_ - Game::instance ().Time ();
+    return round_timed_ ? time_round_end_ - Game::instance ().Time () : kInfiniteDistance;
   }
 
   bool IsRoundTimeLow (const float threshold = 30.0f) const {
-    return time_round_end_ - Game::instance ().Time () <= threshold;
+    return round_timed_ && time_round_end_ - Game::instance ().Time () <= threshold;
   }
 
   bool IsRoundOver () const {
@@ -723,6 +735,11 @@ public:
 
   // the timer of the map (dod_round_timer, para_roundtimer) tells how long the round still lasts
   void SetRoundTimer (float seconds_left);
+
+private:
+  void StartEndlessRound ();
+
+public:
 
   const ystl::Array<ActiveGrenade> &GetActiveGrenades () {
     return active_grenades_;

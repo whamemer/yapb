@@ -14,6 +14,11 @@ bool Bot::ShouldRushEndgameTime () const {
   if (!game_state.IsRoundTimeLow ()) {
     return false;
   }
+
+  // the timer works for the side that holds the points: it wins when the time runs out, so it has no reason to leave its places
+  if (dod::HoldsMorePoints (team_)) {
+    return false;
+  }
   // low-health bots never rush into danger
   if (health_value_ < static_cast<float> (pev->max_health) * 0.35f) {
     return false;

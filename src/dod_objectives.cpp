@@ -810,6 +810,23 @@ const ystl::Array<DodPoint> &dod::Points () {
   return g_points;
 }
 
+bool dod::HoldsMorePoints (Team team) {
+  const int side = SideOf (team);
+  int own = 0, enemy = 0;
+
+  for (const auto &point : Points ()) {
+    const int owner = PointOwner (point);
+
+    if (owner == side) {
+      ++own;
+    }
+    else if (owner != 0) {
+      ++enemy;
+    }
+  }
+  return own > enemy;
+}
+
 int dod::PointOwner (const DodPoint &point) {
   if (game.IsNullEntity (point.ent)) {
     return 0;

@@ -333,7 +333,7 @@ void Bot::PrepareChatMessage (ystl::StringRef message) {
 
   // get roundtime
   auto get_round_time = [] () -> ystl::String {
-    const auto round_time_secs = static_cast<int> (game_state.GetRoundEndTime () - game.Time ());
+    const auto round_time_secs = static_cast<int> (game_state.GetRoundClock ());
 
     ystl::String round_time {};
     round_time.assignf ("%02d:%02d", ystl::clamp (round_time_secs / 60, 0, 59), ystl::clamp (ystl::abs (round_time_secs % 60), 0, 59));

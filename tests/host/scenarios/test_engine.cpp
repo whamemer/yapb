@@ -465,12 +465,13 @@ TEST_CASE ("unit/engine_round") {
   // GameRef timing cvars resolve through the precache pass
   game.Precache ();
 
-  // a map without a round timer: the nominal five minutes on top of the frozen clock
+  // a map without a round timer: the round is endless, it has an opening and never runs out of time
   game_state.RoundStart ();
   CHECK (game_state.GetRoundStartTime () == 1.0f);
   CHECK (game_state.GetRoundMidTime () == 151.0f);
-  CHECK (game_state.GetRoundEndTime () == 301.0f);
-  CHECK (game_state.GetRoundTimeLeft () == 300.0f);
+  CHECK (!game_state.HasRoundTimer ());
+  CHECK (!game_state.IsRoundTimeLow (100000.0f));
+  CHECK (game_state.GetRoundClock () == 0.0f);
   CHECK (!game_state.IsRoundOver ());
 
   CHECK (!game_state.IsEarlyRound (0.0f));
@@ -479,15 +480,19 @@ TEST_CASE ("unit/engine_round") {
 
   // the timer of the map tells the real end, the middle follows
   game_state.SetRoundTimer (100.0f);
+  CHECK (game_state.HasRoundTimer ());
   CHECK (game_state.GetRoundEndTime () == 101.0f);
   CHECK (game_state.GetRoundMidTime () == 51.0f);
-  game_state.SetRoundTimer (kNominalRoundSeconds);
+  CHECK (game_state.GetRoundClock () == 100.0f);
+  CHECK (game_state.IsRoundTimeLow (100.0f));
+  CHECK (!game_state.IsRoundTimeLow (10.0f));
 
   // the game lets the players go some seconds after the restart: the round starts then, the same state again changes nothing
   engine.AdvanceTime (5.0f);
   game_state.SetRoundState (1);
   CHECK (game_state.GetRoundStartTime () == 6.0f);
-  CHECK (game_state.GetRoundEndTime () == 306.0f);
+  CHECK (game_state.GetRoundMidTime () == 156.0f);
+  CHECK (!game_state.HasRoundTimer ()); // the timer of the last round does not live on
   engine.AdvanceTime (5.0f);
   game_state.SetRoundState (1);
   CHECK (game_state.GetRoundStartTime () == 6.0f);
@@ -496,9 +501,7 @@ TEST_CASE ("unit/engine_round") {
   game_state.SetRoundState (0);
   CHECK (!game_state.IsRoundOver ());
 
-  // round end is far on a fresh round: low only against wide thresholds
-  CHECK (game_state.IsRoundTimeLow (1000.0f));
-  CHECK (!game_state.IsRoundTimeLow (10.0f));
+  CHECK (game_state.GetRoundClock () == 5.0f); // an endless round counts up
 
   testhost::CloseFakeGame (gamedll);
 }
