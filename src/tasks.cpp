@@ -960,78 +960,6 @@ void Bot::TaskFollowUser () {
   }
 }
 
-void Bot::TaskDoubleJump () {
-  if (!game.IsAliveEntity (double_jump_entity_) || has_flag (aim_flags_, AimFlags::Enemy) ||
-      (travel_start_index_ != kInvalidNodeIndex &&
-        Task ()->time + (graph.CalculateTravelTime (MaxSpeed (), graph[travel_start_index_].origin, double_jump_origin_) + 11.0f) <
-          game.Time ())) {
-    ResetDoubleJump ();
-    return;
-  }
-  aim_flags_ |= AimFlags::Nav;
-
-  if (jump_ready_) {
-    move_to_goal_ = false;
-    check_terrain_ = false;
-
-    nav_timer_.start ();
-    move_speed_ = 0.0f;
-    strafe_speed_ = 0.0f;
-
-    bool in_jump = (double_jump_entity_->v.button & IN_JUMP) || (double_jump_entity_->v.oldbuttons & IN_JUMP);
-
-    if (duck_for_jump_ < game.Time ()) {
-      pev->button |= IN_DUCK;
-    }
-    else if (in_jump && !(old_buttons_ & IN_JUMP)) {
-      pev->button |= IN_JUMP;
-    }
-
-    const ystl::Vector src = pev->origin + ystl::Vector (0.0f, 0.0f, 45.0f);
-    const ystl::Vector dest = src + ystl::Vector (0.0f, pev->angles.y, 0.0f).upward () * 256.0f;
-
-    Trace::Result tr {};
-    trace.Line (src, dest, TraceIgnore::None, Ent (), &tr);
-
-    if (tr.fraction < 1.0f && tr.hit == double_jump_entity_ && in_jump) {
-      duck_for_jump_ = game.Time () + rg (3.0f, 5.0f);
-      Task ()->time = game.Time ();
-    }
-    return;
-  }
-
-  if (current_node_index_ == prev_goal_index_) {
-    path_origin_ = double_jump_origin_;
-    dest_origin_ = double_jump_origin_;
-  }
-
-  if (UpdateNavigation ()) {
-    Task ()->data = kInvalidNodeIndex;
-  }
-
-  // didn't choose goal node yet?
-  if (!HasActiveGoal ()) {
-    int dest_index = graph.GetNearest (double_jump_origin_);
-
-    if (graph.Exists (dest_index)) {
-      prev_goal_index_ = dest_index;
-      travel_start_index_ = current_node_index_;
-
-      Task ()->data = dest_index;
-
-      // always take the shortest path
-      FindPath (current_node_index_, dest_index, FindPathType::Fast);
-
-      if (current_node_index_ == dest_index) {
-        jump_ready_ = true;
-      }
-    }
-    else {
-      ResetDoubleJump ();
-    }
-  }
-}
-
 void Bot::TaskShootBreakable () {
   // yield only to a visible enemy, not a suspect thru-wall one
   const bool has_visible_enemy = !game.IsNullEntity (enemy_) && has_flag (states_, Sense::SeeingEnemy);
@@ -1239,7 +1167,6 @@ const ystl::Tuple<Task::Function, bool, ystl::StringRef> &Bot::TaskInfo (TaskId 
     { &Bot::TaskAttack,         false, "Attack"         },
     { &Bot::TaskHunt,           false, "Hunt"           },
     { &Bot::TaskSeekCover,      true,  "SeekCover"      },
-    { &Bot::TaskDoubleJump,     false, "DoubleJump"     },
     { &Bot::TaskShootBreakable, false, "ShootBreakable" },
     { &Bot::TaskHide,           false, "Hide"           }
   };

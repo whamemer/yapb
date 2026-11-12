@@ -31,7 +31,6 @@ enum class MenuId : int32_t {
   Personality,
   Difficulty,
   TeamSelect,
-  Commands,
   NodeMainPage1,
   NodeMainPage2,
   NodeRadius,
@@ -111,7 +110,6 @@ private:
   ystl::String *capture_ {}; // every line the commands print is copied into it too (the analysis of a map, yb dodreport), null for no copy
 
   edict_t *ent_ {};
-  Bot *djump_ {};
 
   bool is_from_console_ {};
   bool rapid_output_ {};
@@ -199,7 +197,6 @@ private:
   CommandResult MenuPersonality (int item);
   CommandResult MenuDifficulty (int item);
   CommandResult MenuTeamSelect (int item);
-  CommandResult MenuCommands (int item);
   CommandResult MenuGraphPage1 (int item);
   CommandResult MenuGraphPage2 (int item);
   CommandResult MenuGraphRadius (int item);

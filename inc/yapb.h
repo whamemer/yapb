@@ -584,7 +584,6 @@ private:
   void TaskFollowUser ();
 
   // double jump task handler
-  void TaskDoubleJump ();
 
   // pickup item task handler
   void TaskPickupItem ();
@@ -906,11 +905,7 @@ public:
   // kick bot from server
   void Kick (bool silent = false);
 
-  // reset double jump state
-  void ResetDoubleJump ();
 
-  // start double jump from entity
-  void StartDoubleJump (edict_t *ent);
 
   // teleport bot to origin
   void SendBotToOrigin (const ystl::Vector &origin);

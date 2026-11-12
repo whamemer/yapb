@@ -1731,7 +1731,7 @@ TEST_CASE ("unit/graph_import") {
   CHECK (!graph.ExportGraphText ());
 
   const int x0 = AddTestNode (ystl::Vector (0.0f, 0.0f, 0.0f),
-    ystl::to_underlying (NodeFlag::Button | NodeFlag::Lift | NodeFlag::Crouch | NodeFlag::Crossing | NodeFlag::DoubleJump));
+    ystl::to_underlying (NodeFlag::Button | NodeFlag::Lift | NodeFlag::Crouch | NodeFlag::Crossing | NodeFlag::Reserved9));
   const int x1 = AddTestNode (ystl::Vector (100.0f, 0.0f, 0.0f), ystl::to_underlying (NodeFlag::Camp | NodeFlag::Sniper));
   const int x2 = AddTestNode (
     ystl::Vector (200.0f, 0.0f, 0.0f), ystl::to_underlying (NodeFlag::Goal | NodeFlag::Reserved6 | NodeFlag::Reserved8 | NodeFlag::AxisOnly |
@@ -1816,7 +1816,7 @@ TEST_CASE ("unit/graph_frame") {
   // every node color and flag combination lives near the editor viewport
   const int f0 = AddTestNode (ystl::Vector (100.0f, 0.0f, 0.0f),
     ystl::to_underlying (NodeFlag::Lift | NodeFlag::Crouch | NodeFlag::Camp | NodeFlag::AxisOnly | NodeFlag::AlliesOnly | NodeFlag::Sniper |
-                         NodeFlag::Goal | NodeFlag::Ladder | NodeFlag::Reserved6 | NodeFlag::DoubleJump | NodeFlag::Reserved8));
+                         NodeFlag::Goal | NodeFlag::Ladder | NodeFlag::Reserved6 | NodeFlag::Reserved9 | NodeFlag::Reserved8));
   graph.paths_[0].radius = 40.0f;
   graph.paths_[0].light = 200.0f;
   const int f1 = AddTestNode (ystl::Vector (140.0f, 0.0f, 0.0f));

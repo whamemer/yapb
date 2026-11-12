@@ -1425,16 +1425,6 @@ void Bot::TakeDamage (edict_t *inflictor, int damage, int armor, int bits) {
   }
 }
 
-void Bot::StartDoubleJump (edict_t *ent) {
-  ResetDoubleJump ();
-
-  double_jump_origin_ = ent->v.origin;
-  double_jump_entity_ = ent;
-
-  StartTask (TaskId::DoubleJump, TaskPri::kDoubleJump, kInvalidNodeIndex, game.Time (), true);
-  SendToChat (ystl::strings.format ("Ok %s, i will help you!", ent->v.netname.str ()), true);
-}
-
 void Bot::SendBotToOrigin (const ystl::Vector &origin) {
   position_ = origin;
   chosen_goal_index_ = graph.GetNearestNoBuckets (origin);
@@ -1442,16 +1432,6 @@ void Bot::SendBotToOrigin (const ystl::Vector &origin) {
   Task ()->data = chosen_goal_index_;
 
   StartTask (TaskId::MoveTo, TaskPri::kHide, chosen_goal_index_, 0.0f, true);
-}
-
-void Bot::ResetDoubleJump () {
-  CompleteTask ();
-
-  double_jump_entity_ = nullptr;
-  duck_for_jump_ = 0.0f;
-  double_jump_origin_.clear ();
-  travel_start_index_ = kInvalidNodeIndex;
-  jump_ready_ = false;
 }
 
 void Bot::DebugMsgInternal (ystl::StringRef str) {

@@ -152,9 +152,6 @@ struct BehaviorHook {
   static void CheckParachute (Bot &bot) {
     bot.CheckParachute ();
   }
-  static void DoubleJump (Bot &bot, edict_t *ent) {
-    bot.StartDoubleJump (ent);
-  }
   static void SetEnemy (Bot &bot, edict_t *ent) {
     bot.enemy_ = ent;
     bot.enemy_origin_ = ent->v.origin;
@@ -848,10 +845,6 @@ TEST_CASE ("unit/behavior_logic") {
   foe->v.health = 100.0f;
   foe->v.solid = SOLID_BBOX;
   foe->v.takedamage = DAMAGE_YES;
-
-  // ...double jumps name their partner and task...
-  BehaviorHook::DoubleJump (*bot, foe);
-  CHECK (bot->GetTaskId () == TaskId::DoubleJump);
 
   // ...debug overlay needs an editor watching this bot...
   edict_t *editor = game.CreateFakeClient ("LogEd");

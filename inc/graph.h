@@ -24,7 +24,7 @@ enum class NodeFlag : int32_t {
   Reserved6 = ystl::bit (6), // not used (the graph file format keeps the bit)
   Camp = ystl::bit (7), // node is a camping point
   Reserved8 = ystl::bit (8), // not used (the graph file format keeps the bit)
-  DoubleJump = ystl::bit (9), // bot help's another bot (requster) to get somewhere (using djump)
+  Reserved9 = ystl::bit (9), // not used (the graph file format keeps the bit)
   Narrow = ystl::bit (10), // node is inside some small space (corridor or such)
   Sniper = ystl::bit (28), // it's a specific sniper point
   AxisOnly = ystl::bit (29), // it's a specific axis point

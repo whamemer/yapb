@@ -2023,7 +2023,7 @@ static constexpr struct {
   { NodeFlag::Reserved6,     "Reserved6"     },
   { NodeFlag::Camp,          "Camp"          },
   { NodeFlag::Reserved8,     "Reserved8"     },
-  { NodeFlag::DoubleJump,    "DoubleJump"    },
+  { NodeFlag::Reserved9,     "Reserved9"     },
   { NodeFlag::Sniper,        "Sniper"        },
   { NodeFlag::AxisOnly,      "AxisOnly"      },
   { NodeFlag::AlliesOnly,    "AlliesOnly"    }
@@ -2036,6 +2036,7 @@ static constexpr struct {
 } kLegacyNodeFlagNames[] = {
   { NodeFlag::Reserved6,  "Rescue"        },
   { NodeFlag::Reserved8,  "NoHostage"     },
+  { NodeFlag::Reserved9,  "DoubleJump"    },
   { NodeFlag::AxisOnly,   "TerroristOnly" },
   { NodeFlag::AlliesOnly, "CTOnly"        }
 };
@@ -3016,7 +3017,6 @@ void Graph::Frame () {
       add_flag (NodeFlag::Sniper, "SNIPER");
       add_flag (NodeFlag::Goal, "GOAL");
       add_flag (NodeFlag::Ladder, "LADDER");
-      add_flag (NodeFlag::DoubleJump, "JUMPHELP");
 
       if (jump_point) {
         flags += " JUMP";

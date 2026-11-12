@@ -945,9 +945,6 @@ TEST_CASE ("unit/control_botops") {
   cmder->v.solid = SOLID_BBOX;
   cmder->v.movetype = MOVETYPE_WALK;
 
-  RunCmdAs (engine, cmder, { "yb", "menu", "cmd" });
-  CHECK (clients[cmder].MenuId == MenuId::Commands);
-
   cmder->v.health = 0.0f;
   RunCmdAs (engine, cmder, { "yb", "menu", "cmd" });
   CHECK (clients[cmder].MenuId == MenuId::Main);
@@ -1677,7 +1674,6 @@ TEST_CASE ("unit/control_menuflow") {
   CHECK (pick (one, "10"));
   CHECK (clients[one].MenuId == MenuId::None);
 
-  // ...commands tour needs a close same-team neighbor...
   clients.Update ();
 
   Bot *cmd_bot = nullptr;
@@ -1696,33 +1692,10 @@ TEST_CASE ("unit/control_menuflow") {
   testhost::SetTeam (one, Team::Allies);
   one->v.origin = ystl::Vector (100.0f, 0.0f, 0.0f);
 
-  RunCmdAs (engine, one, { "yb", "menu", "cmd" });
-  CHECK (clients[one].MenuId == MenuId::Commands);
-
-  CHECK (pick (one, "1"));
-  CHECK (clients[one].MenuId == MenuId::Commands);
-  CHECK (pick (one, "2"));
-  CHECK (clients[one].MenuId == MenuId::Commands);
-
-  one->v.origin = ystl::Vector (5000.0f, 0.0f, 0.0f);
-  CHECK (pick (one, "1")); // nobody in range, menu just reopens
-  CHECK (clients[one].MenuId == MenuId::Commands);
-  CHECK (pick (one, "10"));
-  CHECK (clients[one].MenuId == MenuId::None);
-  one->v.origin = ystl::Vector (100.0f, 0.0f, 0.0f);
-
-  // ...features dead tour is refused, then health is restored...
-  one->v.health = 0.0f;
-  open (one);
-  CHECK (pick (one, "2"));
-  CHECK (pick (one, "4"));
-  CHECK (clients[one].MenuId == MenuId::None);
-  one->v.health = 100.0f;
-
   // ...features fun tour flips every mode, default steps back...
   open (one);
   CHECK (pick (one, "2"));
-  CHECK (pick (one, "5"));
+  CHECK (pick (one, "4"));
   CHECK (clients[one].MenuId == MenuId::FunModeId);
 
   for (const char *item : { "1", "2", "3", "4", "5", "6", "7" }) {
@@ -1734,7 +1707,7 @@ TEST_CASE ("unit/control_menuflow") {
 
   open (one);
   CHECK (pick (one, "2"));
-  CHECK (pick (one, "5"));
+  CHECK (pick (one, "4"));
   CHECK (pick (one, "10"));
   CHECK (clients[one].MenuId == MenuId::None);
 

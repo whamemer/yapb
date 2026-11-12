@@ -1558,7 +1558,7 @@ void GraphAnalyze::VerifyNodeLinks (int index) {
   auto &path = graph[index];
 
   // ladders, lifts, buttons and the nodes of the double jump are not walked
-  constexpr auto kSpecial = NodeFlag::Ladder | NodeFlag::Lift | NodeFlag::Button | NodeFlag::DoubleJump;
+  constexpr auto kSpecial = NodeFlag::Ladder | NodeFlag::Lift | NodeFlag::Button;
 
   if (has_flag (path.flags, kSpecial)) {
     return;

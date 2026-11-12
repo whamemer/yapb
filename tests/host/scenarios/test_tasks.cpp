@@ -77,9 +77,6 @@ struct TasksHook {
   static void SetTargetEntity (Bot &bot, edict_t *ent) {
     bot.target_entity_ = ent;
   }
-  static void SetDoubleJumpEntity (Bot &bot, edict_t *ent) {
-    bot.double_jump_entity_ = ent;
-  }
   static void SetCurrentNode (Bot &bot, int index) {
     bot.ChangeNodeIndex (index);
   }
@@ -103,9 +100,6 @@ struct TasksHook {
   }
   static void SetTimeCamping (Bot &bot, float value) {
     bot.time_camping_ = value;
-  }
-  static void SetTravelStart (Bot &bot, int index) {
-    bot.travel_start_index_ = index;
   }
   static void SetLift (Bot &bot, edict_t *ent) {
     bot.lift_entity_ = ent;
@@ -356,10 +350,6 @@ TEST_CASE ("unit/tasks_basic") {
   TasksHook::Execute (*bot);
   CHECK (bot->GetTaskId () != TaskId::FollowUser);
 
-  bot->StartTask (TaskId::DoubleJump, TaskPri::kDoubleJump, kInvalidNodeIndex, 0.0f, true);
-  TasksHook::Execute (*bot);
-  CHECK (bot->GetTaskId () != TaskId::DoubleJump);
-
   // null pickups drain through the walk with no motion
   bot->ClearTasks ();
   bot->StartTask (TaskId::PickupItem, 50.0f, kInvalidNodeIndex, 0.0f, true);
@@ -501,11 +491,6 @@ TEST_CASE ("unit/tasks_drills") {
   CHECK (TasksHook::MoveSpeed (*bot) == 0.0f);
   bot->ClearTasks ();
   TasksHook::SetTargetEntity (*bot, nullptr);
-
-  TasksHook::SetDoubleJumpEntity (*bot, nullptr);
-  bot->StartTask (TaskId::DoubleJump, TaskPri::kDoubleJump, kInvalidNodeIndex, 0.0f, true);
-  TasksHook::Execute (*bot);
-  CHECK (bot->GetTaskId () != TaskId::DoubleJump);
 
   // ...nothing to pick up...
   bot->StartTask (TaskId::PickupItem, TaskPri::kNormal, kInvalidNodeIndex, 0.0f, true);
@@ -1020,31 +1005,6 @@ TEST_CASE ("unit/tasks_covert") {
   engine.SetTraceLineHook (nullptr);
   engine.AdvanceTime (0.2f);
   leader->v.button = 0;
-
-  // double jumps without a partner reset at once...
-  TasksHook::SetDoubleJumpEntity (*bot, nullptr);
-  bot->ClearTasks ();
-  bot->StartTask (TaskId::DoubleJump, TaskPri::kDoubleJump, kInvalidNodeIndex, 0.0f, true);
-  TasksHook::Execute (*bot);
-  CHECK (bot->GetTaskId () != TaskId::DoubleJump);
-
-  // ...live lifts are walked up to...
-  edict_t *mate = game.CreateFakeClient ("CvMate");
-  HOST_REQUIRE (!game.IsNullEntity (mate));
-  mate->v.flags &= ~FL_FAKECLIENT;
-  mate->v.health = 100.0f;
-  mate->v.origin = ystl::Vector (200.0f, 0.0f, 0.0f);
-  mate->v.deadflag = DEAD_NO;
-  clients.Update ();
-  testhost::SetTeam (mate, Team::Axis);
-  TasksHook::SetDoubleJumpEntity (*bot, mate);
-  TasksHook::SetCurrentNode (*bot, 1);
-  TasksHook::FindValid (*bot);
-  bot->pev->angles.y = 0.0f;
-  bot->ClearTasks ();
-  bot->StartTask (TaskId::DoubleJump, TaskPri::kDoubleJump, kInvalidNodeIndex, game.Time () + 100.0f, true);
-  TasksHook::Execute (*bot);
-  CHECK (bot->GetTaskId () == TaskId::DoubleJump);
 
   bots.Destroy ();
 }

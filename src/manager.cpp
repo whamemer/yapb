@@ -1766,7 +1766,7 @@ void Bot::NewRound () {
   is_fall_down_ = false;
 
   ResetCollision ();
-  ResetDoubleJump ();
+  CompleteTask ();
 
   enemy_ = nullptr;
   last_victim_ = nullptr;

@@ -241,7 +241,6 @@ protected:
   PathFlag current_travel_flags_ {}; // connection flags like jumping
 
   int current_node_index_ {}; // current node index
-  int travel_start_index_ {}; // travel start index to double jump action
   ystl::FixedArray<int32_t, 5> previous_nodes_ {}; // previous node indexes from node find
   NodeFlag path_flags_ {}; // current node flags
   int need_avoid_grenade_ {}; // which direction to strafe away
@@ -339,15 +338,11 @@ public:
 
   float goal_value_ {}; // ranking value for this node
   ystl::CountdownTimer fall_down_timer_ {}; // time bot started to fall
-  float duck_for_jump_ {}; // is bot needed to duck for double jump
 
   int prev_goal_index_ {}; // holds destination goal node
   int chosen_goal_index_ {}; // used for experience, same as above
 
-  bool jump_ready_ {}; // is double jump ready
 
-  edict_t *double_jump_entity_ {}; // pointer to entity that request double jump
-  ystl::Vector double_jump_origin_ {}; // origin of double jump
   ystl::Deque<int32_t> goal_history_ {};
 };
 

@@ -573,12 +573,7 @@ CommandResult Control::CmdMenu () {
   // reset the current menu
   CloseMenu ();
 
-  if (Arg<ystl::StringRef> (cmd) == "cmd" && game.IsAliveEntity (ent_)) {
-    ShowMenu (MenuId::Commands);
-  }
-  else {
-    ShowMenu (MenuId::Main);
-  }
+  ShowMenu (MenuId::Main);
   return CommandResult::Handled;
 }
 
@@ -2096,16 +2091,6 @@ CommandResult Control::MenuFeatures (int item) {
     break;
 
   case 4:
-    if (game.IsAliveEntity (ent_)) {
-      ShowMenu (MenuId::Commands);
-    }
-    else {
-      CloseMenu (); // reset menu display
-      Msg ("You're dead, and have no access to this menu");
-    }
-    break;
-
-  case 5:
     ShowMenu (MenuId::FunModeId);
     break;
 
@@ -2278,37 +2263,6 @@ CommandResult Control::MenuTeamSelect (int item) {
 
     bots.Addbot ("", static_cast<Difficulty> (inter_menu_data_[0]), static_cast<Personality> (inter_menu_data_[3]),
       util.ConvertFromGameTeam (static_cast<GameTeam> (inter_menu_data_[1])), true);
-    break;
-
-  case 10:
-    CloseMenu ();
-    break;
-  }
-  return CommandResult::Handled;
-}
-
-CommandResult Control::MenuCommands (int item) {
-  CloseMenu (); // reset menu display
-
-  switch (item) {
-  case 1:
-  case 2:
-    if (const auto found = util.FindNearestBot ({ .origin = ent_, .distance = 600.0f, .same_team = true, .alive = true, .visible = true })) {
-      djump_ = *found;
-
-      if (djump_) {
-        if (item == 1) {
-          djump_->StartDoubleJump (ent_);
-        }
-        else {
-          if (djump_) {
-            djump_->ResetDoubleJump ();
-            djump_ = nullptr;
-          }
-        }
-      }
-    }
-    ShowMenu (MenuId::Commands);
     break;
 
   case 10:
@@ -3231,7 +3185,6 @@ void Control::FlushPrintQueue () {
 
 Control::Control () {
   ent_ = nullptr;
-  djump_ = nullptr;
 
   deny_commands_ = true;
   is_from_console_ = false;
@@ -3481,13 +3434,12 @@ void Control::CreateMenus () {
     &Control::MenuMain);
 
   // bots features menu
-  menus_.emplace (MenuId::Features, keys (5),
+  menus_.emplace (MenuId::Features, keys (4),
     "\\yBots Features\\w\n\n"
     "1. Graph editor\n"
     "2. Select personality\n\n"
     "3. Toggle debug mode\n"
-    "4. Command menu\n\n"
-    "5. Fun mode menu\n\n"
+    "4. Fun mode menu\n\n"
     "0. Exit",
     &Control::MenuFeatures);
 
@@ -3544,14 +3496,6 @@ void Control::CreateMenus () {
     "5. Auto-select\n\n"
     "0. Exit",
     &Control::MenuTeamSelect);
-
-  // command menu
-  menus_.emplace (MenuId::Commands, keys (2),
-    "\\yBot Command Menu\\w\n\n"
-    "1. Make double jump\n"
-    "2. Finish double jump\n\n"
-    "0. Exit",
-    &Control::MenuCommands);
 
   // main node menu
   menus_.emplace (MenuId::NodeMainPage1, keys (9),
