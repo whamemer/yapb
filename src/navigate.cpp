@@ -1518,7 +1518,12 @@ bool Bot::UpdateNavigation () {
     }
   }
 
-  if (node_distance_sq < desired_distance_sq) {
+  // the node is near, but on a ledge above the bot or on the floor under it: it is not reached, the bot has to get to its level first
+  const bool node_on_other_level = node_distance_sq < desired_distance_sq && IsOnFloor () && !IsOnLadder () &&
+                                   !has_flag (path_flags_, NodeFlag::Ladder | NodeFlag::Lift) && !HasJumpTravelFlag () &&
+                                   ystl::abs (path_origin_.z - pev->origin.z) > sv_stepsize.As<float> () + 18.0f && !CanWalkStraightTo (path_origin_);
+
+  if (node_distance_sq < desired_distance_sq && !node_on_other_level) {
     // did we reach a destination node?
     if (Task ()->data == current_node_index_) {
       if (chosen_goal_index_ != kInvalidNodeIndex) {
@@ -1994,6 +1999,7 @@ bool Bot::FindNextBestNodeEx (const ystl::Array<int32_t> &data, bool handle_fail
     float distance_sq { kInfiniteDistance };
   };
   Candidate candidates[kTopCandidates] {};
+  NearestNodes nearest {};
 
   // skip up to 2 recent nodes to avoid oscillation
   const int num_to_skip = (graph.Length () < kLowNodeDensityThreshold || IsStuckState () || handle_fails) ? 0 : rg (0, 2);
@@ -2032,26 +2038,13 @@ bool Bot::FindNextBestNodeEx (const ystl::Array<int32_t> &data, bool handle_fail
     if (current_node_index_ != kInvalidNodeIndex && !graph.IsConnected (current_node_index_, node.number)) {
       continue;
     }
+    nearest.Add (node.number, pev->origin.distance_sq (node.origin));
+  }
 
-    // skip unreachable nodes (visibility/height checks)
-    if (!IsReachableNode (node.number)) {
-      continue;
-    }
-
-    // calculate distance to candidate
-    const float distance_sq = pev->origin.distance_sq (node.origin);
-
-    // insert into top candidates if better than worst
-    int worst_idx = 0;
-
-    for (int i = 1; i < kTopCandidates; ++i) {
-      if (candidates[i].distance_sq > candidates[worst_idx].distance_sq) {
-        worst_idx = i;
-      }
-    }
-
-    if (distance_sq < candidates[worst_idx].distance_sq) {
-      candidates[worst_idx] = { node.number, distance_sq };
+  // the nearest ones the bot really gets to (the sight, the height and the walk are checked), the search stops at the first few
+  for (int i = 0, found = 0; i < nearest.count && found < kTopCandidates; ++i) {
+    if (IsReachableNode (nearest.index[i])) {
+      candidates[found++] = { nearest.index[i], nearest.distance_sq[i] };
     }
   }
 
@@ -2265,131 +2258,82 @@ int Bot::FindNearestNode () {
   };
   Candidate candidates[kTopCandidates] {};
 
-  // phase 1: search in spatial bucket (fast path)
-  const auto *bucket = graph.GetNodesInBucket (predicted_origin);
+  auto pick_random = [this, &candidates] (int count) -> int {
+    return count > 0 ? candidates[count == 1 ? 0 : rg (0, count - 1)].index : kInvalidNodeIndex;
+  };
 
-  for (size_t bi = 0; bucket != nullptr && bi < bucket->size (); ++bi) {
-    const int node_index = (*bucket)[bi];
+  // the nearest nodes of a list the bot really gets to: the sight, the height and the walk are checked, for the nearest ones first
+  auto search = [&] (const ystl::Array<int32_t> &data, bool skip_occupied) -> int {
+    NearestNodes nearest {};
 
-    if (!graph.Exists (node_index)) {
-      continue;
-    }
-    const float distance_sq = graph[node_index].origin.distance_sq (predicted_origin);
+    for (const int node_index : data) {
+      if (!graph.Exists (node_index) || node_index == current_node_index_) {
+        continue;
+      }
+      const float distance_sq = graph[node_index].origin.distance_sq (predicted_origin);
 
-    if (distance_sq >= kMaxDistanceSq) {
-      continue;
-    }
-
-    // skip current node
-    if (node_index == current_node_index_) {
-      continue;
-    }
-
-    if (!IsReachableNode (node_index)) {
-      continue;
-    }
-
-    // insert into top candidates if better than worst
-    int worst_idx = 0;
-    for (int i = 1; i < kTopCandidates; ++i) {
-      if (candidates[i].distance_sq > candidates[worst_idx].distance_sq) {
-        worst_idx = i;
+      if (distance_sq < kMaxDistanceSq) {
+        nearest.Add (node_index, distance_sq);
       }
     }
-
-    if (distance_sq < candidates[worst_idx].distance_sq) {
-      candidates[worst_idx] = { node_index, distance_sq };
-    }
-  }
-
-  // select random candidate from valid ones
-  int selected = kInvalidNodeIndex;
-  int valid_count = static_cast<int> (ystl::count_if (candidates, [] (const auto &cand) {
-    return cand.index != kInvalidNodeIndex;
-  }));
-
-  if (valid_count > 0) {
-    const int pick_idx = (valid_count == 1) ? 0 : rg (0, valid_count - 1);
-
     int found = 0;
-    for (const auto &cand : candidates) {
-      if (cand.index != kInvalidNodeIndex) {
-        if (found == pick_idx) {
-          selected = cand.index;
-          break;
-        }
-        ++found;
+
+    for (int k = 0; k < nearest.count && found < kTopCandidates; ++k) {
+      if (skip_occupied && IsOccupiedNode (nearest.index[k], true)) {
+        continue;
+      }
+
+      if (IsReachableNode (nearest.index[k])) {
+        candidates[found++] = { nearest.index[k], nearest.distance_sq[k] };
       }
     }
+    return found;
+  };
+
+  // phase 1: search in spatial bucket (fast path)
+  if (const auto *bucket = graph.GetNodesInBucket (predicted_origin)) {
+    const int selected = pick_random (search (*bucket, false));
+
+    if (graph.Exists (selected)) {
+      return selected;
+    }
   }
 
-  if (graph.Exists (selected)) {
-    return selected;
+  // phase 2: the whole graph
+  {
+    const int selected = pick_random (search (graph.GetNodeNumbers (), true));
+
+    if (graph.Exists (selected)) {
+      return selected;
+    }
   }
 
-  // full graph search with visibility check (fallback)
+  // phase 3: nothing is walked to (the bot hangs on something, or stands where the graph does not go): the nearest node that is seen and
+  // lies on the level of the bot, never the one of another floor
+  int seen = kInvalidNodeIndex;
+  float seen_distance_sq = kMaxDistanceSq;
+
   for (const int node_index : graph.GetNodeNumbers ()) {
-    if (!graph.Exists (node_index)) {
+    if (!graph.Exists (node_index) || node_index == current_node_index_) {
       continue;
     }
-    const float distance_sq = graph[node_index].origin.distance_sq (predicted_origin);
+    const auto &origin = graph[node_index].origin;
+    const float distance_sq = origin.distance_sq (predicted_origin);
 
-    if (distance_sq >= kMaxDistanceSq) {
+    if (distance_sq >= seen_distance_sq || ystl::abs (origin.z - pev->origin.z) > 45.0f || IsOccupiedNode (node_index, true)) {
       continue;
     }
-
-    // skip current node
-    if (node_index == current_node_index_) {
-      continue;
-    }
-
-    // same bar as the main pass, no camping bots as a last resort either
-    if (IsOccupiedNode (node_index, true)) {
-      continue;
-    }
-
     Trace::Result tr {};
-    trace.Line (GetEyesPos (), graph[node_index].origin, TraceIgnore::Monsters, Ent (), &tr);
+    trace.Line (GetEyesPos (), origin, TraceIgnore::Monsters, Ent (), &tr);
 
     if (tr.fraction >= 1.0f && !tr.start_solid) {
-      // insert into top candidates if better than worst
-      int worst_idx = 0;
-
-      for (int i = 1; i < kTopCandidates; ++i) {
-        if (candidates[i].distance_sq > candidates[worst_idx].distance_sq) {
-          worst_idx = i;
-        }
-      }
-
-      if (distance_sq < candidates[worst_idx].distance_sq) {
-        candidates[worst_idx] = { node_index, distance_sq };
-      }
+      seen = node_index;
+      seen_distance_sq = distance_sq;
     }
   }
 
-  // select random candidate from valid ones
-  selected = kInvalidNodeIndex;
-  valid_count = static_cast<int> (ystl::count_if (candidates, [] (const auto &cand) {
-    return cand.index != kInvalidNodeIndex;
-  }));
-
-  if (valid_count > 0) {
-    const int pick_idx = (valid_count == 1) ? 0 : rg (0, valid_count - 1);
-
-    int found = 0;
-    for (const auto &cand : candidates) {
-      if (cand.index != kInvalidNodeIndex) {
-        if (found == pick_idx) {
-          selected = cand.index;
-          break;
-        }
-        ++found;
-      }
-    }
-  }
-
-  if (graph.Exists (selected)) {
-    return selected;
+  if (graph.Exists (seen)) {
+    return seen;
   }
 
   // worst case - use raw nearest without buckets
@@ -3648,7 +3592,45 @@ bool Bot::IsReachableNode (int index) {
   trace.Line (src, dst, TraceIgnore::Monsters, Ent (), &tr);
 
   // endpoint must be truly clear, a trace starting inside solid still reports full fraction
-  return trace.IsEndpointClear (tr);
+  if (!trace.IsEndpointClear (tr)) {
+    return false;
+  }
+
+  // a node that is seen is not a node that is walked to: a ledge, a floor above or below, the other side of a fence or of a window are
+  // seen as well; a ladder is climbed and a bot in the air lands where it lands, there the sight is all there is
+  if (!non_ladder || IsOnLadder () || !IsOnFloor ()) {
+    return true;
+  }
+  return CanWalkStraightTo (dst);
+}
+
+bool Bot::CanWalkStraightTo (const ystl::Vector &dst) const {
+  // can a player get from the place of the bot to the point by a straight walk (the steps, the ramps and the stairs are walked) or by a
+  // walk off an edge down to it; a jump up is not counted, the bot takes such a node only by a link of the graph
+  const ystl::Vector &src = pev->origin;
+
+  // no floor of the world under the bot (it stands on something the trace does not take for the ground): the walk cannot be followed
+  Trace::Result ground {};
+  trace.Hull (src, { src.x, src.y, src.z - 12.0f }, TraceIgnore::Monsters, head_hull, Ent (), &ground);
+
+  if (ground.fraction >= 1.0f && !ground.start_solid) {
+    return true;
+  }
+
+  if (IsDucking ()) {
+    // the origin of a crouching player is 18 units lower than the one of a standing player
+    if (graph.IsWalkableCrouching (src, dst)) {
+      return true;
+    }
+    const ystl::Vector standing { src.x, src.y, src.z + 18.0f };
+
+    return graph.IsWalkable (standing, dst);
+  }
+
+  if (graph.IsWalkable (src, dst)) {
+    return true;
+  }
+  return dst.z < src.z - sv_stepsize.As<float> () && graph.IsWalkableDrop (src, dst);
 }
 
 bool Bot::IsPreviousLadder () const {

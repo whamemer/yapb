@@ -5678,6 +5678,99 @@ TEST_CASE ("unit/navigate_relay") {
   testhost::CloseFakeGame (gamedll);
 }
 
+TEST_CASE ("unit/navigate_levels") {
+  testhost::FakeEngine engine;
+  engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
+
+  testhost::FakeGameApi gamedll {};
+  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, gamedll));
+  gamedll.reset ();
+
+  GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
+  HOST_REQUIRE (gamedll.entered () != 0);
+
+  gamefuncs_t table {};
+  HOST_REQUIRE (GetEntityAPI (&table, 140) != 0);
+
+  game.Precache ();
+  table.pfnServerActivate (engine.EdictList (), engine.EdictCount (), 16);
+
+  // a floor, and a ledge of 40 units over it from x = 200 on: node 0 stands on the floor, node 1 on the ledge
+  graph.Reset ();
+
+  const ystl::Vector spots[2] = { ystl::Vector (100.0f, 0.0f, 36.0f), ystl::Vector (230.0f, 0.0f, 76.0f) };
+
+  for (int i = 0; i < 2; ++i) {
+    Path path {};
+    path.origin = spots[i];
+    path.number = i;
+    path.light = kInvalidLightLevel;
+
+    for (auto &link : path.links) {
+      link.index = kInvalidNodeIndex;
+    }
+    graph.paths_.push (path);
+  }
+  graph.PopulateNodes ();
+
+  // the hull is a point at the height of the center of a standing player: 36 over the floor, 76 over the ledge
+  engine.SetTraceHullHook ([] (const float *v1, const float *v2, int no_monsters, edict_t *skip, TraceResult *out) {
+    testhost::FakeEngine::TraceNoHit (v1, v2, no_monsters, skip, out);
+
+    auto rest = [] (float x) {
+      return x >= 200.0f ? 76.0f : 36.0f;
+    };
+    float fraction = 1.0f;
+
+    // the face of the ledge stops a walk on the floor
+    if (v1[0] < 200.0f && v2[0] >= 200.0f) {
+      const float t = (200.0f - v1[0]) / (v2[0] - v1[0]);
+
+      if (v1[2] + (v2[2] - v1[2]) * t < 76.0f) {
+        fraction = ystl::min (fraction, t * 0.99f);
+      }
+    }
+
+    // the ground stops a fall
+    if (v2[2] < rest (v2[0]) && v1[2] > v2[2] && fraction >= 1.0f) {
+      fraction = ystl::clamp ((v1[2] - rest (v2[0])) / (v1[2] - v2[2]), 0.0f, 1.0f);
+    }
+    out->flFraction = fraction;
+
+    for (int i = 0; i < 3; ++i) {
+      out->vecEndPos[i] = v1[i] + (v2[i] - v1[i]) * fraction;
+    }
+  });
+
+  auto bot = CreateNavBot ("LevelBot", ystl::Vector (180.0f, 0.0f, 36.0f));
+  HOST_REQUIRE (bot.get () != nullptr);
+  bot->pev->flags |= FL_ONGROUND;
+  NavigateHook::SetTeam (*bot, Team::Allies);
+
+  // under the ledge: the node on it is nearer and seen, but it is not walked to
+  CHECK (bot->pev->origin.distance_sq (spots[1]) < bot->pev->origin.distance_sq (spots[0]));
+  CHECK (NavigateHook::Reachable (*bot, 0));
+  CHECK (!NavigateHook::Reachable (*bot, 1));
+
+  for (int i = 0; i < 8; ++i) {
+    CHECK (NavigateHook::NearestNode (*bot) == 0);
+  }
+
+  // on the ledge: its node is walked to, and the node of the floor is taken by the walk off the edge
+  bot->pev->origin = ystl::Vector (260.0f, 0.0f, 76.0f);
+  CHECK (NavigateHook::Reachable (*bot, 1));
+  CHECK (NavigateHook::Reachable (*bot, 0));
+
+  // in the air the sight is all there is
+  bot->pev->origin = ystl::Vector (180.0f, 0.0f, 36.0f);
+  bot->pev->flags &= ~FL_ONGROUND;
+  CHECK (NavigateHook::Reachable (*bot, 1));
+
+  engine.SetTraceHullHook (nullptr);
+  bots.Destroy ();
+  testhost::CloseFakeGame (gamedll);
+}
+
 TEST_CASE ("unit/dod_input") {
   // the keys the client of the game does not pass on (DoDHandleButtons) are not sent by the bot either: the jumps are spaced out and not made lying or with the weapon on the
   // sandbags, nothing is fired while sprinting, in a jump, crawling, on a ladder or right after the stance change

@@ -10,6 +10,29 @@
 // collision states - response states (0-3) must come first for array indexing
 namespace bot {
 
+// the nearest nodes of a search, sorted by the distance: the costly checks are made for the nearest ones first
+struct NearestNodes {
+  static constexpr int kMax = 24;
+
+  int index[kMax] {};
+  float distance_sq[kMax] {};
+  int count {};
+
+  void Add (int node, float node_distance_sq) {
+    if (count == kMax && node_distance_sq >= distance_sq[kMax - 1]) {
+      return;
+    }
+    int at = count < kMax ? count++ : kMax - 1;
+
+    for (; at > 0 && distance_sq[at - 1] > node_distance_sq; --at) {
+      index[at] = index[at - 1];
+      distance_sq[at] = distance_sq[at - 1];
+    }
+    index[at] = node;
+    distance_sq[at] = node_distance_sq;
+  }
+};
+
 enum class CollisionState : uint32_t {
   Jump = 0,
   StrafeLeft = 1,

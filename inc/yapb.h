@@ -397,6 +397,9 @@ private:
   // check if node is reachable from current position
   bool IsReachableNode (int index);
 
+  // can a player walk (or walk off an edge down) from the place of the bot straight to the point
+  bool CanWalkStraightTo (const ystl::Vector &dst) const;
+
   // update lift/elevator state handling
   bool UpdateLiftHandling ();
 
