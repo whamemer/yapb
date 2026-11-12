@@ -945,8 +945,8 @@ bool Game::Postload () {
     }
     auto tried_libs = ystl::String::join (libs, ", ");
 
-    ystl::logger.fatal ("Failed to load game library for mod '%s'. Tried: [%s]. The only supported mod is dod. Get help: %s or email %s",
-      modname.chars (), tried_libs.chars (), product.url, product.email);
+    ystl::logger.fatal ("Failed to load game library for mod '%s'. Tried: [%s]. The only supported mod is dod. Get help: %s",
+      modname.chars (), tried_libs.chars (), product.url);
   }
 
   if (Is (GameFlags::Metamod)) {

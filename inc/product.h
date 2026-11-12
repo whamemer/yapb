@@ -42,7 +42,7 @@ public:
   CTS_BUILD_STR year { MODULE_BUILD_YEAR };
   CTS_BUILD_STR author { "YaPB Team" };
   CTS_BUILD_STR email { "yapb@jeefo.net" };
-  CTS_BUILD_STR url { "https://yapb.github.io/" };
+  CTS_BUILD_STR url { "https://github.com/whamemer/yapb-dod" };
   CTS_BUILD_STR download { "https://raw.githubusercontent.com/yapb/graph/refs/heads/master" };
   CTS_BUILD_STR upload { "https://graph-worker.yapb.workers.dev" };
   CTS_BUILD_STR logtag { "YB" };

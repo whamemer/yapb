@@ -16,7 +16,7 @@ if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
   set(CMAKE_BUILD_TYPE Release CACHE STRING "Build type" FORCE)
 endif()
 
-project(yapb VERSION 4.8 DESCRIPTION "Yet Another PodBot" HOMEPAGE_URL "https://yapb.github.io/" LANGUAGES C CXX)
+project(yapb VERSION 4.8 DESCRIPTION "Yet Another PodBot for Day of Defeat" HOMEPAGE_URL "https://github.com/whamemer/yapb-dod" LANGUAGES C CXX)
 
 list(APPEND CMAKE_MODULE_PATH "${PROJECT_SOURCE_DIR}/cmake")
 

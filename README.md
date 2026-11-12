@@ -1,6 +1,6 @@
-## YaPB for Day of Defeat
+## yapb-dod: YaPB for Day of Defeat
 
-A fork of [YaPB](https://github.com/yapb/yapb): computer controlled players (bots) for Day of Defeat 1.3, played with the restored server library of the game on Xash3D FWGS (or on the goldsrc server). The bots take the control points and the objects of the maps, hold the places of the annotation of the map (snipers, machine guns, launchers), answer the voice commands of the players, throw the grenades, lie down on the bipod, change the class after the deaths in a row and so on. The code of Counter-Strike (the economy, the bomb, the hostages, the radio, the buy menus, the weapon table of the game) is cut out.
+The repository `yapb-dod` is a fork of [YaPB](https://github.com/yapb/yapb): computer controlled players (bots) for Day of Defeat 1.3, played with the restored server library of the game on Xash3D FWGS (or on the goldsrc server). The bots take the control points and the objects of the maps, hold the places of the annotation of the map (snipers, machine guns, launchers), answer the voice commands of the players, throw the grenades, lie down on the bipod, change the class after the deaths in a row and so on. The code of Counter-Strike (the economy, the bomb, the hostages, the radio, the buy menus, the weapon table of the game) is cut out.
 
 The graph file format is the one of YaPB.
 
