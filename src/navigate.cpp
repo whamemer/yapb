@@ -2770,7 +2770,8 @@ bool Bot::AdvanceMovement () {
           const float task_time = game.Time () + (fear_level_ * (game_state.GetRoundMidTime () - game.Time ()) * 0.5f);
           const int index = FindDefendNode (graph[next_index].origin);
 
-          if (base_agression_level_ < danger && HasPrimaryWeapon ()) {
+          // (day of defeat: not on the way to a point, an object or a spot: the bot would walk back to a place to sit at)
+          if (base_agression_level_ < danger && HasPrimaryWeapon () && dod_point_ < 0 && dod_spot_ < 0 && !dod_carry_ && dod_order_ == DodOrder::None) {
             StartTask (TaskId::Camp, TaskPri::kCamp, kInvalidNodeIndex, task_time, true);
             StartTask (TaskId::MoveTo, TaskPri::kMoveTo, index, 0.0f, true);
           }

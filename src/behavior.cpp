@@ -446,6 +446,16 @@ void Bot::UpdateTeamAwareness () {
     return;
   }
 
+  // day of defeat: a bot with a goal of the map (a point to take, an object to carry, an order of a player) helps only a friend who fights
+  // near it; a fight far away does not turn it back from the goal, the bots of that place deal with it
+  if (dod_point_ >= 0 || dod_carry_ || dod_order_ != DodOrder::None) {
+    if (dod_carry_ || dod_order_ != DodOrder::None || pev->origin.distance_sq (contact_origin) > ystl::sqrf (600.0f)) {
+      team_contact_timer_.start (rg (2.0f, 4.0f));
+
+      return;
+    }
+  }
+
   // team players react almost always, lone wolves rarely
   if (!rg.chance (static_cast<int> (teamwork_level_ * 100.0f))) {
     team_contact_timer_.start (rg (2.0f, 4.0f));
@@ -489,8 +499,9 @@ void Bot::UpdateTeamCohesion () {
     return;
   }
 
-  // day of defeat: the bot on its way to a spot of its role or to the point it guards does not regroup with the others
-  if (dod_spot_ >= 0 || dod_defend_) {
+  // day of defeat: the bot on its way to a spot of its role, to the point it guards or takes, with an object or with an order does not
+  // regroup with the others (the leader may be anywhere: the bots ran to him from the middle of the map and back again)
+  if (dod_spot_ >= 0 || dod_defend_ || dod_point_ >= 0 || dod_carry_ || dod_order_ != DodOrder::None || !dod::Points ().empty ()) {
     return;
   }
 

@@ -1577,20 +1577,26 @@ void GraphAnalyze::VerifyNodeLinks (int index) {
         link.flags &= static_cast<uint16_t> (~ystl::to_underlying (PathFlag::Jump));
 
         ++verify_unflagged_;
+        continue;
       }
-      continue;
+
+      // a jump has to be a jump a player makes: the bots stood in front of the leaps of two hundred units and more
+      if (graph.IsNodeReacheableWithJump (from, to)) {
+        continue;
+      }
     }
+    else {
+      // a door in the way is opened by the bot
+      Trace::Result tr {};
+      trace.Line (from, to, TraceIgnore::Monsters, nullptr, &tr);
 
-    // a door in the way is opened by the bot
-    Trace::Result tr {};
-    trace.Line (from, to, TraceIgnore::Monsters, nullptr, &tr);
+      if (game.IsDoorEntity (tr.hit)) {
+        continue;
+      }
 
-    if (game.IsDoorEntity (tr.hit)) {
-      continue;
-    }
-
-    if (graph.IsWalkable (from, to) || graph.IsNodeReacheableWithJump (from, to)) {
-      continue;
+      if (graph.IsWalkable (from, to) || graph.IsNodeReacheableWithJump (from, to)) {
+        continue;
+      }
     }
 
     // a low passage (a window, a duct, a rail at the height of the head): a player walks it crouching, so the link stays and both of its nodes take the mark that makes the bot duck

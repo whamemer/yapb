@@ -2548,7 +2548,7 @@ bool Graph::IsNodeReacheable (const ystl::Vector &src, const ystl::Vector &desti
 
 bool Graph::IsNodeReacheableWithJump (const ystl::Vector &src, const ystl::Vector &destination) const {
   // validates a real jump arc, ground continuity is not required (gaps allowed)
-  static constexpr float kJumpApproachSpeed = 260.0f; // fastest horizontal entry bots can use
+  static constexpr float kJumpApproachSpeed = 210.0f; // the run of the game is 220 at the full stamina, a jump takes a part of it
   static constexpr float kArcStep = 12.0f; // arc sampling density
 
   if (destination.z - src.z > cv_graph_analyze_max_jump_height.As<float> ()) {
@@ -2667,6 +2667,12 @@ bool Graph::WalkTowards (const ystl::Vector &src, const ystl::Vector &destinatio
       const ystl::Vector down { nx, ny, to.z - kStep };
 
       trace.Hull (to, down, TraceIgnore::Monsters, body, nullptr, &tr);
+
+      // a slope the game does not take for the ground (steeper than about 45 degrees) is not stood on: the player slides down it, and
+      // the steps of the walk would climb it like a staircase
+      if (tr.fraction < 1.0f && tr.plane_normal.z < 0.7f && tr.plane_normal.length_sq () > 0.5f) {
+        continue;
+      }
       pos = { nx, ny, tr.fraction < 1.0f ? tr.end_pos.z : down.z };
 
       moved = true;
