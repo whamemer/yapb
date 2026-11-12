@@ -213,6 +213,31 @@ void AStarAlgo::ClearRoute () {
   }
 }
 
+float AStarAlgo::RouteBias (int index) const {
+  constexpr float kCell = 448.0f;
+
+  const float spread = cv_dod_route_spread.As<float> ();
+
+  if (route_seed_ == 0 || spread <= 0.0f) {
+    return 1.0f;
+  }
+  const auto &origin = graph[index].origin;
+
+  const auto cx = static_cast<uint32_t> (static_cast<int32_t> (ystl::floorf (origin.x / kCell)));
+  const auto cy = static_cast<uint32_t> (static_cast<int32_t> (ystl::floorf (origin.y / kCell)));
+
+  uint32_t hash = route_seed_ ^ (cx * 73856093u) ^ (cy * 19349663u);
+
+  hash ^= hash >> 13;
+  hash *= 0x5bd1e995u;
+  hash ^= hash >> 15;
+
+  const float value = static_cast<float> (hash & 0xffffu) / 65535.0f;
+
+  // a half of the cells are as they are, the other half are longer by up to the spread
+  return value < 0.5f ? 1.0f : 1.0f + (value - 0.5f) * 2.0f * spread;
+}
+
 bool AStarAlgo::CantSkipNode (const int a, const int b, bool skip_vis_check) {
   const auto &ag = graph[a];
   const auto &bg = graph[b];
@@ -399,6 +424,9 @@ AStarResult AStarAlgo::Find (Team bot_team, int src_index, int dest_index, NodeA
 
         // and a link into the field of fire of a machine gun nest of the enemy, the way round is taken when there is one
         edge_cost += dod::NestPenalty (bot_team == Team::Allies ? 1 : 2, child.index, child.distance);
+
+        // and a link into a part of the map this bot dislikes
+        edge_cost += static_cast<float> (child.distance) * (RouteBias (child.index) - 1.0f);
       }
       float g = cur_route->g + edge_cost;
 

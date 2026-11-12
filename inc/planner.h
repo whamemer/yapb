@@ -109,6 +109,8 @@ private:
   uint32_t epoch_ {}; // bumped on every find (), stale route cells are lazily reset
   int size_ {};
 
+  uint32_t route_seed_ {}; // the taste of the owner of the planner for the parts of the map, zero for none (see RouteBias)
+
   ystl::Array<int> constructed_path_ {};
   ystl::Array<int> smoothed_path_ {};
 
@@ -162,6 +164,15 @@ public:
   void SetHeuristic (const PlannerHeuristic *heuristic) {
     heuristic_ = heuristic;
   }
+
+  // the bots do not all take the one shortest way: every bot dislikes some parts of the map (cells of 448 units, about a half of them,
+  // each by its own amount), the same ones for the whole life, so its ways go round them when a way round is not much longer
+  void SetRouteSeed (uint32_t seed) {
+    route_seed_ = seed;
+  }
+
+  // how many times longer the links into the cell of the node look for the owner of the planner (1 and more)
+  float RouteBias (int index) const;
 
   // get route max length, route length should not be larger than half of map nodes
   size_t GetMaxLength () const {

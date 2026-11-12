@@ -2442,6 +2442,7 @@ void Bot::DodTrackTurns () {
   // the goal the bot walks to has changed: when the bot was well on its way, far from the old goal, and the new one lies behind it, that is a turn back
   if (!is_alive_) {
     dod_trip_goal_ = kInvalidNodeIndex;
+    dod_trip_before_ = kInvalidNodeIndex;
     return;
   }
   const int goal = Task ()->data;
@@ -2471,6 +2472,20 @@ void Bot::DodTrackTurns () {
       dod::NoteTurn (kind, pev->origin, pev->netname.chars ());
     }
   }
+  // a shuttle: the bot came to the old goal and is sent back to where it had come from (the goal before the last one), far away
+  if (graph.Exists (dod_trip_goal_) && graph.Exists (dod_trip_before_) && pev->origin.distance2d (graph[dod_trip_goal_].origin) < 400.0f) {
+    const auto &before = graph[dod_trip_before_].origin;
+
+    if (before.distance2d (graph[goal].origin) < 350.0f && before.distance2d (graph[dod_trip_goal_].origin) > 900.0f) {
+      ystl::String kind {};
+      kind.assignf ("shuttle: %s -> %s -> %s", dod_trip_before_purpose_.chars (), dod_trip_purpose_.chars (), purpose.chars ());
+
+      dod::NoteTurn (kind, pev->origin, pev->netname.chars ());
+    }
+  }
+  dod_trip_before_ = dod_trip_goal_;
+  dod_trip_before_purpose_ = dod_trip_purpose_;
+
   dod_trip_goal_ = goal;
   dod_trip_from_ = pev->origin;
   dod_trip_purpose_ = purpose;

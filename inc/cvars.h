@@ -846,6 +846,17 @@ inline ConVar cv_random_knife_attacks {
 };
 
 // graph
+inline ConVar cv_dod_route_spread {
+  {
+    .name = "dod_route_spread",
+    .value = "0.8",
+    .info = "Makes the bots take different ways to the same place: every bot dislikes some parts of the map, and the ways through them look longer to it by up to this share (0.8 is 80 percent). Zero makes all the bots take the shortest way.",
+    .bounded = true,
+    .min = 0.0f,
+    .max = 3.0f,
+  }
+};
+
 inline ConVar cv_dod_report_interval {
   {
     .name = "dod_report_interval",

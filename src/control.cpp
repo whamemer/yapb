@@ -435,7 +435,8 @@ CommandResult Control::CmdDodReport () {
   {
     const auto &turns = dod::Turns ();
 
-    Msg ("---- turns: %d times a bot turned back on its way, of %d goals given, %d kinds ----", dod::TurnTotal (), dod::TripTotal (), turns.size<int> ());
+    Msg ("---- turns: %d times a bot turned back on its way or was sent back to where it had come from (shuttle), of %d goals given, %d kinds ----", dod::TurnTotal (), dod::TripTotal (),
+      turns.size<int> ());
 
     ystl::Array<int> order {};
 

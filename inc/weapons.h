@@ -152,6 +152,8 @@ public:
   int dod_trip_goal_ { -1 }; // the goal node of the walk the bot is on (the turns back are counted against it)
   ystl::Vector dod_trip_from_ {}; // where the bot was when it got that goal
   ystl::String dod_trip_purpose_ {}; // and what it was after
+  int dod_trip_before_ { -1 }; // the goal before that one (a bot sent back to it is a shuttle)
+  ystl::String dod_trip_before_purpose_ {};
   float dod_object_pause_ {}; // the object is left alone until this time (the touch did not take it)
   float dod_jump_time_ {}; // when the last jump was let through: a player has no stamina to hop on and on, so the jumps are spaced out
   bool dod_jump_planned_ {}; // the jump button of this think comes from a link of the graph (not from the answer to a collision)

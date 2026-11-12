@@ -1675,6 +1675,8 @@ void Manager::HandleDeath (edict_t *killer, edict_t *victim) {
 void Bot::NewRound () {
   // this function initializes a bot after creation & at the start of each round
 
+  DodNewRouteTaste ();
+
   // delete all allocated path nodes
   ClearSearchNodes ();
 

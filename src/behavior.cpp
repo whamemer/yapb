@@ -1211,7 +1211,18 @@ void Bot::Spawned () {
       .entity = index_ + 1,
     });
   }
+  DodNewRouteTaste ();
+}
 
+void Bot::DodNewRouteTaste () {
+  // a new taste for the ways of the map with every life (no random number is drawn: the bot, the time and the count of the lives make it)
+  static uint32_t lives = 0;
+
+  if (planner_) {
+    const uint32_t seed = (static_cast<uint32_t> (index_ + 1) * 2654435761u) ^ (static_cast<uint32_t> (game.Time () * 1000.0f) * 40503u) ^ (++lives * 2246822519u);
+
+    planner_->SetRouteSeed (seed != 0 ? seed : 1u);
+  }
 }
 
 void Bot::ShowDebugOverlay () {
