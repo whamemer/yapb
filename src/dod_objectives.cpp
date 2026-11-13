@@ -26,6 +26,7 @@ struct DodAreaDef {
 struct DodBreakDef {
   edict_t *ent {};
   ystl::String target {};
+  ystl::String group {}; // capobj_group
   int flags {};
 };
 
@@ -537,11 +538,14 @@ void dod::OnObjectiveKeyValue (edict_t *ent, const KeyValueData *kvd) {
     }
   }
   else if (classname == "func_breakable") {
-    if (key == "target" || key == "spawnflags") {
+    if (key == "target" || key == "spawnflags" || key == "capobj_group") {
       auto *def = FindDef (g_pending_breaks, ent);
 
       if (key == "target") {
         def->target.assign (value);
+      }
+      else if (key == "capobj_group") {
+        def->group.assign (value);
       }
       else {
         def->flags = atoi (kvd->szValue);
@@ -726,7 +730,22 @@ void dod::BuildObjectives () {
         destroy.point = p;
         destroy.side = relay.side;
         destroy.sonic = (brk.flags & 512) != 0;
+        destroy.group.assign (brk.group.chars ());
 
+        // a breakable blown by a charge is the area of the group of the charge: the carrier of the side that gets the point touches it, the
+        // others fetch the charges, the whole carrying of the objects works for it
+        if (!destroy.group.empty ()) {
+          auto &point = g_points[p];
+
+          point.group.assign (destroy.group.chars ());
+          point.area = brk.ent;
+          point.area_time = 1;
+
+          for (int k = 0; k < 2; ++k) {
+            point.area_need[k] = 1;
+            point.area_can[k] = k + 1 == destroy.side;
+          }
+        }
         g_points[p].destroy = g_destroys.size<int> ();
         g_destroys.push (destroy);
       }
@@ -868,9 +887,9 @@ int dod::PointOwner (const DodPoint &point) {
 }
 
 bool dod::PointCanCapture (const DodPoint &point, int side) {
-  // the flag of a point a breakable gives away has no size to touch
+  // the flag of a point a breakable gives away has no size to touch; a breakable blown by a charge is touched by the carrier
   if (point.destroy >= 0) {
-    return false;
+    return point.destroy < g_destroys.size<int> () && !g_destroys[point.destroy].group.empty () && point.area_can[side - 1];
   }
   return point.can_touch[side - 1] && point.area_can[side - 1];
 }
@@ -1108,7 +1127,8 @@ int dod::ObjectCarrier (int object) {
 
 bool dod::NeedsLaunchers (int side) {
   for (const auto &destroy : g_destroys) {
-    if (destroy.side == side && DestroyAlive (destroy)) {
+    // (a breakable blown by a charge needs no launcher)
+    if (destroy.side == side && destroy.group.empty () && DestroyAlive (destroy)) {
       return true;
     }
   }
@@ -1724,8 +1744,8 @@ int Bot::DodGoalFor (int index, bool defend, bool spread, int fetch) {
   const int side = SideOf (team_);
   const auto &objects = dod::Objects ();
 
-  // a point a breakable gives away: the side that gets it shoots the breakable from a place in sight of it
-  if (point.destroy >= 0 && !defend) {
+  // a point a breakable gives away: the side that gets it shoots the breakable from a place in sight of it (a charge blows the one with a group)
+  if (point.destroy >= 0 && !defend && dod::Destroys ()[point.destroy].group.empty ()) {
     return DodDestroyGoal (point.destroy, spread);
   }
 
@@ -2124,7 +2144,7 @@ int Bot::DodFindGoal () {
       int fetch = -1;
 
       if (pass == 0) {
-        if (point.destroy >= 0) {
+        if (point.destroy >= 0 && dod::Destroys ()[point.destroy].group.empty ()) {
           // only a launcher of the side that gets the point shoots the breakable
           const auto &destroy = dod::Destroys ()[point.destroy];
 
@@ -2226,6 +2246,11 @@ int Bot::DodFindGoal () {
 
   if (!dod_defend_) {
     dod_destroy_ = points[best].destroy;
+
+    // a breakable blown by a charge is not shot at, it is the area of the carrier
+    if (dod_destroy_ >= 0 && !dod::Destroys ()[dod_destroy_].group.empty ()) {
+      dod_destroy_ = -1;
+    }
 
     if (!points[best].group.empty () && !dod_carry_) {
       dod_object_ = fetch_target (points[best]);

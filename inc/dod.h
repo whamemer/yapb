@@ -107,6 +107,7 @@ struct DodDestroy {
   int point { -1 }; // the index in the points
   int side {}; // 1 allies, 2 axis
   bool sonic {}; // spawnflags 512: only the explosives (rockets, mortar shells) hurt it
+  ystl::String group {}; // capobj_group: a charge of this group blows it, the carrier touches it (the bridge of dod_escape), the launchers do not shoot it
 };
 
 // an object a player picks up and carries to a capture area of its group (the documents of dod_jagd)
