@@ -1,6 +1,6 @@
-## yapb-dod: YaPB for Day of Defeat
+## YaPB for Day of Defeat
 
-This repository is a fork of [YaPB](https://github.com/yapb/yapb) that plays Day of Defeat 1.3 instead of Counter-Strike. It is made for the restored server library of the game on Xash3D FWGS and also loads on the goldsrc server. The readme of the original project follows this section unchanged; what it says about Counter-Strike, the documentation site and the graph database belongs to the original project, not to the fork.
+The branch `dod` of this repository is a fork of [YaPB](https://github.com/yapb/yapb) that plays Day of Defeat 1.3 instead of Counter-Strike. It is made for the restored server library of the game on Xash3D FWGS and also loads on the goldsrc server. The readme of the original project follows this section unchanged; what it says about Counter-Strike, the documentation site and the graph database belongs to the original project, not to the fork.
 
 ### What is changed
 
