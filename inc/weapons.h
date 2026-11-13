@@ -162,6 +162,7 @@ public:
   float dod_deploy_yaw_ {}; // the view of the deployed gun stays within 45 degrees of this yaw
   float dod_deploy_pitch_ {}; // and within 20 degrees of this pitch
   float dod_deploy_out_ {}; // since when the enemy is out of that window, zero when he is in it
+  float dod_level_check_ {}; // when the bot looks next whether it has dropped off the way under its node
   float dod_zone_time_ {}; // when the bot came to the sandbag zone it holds, it gives the zone up when it is not inside after a few seconds
   int dod_zone_flags_ {}; // what the hold of the zone has counted already: 1 the zone was taken, 2 the weapon was set on the sandbags
 

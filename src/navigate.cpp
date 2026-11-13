@@ -1518,6 +1518,30 @@ bool Bot::UpdateNavigation () {
     }
   }
 
+  // the bot has dropped off the way (off the side of the stairs, off a ledge) and stands under the node it goes for, or somewhere it cannot walk
+  // to it from: the node of its own level is taken, and the way is made again from there (once a second at most)
+  if (IsOnFloor () && !IsOnLadder () && !IsInWater () && game.Time () >= dod_level_check_ && graph.Exists (current_node_index_) &&
+      !has_flag (path_flags_, NodeFlag::Ladder | NodeFlag::Lift) && !HasJumpTravelFlag ()) {
+    dod_level_check_ = game.Time () + 1.0f;
+
+    const float below = path_origin_.z - pev->origin.z;
+
+    if (below > sv_stepsize.As<float> () + 24.0f && pev->origin.distance2d (path_origin_) < 300.0f && !CanWalkStraightTo (path_origin_)) {
+      const int own = FindNearestNode ();
+
+      if (graph.Exists (own) && own != current_node_index_ && ystl::abs (graph[own].origin.z - pev->origin.z) < below) {
+        ChangeNodeIndex (own);
+
+        const int goal = Task ()->data;
+
+        if (graph.Exists (goal) && goal != own) {
+          FindPath (own, goal, path_type_);
+        }
+        return false;
+      }
+    }
+  }
+
   // the node is near, but on a ledge above the bot or on the floor under it: it is not reached, the bot has to get to its level first
   const bool node_on_other_level = node_distance_sq < desired_distance_sq && IsOnFloor () && !IsOnLadder () &&
                                    !has_flag (path_flags_, NodeFlag::Ladder | NodeFlag::Lift) && !HasJumpTravelFlag () &&
