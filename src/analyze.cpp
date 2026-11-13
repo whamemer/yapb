@@ -415,6 +415,10 @@ void GraphAnalyze::Update () {
     expanded_nodes_[i] = true;
     expanded = true;
 
+    // the graph of the places of the annotation only (the waypoints of Sturmbot, set by hand): the nodes are not spread over the map
+    if (!cv_graph_analyze_flood) {
+      continue;
+    }
     auto pos = graph[i].origin;
     const auto range = cv_graph_analyze_distance.As<float> ();
 

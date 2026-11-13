@@ -965,6 +965,15 @@ inline ConVar cv_graph_analyze_distance {
   }
 };
 
+inline ConVar cv_graph_analyze_flood {
+  {
+    .name = "graph_analyze_flood",
+    .value = "1",
+    .info = "Spreads the nodes of the analysis over the whole map. Zero makes the graph of the places of the annotation of the map only (the waypoints of Sturmbot) with the links the analysis checks.",
+    .bounded = true,
+  }
+};
+
 inline ConVar cv_graph_analyze_max_jump_height {
   {
     .name = "graph_analyze_max_jump_height",
