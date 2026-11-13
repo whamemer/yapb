@@ -912,6 +912,23 @@ bool dod::HoldsMorePoints (Team team) {
   return own > enemy;
 }
 
+bool dod::PointHeld (const DodPoint &point, int side) {
+  if (PointOwner (point) != side) {
+    return false;
+  }
+
+  // the area the side brings the objects of the enemy to is the side's own from the start (the area of the documents of dod_jagd is in the
+  // house of the British): it is a point to take as long as an object of its group is left to bring
+  if (!point.group.empty () && point.destroy < 0 && PointCanCapture (point, side)) {
+    for (const auto &item : g_objects) {
+      if (item.owner != side && strcmp (item.group.chars (), point.group.chars ()) == 0) {
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
 int dod::PointOwner (const DodPoint &point) {
   if (game.IsNullEntity (point.ent)) {
     return 0;
@@ -1506,7 +1523,7 @@ void dod::UpdateGuards () {
       int &slot = g_guards[side - 1][p];
 
       // a lost point frees its guard, and so does a point out of play (its breakable is broken, nothing is left to guard)
-      if (PointOwner (g_points[p]) != side || PointLocked (g_points[p])) {
+      if (!PointHeld (g_points[p], side) || PointLocked (g_points[p])) {
         slot = 0;
         continue;
       }
@@ -1909,7 +1926,7 @@ int Bot::DodRoleGoal () {
   bool have_front = false;
 
   for (const auto &point : points) {
-    if (!dod::PointLocked (point) && dod::PointOwner (point) != side) {
+    if (!dod::PointLocked (point) && !dod::PointHeld (point, side)) {
       have_front = true;
       break;
     }
@@ -1963,7 +1980,7 @@ int Bot::DodRoleGoal () {
     ystl::Vector covered {}; // the point the spot is nearest to
 
     for (const auto &point : points) {
-      if (!dod::PointLocked (point) && (!have_front || dod::PointOwner (point) != side)) {
+      if (!dod::PointLocked (point) && (!have_front || !dod::PointHeld (point, side))) {
         const float distance = Distance2d (spot.origin, dod::PointCenter (point));
 
         if (distance < nearest) {
@@ -2074,7 +2091,7 @@ int Bot::DodRoleGoal () {
         }
         const float distance = Distance2d (spots[best[i]].origin, dod::PointCenter (point));
 
-        if (!dod::PointLocked (point) && (!have_front || dod::PointOwner (point) != side) && distance < closest) {
+        if (!dod::PointLocked (point) && (!have_front || !dod::PointHeld (point, side)) && distance < closest) {
           closest = distance;
           dod_watch_ = dod::PointCenter (point);
         }
@@ -2221,7 +2238,7 @@ int Bot::DodFindGoal () {
   for (int pass = 0; pass < 2 && best < 0; ++pass) {
     for (int i = 0; i < points.size<int> (); ++i) {
       const auto &point = points[i];
-      const bool own = dod::PointOwner (point) == side;
+      const bool own = dod::PointHeld (point, side);
 
       // a point out of play (its breakable is broken) is not a goal for anybody
       if (dod::PointLocked (point)) {
@@ -2334,7 +2351,7 @@ int Bot::DodFindGoal () {
     return kInvalidNodeIndex;
   }
   dod_point_ = best;
-  dod_defend_ = dod::PointOwner (points[best]) == side;
+  dod_defend_ = dod::PointHeld (points[best], side);
 
   // the breakable the bot shoots at, the object it fetches (nobody else fetches it then)
   const bool trip = points[best].destroy >= 0 || !points[best].group.empty ();

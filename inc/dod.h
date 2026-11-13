@@ -251,6 +251,9 @@ const ystl::Array<DodPoint> &Points ();
 // does the team own more points of the map than the enemy does
 bool HoldsMorePoints (Team team);
 
+// the side holds the point (a delivery area of its own with objects of the enemy left to bring is not held, it is to be taken)
+bool PointHeld (const DodPoint &point, int side);
+
 // who owns the point now: 0 nobody, 1 allies, 2 axis
 int PointOwner (const DodPoint &point);
 bool PointCanCapture (const DodPoint &point, int side);

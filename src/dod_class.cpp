@@ -269,6 +269,11 @@ void Bot::DodClassTick () {
   dod_tilt_limit_ = rg (3, 4);
   dod_class_tries_ = 0;
 
+  // a launcher of a team that has a breakable to break stays a launcher: there is one class of it, the change gave up the tanks of dod_jagd
+  if (const auto *entry = dod::FindClass (current); entry && entry->role == DodClassRole::Rocket && dod::NeedsLaunchers (team_ == Team::Allies ? 1 : 2)) {
+    return;
+  }
+
   if (const int index = DodPickClass (current)) {
     DodSetClass (index);
   }
