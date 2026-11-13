@@ -93,6 +93,8 @@ struct DodPoint {
   int body[2] {}; // point_allies_model_bodygroup and point_axis_model_bodygroup, a map can use one model for all the owners (dod_caen) and tell them by the body
   bool can_touch[2] { true, true }; // point_can_allies_touch and point_can_axis_touch
   edict_t *area {}; // the dod_capture_area of the point
+  edict_t *charge_areas[4] {}; // the breakables a charge is set at, one after another, the biggest first (the bridge of dod_escape, then the rebar under it)
+  int charge_count {};
   int area_time { 1 }; // area_time_to_cap, seconds
   int area_need[2] { 1, 1 }; // area_allies_numcap and area_axis_numcap, the players the capture needs inside the area
   bool area_can[2] { true, true }; // area_allies_cancap and area_axis_cancap
@@ -252,6 +254,9 @@ bool HoldsMorePoints (Team team);
 // who owns the point now: 0 nobody, 1 allies, 2 axis
 int PointOwner (const DodPoint &point);
 bool PointCanCapture (const DodPoint &point, int side);
+
+// the breakable a charge is set at now, for a point blown by charges: the first of them that stands (the area of the point follows it)
+void UpdateChargeAreas ();
 
 // the breakable of the point the launchers shoot now (the first of its breakables that stands), -1 when none stands
 int PointDestroyTarget (const DodPoint &point);

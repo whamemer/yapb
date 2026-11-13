@@ -752,18 +752,32 @@ void dod::BuildObjectives () {
 
           point.group.assign (destroy.group.chars ());
 
-          // several breakables of the group give the point (the bridge of dod_escape and the rebar under it): the biggest one is the area
+          // the charges are set one after another at the breakables of the group that touch each other (the bridge of dod_escape is blown
+          // half first and can still be walked, the rebar under it is blown second and gives the point): the biggest one that stands is
+          // the area, the next one when it is broken
           auto volume = [] (edict_t *ent) {
             const auto size = ent->v.absmax - ent->v.absmin;
             return size.x * size.y * size.z;
           };
+          auto add_area = [&] (edict_t *ent) {
+            for (int k = 0; k < point.charge_count; ++k) {
+              if (point.charge_areas[k] == ent) {
+                return;
+              }
+            }
 
-          if (game.IsNullEntity (point.area) || strcmp (point.area->v.classname.chars (), "func_breakable") != 0 || volume (brk.ent) > volume (point.area)) {
-            point.area = brk.ent;
-          }
+            if (point.charge_count >= 4) {
+              return;
+            }
+            int at = point.charge_count++;
 
-          // the charge may be set at another breakable of the group that touches this one and sets it off (the rebar under the bridge of
-          // dod_escape breaks when the bridge is blown, the carrier touches the bridge): the biggest of them is the area
+            for (; at > 0 && volume (point.charge_areas[at - 1]) < volume (ent); --at) {
+              point.charge_areas[at] = point.charge_areas[at - 1];
+            }
+            point.charge_areas[at] = ent;
+          };
+          add_area (brk.ent);
+
           for (const auto &other : g_pending_breaks) {
             if (game.IsNullEntity (other.ent) || other.ent == brk.ent || strcmp (other.group.chars (), destroy.group.chars ()) != 0) {
               continue;
@@ -774,12 +788,13 @@ void dod::BuildObjectives () {
             const auto &b2 = other.ent->v.absmax;
 
             const bool touching = a1.x <= b2.x + 32.0f && a2.x <= b1.x + 32.0f && a1.y <= b2.y + 32.0f && a2.y <= b1.y + 32.0f && a1.z <= b2.z + 32.0f &&
-                              a2.z <= b1.z + 32.0f;
+                                  a2.z <= b1.z + 32.0f;
 
-            if (touching && volume (other.ent) > volume (point.area)) {
-              point.area = other.ent;
+            if (touching) {
+              add_area (other.ent);
             }
           }
+          point.area = point.charge_areas[0];
           point.area_time = 1;
 
           for (int k = 0; k < 2; ++k) {
@@ -1134,6 +1149,19 @@ bool dod::ObjectDropped (const DodObject &object) {
   return Distance2d (origin, object.home) > 48.0f || ystl::abs (origin.z - object.home.z) > 120.0f;
 }
 
+void dod::UpdateChargeAreas () {
+  for (auto &point : g_points) {
+    for (int k = 0; k < point.charge_count; ++k) {
+      auto *ent = point.charge_areas[k];
+
+      if (!game.IsNullEntity (ent) && !ent->free && ent->v.solid != SOLID_NOT) {
+        point.area = ent;
+        break;
+      }
+    }
+  }
+}
+
 void dod::UpdateObjects () {
   const float now = game.Time ();
 
@@ -1141,6 +1169,9 @@ void dod::UpdateObjects () {
     return;
   }
   g_objects_time = now + 0.1f;
+
+  // the area of a point blown by charges moves to the next breakable when one is blown
+  UpdateChargeAreas ();
 
   for (int k = 0; k < ystl::min (g_objects.size<int> (), kMaxObjects); ++k) {
     const auto &object = g_objects[k];
