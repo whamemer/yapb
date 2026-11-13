@@ -261,6 +261,9 @@ void UpdateChargeAreas ();
 // the breakable of the point the launchers shoot now (the first of its breakables that stands), -1 when none stands
 int PointDestroyTarget (const DodPoint &point);
 
+// the breakable gives a point (it is one of the objectives of the map)
+bool IsObjectiveBreakable (edict_t *ent);
+
 // the center of the capture area (the flag when the point has no area) and whether a position is inside the area
 ystl::Vector PointCenter (const DodPoint &point);
 bool InPointArea (const DodPoint &point, const ystl::Vector &position);

@@ -1382,6 +1382,12 @@ bool BreakableRegistry::IsBreakable (edict_t *ent, bool initial_seed) const {
     return false;
   }
 
+  // day of defeat: a breakable only the explosives hurt (the tanks of dod_jagd, the walls blown by charges) is not shot with a gun, and the
+  // breakable that gives a point is the business of the objectives (the launchers of the side that gets it), the others leave it alone
+  if ((ent->v.spawnflags & 512) || dod::IsObjectiveBreakable (ent)) {
+    return false;
+  }
+
   // not shoot-able; zero health is a valid one-hit breakable in goldsrc
   if (ent->v.health < 0.0f || ent->v.health >= limit) {
     return false;

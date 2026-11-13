@@ -971,6 +971,15 @@ bool dod::PointLocked (const DodPoint &point) {
   return point.destroy >= 0 && point.destroy < g_destroys.size<int> () && PointDestroyTarget (point) < 0;
 }
 
+bool dod::IsObjectiveBreakable (edict_t *ent) {
+  for (const auto &destroy : g_destroys) {
+    if (destroy.ent == ent) {
+      return true;
+    }
+  }
+  return false;
+}
+
 int dod::PointDestroyTarget (const DodPoint &point) {
   for (int k = point.destroy, guard = 0; k >= 0 && k < g_destroys.size<int> () && guard < 32; k = g_destroys[k].next, ++guard) {
     if (DestroyAlive (g_destroys[k])) {
