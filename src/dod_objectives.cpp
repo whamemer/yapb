@@ -1130,15 +1130,28 @@ int dod::DestroyCandidates (int destroy, int *nodes, int capacity) {
     const auto center = DestroyCenter (target);
     float costs[12] {};
 
+    // a big breakable (the bridge of dod_escape lies under the road, its center is hidden by the banks) is hit at its top too, and from nearer
+    const auto &mins = target.ent->v.absmin;
+    const auto &maxs = target.ent->v.absmax;
+    const bool big = maxs.x - mins.x > 200.0f || maxs.y - mins.y > 200.0f;
+    const ystl::Vector top { center.x, center.y, maxs.z - 2.0f };
+    const float nearest = big ? 160.0f : 270.0f;
+
     for (int i = 0; i < graph.Length (); ++i) {
       const auto &origin = graph[i].origin;
       const float distance = origin.distance (center);
 
-      if (distance < 270.0f || distance > 800.0f) {
+      if (distance < nearest || distance > 800.0f) {
         continue;
       }
+      const ystl::Vector eye = origin + ystl::Vector (0.0f, 0.0f, 17.0f);
+
       Trace::Result tr {};
-      trace.Line (origin + ystl::Vector (0.0f, 0.0f, 17.0f), center, TraceIgnore::Monsters, nullptr, &tr);
+      trace.Line (eye, center, TraceIgnore::Monsters, nullptr, &tr);
+
+      if (tr.hit != target.ent && big) {
+        trace.Line (eye, top, TraceIgnore::Monsters, nullptr, &tr);
+      }
 
       if (tr.hit != target.ent) {
         continue;
@@ -2751,10 +2764,21 @@ bool Bot::DodDestroyStep () {
 
     return false;
   }
-  const auto center = dod::DestroyCenter (destroy);
+  auto center = dod::DestroyCenter (destroy);
 
   Trace::Result tr {};
   trace.Line (GetEyesPos (), center, TraceIgnore::Monsters, Ent (), &tr);
+
+  // the center of a big breakable may be hidden (the bridge of dod_escape under the road): its top is aimed at then
+  if (tr.hit != destroy.ent) {
+    const ystl::Vector top { center.x, center.y, destroy.ent->v.absmax.z - 2.0f };
+
+    trace.Line (GetEyesPos (), top, TraceIgnore::Monsters, Ent (), &tr);
+
+    if (tr.hit == destroy.ent) {
+      center = top;
+    }
+  }
 
   // something stands in the way of the rocket: leave the breakable for a while, another place is chosen
   if (tr.hit != destroy.ent) {
