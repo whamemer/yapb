@@ -189,6 +189,7 @@ void Bot::DodSpotTick () {
   // the time a bot holds the spot of its role, and the enemies it sees there: the choice of the next spot takes it into account (dod::SpotValueCost)
   if (!is_alive_ || dod_spot_ < 0) {
     dod_spot_since_ = 0.0f;
+    dod_spot_arrive_ = 0.0f;
 
     return;
   }
@@ -202,10 +203,38 @@ void Bot::DodSpotTick () {
 
   if (pev->origin.distance2d (spot.origin) > kAtSpot || ystl::abs (pev->origin.z - spot.origin.z) > 90.0f) {
     dod_spot_since_ = 0.0f;
+    dod_spot_arrive_ = 0.0f;
 
     return;
   }
   const int side = SpotSide (team_);
+
+  if (dod_spot_arrive_ <= 0.0f) {
+    dod_spot_arrive_ = now;
+  }
+
+  // a quiet spot: the bot has been here for a while and neither it nor the team has seen an enemy around (a machine gun set up near the
+  // own spawn while the fight is at the other end of the map): the hold is over, the bot packs up and takes another spot
+  constexpr float kQuiet = 20.0f;
+
+  const auto *held_class = dod::FindClass (pev->playerclass);
+  const bool gunner = held_class && held_class->role == DodClassRole::Machinegun; // a sniper waits, that is his trade
+
+  if (gunner && now - dod_spot_arrive_ > kQuiet && now - dod_spot_contact_ > kQuiet && game.IsNullEntity (enemy_) && GetTaskId () == TaskId::Camp) {
+    edict_t *contact = nullptr;
+    ystl::Vector contact_origin {};
+
+    const bool fight = bots.GetNearestTeamContact (team_, spot.origin, contact, contact_origin, kQuiet) && spot.origin.distance2d (contact_origin) <= 1500.0f;
+
+    if (!fight) {
+      dod_spot_last_ = dod_spot_;
+      dod_spot_arrive_ = 0.0f;
+      Task ()->time = now;
+
+      return;
+    }
+    dod_spot_arrive_ = now; // the team fights near: another look after a while
+  }
 
   if (dod_spot_since_ <= 0.0f) {
     dod_spot_since_ = now;

@@ -158,6 +158,10 @@ public:
   float dod_jump_time_ {}; // when the last jump was let through: a player has no stamina to hop on and on, so the jumps are spaced out
   bool dod_jump_planned_ {}; // the jump button of this think comes from a link of the graph (not from the answer to a collision)
   float dod_fire_lock_ {}; // the weapon is hidden (the client of the game hides it for 1.5 s after the stance change), the fire buttons are held back until this time
+  bool dod_deploy_set_ {}; // the angles the machine gun was deployed at are known
+  float dod_deploy_yaw_ {}; // the view of the deployed gun stays within 45 degrees of this yaw
+  float dod_deploy_pitch_ {}; // and within 20 degrees of this pitch
+  float dod_deploy_out_ {}; // since when the enemy is out of that window, zero when he is in it
   float dod_zone_time_ {}; // when the bot came to the sandbag zone it holds, it gives the zone up when it is not inside after a few seconds
   int dod_zone_flags_ {}; // what the hold of the zone has counted already: 1 the zone was taken, 2 the weapon was set on the sandbags
 
@@ -177,6 +181,7 @@ public:
   float dod_nest_time_ {}; // when the bot looked at its enemy for a machine gun nest last
   int dod_nest_version_ {}; // the version of the nests the bot knows of (dod::NestVersion)
   float dod_spot_since_ {}; // when the ten seconds of the hold of the spot of its role began (0 when the bot is not at the spot)
+  float dod_spot_arrive_ {}; // when the bot came to the spot it holds (a quiet spot is given up)
   float dod_spot_contact_ {}; // when the bot saw an enemy from the spot last
 
   // firing

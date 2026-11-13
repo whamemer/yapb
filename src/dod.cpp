@@ -666,6 +666,11 @@ uint16_t Bot::DodFilterButtons (uint16_t buttons) {
 
   const float now = game.Time ();
 
+  // the view of a deployed machine gun is held in the window of the client, and a target out of the window is not shot at
+  if (DodLimitDeployedView ()) {
+    buttons &= static_cast<uint16_t> (~IN_ATTACK);
+  }
+
   if (ystl::fequal (pev->vuser1.x, kDodSandbagDeployed)) {
     buttons &= static_cast<uint16_t> (~(IN_JUMP | IN_DUCK));
   }
@@ -699,6 +704,53 @@ uint16_t Bot::DodFilterButtons (uint16_t buttons) {
     strafe_speed_ = 0.0f;
   }
   return buttons;
+}
+
+bool Bot::DodLimitDeployedView () {
+  // the client of the game holds the view of a machine gun on the bipod or on the sandbags in a window round the angles it was deployed at:
+  // 45 degrees to the sides, 20 up and down (IN_DoDLimitView); a player cannot turn the gun further, and neither can the bot. Tells whether
+  // the bot wants to look out of the window (its target is not in the field of fire)
+  constexpr float kYawWindow = 45.0f;
+  constexpr float kPitchWindow = 20.0f;
+
+  if (!IsDodMgDeployed ()) {
+    dod_deploy_set_ = false;
+    dod_deploy_out_ = 0.0f;
+
+    return false;
+  }
+
+  if (!dod_deploy_set_) {
+    dod_deploy_set_ = true;
+    dod_deploy_yaw_ = pev->v_angle.y;
+    dod_deploy_pitch_ = ystl::max (pev->v_angle.x, -10.0f);
+  }
+  const float yaw_off = ystl::wrap_angle (pev->v_angle.y - dod_deploy_yaw_);
+  const float pitch_off = pev->v_angle.x - dod_deploy_pitch_;
+
+  const float yaw_in = ystl::clamp (yaw_off, -kYawWindow, kYawWindow);
+  const float pitch_in = ystl::clamp (pitch_off, -kPitchWindow, kPitchWindow);
+
+  const bool outside = ystl::abs (yaw_off - yaw_in) > 2.0f || ystl::abs (pitch_off - pitch_in) > 2.0f;
+
+  if (!ystl::fequal (yaw_off, yaw_in) || !ystl::fequal (pitch_off, pitch_in)) {
+    pev->v_angle.y = ystl::wrap_angle (dod_deploy_yaw_ + yaw_in);
+    pev->v_angle.x = dod_deploy_pitch_ + pitch_in;
+
+    pev->angles.y = pev->v_angle.y;
+    pev->angles.x = -pev->v_angle.x / 3.0f;
+  }
+
+  // how long the target has been out of the field of fire (DodProne packs the gun up for it)
+  if (outside && !game.IsNullEntity (enemy_)) {
+    if (dod_deploy_out_ <= 0.0f) {
+      dod_deploy_out_ = game.Time ();
+    }
+  }
+  else {
+    dod_deploy_out_ = 0.0f;
+  }
+  return outside;
 }
 
 const DodSpot *Bot::DodHeldZone () {
@@ -752,6 +804,15 @@ void Bot::DodProne () {
   const auto *zone = DodHeldZone ();
 
   if (machinegun && zone != nullptr && dod::InSandbagBox (*zone, pev->origin) && !prone) {
+    // an enemy out of the field of fire for a second: the gun is taken off the sandbags to turn (it is set again facing him)
+    if (deployed && dod_deploy_out_ > 0.0f && now - dod_deploy_out_ > 1.0f) {
+      dod_secondary_ = true;
+      pev->button |= IN_ATTACK2;
+      dod_prone_time_ = now + 1.2f;
+
+      return;
+    }
+
     if (!deployed && in_zone && dod_gren_state_ == 0 && !reload_data_.is_reloading) {
       dod_secondary_ = true;
       pev->button |= IN_ATTACK2;
@@ -793,7 +854,10 @@ void Bot::DodProne () {
   const bool calm = dod_dash_ || (!has_enemy && now - dod_last_shot_ > 3.0f);
   const bool near_enemy = has_enemy && distance < 250.0f;
 
-  if (deployed && (calm || near_enemy || !stays_down)) {
+  // the enemy has been out of the field of fire of the deployed gun for a second: the gun is packed up to turn
+  const bool out_of_window = deployed && dod_deploy_out_ > 0.0f && now - dod_deploy_out_ > 1.0f;
+
+  if (deployed && (calm || near_enemy || !stays_down || out_of_window)) {
     dod_secondary_ = true;
     pev->button |= IN_ATTACK2;
     dod_prone_time_ = now + 1.2f;
