@@ -623,6 +623,9 @@ public:
 
   int ClosedLinks () const;
 
+  // a line about every gate for the report: the class, the name, the box, standing or not, the links through it
+  void Describe (ystl::Array<ystl::String> &lines) const;
+
   // the link goes through a gate that stands
   bool IsLinkClosed (int from, int to) const;
 

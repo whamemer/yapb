@@ -3892,6 +3892,22 @@ int GateRegistry::ClosedLinks () const {
   return closed;
 }
 
+void GateRegistry::Describe (ystl::Array<ystl::String> &lines) const {
+  for (int g = 0; g < count_; ++g) {
+    const auto &gate = gates_[g];
+    int links = 0;
+
+    for (const auto &entry : links_) {
+      links += entry.second == g ? 1 : 0;
+    }
+    ystl::String line {};
+
+    line.assignf ("   gate %d: %s '%s', %.0f %.0f %.0f .. %.0f %.0f %.0f, %s, %d links through it", g, gate.ent ? gate.ent->v.classname.chars () : "?",
+      gate.ent ? gate.ent->v.targetname.chars () : "", gate.mins.x, gate.mins.y, gate.mins.z, gate.maxs.x, gate.maxs.y, gate.maxs.z, IsStanding (gate) ? "stands" : "gone", links);
+    lines.push (ystl::move (line));
+  }
+}
+
 bool GateRegistry::IsLinkClosed (int from, int to) const {
   if (!any_closed_) {
     return false;
