@@ -2510,6 +2510,21 @@ bool GraphAnalyze::MarkCampsSlice () {
     if (has_flag (path.flags, kProtected) || HasJumpLink (i)) {
       continue;
     }
+
+    // not in a doorway: a bot that sits there blocks the swing of the door, the door goes back and the others wait at it forever
+    bool at_door = false;
+
+    game.SearchEntities (path.origin, 96.0f, [&at_door] (edict_t *ent) {
+      if (game.IsDoorEntity (ent)) {
+        at_door = true;
+        return EntitySearchResult::Break;
+      }
+      return EntitySearchResult::Continue;
+    });
+
+    if (at_door) {
+      continue;
+    }
     const ystl::Vector eye = path.origin + ystl::Vector { 0.0f, 0.0f, 28.0f };
     bool blocked[kRays] {};
 
