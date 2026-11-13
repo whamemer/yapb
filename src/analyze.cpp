@@ -2139,11 +2139,68 @@ bool GraphAnalyze::RepairConnectivity () {
   for (;;) {
     graph.ComputeReachability (forward, backward);
 
+    // the pieces of the graph the main one has no way to or from (the links and the walls do not join them): a big one is a part of the map of
+    // its own, not a stray island (the east half of dod_zalec with both spawns and a point is closed off from the west by the walls of the
+    // church until they are blown, and it was erased as smaller than the west), only the small ones are erased
+    constexpr int kKeepPiece = 48;
+
+    ystl::Array<int> piece {};
+    ystl::Array<int> piece_size {};
+
+    piece.resize (static_cast<size_t> (n));
+    ystl::fill (piece, -1);
+
+    for (int x = 0; x < n; ++x) {
+      if (!graph.Exists (x) || forward[x] || backward[x] || piece[x] != -1) {
+        continue;
+      }
+      const int id = piece_size.size<int> ();
+      int size = 0;
+
+      ystl::Array<int> stack {};
+      stack.push (x);
+      piece[x] = id;
+
+      // the links both ways inside the cut-off part
+      while (!stack.empty ()) {
+        const int a = stack.pop ();
+        ++size;
+
+        for (const auto &link : graph[a].links) {
+          const int b = link.index;
+
+          if (graph.Exists (b) && !forward[b] && !backward[b] && piece[b] == -1) {
+            piece[b] = id;
+            stack.push (b);
+          }
+        }
+
+        for (int b = 0; b < n; ++b) {
+          if (piece[b] != -1 || !graph.Exists (b) || forward[b] || backward[b]) {
+            continue;
+          }
+
+          for (const auto &link : graph[b].links) {
+            if (link.index == a) {
+              piece[b] = id;
+              stack.push (b);
+              break;
+            }
+          }
+        }
+      }
+      piece_size.push (size);
+    }
+
     ystl::Array<int> drop {};
 
     for (int x = 0; x < n; ++x) {
       // day of defeat: the spawn of a team is a pocket the players walk out of and do not come back to, the nodes that lead out of it stay
       if (!graph.Exists (x) || forward[x] || backward[x]) {
+        continue;
+      }
+
+      if (piece[x] >= 0 && piece_size[piece[x]] >= kKeepPiece) {
         continue;
       }
       drop.push (x);
