@@ -958,8 +958,9 @@ void Bot::CheckReload () {
   const bool fighting = !game.IsNullEntity (enemy_) && has_flag (states_, Sense::SeeingEnemy);
 
   if (!fighting) {
-    // a launcher on the shoulder holds the bot at the speed of 50, it is put down when there is nobody to shoot at
-    if (info->role == DodRole::Rocket && IsDodRocketRaised ()) {
+    // a launcher on the shoulder holds the bot at the speed of 50, it is put down when there is nobody to shoot at (a breakable the bot
+    // aims at is somebody: the launcher raised for it was put down at once, and the tanks of dod_jagd and the radar of dod_glider stood)
+    if (info->role == DodRole::Rocket && IsDodRocketRaised () && game.Time () - dod_destroy_aim_ > 1.0f) {
       dod_secondary_ = true;
       pev->button |= IN_ATTACK2;
       return;

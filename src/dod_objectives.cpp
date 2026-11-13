@@ -2990,9 +2990,20 @@ bool Bot::DodDestroyStep () {
   }
   auto center = dod::DestroyCenter (destroy);
 
+  // the matches of the tests tell what the launcher does at the breakable (yb_dod_report_interval)
+  auto note = [&] (const char *what) {
+    if (cv_dod_report_interval.As<float> () > 0.0f && game.Time () > dod_destroy_log_) {
+      dod_destroy_log_ = game.Time () + 4.0f;
+      ctrl.Msg ("Bot %s at breakable %d: %s, from %.0f %.0f %.0f, %.0f units, view dot %.2f, weapon %d, clip %d, buttons %d, health of it %.0f.",
+                pev->netname.chars (), dod_destroy_, what, pev->origin.x, pev->origin.y, pev->origin.z, pev->origin.distance (center),
+                util.ViewDot (Ent (), center), dod_weapon_, GetAmmoInClip (), pev->button, destroy.ent->v.health);
+    }
+  };
+
   // the bot holds a place elsewhere (it waits on the way, it fights from a corner): the breakable is shot from the places in reach of it only,
   // a miss of the sight far from them is no reason to leave it (the launcher went home and back across dod_jagd for it)
   if (pev->origin.distance (center) > 900.0f) {
+    note ("far");
     return false;
   }
 
@@ -3014,6 +3025,8 @@ bool Bot::DodDestroyStep () {
   // left alone for a while
   if (tr.hit != destroy.ent) {
     const float now = game.Time ();
+
+    note (game.IsNullEntity (tr.hit) ? "blocked by the world" : tr.hit->v.classname.chars ());
 
     if (now >= dod_destroy_blocked_until_) {
       for (auto &node : dod_destroy_blocked_) {
@@ -3046,6 +3059,8 @@ bool Bot::DodDestroyStep () {
   }
   aim_flags_ |= AimFlags::Override;
   look_at_safe_ = center;
+  look_at_ = center;
+  dod_destroy_aim_ = game.Time ();
 
   move_to_goal_ = false;
   check_terrain_ = false;
@@ -3059,6 +3074,11 @@ bool Bot::DodDestroyStep () {
   if (util.ViewDot (Ent (), center) >= 0.96f) {
     wants_to_fire_ = true;
     shoot_time_ = game.Time ();
+
+    note ("fires");
+  }
+  else {
+    note ("aims");
   }
   return true;
 }
