@@ -1709,10 +1709,25 @@ int dod::PointCandidates (const DodPoint &point, int *nodes, int capacity) {
     }
   };
 
-  // the nodes inside the capture area
+  // a node every link of which goes through a wall that stands now (the gates): the bot has no way to it yet; the plane in the middle of the area of
+  // dod_flugplatz is a wall toggle the game takes away when the plane is shot down, and the closest nodes to the center were all under it (no bot went for the point)
+  auto shut = [] (int node) {
+    int links = 0, closed = 0;
+
+    for (const auto &link : graph[node].links) {
+      if (!graph.Exists (link.index)) {
+        continue;
+      }
+      ++links;
+      closed += gates.IsLinkClosed (node, link.index) || gates.IsLinkClosed (link.index, node);
+    }
+    return links > 0 && closed == links;
+  };
+
+  // the nodes inside the capture area (the shut ones after the open ones)
   for (int i = 0; i < graph.Length (); ++i) {
     if (InPointArea (point, graph[i].origin)) {
-      add (i, graph[i].origin.distance_sq (center));
+      add (i, graph[i].origin.distance_sq (center) + (shut (i) ? ystl::sqrf (4000.0f) : 0.0f));
     }
   }
 
