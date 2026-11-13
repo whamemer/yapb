@@ -2164,6 +2164,7 @@ int Bot::DodFindGoal () {
   dod_watch_.clear ();
 
   if (points.empty () || graph.Length () < 1) {
+    dod_goal_why_ = "none";
     return kInvalidNodeIndex;
   }
   const int side = SideOf (team_);
@@ -2206,6 +2207,7 @@ int Bot::DodFindGoal () {
         dod_object_ = k;
         dod_recover_ = true;
 
+        dod_goal_why_ = "recover";
         return node;
       }
     }
@@ -2216,6 +2218,7 @@ int Bot::DodFindGoal () {
     const int node = DodOrderGoal ();
 
     if (graph.Exists (node)) {
+      dod_goal_why_ = "order";
       return node;
     }
     DodDropOrder (); // no way to the place: the order is dropped
@@ -2236,8 +2239,10 @@ int Bot::DodFindGoal () {
     const auto *guard_spot = dod::FindGuardSpot (side, points[guarded]);
 
     if (guard_spot && DodReachable (guard_spot->node)) {
+      dod_goal_why_ = "guard spot";
       return guard_spot->node;
     }
+    dod_goal_why_ = "guard";
     return DodGoalFor (guarded, true, true);
   }
 
@@ -2246,6 +2251,7 @@ int Bot::DodFindGoal () {
     const int spot_node = DodRoleGoal ();
 
     if (spot_node != kInvalidNodeIndex) {
+      dod_goal_why_ = "role spot";
       return spot_node;
     }
   }
@@ -2402,6 +2408,7 @@ int Bot::DodFindGoal () {
   }
 
   if (best < 0) {
+    dod_goal_why_ = "nothing";
     return kInvalidNodeIndex;
   }
   dod_point_ = best;
@@ -2446,9 +2453,11 @@ int Bot::DodFindGoal () {
       dod_via_ = -1;
     }
     else {
+      dod_goal_why_ = "flank";
       return dod_via_;
     }
   }
+  dod_goal_why_ = "point";
   return DodGoalFor (best, dod_defend_, true, dod_object_);
 }
 
@@ -3008,7 +3017,18 @@ bool Bot::DodDestroyStep () {
   }
 
   Trace::Result tr {};
-  trace.Line (GetEyesPos (), center, TraceIgnore::Monsters, Ent (), &tr);
+
+  // the upper half of the breakable first: the hull of a tank of dod_jagd sits low, its center is a few units over the ground and a rocket
+  // aimed there hits the ground in front of it
+  const ystl::Vector upper { center.x, center.y, center.z + (destroy.ent->v.absmax.z - center.z) * 0.5f };
+  trace.Line (GetEyesPos (), upper, TraceIgnore::Monsters, Ent (), &tr);
+
+  if (tr.hit == destroy.ent) {
+    center = upper;
+  }
+  else {
+    trace.Line (GetEyesPos (), center, TraceIgnore::Monsters, Ent (), &tr);
+  }
 
   // the center of a big breakable may be hidden (the bridge of dod_escape under the road): its top is aimed at then
   if (tr.hit != destroy.ent) {
@@ -3071,7 +3091,8 @@ bool Bot::DodDestroyStep () {
   move_speed_ = 0.0f;
   strafe_speed_ = 0.0f;
 
-  if (util.ViewDot (Ent (), center) >= 0.96f) {
+  // a rocket flies straight: it is fired when the aim is on the breakable (0.96 was 16 degrees off, the low hull of a tank was missed)
+  if (util.ViewDot (Ent (), center) >= 0.995f) {
     wants_to_fire_ = true;
     shoot_time_ = game.Time ();
 

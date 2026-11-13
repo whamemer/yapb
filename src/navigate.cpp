@@ -47,6 +47,7 @@ int Bot::FindBestGoal () {
   if (graph.Exists (node)) {
     return chosen_goal_index_ = node;
   }
+  dod_goal_why_ = "random";
   return chosen_goal_index_ = FindRandomNode ();
 }
 

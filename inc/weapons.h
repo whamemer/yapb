@@ -142,6 +142,7 @@ public:
   int dod_destroy_blocked_[4] { -1, -1, -1, -1 }; // the places to shoot from the sight was blocked at (a friend, a box), not taken again for a while
   float dod_destroy_blocked_until_ {}; // they are forgotten after it
   float dod_destroy_log_ {}; // the next line about the shooting of a breakable in the log of the test matches
+  const char *dod_goal_why_ { "-" }; // the way the last goal was chosen (the report of the test matches)
   float dod_destroy_aim_ {}; // the last time the bot aimed its launcher at a breakable (the launcher stays on the shoulder with no enemy then)
   int dod_object_ { -1 }; // the object the bot fetches or carries, the number in dod::Objects ()
   bool dod_carry_ {}; // the bot carries the object

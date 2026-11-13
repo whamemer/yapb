@@ -1095,6 +1095,11 @@ void Bot::FireWeapons () {
     pev->button |= IN_ATTACK;
     shoot_time_ = now + held->fire_delay + rg (0.0f, 0.5f);
     dod_last_shot_ = now;
+
+    // the matches of the tests tell the rockets fired at the breakables
+    if (now - dod_destroy_aim_ < 0.5f && cv_dod_report_interval.As<float> () > 0.0f) {
+      ctrl.Msg ("Bot %s fires a rocket at breakable %d (clip %d before the shot, ammo %d).", pev->netname.chars (), dod_destroy_, dod_clip_, DodAmmoReserve (dod_weapon_));
+    }
     return;
   }
 

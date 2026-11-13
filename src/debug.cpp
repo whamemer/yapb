@@ -301,10 +301,10 @@ void DebugPanel::Summary (Bot *bot) {
 
   const auto *entry = dod::FindClass (bot->pev->playerclass);
 
-  ctrl.Msg ("   %-18s %-6s class %2d %-10s %-5s hp %3.0f task %-12s point %2d%s%s%s%s spot %2d breakable %2d object %2d | idle %2.0f s node %d goal %d at %.0f %.0f %.0f", bot->pev->netname.chars (),
+  ctrl.Msg ("   %-18s %-6s class %2d %-10s %-5s hp %3.0f task %-12s point %2d%s%s%s%s spot %2d breakable %2d object %2d | idle %2.0f s node %d goal %d (%s, task goal %d) at %.0f %.0f %.0f", bot->pev->netname.chars (),
     bot->team_ == Team::Allies ? "allies" : "axis", bot->pev->playerclass, entry ? kRoles[static_cast<int> (entry->role)] : "-", bot->is_alive_ ? "alive" : "dead", bot->pev->health,
     bot->TaskName (bot->GetTaskId ()).chars (), bot->dod_point_, bot->dod_defend_ ? " guard" : "", bot->dod_dash_ ? " dash" : "", bot->dod_carry_ ? " CARRIES" : "",
-    bot->dod_recover_ ? " recovers" : "", bot->dod_spot_, bot->dod_destroy_, bot->dod_object_, bot->dod_idle_, bot->current_node_index_, bot->chosen_goal_index_, bot->pev->origin.x,
+    bot->dod_recover_ ? " recovers" : "", bot->dod_spot_, bot->dod_destroy_, bot->dod_object_, bot->dod_idle_, bot->current_node_index_, bot->chosen_goal_index_, bot->dod_goal_why_, bot->Task ()->data, bot->pev->origin.x,
     bot->pev->origin.y, bot->pev->origin.z);
 
   // an order of a player the bot carries out
