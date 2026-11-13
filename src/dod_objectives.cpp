@@ -565,6 +565,19 @@ void dod::OnObjectiveKeyValue (edict_t *ent, const KeyValueData *kvd) {
       def->side = atoi (kvd->szValue);
     }
   }
+  else if (classname == "game_counter" || classname == "trigger_relay") {
+    // a counter (the radar of dod_glider is given when its four panels are broken) and a relay pass the trigger on to their target
+    if (key == "targetname" || key == "target") {
+      auto *def = FindDef (g_pending_managers, ent);
+
+      if (key == "targetname") {
+        def->name.assign (value);
+      }
+      else {
+        def->targets.push (ystl::String { value });
+      }
+    }
+  }
   else if (classname == "multi_manager") {
     auto *def = FindDef (g_pending_managers, ent);
 
@@ -701,7 +714,7 @@ void dod::BuildObjectives () {
     ystl::Array<ystl::String> names {};
     names.push (brk.target);
 
-    for (int step = 0; step < 3; ++step) {
+    for (int step = 0; step < 6; ++step) {
       for (const auto &manager : g_pending_managers) {
         if (manager.name.empty () || !HasName (names, manager.name)) {
           continue;
@@ -746,6 +759,8 @@ void dod::BuildObjectives () {
             point.area_can[k] = k + 1 == destroy.side;
           }
         }
+        destroy.next = g_points[p].destroy;
+
         g_points[p].destroy = g_destroys.size<int> ();
         g_destroys.push (destroy);
       }
@@ -860,9 +875,7 @@ int dod::PointOwner (const DodPoint &point) {
   }
   // a point a breakable gives away has no model to tell the owner (all the models are the same empty one): it is its default owner's until the breakable is broken
   if (point.destroy >= 0 && point.destroy < g_destroys.size<int> ()) {
-    const auto &destroy = g_destroys[point.destroy];
-
-    return DestroyAlive (destroy) ? point.default_owner : destroy.side;
+    return PointDestroyTarget (point) >= 0 ? point.default_owner : g_destroys[point.destroy].side;
   }
   const ystl::StringRef model = point.ent->v.model.chars ();
   const int body = point.ent->v.body;
@@ -912,7 +925,16 @@ ystl::Vector dod::DestroyCenter (const DodDestroy &destroy) {
 }
 
 bool dod::PointLocked (const DodPoint &point) {
-  return point.destroy >= 0 && point.destroy < g_destroys.size<int> () && !DestroyAlive (g_destroys[point.destroy]);
+  return point.destroy >= 0 && point.destroy < g_destroys.size<int> () && PointDestroyTarget (point) < 0;
+}
+
+int dod::PointDestroyTarget (const DodPoint &point) {
+  for (int k = point.destroy, guard = 0; k >= 0 && k < g_destroys.size<int> () && guard < 32; k = g_destroys[k].next, ++guard) {
+    if (DestroyAlive (g_destroys[k])) {
+      return k;
+    }
+  }
+  return -1;
 }
 
 int dod::ObjectOf (const DodPoint &point) {
@@ -1746,7 +1768,7 @@ int Bot::DodGoalFor (int index, bool defend, bool spread, int fetch) {
 
   // a point a breakable gives away: the side that gets it shoots the breakable from a place in sight of it (a charge blows the one with a group)
   if (point.destroy >= 0 && !defend && dod::Destroys ()[point.destroy].group.empty ()) {
-    return DodDestroyGoal (point.destroy, spread);
+    return DodDestroyGoal (dod::PointDestroyTarget (point), spread);
   }
 
   if (!point.group.empty ()) {
@@ -2146,7 +2168,12 @@ int Bot::DodFindGoal () {
       if (pass == 0) {
         if (point.destroy >= 0 && dod::Destroys ()[point.destroy].group.empty ()) {
           // only a launcher of the side that gets the point shoots the breakable
-          const auto &destroy = dod::Destroys ()[point.destroy];
+          const int target = dod::PointDestroyTarget (point);
+
+          if (target < 0) {
+            continue;
+          }
+          const auto &destroy = dod::Destroys ()[target];
 
           if (destroy.side != side || !launcher || now < dod_destroy_pause_) {
             continue;
@@ -2245,7 +2272,7 @@ int Bot::DodFindGoal () {
   const bool trip = points[best].destroy >= 0 || !points[best].group.empty ();
 
   if (!dod_defend_) {
-    dod_destroy_ = points[best].destroy;
+    dod_destroy_ = points[best].destroy >= 0 ? dod::PointDestroyTarget (points[best]) : -1;
 
     // a breakable blown by a charge is not shot at, it is the area of the carrier
     if (dod_destroy_ >= 0 && !dod::Destroys ()[dod_destroy_].group.empty ()) {

@@ -375,7 +375,8 @@ CommandResult Control::CmdDodReport () {
 
     for (const auto &point : dod::Points ()) {
       int nodes[12] {};
-      const int count = point.destroy >= 0 ? dod::DestroyCandidates (point.destroy, nodes, 12) : dod::PointCandidates (point, nodes, 8);
+      const int target = point.destroy >= 0 ? dod::PointDestroyTarget (point) : -1;
+      const int count = target >= 0 ? dod::DestroyCandidates (target, nodes, 12) : dod::PointCandidates (point, nodes, 8);
 
       bool reached = false;
 

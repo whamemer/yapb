@@ -108,6 +108,7 @@ struct DodDestroy {
   int side {}; // 1 allies, 2 axis
   bool sonic {}; // spawnflags 512: only the explosives (rockets, mortar shells) hurt it
   ystl::String group {}; // capobj_group: a charge of this group blows it, the carrier touches it (the bridge of dod_escape), the launchers do not shoot it
+  int next { -1 }; // the next breakable of the same point: all of them are broken for the point (the four panels of the radar of dod_glider)
 };
 
 // an object a player picks up and carries to a capture area of its group (the documents of dod_jagd)
@@ -251,6 +252,9 @@ bool HoldsMorePoints (Team team);
 // who owns the point now: 0 nobody, 1 allies, 2 axis
 int PointOwner (const DodPoint &point);
 bool PointCanCapture (const DodPoint &point, int side);
+
+// the breakable of the point the launchers shoot now (the first of its breakables that stands), -1 when none stands
+int PointDestroyTarget (const DodPoint &point);
 
 // the center of the capture area (the flag when the point has no area) and whether a position is inside the area
 ystl::Vector PointCenter (const DodPoint &point);
