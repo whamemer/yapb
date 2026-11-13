@@ -415,8 +415,27 @@ void GraphAnalyze::Update () {
     expanded_nodes_[i] = true;
     expanded = true;
 
-    // the graph of the places of the annotation only (the waypoints of Sturmbot, set by hand): the nodes are not spread over the map
+    // the graph of the places of the annotation only (the waypoints of Sturmbot, set by hand): the nodes are not spread over the map, they
+    // are linked the way Sturmbot does it, every pair in reach that a player walks, walks off down or jumps (the nearest ones first, a node
+    // has eight links)
     if (!cv_graph_analyze_flood) {
+      const auto &origin = graph[i].origin;
+
+      for (const auto other : graph.GetNearestInRadius (320.0f, origin, 24)) {
+        if (other == i || !graph.Exists (other) || graph.IsConnected (i, other) || !HasFreeLinkSlot (i)) {
+          continue;
+        }
+        const auto &to = graph[other].origin;
+        const float distance = origin.distance (to);
+
+        if (graph.IsWalkable (origin, to) || (to.z < origin.z - 18.0f && graph.IsWalkableDrop (origin, to)) || graph.IsWalkableClimb (origin, to)) {
+          graph.AddPath (i, other, distance);
+        }
+        else if (graph.IsNodeReacheableWithJump (origin, to)) {
+          graph.AddPath (i, other, distance);
+          graph.FlagJumpLink (i, other);
+        }
+      }
       continue;
     }
     auto pos = graph[i].origin;
