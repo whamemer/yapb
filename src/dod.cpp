@@ -666,6 +666,25 @@ uint16_t Bot::DodFilterButtons (uint16_t buttons) {
 
   const float now = game.Time ();
 
+  // the carrier walks into the breakable its charge is set at (see DodObjectiveReached), the charge leaves its hands at the touch
+  if (now < dod_plant_until_) {
+    if (!dod_carry_) {
+      dod_plant_until_ = 0.0f;
+    }
+    else {
+      const ystl::Vector to = dod_plant_at_ - pev->origin;
+
+      move_angles_ = { 0.0f, ystl::wrap_angle (ystl::rad2deg (ystl::atan2f (to.y, to.x))), 0.0f };
+      move_speed_ = 150.0f;
+      strafe_speed_ = 0.0f;
+
+      // down onto a breakable under the feet: the duck brings the body to it
+      if (to.z < -24.0f && to.length2d () < 32.0f) {
+        buttons |= IN_DUCK;
+      }
+    }
+  }
+
   // the view of a deployed machine gun is held in the window of the client, and a target out of the window is not shot at
   if (DodLimitDeployedView ()) {
     buttons &= static_cast<uint16_t> (~IN_ATTACK);

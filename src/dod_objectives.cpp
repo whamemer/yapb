@@ -2560,6 +2560,39 @@ bool Bot::DodObjectiveReached () {
     }
   }
 
+  // a carrier at a breakable blown by a charge: the server takes the charge when the player touches the brush of the breakable (BreakTouch),
+  // standing over it is not enough (the bridge of dod_escape is the rails and the beams, the road between them is the world); the bot walks
+  // into the nearest surface of it
+  if (dod_carry_ && !dod_defend_ && dod_point_ >= 0) {
+    const auto &point = dod::Points ()[dod_point_];
+
+    if (point.destroy >= 0 && !dod::Destroys ()[point.destroy].group.empty () && !game.IsNullEntity (point.area)) {
+      float best = kInfiniteDistance;
+
+      for (int k = 0; k < 17; ++k) {
+        const ystl::Vector dir = k < 16 ? ystl::Vector { 0.0f, static_cast<float> (k) * 22.5f, 0.0f }.forward () : ystl::Vector { 0.0f, 0.0f, -1.0f };
+        const ystl::Vector end = pev->origin + dir * 220.0f;
+
+        Trace::Result tr {};
+        trace.Model (pev->origin, end, human_hull, point.area, &tr);
+
+        if (tr.fraction < 1.0f) {
+          const float distance = 220.0f * tr.fraction;
+
+          if (distance < best) {
+            best = distance;
+            dod_plant_at_ = pev->origin + dir * (distance + 24.0f);
+          }
+        }
+      }
+
+      if (best < kInfiniteDistance) {
+        dod_plant_until_ = game.Time () + 6.0f;
+        return hold_here (6.0f);
+      }
+    }
+  }
+
   // standing in the area is the capture (the server counts the players inside), the bot holds the place and fights from it
   return hold_here (dod_defend_ ? rg (15.0f, 30.0f) : rg (25.0f, 45.0f));
 }
