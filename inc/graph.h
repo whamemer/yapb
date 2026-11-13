@@ -575,8 +575,65 @@ template <typename... Args> inline void Graph::Debug (int level, const char *fmt
   }
 }
 
+// the gates of a map: the walls that stand at the start of a round and are taken away by the game later (a func_wall_toggle, a func_breakable
+// that only a trigger breaks: the walls of the church of dod_zalec, the ones the tanks of dod_jagd blow away). The analysis makes the graph
+// as if they were gone (they are set non-solid while it runs), so the ways through them exist; a link through a gate that stands is closed
+// for the planner, and opens when the game takes the gate away
+class GateRegistry final : public ystl::Singleton<GateRegistry> {
+public:
+  static constexpr int kMaxGates = 64;
+
+private:
+  struct Gate {
+    edict_t *ent {};
+    ystl::Vector mins {}, maxs {};
+    int solid {}; // what the analysis put back
+  };
+
+  Gate gates_[kMaxGates] {};
+  int count_ {};
+
+  bool opened_ {}; // set non-solid for the analysis
+  bool any_closed_ {};
+
+  ystl::HashMap<int32_t, int32_t> links_ {}; // the link (from * kMaxNodes + to) -> the gate it goes through
+  int bound_length_ { -1 };
+  ystl::IntervalTimer check_timer_ {};
+  ystl::IntervalTimer bind_timer_ {};
+
+public:
+  // the gates of the level (after the entities have spawned)
+  void Collect ();
+
+  // the analysis: the gates are set non-solid while it runs, and put back after it
+  void OpenForAnalysis ();
+  void CloseAfterAnalysis ();
+
+  // which gates stand now, and the links of the graph through them (made again when the graph changes)
+  void Frame ();
+
+  bool HasClosed () const {
+    return any_closed_;
+  }
+
+  int Count () const {
+    return count_;
+  }
+
+  int ClosedLinks () const;
+
+  // the link goes through a gate that stands
+  bool IsLinkClosed (int from, int to) const;
+
+private:
+  bool IsStanding (const Gate &gate) const;
+  void BindLinks ();
+  static bool SegmentHitsBox (const ystl::Vector &a, const ystl::Vector &b, const ystl::Vector &mins, const ystl::Vector &maxs);
+};
+
 // expose globals
 YSTL_EXPOSE_GLOBAL_SINGLETON (Graph, graph);
+YSTL_EXPOSE_GLOBAL_SINGLETON (GateRegistry, gates);
 YSTL_EXPOSE_GLOBAL_SINGLETON (GraphUrlResolver, graph_urls);
 
 } // namespace bot

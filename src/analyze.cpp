@@ -205,6 +205,10 @@ void GraphAnalyze::Start () {
     // set as we're analyzing
     is_analyzing_ = true;
 
+    // the walls the game takes away later are no walls for the graph (the planner closes the links through them while they stand)
+    gates.Collect ();
+    gates.OpenForAnalysis ();
+
     // the lines the analysis prints are kept for the report of the map (they scroll away in the console)
     report_.clear ();
     ctrl.SetCapture (&report_);
@@ -459,6 +463,8 @@ void GraphAnalyze::Update () {
 }
 
 void GraphAnalyze::Suspend () {
+  gates.CloseAfterAnalysis ();
+
   update_timer_.start (kInfiniteDistance);
   is_analyzing_ = false;
   ctrl.SetCapture (nullptr);
@@ -665,6 +671,10 @@ void GraphAnalyze::RunFinishSlice () {
       }
     }
     finish_stage_ = FinishStage::Idle;
+
+    // the walls of the gates stand again
+    gates.CloseAfterAnalysis ();
+    ctrl.Msg ("Gates: %d walls the game takes away later, %d links of the graph go through them.", gates.Count (), gates.ClosedLinks ());
 
     // the lines of the analysis stay with the graph (yb dodreport prints them)
     SaveReport ();

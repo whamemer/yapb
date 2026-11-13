@@ -42,6 +42,9 @@ void Game::Precache () {
 void Game::LevelInitialize (edict_t *entities, int max) {
   // this function precaches needed models and initialize class variables
 
+  // the walls the game takes away later (the entities of the level have spawned, the analysis may start below)
+  gates.Collect ();
+
   // set the global timer function
   ystl::timer_source.set_time_address (&globals->time);
 
@@ -1018,6 +1021,9 @@ void Game::Frame () {
 
   // update analyzer if needed
   analyzer.Update ();
+
+  // which walls of the gates stand
+  gates.Frame ();
 
   // run stuff periodically
   SlowFrame ();

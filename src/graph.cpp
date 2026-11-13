@@ -3725,4 +3725,177 @@ void Graph::ConvertCampDirection (Path &path) const {
   path.end.clamp_angles ();
 }
 
+void GateRegistry::Collect () {
+  count_ = 0;
+  opened_ = false;
+  any_closed_ = false;
+  links_.clear ();
+  bound_length_ = -1;
+
+  constexpr auto kTriggerOnly = 1; // SF_BREAK_TRIGGER_ONLY
+
+  auto add = [&] (edict_t *ent) {
+    if (count_ >= kMaxGates || game.IsNullEntity (ent) || ent->v.solid == SOLID_NOT || (ent->v.effects & EF_NODRAW)) {
+      return EntitySearchResult::Continue;
+    }
+    auto &gate = gates_[count_++];
+
+    gate.ent = ent;
+    gate.mins = ent->v.absmin;
+    gate.maxs = ent->v.absmax;
+    gate.solid = ent->v.solid;
+
+    return EntitySearchResult::Continue;
+  };
+  game.SearchEntities ("classname", "func_wall_toggle", add);
+
+  game.SearchEntities ("classname", "func_breakable", [&] (edict_t *ent) {
+    if ((ent->v.spawnflags & kTriggerOnly) && !ent->v.targetname.str ().empty ()) {
+      return add (ent);
+    }
+    return EntitySearchResult::Continue;
+  });
+}
+
+bool GateRegistry::IsStanding (const Gate &gate) const {
+  const auto *ent = gate.ent;
+
+  return !game.IsNullEntity (ent) && !ent->free && ent->v.solid != SOLID_NOT && !(ent->v.effects & EF_NODRAW);
+}
+
+void GateRegistry::OpenForAnalysis () {
+  if (opened_) {
+    return;
+  }
+  opened_ = true;
+
+  for (int i = 0; i < count_; ++i) {
+    auto &gate = gates_[i];
+
+    if (!IsStanding (gate)) {
+      continue;
+    }
+    gate.solid = gate.ent->v.solid;
+    gate.ent->v.solid = SOLID_NOT;
+    engfuncs.pfnSetOrigin (gate.ent, gate.ent->v.origin);
+  }
+}
+
+void GateRegistry::CloseAfterAnalysis () {
+  if (!opened_) {
+    return;
+  }
+  opened_ = false;
+
+  for (int i = 0; i < count_; ++i) {
+    auto &gate = gates_[i];
+    auto *ent = gate.ent;
+
+    // a gate the game took away meanwhile (hidden, freed) stays as the game left it
+    if (game.IsNullEntity (ent) || ent->free || (ent->v.effects & EF_NODRAW) || ent->v.solid != SOLID_NOT) {
+      continue;
+    }
+    ent->v.solid = gate.solid;
+    engfuncs.pfnSetOrigin (ent, ent->v.origin);
+  }
+  bound_length_ = -1;
+}
+
+void GateRegistry::Frame () {
+  if (count_ == 0 || opened_) {
+    any_closed_ = false;
+    return;
+  }
+
+  if (check_timer_.less_than (0.5f)) {
+    return;
+  }
+  check_timer_.reset ();
+
+  bool closed = false;
+
+  for (int i = 0; i < count_ && !closed; ++i) {
+    closed = IsStanding (gates_[i]);
+  }
+  any_closed_ = closed;
+
+  // the links through the gates, made again when the graph has changed (and now and then, the editor may move a node)
+  if (bound_length_ != graph.Length () || bind_timer_.greater_than (30.0f)) {
+    BindLinks ();
+  }
+}
+
+void GateRegistry::BindLinks () {
+  bind_timer_.reset ();
+  bound_length_ = graph.Length ();
+  links_.clear ();
+
+  // the box of a gate is grown by the half of the body of a player
+  const ystl::Vector grow { 16.0f, 16.0f, 8.0f };
+
+  for (int i = 0; i < graph.Length (); ++i) {
+    if (!graph.Exists (i)) {
+      continue;
+    }
+    const auto &from = graph[i].origin;
+
+    for (const auto &link : graph[i].links) {
+      if (!graph.Exists (link.index)) {
+        continue;
+      }
+      const auto &to = graph[link.index].origin;
+
+      for (int g = 0; g < count_; ++g) {
+        if (SegmentHitsBox (from, to, gates_[g].mins - grow, gates_[g].maxs + grow)) {
+          links_[i * kMaxNodes + link.index] = g;
+          break;
+        }
+      }
+    }
+  }
+}
+
+int GateRegistry::ClosedLinks () const {
+  int closed = 0;
+
+  for (const auto &entry : links_) {
+    closed += IsStanding (gates_[entry.second]) ? 1 : 0;
+  }
+  return closed;
+}
+
+bool GateRegistry::IsLinkClosed (int from, int to) const {
+  if (!any_closed_) {
+    return false;
+  }
+  const int32_t key = from * kMaxNodes + to;
+
+  const auto *gate = links_.find (key);
+
+  return gate != nullptr && IsStanding (gates_[*gate]);
+}
+
+bool GateRegistry::SegmentHitsBox (const ystl::Vector &a, const ystl::Vector &b, const ystl::Vector &mins, const ystl::Vector &maxs) {
+  float tmin = 0.0f, tmax = 1.0f;
+  const ystl::Vector d = b - a;
+
+  const auto axis = [&] (float origin, float dir, float mn, float mx) {
+    if (ystl::fzero (dir)) {
+      return origin >= mn && origin <= mx;
+    }
+    float t1 = (mn - origin) / dir;
+    float t2 = (mx - origin) / dir;
+
+    if (t1 > t2) {
+      ystl::swap (t1, t2);
+    }
+    tmin = tmin > t1 ? tmin : t1;
+    tmax = tmax < t2 ? tmax : t2;
+
+    return tmin <= tmax;
+  };
+
+  return axis (a.x, d.x, mins.x, maxs.x) && axis (a.y, d.y, mins.y, maxs.y) && axis (a.z, d.z, mins.z, maxs.z);
+}
+
 } // namespace bot

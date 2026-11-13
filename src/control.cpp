@@ -316,6 +316,7 @@ CommandResult Control::CmdDodReport () {
   }
   Msg ("Graph: %d nodes, %d links, %d jump (%.1f%%), %d walked climbs of 45 units and more, %d camp nodes, %d ladder nodes, %s.", graph.Length (), links, jumps,
     links > 0 ? 100.0f * static_cast<float> (jumps) / static_cast<float> (links) : 0.0f, climbs, camps, ladders, graph.IsAnalyzed () ? "made by the analysis" : "loaded from the file");
+  Msg ("Gates: %d walls the game takes away later, %d links of the graph closed by the ones that stand now.", gates.Count (), gates.ClosedLinks ());
 
   // the lines the analysis printed when the graph was made
   {

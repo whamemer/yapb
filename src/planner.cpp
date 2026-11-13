@@ -414,6 +414,10 @@ AStarResult AStarAlgo::Find (Team bot_team, int src_index, int dest_index, NodeA
       if (child.index < 0 || child.index >= size_ || !graph.Exists (child.index)) {
         continue;
       }
+      // a link through a wall the game has not taken away yet
+      if (gates.IsLinkClosed (current_index, child.index)) {
+        continue;
+      }
       auto child_route = RouteAt (child.index);
 
       float edge_cost = heuristic_->G (bot_team, child.index, current_index, child.distance);
@@ -631,6 +635,10 @@ bool DijkstraAlgo::Find (int src_index, int dest_index, NodeAdderFn on_added_nod
       if (link.index < 0 || link.index >= size_) {
         continue;
       }
+
+      if (gates.IsLinkClosed (current, link.index)) {
+        continue;
+      }
       const auto dlink = distance_[current] + link.distance;
 
       if (dlink < distance_[link.index]) {
@@ -696,6 +704,10 @@ bool DijkstraAlgo::DistAll (int src_index, DistanceTable &distances, int slot) {
       if (link.index < 0 || link.index >= size_) {
         continue;
       }
+
+      if (gates.IsLinkClosed (current, link.index)) {
+        continue;
+      }
       const auto dlink = distance[current] + link.distance;
 
       if (dlink < distance[link.index]) {
@@ -754,8 +766,8 @@ bool PathPlanner::Find (int src_index, int dest_index, NodeAdderFn on_added_node
     return false;
   }
 
-  // limit hit or floyd matrix is being rebuilt on worker thread, use dijkstra
-  if (memory_limit_hit_ || floyd_->IsRebuilding ()) {
+  // limit hit, floyd matrix is being rebuilt on worker thread, or a gate stands (the matrix knows no gates), use dijkstra
+  if (memory_limit_hit_ || floyd_->IsRebuilding () || gates.HasClosed ()) {
     return dijkstra_->Find (src_index, dest_index, on_added_node, path_distance);
   }
   return floyd_->Find (src_index, dest_index, on_added_node, path_distance);
@@ -766,8 +778,8 @@ bool PathPlanner::DistAll (int src_index, DistanceTable &distances, int slot) {
     return false;
   }
 
-  // dijkstra covers the memory limit and the rebuilds
-  if (memory_limit_hit_ || floyd_->IsRebuilding ()) {
+  // dijkstra covers the memory limit, the rebuilds and the gates
+  if (memory_limit_hit_ || floyd_->IsRebuilding () || gates.HasClosed ()) {
     return dijkstra_->DistAll (src_index, distances, slot);
   }
 
@@ -790,6 +802,11 @@ float PathPlanner::Dist (int src_index, int dest_index) {
     return 0.0f;
   }
 
+  // a gate stands: the matrix would count the ways through it
+  if (gates.HasClosed ()) {
+    return static_cast<float> (dijkstra_->Dist (src_index, dest_index));
+  }
+
   // limit hit or floyd matrix is being rebuilt on worker thread, use dijkstra
   if (memory_limit_hit_ || floyd_->IsRebuilding ()) {
     if (cv_path_dijkstra_simple_distance) {
@@ -805,8 +822,8 @@ float PathPlanner::PreciseDistance (int src_index, int dest_index) {
     return static_cast<float> (kInfiniteDistanceLong);
   }
 
-  // limit hit or floyd matrix is being rebuilt on worker thread, use dijkstra
-  if (memory_limit_hit_ || floyd_->IsRebuilding ()) {
+  // limit hit, floyd matrix is being rebuilt on worker thread, or a gate stands, use dijkstra
+  if (memory_limit_hit_ || floyd_->IsRebuilding () || gates.HasClosed ()) {
     return static_cast<float> (dijkstra_->Dist (src_index, dest_index));
   }
   return static_cast<float> (floyd_->Dist (src_index, dest_index));
