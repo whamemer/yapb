@@ -3734,24 +3734,40 @@ void GateRegistry::Collect () {
 
   constexpr auto kTriggerOnly = 1; // SF_BREAK_TRIGGER_ONLY
 
-  auto add = [&] (edict_t *ent) {
-    if (count_ >= kMaxGates || game.IsNullEntity (ent) || ent->v.solid == SOLID_NOT || (ent->v.effects & EF_NODRAW)) {
+  auto add = [&] (edict_t *ent, bool standing_only) {
+    if (count_ >= kMaxGates || game.IsNullEntity (ent)) {
+      return EntitySearchResult::Continue;
+    }
+    const bool standing = ent->v.solid != SOLID_NOT && !(ent->v.effects & EF_NODRAW);
+
+    if (standing_only && !standing) {
       return EntitySearchResult::Continue;
     }
     auto &gate = gates_[count_++];
 
     gate.ent = ent;
-    gate.mins = ent->v.absmin;
-    gate.maxs = ent->v.absmax;
-    gate.solid = ent->v.solid;
+    gate.solid = standing ? ent->v.solid : SOLID_BSP;
 
+    // the box of the model (a wall that has not appeared yet may have no box linked)
+    if ((ent->v.absmax - ent->v.absmin).length_sq () > 1.0f) {
+      gate.mins = ent->v.absmin;
+      gate.maxs = ent->v.absmax;
+    }
+    else {
+      gate.mins = ent->v.origin + ent->v.mins;
+      gate.maxs = ent->v.origin + ent->v.maxs;
+    }
     return EntitySearchResult::Continue;
   };
-  game.SearchEntities ("classname", "func_wall_toggle", add);
+
+  // the wall toggles that stand now are taken away later, the hidden ones appear later (the rubble of a blown wall)
+  game.SearchEntities ("classname", "func_wall_toggle", [&] (edict_t *ent) {
+    return add (ent, false);
+  });
 
   game.SearchEntities ("classname", "func_breakable", [&] (edict_t *ent) {
     if ((ent->v.spawnflags & kTriggerOnly) && !ent->v.targetname.str ().empty ()) {
-      return add (ent);
+      return add (ent, true);
     }
     return EntitySearchResult::Continue;
   });
@@ -3846,7 +3862,16 @@ void GateRegistry::BindLinks () {
       const auto &to = graph[link.index].origin;
 
       for (int g = 0; g < count_; ++g) {
-        if (SegmentHitsBox (from, to, gates_[g].mins - grow, gates_[g].maxs + grow)) {
+        if (!SegmentHitsBox (from, to, gates_[g].mins - grow, gates_[g].maxs + grow)) {
+          continue;
+        }
+
+        // the body of a player walking the link against the model of the gate alone (the engine takes the brush for solid in this trace,
+        // standing or not)
+        Trace::Result tr {};
+        trace.Model (from, to, human_hull, gates_[g].ent, &tr);
+
+        if (tr.fraction < 1.0f || tr.start_solid) {
           links_[i * kMaxNodes + link.index] = g;
           break;
         }

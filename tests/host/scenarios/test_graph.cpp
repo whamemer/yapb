@@ -1174,8 +1174,26 @@ TEST_CASE ("unit/graph_gates") {
   LinkTestNodes (b, a, 200);
   LinkTestNodes (b, c, 200);
 
+  // the model of the wall: a slab at x 90..110 (the links of the glass do not count, it is no gate)
+  engine.SetTraceModelHook ([wall] (const float *v1, const float *v2, int, edict_t *ent, TraceResult *out) {
+    testhost::FakeEngine::TraceNoHit (v1, v2, 0, nullptr, out);
+
+    if (ent == wall && ((v1[0] < 90.0f && v2[0] > 90.0f) || (v1[0] > 110.0f && v2[0] < 110.0f))) {
+      out->flFraction = 0.5f;
+      out->pHit = wall;
+    }
+  });
+
+  // a hidden wall that appears later (the rubble of a blown wall), in the box of the link b -> c, but the model trace misses it: no gate link
+  edict_t *rubble = engine.SpawnEntity ("func_wall_toggle");
+  HOST_REQUIRE (rubble != nullptr);
+  rubble->v.solid = SOLID_NOT;
+  rubble->v.effects |= EF_NODRAW;
+  rubble->v.absmin = ystl::Vector (250.0f, -64.0f, -64.0f);
+  rubble->v.absmax = ystl::Vector (260.0f, 64.0f, 64.0f);
+
   gates.Collect ();
-  CHECK (gates.Count () == 1);
+  CHECK (gates.Count () == 2);
 
   engine.AdvanceTime (1.0f);
   gates.Frame ();
@@ -1214,6 +1232,7 @@ TEST_CASE ("unit/graph_gates") {
   gates.CloseAfterAnalysis ();
   CHECK (wall->v.solid == SOLID_NOT);
 
+  engine.SetTraceModelHook (nullptr);
   graph.Reset ();
   testhost::CloseFakeGame (gamedll);
 }

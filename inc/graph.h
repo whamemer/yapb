@@ -575,10 +575,11 @@ template <typename... Args> inline void Graph::Debug (int level, const char *fmt
   }
 }
 
-// the gates of a map: the walls that stand at the start of a round and are taken away by the game later (a func_wall_toggle, a func_breakable
-// that only a trigger breaks: the walls of the church of dod_zalec, the ones the tanks of dod_jagd blow away). The analysis makes the graph
-// as if they were gone (they are set non-solid while it runs), so the ways through them exist; a link through a gate that stands is closed
-// for the planner, and opens when the game takes the gate away
+// the gates of a map: the walls the game takes away or puts up during a round (a func_wall_toggle, a func_breakable that only a trigger
+// breaks: the walls of the church of dod_zalec, the rubble of dod_kalt that falls into the street when a wall is blown). The analysis makes
+// the graph as if they were gone (the standing ones are set non-solid while it runs), so the ways through them exist; a link through a gate
+// that stands is closed for the planner, and opens when the game takes the gate away. A link goes through a gate when a player walking it
+// hits the model of the gate (a gate is often a whole hollow building, its box would close the links inside it)
 class GateRegistry final : public ystl::Singleton<GateRegistry> {
 public:
   static constexpr int kMaxGates = 64;
