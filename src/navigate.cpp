@@ -1521,7 +1521,7 @@ bool Bot::UpdateNavigation () {
   // the node is near, but on a ledge above the bot or on the floor under it: it is not reached, the bot has to get to its level first
   const bool node_on_other_level = node_distance_sq < desired_distance_sq && IsOnFloor () && !IsOnLadder () &&
                                    !has_flag (path_flags_, NodeFlag::Ladder | NodeFlag::Lift) && !HasJumpTravelFlag () &&
-                                   ystl::abs (path_origin_.z - pev->origin.z) > sv_stepsize.As<float> () + 18.0f && !CanWalkStraightTo (path_origin_);
+                                   ystl::abs (path_origin_.z - pev->origin.z) > sv_stepsize.As<float> () && !CanWalkStraightTo (path_origin_);
 
   if (node_distance_sq < desired_distance_sq && !node_on_other_level) {
     // did we reach a destination node?
