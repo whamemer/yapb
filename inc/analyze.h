@@ -118,6 +118,7 @@ private:
   int verify_removed_ {}; // links the check took out
   int verify_unflagged_ {}; // links that were marked for a jump and are walked
   int verify_crouch_ {}; // links that only a crouching player walks (kept, the nodes on both ends are marked to duck)
+  int verify_bridged_ {}; // walkable links made between the parts the check cut apart, in place of the removed ones
   int walk_calls_ {}; // the walks of the search that bridges two pieces of the graph by a route made of steps, the budget of the repair
   int verify_before_ {}; // nodes that were connected before the check
   ystl::Array<Path> verify_backup_ {}; // the graph before the check, put back when the check breaks it

@@ -593,6 +593,7 @@ void GraphAnalyze::RunFinishSlice () {
     verify_removed_ = 0;
     verify_unflagged_ = 0;
     verify_crouch_ = 0;
+    verify_bridged_ = 0;
     verify_before_ = CountConnected ();
 
     verify_backup_.clear ();
@@ -623,9 +624,9 @@ void GraphAnalyze::RunFinishSlice () {
             verify_removed_, connected, verify_before_, restored, verify_crouch_);
         }
         else {
-          ctrl.Msg ("Link check: %d links that a player can neither walk nor jump were found, %d of them are put back as the only way between parts of the graph, %d are taken out "
-                    "(%d nodes connected of %d), %d links lost the mark of a jump (a player walks them), %d links are walked crouching.",
-            verify_removed_, restored, verify_removed_ - restored, connected, verify_before_, verify_unflagged_, verify_crouch_);
+          ctrl.Msg ("Link check: %d links that a player can neither walk nor jump were found, %d walkable links are made in their place, %d of them are put back as the only way "
+                    "between parts of the graph, %d are taken out (%d nodes connected of %d), %d links lost the mark of a jump (a player walks them), %d links are walked crouching.",
+            verify_removed_, verify_bridged_, restored, verify_removed_ - restored, connected, verify_before_, verify_unflagged_, verify_crouch_);
         }
         verify_backup_.clear ();
         EnterCamps ();
@@ -1433,6 +1434,20 @@ int GraphAnalyze::RestoreNeededLinks () {
   ystl::Array<int> queue {};
   queue.resize (static_cast<size_t> (n));
 
+  // the reach of the graph before the check: a bridge goes only to a node that had a way in or out then (not into the spawn the players walk out of and do not come back to)
+  ystl::Array<bool> was_forward {}, was_backward {};
+  {
+    ystl::Array<Path> checked {};
+    checked.extend (graph.paths_);
+
+    graph.paths_.clear ();
+    graph.paths_.extend (verify_backup_);
+    graph.ComputeReachability (was_forward, was_backward);
+
+    graph.paths_.clear ();
+    graph.paths_.extend (checked);
+  }
+
   for (int round = 0; round < 6; ++round) {
     const int root = graph.MainRoot ();
 
@@ -1535,8 +1550,87 @@ int GraphAnalyze::RestoreNeededLinks () {
 
     bool progress = false;
 
+    // a walkable link between the part the main one reaches and a node it does not is looked for first, the removed link goes back only where none is found: the wall
+    // at the point 881 of dod_charlie was put back as the only way onto the upper floor, and a flat step of 98 units beside it had no link (the bots stood at the wall)
+    auto walkable = [] (const ystl::Vector &a, const ystl::Vector &b) {
+      return graph.IsWalkable (a, b) || (b.z < a.z - 18.0f && graph.IsWalkableDrop (a, b));
+    };
+
+    // the closest nodes of a side round a node, three at most (the walk is tried on them, the closest first)
+    auto closest = [&] (int at, const ystl::Array<bool> &side, int (&best)[3]) {
+      constexpr float kReach = 144.0f;
+      float dist[3] { kReach * kReach, kReach * kReach, kReach * kReach };
+
+      best[0] = best[1] = best[2] = kInvalidNodeIndex;
+
+      for (int i = 0; i < n; ++i) {
+        if (i == at || !side[static_cast<size_t> (i)] || !graph.Exists (i)) {
+          continue;
+        }
+        const float d = graph[i].origin.distance_sq (graph[at].origin);
+
+        for (int k = 0; k < 3; ++k) {
+          if (d < dist[k]) {
+            for (int m = 2; m > k; --m) {
+              dist[m] = dist[m - 1];
+              best[m] = best[m - 1];
+            }
+            dist[k] = d;
+            best[k] = i;
+            break;
+          }
+        }
+      }
+    };
+
+    for (int b = 0; b < n; ++b) {
+      if (!graph.Exists (b)) {
+        continue;
+      }
+      int best[3] {};
+
+      if (!forward[static_cast<size_t> (b)] && was_forward[static_cast<size_t> (b)]) {
+        closest (b, forward, best);
+
+        for (const int a : best) {
+          if (a != kInvalidNodeIndex && !graph.IsConnected (a, b) && walkable (graph[a].origin, graph[b].origin) && LinkNodes (a, b)) {
+            ++verify_bridged_;
+            progress = true;
+
+            extra.push (Extra { a, b });
+            forward[static_cast<size_t> (b)] = true;
+            extend_forward (b);
+
+            break;
+          }
+        }
+      }
+
+      if (!backward[static_cast<size_t> (b)] && was_backward[static_cast<size_t> (b)]) {
+        closest (b, backward, best);
+
+        for (const int a : best) {
+          if (a != kInvalidNodeIndex && !graph.IsConnected (b, a) && walkable (graph[b].origin, graph[a].origin) && LinkNodes (b, a)) {
+            ++verify_bridged_;
+            progress = true;
+
+            extra.push (Extra { b, a });
+            backward[static_cast<size_t> (b)] = true;
+            extend_backward (b);
+
+            break;
+          }
+        }
+      }
+    }
+
     for (auto &item : removed) {
       if (item.done) {
+        continue;
+      }
+
+      // the slot of the removed link may hold a bridge made above now
+      if (graph.paths_[static_cast<size_t> (item.from)].links[item.slot].index != kInvalidNodeIndex) {
         continue;
       }
       const bool helps_forward = forward[static_cast<size_t> (item.from)] && !forward[static_cast<size_t> (item.to)];
