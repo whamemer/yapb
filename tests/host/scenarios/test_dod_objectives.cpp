@@ -72,6 +72,16 @@ TEST_CASE ("unit/dod_objectives") {
   feed (flag_point, "dod_control_point", "point_axis_model", "models/mapmodels/flags.mdl");
   feed (flag_point, "dod_control_point", "point_allies_model_bodygroup", "2");
 
+  // the touch keys say the opposite of their names (dod_flugplatz): the flag in the area is taken by the area alone, the flag without an area is touched by the axis only
+  feed (flag_point, "dod_control_point", "point_can_allies_touch", "1");
+  feed (flag_point, "dod_control_point", "point_can_axis_touch", "1");
+
+  auto *touch_point = engine.SpawnEntity ("dod_control_point");
+  feed (touch_point, "dod_control_point", "point_name", "POINT_TOUCH");
+  feed (touch_point, "dod_control_point", "point_index", "5");
+  feed (touch_point, "dod_control_point", "point_can_allies_touch", "1");
+  feed (touch_point, "dod_control_point", "point_can_axis_touch", "0");
+
   auto *area = engine.SpawnEntity ("dod_capture_area");
   feed (area, "dod_capture_area", "target", "flag_cap");
   feed (area, "dod_capture_area", "area_object_group", "documents");
@@ -105,9 +115,9 @@ TEST_CASE ("unit/dod_objectives") {
   table.pfnServerActivate (engine.EdictList (), engine.EdictCount (), 16);
 
   const auto &points = dod::Points ();
-  HOST_REQUIRE (points.size () == 2);
+  HOST_REQUIRE (points.size () == 3);
 
-  int tank = -1, flag = -1;
+  int tank = -1, flag = -1, touch = -1;
 
   for (int i = 0; i < points.size<int> (); ++i) {
     if (strcmp (points[i].name.chars (), "POINT_TANK") == 0) {
@@ -116,8 +126,16 @@ TEST_CASE ("unit/dod_objectives") {
     else if (strcmp (points[i].name.chars (), "POINT_FLAG") == 0) {
       flag = i;
     }
+    else if (strcmp (points[i].name.chars (), "POINT_TOUCH") == 0) {
+      touch = i;
+    }
   }
-  HOST_REQUIRE (tank >= 0 && flag >= 0);
+  HOST_REQUIRE (tank >= 0 && flag >= 0 && touch >= 0);
+
+  CHECK (dod::PointCanCapture (points[flag], 1));
+  CHECK (dod::PointCanCapture (points[flag], 2));
+  CHECK (!dod::PointCanCapture (points[touch], 1));
+  CHECK (dod::PointCanCapture (points[touch], 2));
 
   // the chain was found through the manager (the '#' of a repeated key is cut), the wall that fires nothing of the kind gave nothing
   const auto &destroys = dod::Destroys ();

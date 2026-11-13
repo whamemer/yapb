@@ -505,11 +505,13 @@ void dod::OnObjectiveKeyValue (edict_t *ent, const KeyValueData *kvd) {
     else if (key == "point_axis_model_bodygroup") {
       def->body[1] = atoi (kvd->szValue);
     }
+    // the key says the opposite of its name: a value above zero stops the side from taking the flag by the touch (CControlPoint::KeyValue sets m_bAlliesCantTouch),
+    // the points with a capture area have it at 1, so only the area takes them
     else if (key == "point_can_allies_touch") {
-      def->can_touch[0] = atoi (kvd->szValue) != 0;
+      def->can_touch[0] = atoi (kvd->szValue) <= 0;
     }
     else if (key == "point_can_axis_touch") {
-      def->can_touch[1] = atoi (kvd->szValue) != 0;
+      def->can_touch[1] = atoi (kvd->szValue) <= 0;
     }
   }
   else if (classname == "dod_capture_area") {
@@ -877,7 +879,8 @@ void dod::BuildObjectives () {
   });
 
   for (auto &point : g_points) {
-    if (!game.IsNullEntity (point.area)) {
+    // a point with no name has no area (an empty name matched an area with no target)
+    if (!game.IsNullEntity (point.area) || point.target_name.empty ()) {
       continue;
     }
     game.SearchEntities ("classname", "dod_capture_area", [&point] (edict_t *ent) {
@@ -998,7 +1001,8 @@ bool dod::PointCanCapture (const DodPoint &point, int side) {
   if (point.destroy >= 0) {
     return point.destroy < g_destroys.size<int> () && (!g_destroys[point.destroy].group.empty () || PointByHand (point, side)) && point.area_can[side - 1];
   }
-  return point.can_touch[side - 1] && point.area_can[side - 1];
+  // the area takes the point when the side may capture in it, the touch of the flag when the point lets the side touch it (either of them, the server runs both)
+  return (!game.IsNullEntity (point.area) && point.area_can[side - 1]) || point.can_touch[side - 1];
 }
 
 const ystl::Array<DodDestroy> &dod::Destroys () {
