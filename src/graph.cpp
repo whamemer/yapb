@@ -3868,8 +3868,11 @@ void GateRegistry::BindLinks () {
 
         // the body of a player walking the link against the model of the gate alone (the engine takes the brush for solid in this trace,
         // standing or not)
+        // (a step higher: a gate the link runs on top of, the shingle of the beach of dod_charlie, is a floor, not a wall)
+        const ystl::Vector up { 0.0f, 0.0f, 18.0f };
+
         Trace::Result tr {};
-        trace.Model (from, to, human_hull, gates_[g].ent, &tr);
+        trace.Model (from + up, to + up, human_hull, gates_[g].ent, &tr);
 
         if (tr.fraction < 1.0f || tr.start_solid) {
           links_[i * kMaxNodes + link.index] = g;
