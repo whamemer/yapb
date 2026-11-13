@@ -1134,6 +1134,90 @@ TEST_CASE ("unit/graph_urls") {
   testhost::CloseFakeGame (gamedll);
 }
 
+TEST_CASE ("unit/graph_gates") {
+  testhost::FakeEngine engine;
+  engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
+  testhost::InstallEngineTables (engine);
+
+  testhost::FakeGameApi gamedll {};
+  HOST_REQUIRE (testhost::ResolveFakeGame (YAPB_TEST_GAMEDLL, gamedll));
+  gamedll.reset ();
+
+  GiveFnptrsToDll (&engine.Funcs (), &engine.Globals ());
+  HOST_REQUIRE (gamedll.entered () != 0);
+
+  gamefuncs_t table {};
+  HOST_REQUIRE (GetEntityAPI (&table, 140) != 0);
+
+  game.Precache ();
+  table.pfnServerActivate (engine.EdictList (), engine.EdictCount (), 16);
+  analyzer.Suspend ();
+
+  // a wall the game takes away later between two nodes, and a breakable that is not a gate (no trigger only, no name)
+  edict_t *wall = engine.SpawnEntity ("func_wall_toggle");
+  HOST_REQUIRE (wall != nullptr);
+  wall->v.solid = SOLID_BSP;
+  wall->v.absmin = ystl::Vector (90.0f, -64.0f, -64.0f);
+  wall->v.absmax = ystl::Vector (110.0f, 64.0f, 64.0f);
+
+  edict_t *glass = engine.SpawnEntity ("func_breakable");
+  HOST_REQUIRE (glass != nullptr);
+  glass->v.solid = SOLID_BSP;
+  glass->v.absmin = ystl::Vector (290.0f, -64.0f, -64.0f);
+  glass->v.absmax = ystl::Vector (310.0f, 64.0f, 64.0f);
+
+  graph.Reset ();
+  const int a = AddTestNode (ystl::Vector (0.0f, 0.0f, 0.0f));
+  const int b = AddTestNode (ystl::Vector (200.0f, 0.0f, 0.0f));
+  const int c = AddTestNode (ystl::Vector (400.0f, 0.0f, 0.0f));
+  LinkTestNodes (a, b, 200);
+  LinkTestNodes (b, a, 200);
+  LinkTestNodes (b, c, 200);
+
+  gates.Collect ();
+  CHECK (gates.Count () == 1);
+
+  engine.AdvanceTime (1.0f);
+  gates.Frame ();
+  CHECK (gates.HasClosed ());
+  CHECK (gates.IsLinkClosed (a, b));
+  CHECK (gates.IsLinkClosed (b, a));
+  CHECK (!gates.IsLinkClosed (b, c)); // the glass is no gate
+  CHECK (gates.ClosedLinks () == 2);
+
+  // the analysis sees no wall, and puts it back after
+  gates.OpenForAnalysis ();
+  CHECK (wall->v.solid == SOLID_NOT);
+  gates.Frame ();
+  CHECK (!gates.HasClosed ());
+  gates.CloseAfterAnalysis ();
+  CHECK (wall->v.solid == SOLID_BSP);
+
+  // the game takes the wall away: the links open
+  engine.AdvanceTime (1.0f);
+  gates.Frame ();
+  CHECK (gates.IsLinkClosed (a, b));
+
+  wall->v.solid = SOLID_NOT;
+  wall->v.effects |= EF_NODRAW;
+  engine.AdvanceTime (1.0f);
+  gates.Frame ();
+  CHECK (!gates.HasClosed ());
+  CHECK (!gates.IsLinkClosed (a, b));
+
+  // a wall the game took away during the analysis is not put back
+  wall->v.solid = SOLID_BSP;
+  wall->v.effects &= ~EF_NODRAW;
+  gates.Collect ();
+  gates.OpenForAnalysis ();
+  wall->v.effects |= EF_NODRAW;
+  gates.CloseAfterAnalysis ();
+  CHECK (wall->v.solid == SOLID_NOT);
+
+  graph.Reset ();
+  testhost::CloseFakeGame (gamedll);
+}
+
 TEST_CASE ("unit/graph_build") {
   testhost::FakeEngine engine;
   engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
