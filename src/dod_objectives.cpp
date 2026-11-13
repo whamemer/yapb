@@ -2513,7 +2513,9 @@ void Bot::DodTrackProgress () {
     return;
   }
   const auto task = GetTaskId ();
-  const bool walking = (task == TaskId::Normal || task == TaskId::MoveTo) && !has_flag (states_, Sense::SeeingEnemy) && dod_gren_state_ == 0;
+  // (and the bot means to move: a bot that ducks and waits on its way out of fear is not stuck)
+  const bool walking = (task == TaskId::Normal || task == TaskId::MoveTo) && !has_flag (states_, Sense::SeeingEnemy) && dod_gren_state_ == 0 &&
+                       (ystl::abs (move_speed_) > 10.0f || ystl::abs (strafe_speed_) > 10.0f);
 
   // standing on purpose (holding a place, a fight, a pause) restarts the clock
   if (!walking) {
