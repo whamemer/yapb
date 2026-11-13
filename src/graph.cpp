@@ -3798,7 +3798,7 @@ void GateRegistry::CloseAfterAnalysis () {
     ent->v.solid = gate.solid;
     engfuncs.pfnSetOrigin (ent, ent->v.origin);
   }
-  bound_length_ = -1;
+  BindLinks ();
 }
 
 void GateRegistry::Frame () {
