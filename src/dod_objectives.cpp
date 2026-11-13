@@ -977,6 +977,11 @@ void dod::TellPointOwner (int entity, int index, int owner) {
       if (entity > 0) {
         point.told_index = index;
       }
+
+      // the matches of the tests tell every change of an owner (a capture between two reports is lost in them, the round resets it)
+      if (point.told_owner >= 0 && point.told_owner != owner && cv_dod_report_interval.As<float> () > 0.0f) {
+        ctrl.Msg ("Objective: %s goes to %s at %.0f s.", point.name.chars (), owner == 1 ? "allies" : (owner == 2 ? "axis" : "nobody"), game.Time ());
+      }
       point.told_owner = owner;
       return;
     }

@@ -1762,6 +1762,11 @@ void GameState::SetRoundState (int state) {
 
   round_over_ = state >= kAlliesWon;
 
+  // the matches of the tests tell the end of a round (the win of a side is the objective of the map reached)
+  if (state >= kAlliesWon && state != round_state_ && cv_dod_report_interval.As<float> () > 0.0f) {
+    ctrl.Msg ("Objective: the round ends, %s at %.0f s.", state == 3 ? "allies win" : (state == 4 ? "axis win" : "draw"), game.Time ());
+  }
+
   // the game lets the players go (they stand frozen for some seconds after the restart of the round): the fight starts now
   if (state == kRunning && round_state_ != kRunning) {
     StartEndlessRound ();
