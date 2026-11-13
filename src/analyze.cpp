@@ -1597,7 +1597,8 @@ void GraphAnalyze::VerifyNodeLinks (int index) {
 
     if (has_flag (link.flags, PathFlag::Jump)) {
       // the mark of a lip was put on ground a standing player walks (a level floor, a curb, a drop): the bot would hop along it, and a crowd of them hops in a room like rabbits
-      if (graph.IsWalkable (from, to)) {
+      // (a drop is walked off too: the bots jumped down from the landing of the house of dod_jagd into the ceiling)
+      if (graph.IsWalkable (from, to) || (to.z < from.z - 18.0f && graph.IsWalkableDrop (from, to))) {
         link.flags &= static_cast<uint16_t> (~ystl::to_underlying (PathFlag::Jump));
 
         ++verify_unflagged_;
@@ -1625,9 +1626,32 @@ void GraphAnalyze::VerifyNodeLinks (int index) {
 
     // a low passage (a window, a duct, a rail at the height of the head): a player walks it crouching, so the link stays and both of its nodes take the mark that makes the bot duck
     if (graph.IsWalkableCrouching (from, to)) {
-      path.flags |= NodeFlag::Crouch;
-      graph[link.index].flags |= NodeFlag::Crouch;
+      // only the end where a standing player does not fit is marked (the bots walked crouching the whole way out of the spawn of dod_jagd,
+      // a node takes the mark for every link through it); a low beam in the middle of the link marks both, the bot is down under it then
+      auto fits_standing = [] (const ystl::Vector &at) {
+        // (the node of a crouch place stands lower, at the center of a crouching player)
+        for (const float up : { 0.0f, 18.0f }) {
+          const ystl::Vector probe { at.x, at.y, at.z + up };
 
+          Trace::Result tr {};
+          trace.Hull (probe, probe, TraceIgnore::Monsters, human_hull, nullptr, &tr);
+
+          if (!tr.start_solid && !tr.all_solid) {
+            return true;
+          }
+        }
+        return false;
+      };
+      const bool low_from = !fits_standing (from);
+      const bool low_to = !fits_standing (to);
+
+      if (low_from || !low_to) {
+        path.flags |= NodeFlag::Crouch;
+      }
+
+      if (low_to || !low_from) {
+        graph[link.index].flags |= NodeFlag::Crouch;
+      }
       ++verify_crouch_;
       continue;
     }
