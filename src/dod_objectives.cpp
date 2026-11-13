@@ -1853,6 +1853,13 @@ int Bot::DodRoleGoal () {
     if (nearest >= kInfiniteDistance && !fight) {
       continue;
     }
+
+    // a machine gun spot next to the own spawn with no fight around covers nothing (the gunner stood on the bipod at the spawn while the
+    // fight was elsewhere), unless the point it covers is there too (the last point of the team)
+    if (entry->role == DodClassRole::Machinegun && !fight && !own_spawn.empty () && Distance2d (spot.origin, own_spawn) < 700.0f &&
+        Distance2d (covered, own_spawn) > 900.0f) {
+      continue;
+    }
     float band = nearest < near_limit ? near_limit - nearest : (nearest > far_limit ? nearest - far_limit : 0.0f);
 
     // a zone at a fight is judged by the distance to the enemy there (250..900 units is good) and faces that enemy

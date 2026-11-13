@@ -790,8 +790,8 @@ TEST_CASE ("unit/tasks_guard") {
   bot->team_ = Team::Axis;
   bot->pev->maxspeed = 270.0f;
 
-  // knife rushers slash on the move when the timer lapses...
-  bot->weapon_type_ = WeaponType::Melee;
+  // knife rushers slash on the move when the timer lapses (the random swings are off by default)...
+  cv_random_knife_attacks.Set (1);
   bot->weapon_type_ = WeaponType::Melee;
   TasksHook::SetLastEnemy (*bot, nullptr);
   TasksHook::SetEnemy (*bot, nullptr);
@@ -810,6 +810,7 @@ TEST_CASE ("unit/tasks_guard") {
   CHECK (!!(bot->pev->button & IN_ATTACK2));
   bot->pev->button = 0;
   TasksHook::Rng (*bot).clear_forced ();
+  cv_random_knife_attacks.Revert ();
   bot->weapon_type_ = WeaponType::Rifle;
 
   // low clips request a reload on the walk...

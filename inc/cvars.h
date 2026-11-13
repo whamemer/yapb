@@ -839,7 +839,7 @@ inline ConVar cv_camping_time_max {
 inline ConVar cv_random_knife_attacks {
   {
     .name = "random_knife_attacks",
-    .value = "1",
+    .value = "0",
     .info = "Allows or disallows the ability for random knife attacks when the bot is rushing and no enemy is nearby.",
     .bounded = true,
   }
@@ -929,7 +929,7 @@ inline ConVar cv_graph_draw_distance {
 inline ConVar cv_graph_auto_collect_db {
   {
     .name = "graph_auto_collect_db",
-    .value = "1",
+    .value = "0",
     .info = "Allows bots to exchange your graph files with the graph database automatically.",
     .bounded = true,
   }
