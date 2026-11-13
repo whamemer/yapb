@@ -1575,11 +1575,25 @@ void GraphAnalyze::VerifyNodeLinks (int index) {
   }
 
   for (auto &link : path.links) {
-    if (link.index == kInvalidNodeIndex || !graph.Exists (link.index) || has_flag (graph[link.index].flags, kSpecial)) {
+    if (link.index == kInvalidNodeIndex || !graph.Exists (link.index)) {
       continue;
     }
     const auto from = path.origin;
     const auto to = graph[link.index].origin;
+
+    if (has_flag (graph[link.index].flags, kSpecial)) {
+      // a ladder is got on at its foot or at its top, at the level of the node: a link from the floor at the top of a well to the node at
+      // its foot (the shaft of dod_forest, 470 units down) was a walk into the hole, the bots stood at the edge
+      if (has_flag (graph[link.index].flags, NodeFlag::Ladder) && ystl::abs (to.z - from.z) > 72.0f) {
+        link.index = kInvalidNodeIndex;
+        link.distance = 0;
+        link.flags = 0;
+        link.velocity.clear ();
+
+        ++verify_removed_;
+      }
+      continue;
+    }
 
     if (has_flag (link.flags, PathFlag::Jump)) {
       // the mark of a lip was put on ground a standing player walks (a level floor, a curb, a drop): the bot would hop along it, and a crowd of them hops in a room like rabbits
