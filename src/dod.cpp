@@ -1009,6 +1009,11 @@ void Bot::FireWeapons () {
   // friend in the line of fire: stop but do not update the shoot time
   if (IsFriendInLineOfFire (distance)) {
     fire_hurts_friend_ = true;
+
+    if (game.Time () - dod_destroy_aim_ < 0.5f && cv_dod_report_interval.As<float> () > 0.0f && game.Time () > dod_destroy_log_) {
+      dod_destroy_log_ = game.Time () + 4.0f;
+      ctrl.Msg ("Bot %s holds the rocket at breakable %d: a friend in the line of fire.", pev->netname.chars (), dod_destroy_);
+    }
     return;
   }
   fire_hurts_friend_ = false;
@@ -1029,6 +1034,12 @@ void Bot::FireWeapons () {
     return;
   }
   int wanted = DodChooseWeapon (distance);
+
+  // a breakable the launcher aims at is shot with it at any distance (the weapon for the distance of 200 to a tank of dod_jagd was another one,
+  // the rocket was never fired)
+  if (held && held->role == DodRole::Rocket && game.Time () - dod_destroy_aim_ < 0.5f) {
+    wanted = dod_weapon_;
+  }
 
   // in the face of the enemy the weapon in the hands deals with it when it can (a rifle with a bayonet or a butt strikes with the
   // secondary fire, an automatic weapon with rounds in the clip shoots), the knife is drawn only for the weapons that cannot
