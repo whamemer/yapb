@@ -126,6 +126,31 @@ void MessageDispatch::NetMsgTimerStatus () {
   }
 }
 
+void MessageDispatch::NetMsgInitObj () {
+  // the points of the map for the hud: their count, then for each the entity, the index, the owner, the visibility, three icons and x, y
+  if (args_.empty ()) {
+    return;
+  }
+  const int count = args_[0].long_;
+
+  for (int i = 0; i < count; ++i) {
+    const size_t at = 1 + static_cast<size_t> (i) * 9;
+
+    if (at + 2 >= args_.size ()) {
+      break;
+    }
+    dod::TellPointOwner (args_[at].long_, args_[at + 1].long_, args_[at + 2].long_);
+  }
+}
+
+void MessageDispatch::NetMsgSetObj () {
+  // the owner of a point changes: its index, the owner, a zero
+  if (args_.size () < 2) {
+    return;
+  }
+  dod::TellPointOwner (-1, args_[0].long_, args_[1].long_);
+}
+
 void MessageDispatch::NetMsgResetHud () {
   if (bot_) {
     bot_->hud_initialized_ = true;
@@ -156,6 +181,8 @@ MessageDispatch::MessageDispatch () {
   register_entry ("GameRules", NetMsg::GameRules, &MessageDispatch::NetMsgGameRules);
   register_entry ("RoundState", NetMsg::RoundState, &MessageDispatch::NetMsgRoundState);
   register_entry ("TimerStatus", NetMsg::TimerStatus, &MessageDispatch::NetMsgTimerStatus);
+  register_entry ("InitObj", NetMsg::InitObj, &MessageDispatch::NetMsgInitObj);
+  register_entry ("SetObj", NetMsg::SetObj, &MessageDispatch::NetMsgSetObj);
 
   // we're need next messages ids but we're won't handle them, so they will be removed from wanted list as soon as they get engine ids
   register_entry ("ShowMenu", NetMsg::ShowMenu, nullptr);

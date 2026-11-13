@@ -101,6 +101,8 @@ struct DodPoint {
   ystl::String group {}; // area_object_group: the capture counts only for a player who carries an object of the group
   int default_owner {}; // point_default_owner
   int destroy { -1 }; // the index in the destroy objectives when a breakable fires the relay of the point
+  int told_index { -1 }; // the index of the point in the messages of the server (InitObj, SetObj)
+  int told_owner { -1 }; // the owner the server told last, -1 before it told one
 };
 
 // a breakable the team has to break to get a point: it fires a relay (through a multi_manager) that gives the point to the side of the relay (dod_relay_team)
@@ -257,6 +259,13 @@ bool PointHeld (const DodPoint &point, int side);
 // who owns the point now: 0 nobody, 1 allies, 2 axis
 int PointOwner (const DodPoint &point);
 bool PointCanCapture (const DodPoint &point, int side);
+
+// the owner of a point the server tells (InitObj names the entity of the point and its index, SetObj the index only: entity -1)
+void TellPointOwner (int entity, int index, int owner);
+
+// a point a breakable gives away that the side may take by hand too: an area of an object group (the radar of dod_glider falls to the four
+// panels shot by the launchers, or to a charge set in the area at its foot)
+bool PointByHand (const DodPoint &point, int side);
 
 // the breakable a charge is set at now, for a point blown by charges: the first of them that stands (the area of the point follows it)
 void UpdateChargeAreas ();

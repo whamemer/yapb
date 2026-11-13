@@ -213,6 +213,7 @@ private:
   int DodFindGoal ();
   int DodPointGoal (const DodPoint &point, bool spread);
   int DodGoalFor (int index, bool defend, bool spread, int fetch = -1);
+  bool DodShootsAt (const DodPoint &point); // the bot takes the point a breakable gives away by shooting it (a launcher with nothing carried, or no other way)
   int DodDestroyGoal (int destroy, bool spread);
   int DodObjectGoal (int index, bool spread);
   bool DodDestroyStep ();

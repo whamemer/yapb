@@ -934,7 +934,11 @@ int dod::PointOwner (const DodPoint &point) {
     return 0;
   }
   // a point a breakable gives away has no model to tell the owner (all the models are the same empty one): it is its default owner's until the breakable is broken
+  // the server tells it then (a charge in the area of the radar of dod_glider gives the point while the panels stand)
   if (point.destroy >= 0 && point.destroy < g_destroys.size<int> ()) {
+    if (point.told_owner == 1 || point.told_owner == 2) {
+      return point.told_owner;
+    }
     return PointDestroyTarget (point) >= 0 ? point.default_owner : g_destroys[point.destroy].side;
   }
   const ystl::StringRef model = point.ent->v.model.chars ();
@@ -959,10 +963,31 @@ int dod::PointOwner (const DodPoint &point) {
   return 0;
 }
 
+void dod::TellPointOwner (int entity, int index, int owner) {
+  for (auto &point : g_points) {
+    if (game.IsNullEntity (point.ent)) {
+      continue;
+    }
+
+    if (entity > 0 ? game.IndexOfEntity (point.ent) == entity : (point.told_index >= 0 ? point.told_index == index : point.index == index)) {
+      if (entity > 0) {
+        point.told_index = index;
+      }
+      point.told_owner = owner;
+      return;
+    }
+  }
+}
+
+bool dod::PointByHand (const DodPoint &point, int side) {
+  return point.destroy >= 0 && point.destroy < g_destroys.size<int> () && g_destroys[point.destroy].group.empty () && !point.group.empty () &&
+         !game.IsNullEntity (point.area) && point.area_can[side - 1];
+}
+
 bool dod::PointCanCapture (const DodPoint &point, int side) {
   // the flag of a point a breakable gives away has no size to touch; a breakable blown by a charge is touched by the carrier
   if (point.destroy >= 0) {
-    return point.destroy < g_destroys.size<int> () && !g_destroys[point.destroy].group.empty () && point.area_can[side - 1];
+    return point.destroy < g_destroys.size<int> () && (!g_destroys[point.destroy].group.empty () || PointByHand (point, side)) && point.area_can[side - 1];
   }
   return point.can_touch[side - 1] && point.area_can[side - 1];
 }
@@ -1846,13 +1871,24 @@ int Bot::DodObjectGoal (int index, bool spread) {
   return kInvalidNodeIndex;
 }
 
+bool Bot::DodShootsAt (const DodPoint &point) {
+  if (point.destroy < 0 || !dod::Destroys ()[point.destroy].group.empty ()) {
+    return false;
+  }
+
+  if (!dod::PointByHand (point, SideOf (team_))) {
+    return true;
+  }
+  return !dod_carry_ && DodOwnedOfRole (DodRole::Rocket) != 0;
+}
+
 int Bot::DodGoalFor (int index, bool defend, bool spread, int fetch) {
   const auto &point = dod::Points ()[index];
   const int side = SideOf (team_);
   const auto &objects = dod::Objects ();
 
   // a point a breakable gives away: the side that gets it shoots the breakable from a place in sight of it (a charge blows the one with a group)
-  if (point.destroy >= 0 && !defend && dod::Destroys ()[point.destroy].group.empty ()) {
+  if (point.destroy >= 0 && !defend && dod::Destroys ()[point.destroy].group.empty () && DodShootsAt (point)) {
     return DodDestroyGoal (dod::PointDestroyTarget (point), spread);
   }
 
@@ -2249,18 +2285,21 @@ int Bot::DodFindGoal () {
         continue;
       }
       int fetch = -1;
+      bool shoots = false;
 
       if (pass == 0) {
         if (point.destroy >= 0 && dod::Destroys ()[point.destroy].group.empty ()) {
-          // only a launcher of the side that gets the point shoots the breakable
+          // only a launcher of the side that gets the point shoots the breakable; a point taken by hand as well (DodShootsAt) is the goal of
+          // the carriers and the fetchers too
           const int target = dod::PointDestroyTarget (point);
 
           if (target < 0) {
             continue;
           }
           const auto &destroy = dod::Destroys ()[target];
+          shoots = launcher && DodShootsAt (point) && destroy.side == side && now >= dod_destroy_pause_;
 
-          if (destroy.side != side || !launcher || now < dod_destroy_pause_) {
+          if (!shoots && !dod::PointByHand (point, side)) {
             continue;
           }
         }
@@ -2270,7 +2309,7 @@ int Bot::DodFindGoal () {
 
         // the area of an object group counts for the carrier only: the bot that carries goes to the areas of the group of its object, the others fetch an object
         // (one bot for an area, one of the ordinary classes)
-        if (!point.group.empty ()) {
+        if (!point.group.empty () && !shoots) {
           if (dod_carry_) {
             if (dod_object_ < 0 || dod_object_ >= objects.size<int> () || strcmp (objects[dod_object_].group.chars (), point.group.chars ()) != 0) {
               continue;
@@ -2357,14 +2396,14 @@ int Bot::DodFindGoal () {
   const bool trip = points[best].destroy >= 0 || !points[best].group.empty ();
 
   if (!dod_defend_) {
-    dod_destroy_ = points[best].destroy >= 0 ? dod::PointDestroyTarget (points[best]) : -1;
+    dod_destroy_ = points[best].destroy >= 0 && DodShootsAt (points[best]) ? dod::PointDestroyTarget (points[best]) : -1;
 
     // a breakable blown by a charge is not shot at, it is the area of the carrier
     if (dod_destroy_ >= 0 && !dod::Destroys ()[dod_destroy_].group.empty ()) {
       dod_destroy_ = -1;
     }
 
-    if (!points[best].group.empty () && !dod_carry_) {
+    if (!points[best].group.empty () && !dod_carry_ && dod_destroy_ < 0) {
       dod_object_ = fetch_target (points[best]);
     }
   }
