@@ -170,6 +170,23 @@ void BuildAnaChain (int count, float spacing) {
   graph.PopulateNodes ();
 }
 
+// a flat floor under the nodes of the chains (they stand at z 0, the center of a standing player): the walk of a player needs ground
+void InstallAnaFloor (testhost::FakeEngine &engine) {
+  engine.SetTraceHullHook ([] (const float *v1, const float *v2, int no_monsters, edict_t *skip, TraceResult *out) {
+    testhost::FakeEngine::TraceNoHit (v1, v2, no_monsters, skip, out);
+
+    if (v2[2] < 0.0f && v1[2] >= 0.0f && v1[2] > v2[2]) {
+      const float fraction = v1[2] / (v1[2] - v2[2]);
+
+      out->flFraction = fraction;
+
+      for (int i = 0; i < 3; ++i) {
+        out->vecEndPos[i] = v1[i] + (v2[i] - v1[i]) * fraction;
+      }
+    }
+  });
+}
+
 void BootAnalyze (testhost::FakeEngine &engine, testhost::FakeGameApi &gamedll) {
   engine.Initialise (YAPB_TEST_GAMEDIR "/dod");
 
@@ -366,6 +383,7 @@ TEST_CASE ("unit/analyze_finish") {
   BuildAnaChain (8, 100.0f);
   cv_graph_analyze_auto_save.Set (0);
   HOST_REQUIRE (!analyzer.IsAnalyzing ());
+  InstallAnaFloor (engine);
 
   analyzer.Start ();
   CHECK (analyzer.IsAnalyzing ());
@@ -385,6 +403,7 @@ TEST_CASE ("unit/analyze_finish") {
   CHECK (graph.Length () >= 2 && graph.Length () < 8); // passes bypassed and cleaned
   CHECK (graph.Exists (0));
   cv_graph_analyze_auto_save.Set (1);
+  engine.SetTraceHullHook (nullptr);
 
   // ...importance prices connections, goals, and inbound links...
   graph.Reset ();
@@ -459,9 +478,11 @@ TEST_CASE ("unit/analyze_finish") {
   graph.Reset ();
   BuildAnaChain (3, 100.0f);
   AnalyzeHook::ClearOptimized ();
+  InstallAnaFloor (engine);
   CHECK (AnalyzeHook::PassCollinear ());
   CHECK (graph.IsConnected (0, 2));
   CHECK (!AnalyzeHook::PassCollinear ());
+  engine.SetTraceHullHook (nullptr);
 
   graph.Reset ();
   BuildAnaChain (2, 100.0f);

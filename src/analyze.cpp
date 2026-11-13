@@ -903,7 +903,7 @@ bool GraphAnalyze::PassRemoveCollinear () {
           continue;
         }
 
-        if (IsCollinear (from, i, to, kCollinearTolerance) && graph.IsNodeReacheable (graph[from].origin, graph[to].origin)) {
+        if (IsCollinear (from, i, to, kCollinearTolerance) && graph.IsWalkable (graph[from].origin, graph[to].origin)) {
           collinear = true;
           break;
         }
@@ -1343,7 +1343,7 @@ void GraphAnalyze::BridgeAuthorRoutes () {
         graph.AddPath (low, high, distance);
         graph.FlagJumpLink (low, high);
 
-        if (graph.IsNodeReacheable (graph[high].origin, graph[low].origin) && make_slot (high)) {
+        if ((graph.IsWalkable (graph[high].origin, graph[low].origin) || graph.IsWalkableDrop (graph[high].origin, graph[low].origin)) && make_slot (high)) {
           graph.AddPath (high, low, distance);
         }
         piece[static_cast<size_t> (find (seed))] = find (other);
@@ -1849,8 +1849,9 @@ bool GraphAnalyze::RepairConnectivity () {
       return false;
     }
 
-    // walk bridge first, jump arc across gaps second
-    if (graph.IsNodeReacheable (graph[from].origin, graph[to].origin) && LinkNodes (from, to)) {
+    // the walk of a player first (the line of sight of the old check joined the floors and the ledges the link check had taken apart, the bots
+    // walked into the walls under them), a walk off an edge down second, a jump arc across gaps last
+    if ((graph.IsWalkable (graph[from].origin, graph[to].origin) || graph.IsWalkableDrop (graph[from].origin, graph[to].origin)) && LinkNodes (from, to)) {
       ++relinked;
       return true;
     }

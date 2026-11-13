@@ -283,9 +283,6 @@ private:
   // true when the ascent can be walked with engine step height
   bool IsWalkableSlope (const ystl::Vector &src, const ystl::Vector &dst) const;
 
-  // true when the drop can be walked off without takeoff
-  bool IsWalkableDrop (const ystl::Vector &src, const ystl::Vector &dst) const;
-
   ystl::SmallArray<int32_t> points_[ystl::to_underlying (PointType::Count)];
   ystl::SmallArray<int32_t> visited_goals_ {};
 
@@ -337,6 +334,9 @@ public:
 
   // a player that crouches (the head hull, 36 units tall) walks the way through a low passage (a window, a duct, a rail at the height of the head) that a standing one cannot
   bool IsWalkableCrouching (const ystl::Vector &src, const ystl::Vector &destination) const;
+
+  // true when the drop can be walked off without takeoff
+  bool IsWalkableDrop (const ystl::Vector &src, const ystl::Vector &dst) const;
 
   // true when the rise above the node limit is stairs a standing player walks up
   bool IsWalkableClimb (const ystl::Vector &src, const ystl::Vector &dst) const;
