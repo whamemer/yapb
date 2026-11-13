@@ -3760,8 +3760,46 @@ void GateRegistry::Collect () {
     return EntitySearchResult::Continue;
   };
 
+  // a standing wall toggle that is a floor the players walk on (the shingle of the beach of dod_charlie: a layer of stones 20..40 units over
+  // the ground) is no gate: the graph has to run on top of it, opening it for the analysis would bury the nodes in it
+  auto is_floor = [] (edict_t *ent) {
+    const ystl::Vector mins = ent->v.absmin, maxs = ent->v.absmax;
+
+    if (maxs.x - mins.x < 96.0f || maxs.y - mins.y < 96.0f) {
+      return false; // a wall is thin in one direction at least
+    }
+    int hits = 0, low = 0;
+
+    for (int i = 1; i <= 3; ++i) {
+      for (int j = 1; j <= 3; ++j) {
+        const float x = mins.x + (maxs.x - mins.x) * static_cast<float> (i) * 0.25f;
+        const float y = mins.y + (maxs.y - mins.y) * static_cast<float> (j) * 0.25f;
+
+        Trace::Result top {};
+        trace.Model ({ x, y, maxs.z + 8.0f }, { x, y, mins.z - 8.0f }, point_hull, ent, &top);
+
+        if (top.fraction >= 1.0f || top.start_solid) {
+          continue;
+        }
+        ++hits;
+
+        // the ground under the top of the toggle, the toggle itself left out
+        Trace::Result ground {};
+        trace.Line ({ x, y, top.end_pos.z - 1.0f }, { x, y, top.end_pos.z - 512.0f }, TraceIgnore::Monsters, ent, &ground);
+
+        if (top.end_pos.z - ground.end_pos.z < 64.0f) {
+          ++low;
+        }
+      }
+    }
+    return hits >= 3 && low * 2 >= hits;
+  };
+
   // the wall toggles that stand now are taken away later, the hidden ones appear later (the rubble of a blown wall)
   game.SearchEntities ("classname", "func_wall_toggle", [&] (edict_t *ent) {
+    if (ent->v.solid != SOLID_NOT && !(ent->v.effects & EF_NODRAW) && is_floor (ent)) {
+      return EntitySearchResult::Continue;
+    }
     return add (ent, false);
   });
 
