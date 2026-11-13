@@ -751,7 +751,35 @@ void dod::BuildObjectives () {
           auto &point = g_points[p];
 
           point.group.assign (destroy.group.chars ());
-          point.area = brk.ent;
+
+          // several breakables of the group give the point (the bridge of dod_escape and the rebar under it): the biggest one is the area
+          auto volume = [] (edict_t *ent) {
+            const auto size = ent->v.absmax - ent->v.absmin;
+            return size.x * size.y * size.z;
+          };
+
+          if (game.IsNullEntity (point.area) || strcmp (point.area->v.classname.chars (), "func_breakable") != 0 || volume (brk.ent) > volume (point.area)) {
+            point.area = brk.ent;
+          }
+
+          // the charge may be set at another breakable of the group that touches this one and sets it off (the rebar under the bridge of
+          // dod_escape breaks when the bridge is blown, the carrier touches the bridge): the biggest of them is the area
+          for (const auto &other : g_pending_breaks) {
+            if (game.IsNullEntity (other.ent) || other.ent == brk.ent || strcmp (other.group.chars (), destroy.group.chars ()) != 0) {
+              continue;
+            }
+            const auto &a1 = brk.ent->v.absmin;
+            const auto &b1 = brk.ent->v.absmax;
+            const auto &a2 = other.ent->v.absmin;
+            const auto &b2 = other.ent->v.absmax;
+
+            const bool touching = a1.x <= b2.x + 32.0f && a2.x <= b1.x + 32.0f && a1.y <= b2.y + 32.0f && a2.y <= b1.y + 32.0f && a1.z <= b2.z + 32.0f &&
+                              a2.z <= b1.z + 32.0f;
+
+            if (touching && volume (other.ent) > volume (point.area)) {
+              point.area = other.ent;
+            }
+          }
           point.area_time = 1;
 
           for (int k = 0; k < 2; ++k) {

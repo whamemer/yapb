@@ -211,6 +211,11 @@ CommandResult Control::CmdDodPoints () {
     Msg ("   flag model now '%s' body %d, the owners: allies '%s' body %d, axis '%s' body %d.", point.ent->v.model.chars (), point.ent->v.body, point.model[0].chars (),
       point.body[0], point.model[1].chars (), point.body[1]);
 
+    if (point.area) {
+      Msg ("   area %s, box %.0f %.0f %.0f .. %.0f %.0f %.0f.", point.area->v.classname.chars (), point.area->v.absmin.x, point.area->v.absmin.y, point.area->v.absmin.z,
+        point.area->v.absmax.x, point.area->v.absmax.y, point.area->v.absmax.z);
+    }
+
     for (int side = 1; side <= 2; ++side) {
       const auto *flank = graph.Length () > 0 ? dod::Flank (side, i) : nullptr;
 
@@ -375,7 +380,8 @@ CommandResult Control::CmdDodReport () {
 
     for (const auto &point : dod::Points ()) {
       int nodes[12] {};
-      const int target = point.destroy >= 0 ? dod::PointDestroyTarget (point) : -1;
+      // (a breakable blown by a charge is reached like an area)
+      const int target = point.destroy >= 0 && dod::Destroys ()[point.destroy].group.empty () ? dod::PointDestroyTarget (point) : -1;
       const int count = target >= 0 ? dod::DestroyCandidates (target, nodes, 12) : dod::PointCandidates (point, nodes, 8);
 
       bool reached = false;
