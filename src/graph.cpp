@@ -3871,6 +3871,17 @@ void GateRegistry::BindLinks () {
         // (a step higher: a gate the link runs on top of, the shingle of the beach of dod_charlie, is a floor, not a wall)
         const ystl::Vector up { 0.0f, 0.0f, 18.0f };
 
+        // a gate under the feet at either end of the link is the ground the link runs on
+        auto stands_on = [&] (const ystl::Vector &at) {
+          Trace::Result below {};
+          trace.Model (at, at - ystl::Vector { 0.0f, 0.0f, 24.0f }, human_hull, gates_[g].ent, &below);
+
+          return below.fraction < 1.0f && !below.start_solid;
+        };
+
+        if (stands_on (from) || stands_on (to)) {
+          continue;
+        }
         Trace::Result tr {};
         trace.Model (from + up, to + up, human_hull, gates_[g].ent, &tr);
 
