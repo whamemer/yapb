@@ -1696,6 +1696,7 @@ void Bot::NewRound () {
   dod_flank_point_ = -1;
   dod_destroy_ = -1;
   dod_destroy_pause_ = 0.0f;
+  dod_destroy_blocked_until_ = 0.0f;
   dod_object_ = -1;
   dod_carry_ = false;
   dod_recover_ = false;

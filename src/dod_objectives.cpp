@@ -1812,8 +1812,19 @@ int Bot::DodDestroyGoal (int destroy, bool spread) {
   int ok[12] {};
   int found = 0;
 
+  const bool remember = game.Time () < dod_destroy_blocked_until_;
+
   for (int i = 0; i < count; ++i) {
-    if (DodReachable (nodes[i])) {
+    bool blocked = false;
+
+    for (const int node : dod_destroy_blocked_) {
+      if (remember && node == nodes[i]) {
+        blocked = true;
+        break;
+      }
+    }
+
+    if (!blocked && DodReachable (nodes[i])) {
       ok[found++] = nodes[i];
     }
   }
@@ -2979,6 +2990,12 @@ bool Bot::DodDestroyStep () {
   }
   auto center = dod::DestroyCenter (destroy);
 
+  // the bot holds a place elsewhere (it waits on the way, it fights from a corner): the breakable is shot from the places in reach of it only,
+  // a miss of the sight far from them is no reason to leave it (the launcher went home and back across dod_jagd for it)
+  if (pev->origin.distance (center) > 900.0f) {
+    return false;
+  }
+
   Trace::Result tr {};
   trace.Line (GetEyesPos (), center, TraceIgnore::Monsters, Ent (), &tr);
 
@@ -2993,11 +3010,38 @@ bool Bot::DodDestroyStep () {
     }
   }
 
-  // something stands in the way of the rocket: leave the breakable for a while, another place is chosen
+  // something stands in the way of the rocket: this place is left for a while and another one is chosen; with no place left the breakable is
+  // left alone for a while
   if (tr.hit != destroy.ent) {
-    dod_destroy_ = -1;
-    dod_destroy_pause_ = game.Time () + 15.0f;
+    const float now = game.Time ();
 
+    if (now >= dod_destroy_blocked_until_) {
+      for (auto &node : dod_destroy_blocked_) {
+        node = -1;
+      }
+    }
+    dod_destroy_blocked_until_ = now + 60.0f;
+
+    const int here = graph.Exists (current_node_index_) ? current_node_index_ : FindNearestNode ();
+    bool stored = false;
+
+    for (auto &node : dod_destroy_blocked_) {
+      if (node == -1 || node == here) {
+        node = here;
+        stored = true;
+        break;
+      }
+    }
+
+    if (!stored) {
+      dod_destroy_blocked_[rg (0, 3)] = here;
+    }
+    const int target = dod_destroy_;
+    dod_destroy_ = -1;
+
+    if (DodDestroyGoal (target, false) == kInvalidNodeIndex) {
+      dod_destroy_pause_ = now + 15.0f;
+    }
     return false;
   }
   aim_flags_ |= AimFlags::Override;

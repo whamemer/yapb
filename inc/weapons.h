@@ -138,7 +138,9 @@ public:
   float dod_flank_until_ {}; // the flank is given up after it
   float dod_hurt_time_ {}; // when the bot lost health last
   int dod_destroy_ { -1 }; // the breakable the bot shoots at, the number in dod::Destroys ()
-  float dod_destroy_pause_ {}; // the breakables are left alone until this time (no clear sight of it from the node)
+  float dod_destroy_pause_ {}; // the breakables are left alone until this time (no launcher, or no clear sight from any place)
+  int dod_destroy_blocked_[4] { -1, -1, -1, -1 }; // the places to shoot from the sight was blocked at (a friend, a box), not taken again for a while
+  float dod_destroy_blocked_until_ {}; // they are forgotten after it
   int dod_object_ { -1 }; // the object the bot fetches or carries, the number in dod::Objects ()
   bool dod_carry_ {}; // the bot carries the object
   bool dod_recover_ {}; // the object of the bot's side lies dropped, the bot goes to touch it (the game sends it home)
