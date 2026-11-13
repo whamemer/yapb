@@ -941,6 +941,10 @@ int dod::PointOwner (const DodPoint &point) {
     }
     return PointDestroyTarget (point) >= 0 ? point.default_owner : g_destroys[point.destroy].side;
   }
+  // the flag has one model and one body for both owners (the empty model of the documents of dod_jagd): only the server tells the owner
+  if ((point.told_owner == 1 || point.told_owner == 2 || point.told_owner == 0) && strcmp (point.model[0].chars (), point.model[1].chars ()) == 0 && point.body[0] == point.body[1]) {
+    return point.told_owner;
+  }
   const ystl::StringRef model = point.ent->v.model.chars ();
   const int body = point.ent->v.body;
 
