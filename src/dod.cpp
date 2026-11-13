@@ -921,7 +921,8 @@ void Bot::DodIdleWeapon () {
   // so both are put away as soon as there is nobody to shoot at
   const float now = game.Time ();
 
-  if (now < dod_scope_time_ || now - dod_last_shot_ < 2.0f) {
+  // a breakable the bot aims its launcher at is somebody to shoot at too
+  if (now < dod_scope_time_ || now - dod_last_shot_ < 2.0f || now - dod_destroy_aim_ < 1.0f) {
     return;
   }
 
