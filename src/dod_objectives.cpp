@@ -1310,7 +1310,26 @@ bool dod::HitsDestroy (const DodDestroy &destroy, edict_t *hit) {
       return true;
     }
   }
-  return false;
+
+  // a breakable that fills the same place (a tank of dod_zalec has a second breakable round the one that gives the point, it only fires the smoke): the
+  // rocket that hits it blows up against the target, the blast breaks it
+  if (strcmp (hit->v.classname.chars (), "func_breakable") != 0 || hit->v.solid == SOLID_NOT) {
+    return false;
+  }
+  const auto &a1 = destroy.ent->v.absmin;
+  const auto &a2 = destroy.ent->v.absmax;
+  const auto &b1 = hit->v.absmin;
+  const auto &b2 = hit->v.absmax;
+
+  const float x = ystl::min (a2.x, b2.x) - ystl::max (a1.x, b1.x);
+  const float y = ystl::min (a2.y, b2.y) - ystl::max (a1.y, b1.y);
+  const float z = ystl::min (a2.z, b2.z) - ystl::max (a1.z, b1.z);
+
+  if (x <= 0.0f || y <= 0.0f || z <= 0.0f) {
+    return false;
+  }
+  const auto size = a2 - a1;
+  return x * y * z >= size.x * size.y * size.z * 0.8f;
 }
 
 int dod::DestroyCandidates (int destroy, int *nodes, int capacity) {

@@ -148,6 +148,23 @@ TEST_CASE ("unit/dod_objectives") {
   CHECK (destroys[0].sonic);
   CHECK (destroys[0].group.empty ());
   CHECK (points[tank].group.empty ());
+
+  // a breakable that fills the place of the target (the smoke of a tank of dod_zalec) is hit as the target, the wall aside is not
+  breakable->v.absmin = ystl::Vector (-100.0f, -50.0f, 0.0f);
+  breakable->v.absmax = ystl::Vector (100.0f, 50.0f, 80.0f);
+
+  auto *smoke = engine.SpawnEntity ("func_breakable");
+  smoke->v.solid = SOLID_BSP;
+  smoke->v.absmin = ystl::Vector (-102.0f, -52.0f, 0.0f);
+  smoke->v.absmax = ystl::Vector (102.0f, 52.0f, 81.0f);
+
+  wall->v.absmin = ystl::Vector (300.0f, 300.0f, 0.0f);
+  wall->v.absmax = ystl::Vector (310.0f, 400.0f, 100.0f);
+
+  CHECK (dod::HitsDestroy (destroys[0], breakable));
+  CHECK (dod::HitsDestroy (destroys[0], smoke));
+  CHECK (!dod::HitsDestroy (destroys[0], wall));
+  CHECK (!dod::HitsDestroy (destroys[0], nullptr));
   CHECK (points[tank].destroy == 0);
   CHECK (points[flag].destroy == -1);
   CHECK (points[tank].default_owner == 1);
