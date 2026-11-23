@@ -594,6 +594,7 @@ void GraphAnalyze::RunFinishSlice () {
     verify_unflagged_ = 0;
     verify_crouch_ = 0;
     verify_bridged_ = 0;
+    verify_jumped_ = 0;
     verify_restored_.clear ();
     verify_before_ = CountConnected ();
 
@@ -626,8 +627,9 @@ void GraphAnalyze::RunFinishSlice () {
         }
         else {
           ctrl.Msg ("Link check: %d links that a player can neither walk nor jump were found, %d walkable links are made in their place, %d of them are put back as the only way "
-                    "between parts of the graph, %d are taken out (%d nodes connected of %d), %d links lost the mark of a jump (a player walks them), %d links are walked crouching.",
-            verify_removed_, verify_bridged_, restored, verify_removed_ - restored, connected, verify_before_, verify_unflagged_, verify_crouch_);
+                    "between parts of the graph, %d are taken out (%d nodes connected of %d), %d links lost the mark of a jump (a player walks them), %d links took it (a player "
+                    "jumps them), %d links are walked crouching.",
+            verify_removed_, verify_bridged_, restored, verify_removed_ - restored, connected, verify_before_, verify_unflagged_, verify_jumped_, verify_crouch_);
         }
         verify_backup_.clear ();
         EnterCamps ();
@@ -1887,7 +1889,16 @@ void GraphAnalyze::VerifyNodeLinks (int index) {
         continue;
       }
 
-      if (graph.IsWalkable (from, to) || graph.IsNodeReacheableWithJump (from, to)) {
+      if (graph.IsWalkable (from, to)) {
+        continue;
+      }
+
+      // a step a player does not walk up but jumps (the rim of the fountain of dod_zalec, 40 units): the link takes the mark of a jump, the bot walked into the rim
+      // and stood there; a low passage a crouching player walks is left to the duck below
+      if (graph.IsNodeReacheableWithJump (from, to) && !graph.IsWalkableCrouching (from, to)) {
+        link.flags |= PathFlag::Jump;
+        ++verify_jumped_;
+
         continue;
       }
     }

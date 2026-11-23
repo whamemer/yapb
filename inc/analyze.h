@@ -119,6 +119,7 @@ private:
   int verify_unflagged_ {}; // links that were marked for a jump and are walked
   int verify_crouch_ {}; // links that only a crouching player walks (kept, the nodes on both ends are marked to duck)
   int verify_bridged_ {}; // walkable links made between the parts the check cut apart, in place of the removed ones
+  int verify_jumped_ {}; // links a player does not walk but jumps, they take the mark of a jump
 
   // the removed links the check put back as the only way, by the places of their ends (the repair renumbers the nodes): the repair may make
   // a walkable way round later, and the link is taken out again then
