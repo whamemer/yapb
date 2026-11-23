@@ -63,6 +63,7 @@ The levels between go evenly. The objectives (the capture, the charges, the docu
 * The file format is the one of YaPB. The graphs are made by the analysis of the map: `yb graph analyze` for the current map, `yb graph batch all [force]` (or a list of maps) for many maps in a row.
 * The analysis seeds its nodes from the annotation of the map, checks every link with the movement of a standing player (a link that is neither walked nor jumped is taken out, a link walked crouching marks its nodes to duck), puts back only the links that are the only way between parts of the graph and replaces them with walkable links where it finds them, and repairs the pieces the bots could not get into or out of.
 * The download and the upload urls of the graph database of the original project are empty by default: that database holds the graphs of Counter-Strike maps.
+* The graphs (`data/graph/<map>.graph`) and the annotations of the official maps (`conf/ann/<map>.ann`) are not kept in this repository: they will come with the extras pack of [dod13-client](https://github.com/whamemer/dod13-client). Without them the bots make the graph of a map by the analysis when the map starts.
 
 ## Cvars and commands
 * **New cvars:** `yb_dod_route_spread` (the taste of the bots for the ways of the map), `yb_dod_report_interval` (the report of the map every so many seconds, for the test matches), `yb_graph_analyze_flood` (`0` makes the graph of the places of the annotation only), `yb_voice_commands` (the voice of the game).
@@ -142,6 +143,7 @@ The levels between go evenly. The objectives (the capture, the charges, the docu
 * Формат файла — как у YaPB. Графы делает анализ карты: `yb graph analyze` для текущей карты, `yb graph batch all [force]` (или список карт) для многих карт подряд.
 * Анализ берёт начальные узлы из разметки карты, проверяет каждую связь движением стоящего игрока (связь, которую нельзя ни пройти, ни перепрыгнуть, убирается; связь, проходимая только пригнувшись, помечает узлы приседанием), возвращает только связи, которые служат единственным путём между частями графа, и заменяет их проходимыми, где находит, а куски графа, в которые ботам не войти или из которых не выйти, чинит.
 * Адреса скачивания и загрузки базы графов оригинального проекта по умолчанию пусты: в той базе графы карт Counter-Strike.
+* Графы (`data/graph/<карта>.graph`) и разметка официальных карт (`conf/ann/<карта>.ann`) в этом репозитории не хранятся: они будут поставляться с extras-паком [dod13-client](https://github.com/whamemer/dod13-client). Без них боты строят граф карты анализом при её запуске.
 
 ## Квары и команды
 * **Новые квары:** `yb_dod_route_spread` (вкус ботов к путям карты), `yb_dod_report_interval` (отчёт карты каждые столько секунд, для тестовых матчей), `yb_graph_analyze_flood` (`0` строит граф только по местам разметки), `yb_voice_commands` (голос игры).
