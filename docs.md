@@ -23,7 +23,7 @@ The bot wraps the server library of the game, Metamod is not needed:
 
 ### The weapons and the movement
 * The weapons of the game with their rules: the bipod of the machine guns (on the ground and on the sandbags), the scope of the sniper rifles, the launchers that fire only from the shoulder, the hand and the stick grenades thrown by the arc of the server, the knife, the spade and the bayonet, the reload of the machine guns on the bipod only.
-* The stamina and the sprint, the prone, the jump limits of the game. The keys the client of the game does not pass (a shot in a jump or in a sprint, a jump with the weapon on the sandbags) are not sent by the bots either.
+* The stamina of the server (the sprint spends it, the rest gives it back) and the sprint on the long ways when nobody is around, kept through a short stop at a prop, a step or a turn; the prone, the jump limits of the game. The keys the client of the game does not pass (a shot in a jump or in a sprint, a jump with the weapon on the sandbags) are not sent by the bots either.
 * A machine gunner sets the gun on the sandbags with the view limited the way a player sees it, and does not deploy near the own spawn when there is no fight.
 * A live grenade at the feet is run away from (the fuse of the game is 5 seconds), and the friends near are warned with the voice of the game.
 
@@ -103,7 +103,7 @@ The levels between go evenly. The objectives (the capture, the charges, the docu
 
 ### Оружие и движение
 * Оружие игры с её правилами: сошки пулемётов (на земле и на мешках), прицел снайперских винтовок, гранатомёты, стреляющие только с плеча, ручные гранаты и колотушки, брошенные по дуге сервера, нож, лопата и штык, перезарядка пулемётов только на сошках.
-* Выносливость и спринт, положение лёжа, ограничения прыжка игры. Клавиши, которые клиент игры не передаёт (выстрел в прыжке или в спринте, прыжок с оружием на мешках), боты тоже не посылают.
+* Выносливость сервера (спринт её тратит, отдых возвращает) и спринт на длинных путях, когда рядом никого нет, который не обрывается на короткой заминке у предмета, ступеньки или поворота; положение лёжа, ограничения прыжка игры. Клавиши, которые клиент игры не передаёт (выстрел в прыжке или в спринте, прыжок с оружием на мешках), боты тоже не посылают.
 * Пулемётчик ставит пулемёт на мешки с обзором, ограниченным так, как его видит игрок, и не разворачивается у своего респауна, когда боя нет.
 * От живой гранаты под ногами бот убегает (фитиль в игре 5 секунд) и предупреждает товарищей рядом голосом игры.
 
