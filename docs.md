@@ -30,7 +30,7 @@ The bot wraps the server library of the game, Metamod is not needed:
 ### The objectives
 * **Control points and capture areas.** The bots go into the area (or touch the flag where the point has no area), with as many players as the area needs, push the others to the other points, and guard the points they own. The owner of a point is read from the messages of the server (`InitObj`, `SetObj`), so the points that look the same for both owners are known too. The touch keys of a point are read the way the server reads them (`point_can_allies_touch 1` forbids the touch).
 * **Objects.** The charges (tnt, satchels) and the documents are fetched, carried to the area of their group and planted; the carrier is escorted; a dropped object of the own side is brought back by the touch.
-* **Breakables.** A target that gives a point when it breaks (a tank, a radar, a jeep) is shot by the launchers of the side that gets the point, from the places that see it; a target blown by a charge is the area of the carrier; a point taken both ways (dod_glider) is taken by hand when there is no launcher.
+* **Breakables.** A target that gives a point when it breaks (a tank, a radar, a jeep) is shot by the launchers of the side that gets the point, from the places that see it; a target blown by a charge is the area of the carrier; a point taken both ways (dod_glider) is taken by hand when there is no launcher. A target named for a charge that no object of the map carries (the tanks of dod_zalec) is a target of the launchers, and the breakables of one target that lie in one place count as one.
 * **Gates.** The walls the game takes away later (the rubble of a blown wall, a door opened by a capture) are known: the graph runs through them, and the bots do not plan a way through them while they stand.
 
 ### The roles and the tactics
@@ -110,7 +110,7 @@ The levels between go evenly. The objectives (the capture, the charges, the docu
 ### Цели карт
 * **Контрольные точки и зоны захвата.** Боты заходят в зону (или касаются флага, если у точки нет зоны) в том количестве, какое требует зона, остальных отправляют на другие точки, свои точки охраняют. Владелец точки читается из сообщений сервера (`InitObj`, `SetObj`), поэтому известен и у точек, которые выглядят одинаково для обоих владельцев. Ключи касания читаются так же, как их читает сервер (`point_can_allies_touch 1` запрещает касание).
 * **Объекты.** Заряды (тротил, сумки) и документы боты берут, несут в зону своей группы и закладывают; носильщика сопровождают; упавший объект своей стороны возвращают касанием.
-* **Разрушаемые цели.** Цель, которая отдаёт точку при разрушении (танк, радар, джип), расстреливают гранатомётчики той стороны, которой достаётся точка, с мест, откуда она видна; цель под заряд — это зона носильщика; точку, которую можно взять обоими способами (dod_glider), берут руками, когда гранатомётчика нет.
+* **Разрушаемые цели.** Цель, которая отдаёт точку при разрушении (танк, радар, джип), расстреливают гранатомётчики той стороны, которой достаётся точка, с мест, откуда она видна; цель под заряд — это зона носильщика; точку, которую можно взять обоими способами (dod_glider), берут руками, когда гранатомётчика нет. Цель под заряд, которого на карте никто не носит (танки dod_zalec), достаётся гранатомётам, а разрушаемые части одной цели, лежащие в одном месте, считаются одной целью.
 * **Ворота.** Стены, которые игра убирает позже (завал взорванной стены, дверь, открытая захватом), известны: граф идёт сквозь них, а путь через стоящую стену боты не строят.
 
 ### Роли и тактика
