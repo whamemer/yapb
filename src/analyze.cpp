@@ -1810,7 +1810,11 @@ void GraphAnalyze::VerifyNodeLinks (int index) {
   // ladders, lifts, buttons and the nodes of the double jump are not walked
   constexpr auto kSpecial = NodeFlag::Ladder | NodeFlag::Lift | NodeFlag::Button;
 
-  if (has_flag (path.flags, kSpecial)) {
+  // (the foot and the top of a ladder are walked from and to like the floor: the links of the foot of the ladder of the spawn of the axis of dod_charlie
+  // went through the wall the ladder is on, they were never checked, and the whole axis stood at the ladder)
+  const bool ladder_here = has_flag (path.flags, NodeFlag::Ladder) && !has_flag (path.flags, NodeFlag::Lift | NodeFlag::Button);
+
+  if (has_flag (path.flags, kSpecial) && !ladder_here) {
     return;
   }
 
@@ -1821,7 +1825,17 @@ void GraphAnalyze::VerifyNodeLinks (int index) {
     const auto from = path.origin;
     const auto to = graph[link.index].origin;
 
-    if (has_flag (graph[link.index].flags, kSpecial)) {
+    // a ladder node checks only its level links to the plain nodes, the climb up and down the ladder is not a walk
+    const bool level = ystl::abs (to.z - from.z) < 40.0f;
+
+    if (ladder_here && (!level || has_flag (graph[link.index].flags, kSpecial))) {
+      continue;
+    }
+
+    // a level link from the floor to the foot or the top of a ladder is walked like the floor
+    const bool into_ladder = has_flag (graph[link.index].flags, NodeFlag::Ladder) && !has_flag (graph[link.index].flags, NodeFlag::Lift | NodeFlag::Button) && level;
+
+    if (has_flag (graph[link.index].flags, kSpecial) && !into_ladder) {
       // a ladder is got on at its foot or at its top, at the level of the node: a link from the floor at the top of a well to the node at
       // its foot (the shaft of dod_forest, 470 units down) was a walk into the hole, the bots stood at the edge
       if (has_flag (graph[link.index].flags, NodeFlag::Ladder) && ystl::abs (to.z - from.z) > 72.0f) {
