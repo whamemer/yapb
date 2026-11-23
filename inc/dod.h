@@ -305,6 +305,9 @@ int ObjectCarrier (int object);
 bool NeedsLaunchers (int side);
 
 // the nodes to shoot the breakable from, the best first (the sight of the center, 270..800 units, the places of the annotation first)
+// the trace hit the breakable or another breakable that gives the same point (the two breakables of a tank of dod_zalec lie in one place, the sight of one hits the other)
+bool HitsDestroy (const DodDestroy &destroy, edict_t *hit);
+
 int DestroyCandidates (int destroy, int *nodes, int capacity);
 
 // the stands of the bots (bots that stood still for five seconds and more on the way): the places are counted by the link of the graph, the report lists the worst ones

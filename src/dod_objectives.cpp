@@ -1296,6 +1296,23 @@ bool dod::NeedsLaunchers (int side) {
   return false;
 }
 
+bool dod::HitsDestroy (const DodDestroy &destroy, edict_t *hit) {
+  if (game.IsNullEntity (hit)) {
+    return false;
+  }
+
+  if (hit == destroy.ent) {
+    return true;
+  }
+
+  for (const auto &other : g_destroys) {
+    if (other.ent == hit && other.point == destroy.point && other.side == destroy.side && DestroyAlive (other)) {
+      return true;
+    }
+  }
+  return false;
+}
+
 int dod::DestroyCandidates (int destroy, int *nodes, int capacity) {
   if (destroy < 0 || destroy >= g_destroys.size<int> () || destroy >= g_shoot_nodes.size<int> ()) {
     return 0;
@@ -1330,11 +1347,11 @@ int dod::DestroyCandidates (int destroy, int *nodes, int capacity) {
       Trace::Result tr {};
       trace.Line (eye, center, TraceIgnore::Monsters, nullptr, &tr);
 
-      if (tr.hit != target.ent && big) {
+      if (!HitsDestroy (target, tr.hit) && big) {
         trace.Line (eye, top, TraceIgnore::Monsters, nullptr, &tr);
       }
 
-      if (tr.hit != target.ent) {
+      if (!HitsDestroy (target, tr.hit)) {
         continue;
       }
       float cost = ystl::abs (distance - 450.0f);
@@ -3070,7 +3087,7 @@ bool Bot::DodDestroyStep () {
   const ystl::Vector upper { center.x, center.y, center.z + (destroy.ent->v.absmax.z - center.z) * 0.5f };
   trace.Line (GetEyesPos (), upper, TraceIgnore::Monsters, Ent (), &tr);
 
-  if (tr.hit == destroy.ent) {
+  if (dod::HitsDestroy (destroy, tr.hit)) {
     center = upper;
   }
   else {
@@ -3078,19 +3095,19 @@ bool Bot::DodDestroyStep () {
   }
 
   // the center of a big breakable may be hidden (the bridge of dod_escape under the road): its top is aimed at then
-  if (tr.hit != destroy.ent) {
+  if (!dod::HitsDestroy (destroy, tr.hit)) {
     const ystl::Vector top { center.x, center.y, destroy.ent->v.absmax.z - 2.0f };
 
     trace.Line (GetEyesPos (), top, TraceIgnore::Monsters, Ent (), &tr);
 
-    if (tr.hit == destroy.ent) {
+    if (dod::HitsDestroy (destroy, tr.hit)) {
       center = top;
     }
   }
 
   // something stands in the way of the rocket: this place is left for a while and another one is chosen; with no place left the breakable is
   // left alone for a while
-  if (tr.hit != destroy.ent) {
+  if (!dod::HitsDestroy (destroy, tr.hit)) {
     const float now = game.Time ();
 
     note (game.IsNullEntity (tr.hit) ? "blocked by the world" : tr.hit->v.classname.chars ());
@@ -3148,7 +3165,7 @@ bool Bot::DodDestroyStep () {
 
     trace.Line (eyes, eyes + pev->v_angle.forward () * (eyes.distance (center) + 128.0f), TraceIgnore::Monsters, Ent (), &view);
 
-    on_target = view.hit == destroy.ent && view.end_pos.z > destroy.ent->v.absmin.z + 12.0f && view.end_pos.z < destroy.ent->v.absmax.z - 12.0f;
+    on_target = dod::HitsDestroy (destroy, view.hit) && view.end_pos.z > destroy.ent->v.absmin.z + 12.0f && view.end_pos.z < destroy.ent->v.absmax.z - 12.0f;
   }
 
   if (on_target) {
