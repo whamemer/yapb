@@ -3,7 +3,7 @@
 
 # YaPB for Day of Defeat
 
-The branch `dod` of this repository is a fork of [YaPB](https://github.com/yapb/yapb) that plays **Day of Defeat 1.3** instead of Counter-Strike. It is made for the restored server library of the game ([ReGameDLL_DOD](https://github.com/whamemer/ReGameDLL_DOD)) on [Xash3D FWGS](https://github.com/FWGS/xash3d-fwgs) and also loads on the goldsrc server with the original library. This page tells what the fork does differently from the original project; the [readme](README.md) of the original stays as it is, and what it says about Counter-Strike, the documentation site and the graph database belongs to the original project.
+The branch `dod` of this repository is a fork of [YaPB](https://github.com/yapb/yapb) that is used in **Day of Defeat 1.3** instead of Counter-Strike. It is made for the restored server library of the game ([ReGameDLL_DOD](https://github.com/whamemer/ReGameDLL_DOD)) on [Xash3D FWGS](https://github.com/FWGS/xash3d-fwgs) and also loads on the goldsrc server with the original library. This page tells what the fork does differently from the original project; the [readme](README.md) of the original stays as it is, and what it says about Counter-Strike, the documentation site and the graph database belongs to the original project.
 
 > **Status.** The bots play every official map of the game. The graphs of the maps and the objectives of both sides are still being debugged map by map: on some maps (dod_charlie, dod_jagd, dod_vicenza, dod_zalec) one side does not reach its objectives reliably yet.
 
@@ -69,7 +69,7 @@ The levels between go evenly. The objectives (the capture, the charges, the docu
 * **New cvars:** `yb_dod_route_spread` (the taste of the bots for the ways of the map), `yb_dod_report_interval` (the report of the map every so many seconds, for the test matches), `yb_graph_analyze_flood` (`0` makes the graph of the places of the annotation only), `yb_voice_commands` (the voice of the game).
 * **Removed cvars**, the rules of Counter-Strike rounds: `yb_autokill_delay`, `yb_first_human_restart`, `yb_random_knife_attacks`, with the command `yb vote`. `yb_tkpunish` does not vote (the game has no vote of a player by his number), `yb_tkpunish 2` still slays the team killer.
 * **Changed:** `yb_walking_allowed` keeps the walk under 81 units a second, the speed from which the steps of the game are heard; `yb_object_pickup_radius` is the radius of the buttons, the only objects the bots pick up.
-* **Commands:** `yb dodreport` (the state of the map and of the bots, the stands and the turns on the way), `yb dodbot [name]` (one bot), `yb dodspots` (the spots of the annotation), `yb dodpoints` (the points with their owners and nodes).
+* **Debug commands:** `yb dodreport` (the state of the map and of the bots, the stands and the turns on the way), `yb dodbot [name]` (one bot), `yb dodspots` (the spots of the annotation), `yb dodpoints` (the points with their owners and nodes).
 
 ## Layout
 * `src/` and `inc/`: the bot. The files `dod*.cpp` are the code of the game (the points and the objects, the class choice, the spots of the annotation, the voice orders and the callouts, the nests of the machine guns, the values of the spots).
@@ -83,7 +83,7 @@ The levels between go evenly. The objectives (the capture, the charges, the docu
 
 # YaPB для Day of Defeat
 
-Ветка `dod` этого репозитория — форк [YaPB](https://github.com/yapb/yapb), который играет в **Day of Defeat 1.3** вместо Counter-Strike. Он сделан для восстановленной серверной библиотеки игры ([ReGameDLL_DOD](https://github.com/whamemer/ReGameDLL_DOD)) на [Xash3D FWGS](https://github.com/FWGS/xash3d-fwgs) и загружается также на сервере goldsrc с оригинальной библиотекой. Здесь описано, чем форк отличается от оригинала; [readme](README.md) оригинального проекта оставлен как есть, и то, что там сказано про Counter-Strike, сайт документации и базу графов, относится к оригиналу.
+Ветка `dod` этого репозитория — форк [YaPB](https://github.com/yapb/yapb), который используется в **Day of Defeat 1.3** вместо Counter-Strike. Он сделан для восстановленной серверной библиотеки игры ([ReGameDLL_DOD](https://github.com/whamemer/ReGameDLL_DOD)) на [Xash3D FWGS](https://github.com/FWGS/xash3d-fwgs) и загружается также на сервере goldsrc с оригинальной библиотекой. Здесь описано, чем форк отличается от оригинала; [readme](README.md) оригинального проекта оставлен как есть, и то, что там сказано про Counter-Strike, сайт документации и базу графов, относится к оригиналу.
 
 > **Состояние.** Боты играют на всех официальных картах игры. Графы карт и выполнение целей обеими сторонами ещё отлаживаются по картам: на некоторых (dod_charlie, dod_jagd, dod_vicenza, dod_zalec) одна из сторон пока выполняет свои цели ненадёжно.
 
@@ -149,7 +149,7 @@ The levels between go evenly. The objectives (the capture, the charges, the docu
 * **Новые квары:** `yb_dod_route_spread` (вкус ботов к путям карты), `yb_dod_report_interval` (отчёт карты каждые столько секунд, для тестовых матчей), `yb_graph_analyze_flood` (`0` строит граф только по местам разметки), `yb_voice_commands` (голос игры).
 * **Удалённые квары**, правила раундов Counter-Strike: `yb_autokill_delay`, `yb_first_human_restart`, `yb_random_knife_attacks`, вместе с командой `yb vote`. `yb_tkpunish` не голосует (в игре нет голосования против игрока по номеру), `yb_tkpunish 2` по-прежнему убивает тимкиллера.
 * **Изменённые:** `yb_walking_allowed` держит шаг ниже 81 юнита в секунду, скорости, с которой в игре слышны шаги; `yb_object_pickup_radius` — радиус поиска кнопок, единственного, что боты подбирают.
-* **Команды:** `yb dodreport` (состояние карты и ботов, остановки и развороты в пути), `yb dodbot [имя]` (один бот), `yb dodspots` (места разметки), `yb dodpoints` (точки с владельцами и узлами).
+* **Debug-команды:** `yb dodreport` (состояние карты и ботов, остановки и развороты в пути), `yb dodbot [имя]` (один бот), `yb dodspots` (места разметки), `yb dodpoints` (точки с владельцами и узлами).
 
 ## Структура
 * `src/` и `inc/`: бот. Файлы `dod*.cpp` — код игры (точки и объекты, выбор класса, места разметки, голосовые приказы и доклады, гнёзда пулемётов, ценность мест).
