@@ -594,6 +594,7 @@ void GraphAnalyze::RunFinishSlice () {
     verify_unflagged_ = 0;
     verify_crouch_ = 0;
     verify_bridged_ = 0;
+    verify_restored_.clear ();
     verify_before_ = CountConnected ();
 
     verify_backup_.clear ();
@@ -680,6 +681,12 @@ void GraphAnalyze::RunFinishSlice () {
         // else honest empty state, quota stays dead until a graph appears
       }
       else {
+        const int dropped = DropSpareRestored ();
+
+        if (dropped > 0) {
+          ctrl.Msg ("Link check: %d of the links put back are taken out again, the repair made a walkable way round them.", dropped);
+        }
+
         if (!graph.SaveGraphData ()) {
           ctrl.Msg ("Can't save analyzed graph. Internal error.");
         }
@@ -1556,22 +1563,29 @@ int GraphAnalyze::RestoreNeededLinks () {
       return graph.IsWalkable (a, b) || (b.z < a.z - 18.0f && graph.IsWalkableDrop (a, b));
     };
 
-    // the closest nodes of a side round a node, three at most (the walk is tried on them, the closest first)
-    auto closest = [&] (int at, const ystl::Array<bool> &side, int (&best)[3]) {
-      constexpr float kReach = 144.0f;
-      float dist[3] { kReach * kReach, kReach * kReach, kReach * kReach };
+    // the closest nodes of a side round a node, six at most (the walk is tried on them, the closest first); a difference of the height counts
+    // three times, the floor under a ledge is close in a straight line and was all the three first ones at the wall of dod_charlie
+    constexpr int kTries = 6;
 
-      best[0] = best[1] = best[2] = kInvalidNodeIndex;
+    auto closest = [&] (int at, const ystl::Array<bool> &side, int (&best)[kTries]) {
+      constexpr float kReach = 144.0f;
+      float dist[kTries] {};
+
+      for (int k = 0; k < kTries; ++k) {
+        dist[k] = kReach * kReach;
+        best[k] = kInvalidNodeIndex;
+      }
 
       for (int i = 0; i < n; ++i) {
         if (i == at || !side[static_cast<size_t> (i)] || !graph.Exists (i)) {
           continue;
         }
-        const float d = graph[i].origin.distance_sq (graph[at].origin);
+        const auto delta = graph[i].origin - graph[at].origin;
+        const float d = delta.x * delta.x + delta.y * delta.y + ystl::sqrf (delta.z * 3.0f);
 
-        for (int k = 0; k < 3; ++k) {
+        for (int k = 0; k < kTries; ++k) {
           if (d < dist[k]) {
-            for (int m = 2; m > k; --m) {
+            for (int m = kTries - 1; m > k; --m) {
               dist[m] = dist[m - 1];
               best[m] = best[m - 1];
             }
@@ -1587,7 +1601,7 @@ int GraphAnalyze::RestoreNeededLinks () {
       if (!graph.Exists (b)) {
         continue;
       }
-      int best[3] {};
+      int best[kTries] {};
 
       if (!forward[static_cast<size_t> (b)] && was_forward[static_cast<size_t> (b)]) {
         closest (b, forward, best);
@@ -1640,6 +1654,7 @@ int GraphAnalyze::RestoreNeededLinks () {
         continue;
       }
       graph.paths_[static_cast<size_t> (item.from)].links[item.slot] = verify_backup_[static_cast<size_t> (item.from)].links[item.slot];
+      verify_restored_.push (RestoredLink { graph[item.from].origin, graph[item.to].origin });
 
       item.done = true;
       progress = true;
@@ -1663,6 +1678,114 @@ int GraphAnalyze::RestoreNeededLinks () {
     }
   }
   return restored;
+}
+
+int GraphAnalyze::DropSpareRestored () {
+  // a link put back as the only way into a part of the graph (a wall at the point 881 of dod_charlie) stays after the repair has made the real
+  // way into that part: the bots took the shorter way through the wall and stood at it. Each such link is taken out once more and stays out
+  // when the reach of the graph both ways is the same without it
+  ystl::Array<bool> forward {}, backward {};
+
+  auto reach = [&] (int &forward_count, int &backward_count) {
+    graph.ComputeReachability (forward, backward);
+
+    forward_count = backward_count = 0;
+
+    for (int i = 0; i < graph.Length (); ++i) {
+      if (graph.Exists (i)) {
+        forward_count += forward[static_cast<size_t> (i)] ? 1 : 0;
+        backward_count += backward[static_cast<size_t> (i)] ? 1 : 0;
+      }
+    }
+  };
+  auto find = [] (const ystl::Vector &at) {
+    for (int i = 0; i < graph.Length (); ++i) {
+      if (graph.Exists (i) && graph[i].origin.distance_sq (at) < 1.0f) {
+        return i;
+      }
+    }
+    return static_cast<int> (kInvalidNodeIndex);
+  };
+  int forward_before = 0, backward_before = 0;
+  reach (forward_before, backward_before);
+
+  int dropped = 0;
+
+  for (const auto &item : verify_restored_) {
+    const int from = find (item.from);
+    const int to = find (item.to);
+
+    if (!graph.Exists (from) || !graph.Exists (to)) {
+      continue;
+    }
+
+    for (auto &link : graph.paths_[static_cast<size_t> (from)].links) {
+      if (link.index != to) {
+        continue;
+      }
+      const auto saved = link;
+
+      link.index = kInvalidNodeIndex;
+      link.distance = 0;
+      link.flags = 0;
+      link.velocity.clear ();
+
+      int forward_after = 0, backward_after = 0;
+      reach (forward_after, backward_after);
+
+      // the nodes cut off without the link get a walkable link from the closest reached nodes (the ledge next to the wall of dod_charlie
+      // had a flat step of 98 units with no link), the link stays out when that gives the reach back
+      if (forward_after < forward_before || backward_after < backward_before) {
+        ystl::Array<bool> forward_now {}, backward_now {};
+        forward_now.extend (forward);
+        backward_now.extend (backward);
+
+        for (int b = 0; b < graph.Length (); ++b) {
+          if (!graph.Exists (b)) {
+            continue;
+          }
+          const bool lost_in = !forward_now[static_cast<size_t> (b)];
+          const bool lost_out = !backward_now[static_cast<size_t> (b)];
+
+          if (!lost_in && !lost_out) {
+            continue;
+          }
+
+          for (int a = 0; a < graph.Length (); ++a) {
+            if (a == b || !graph.Exists (a)) {
+              continue;
+            }
+            const auto delta = graph[a].origin - graph[b].origin;
+
+            if (delta.length2d () > 128.0f || ystl::abs (delta.z) > 40.0f) {
+              continue;
+            }
+            const auto &pa = graph[a].origin;
+            const auto &pb = graph[b].origin;
+
+            if (lost_in && forward_now[static_cast<size_t> (a)] && !graph.IsConnected (a, b) && graph.IsWalkable (pa, pb) && LinkNodes (a, b)) {
+              ++verify_bridged_;
+            }
+
+            if (lost_out && backward_now[static_cast<size_t> (a)] && !graph.IsConnected (b, a) && graph.IsWalkable (pb, pa) && LinkNodes (b, a)) {
+              ++verify_bridged_;
+            }
+          }
+        }
+        reach (forward_after, backward_after);
+      }
+
+      if (forward_after < forward_before || backward_after < backward_before) {
+        link = saved;
+      }
+      else {
+        ++dropped;
+      }
+      break;
+    }
+  }
+  verify_restored_.clear ();
+  return dropped;
 }
 
 int GraphAnalyze::CountConnected () const {
