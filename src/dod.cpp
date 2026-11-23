@@ -467,7 +467,7 @@ void Bot::DodGrenade () {
     if (!game.IsNullEntity (enemy_)) {
       ystl::Vector point {};
 
-      if (DodGrenadeAim (enemy_->v.origin, point)) {
+      if (DodGrenadeAim (enemy_->v.origin + dod_gren_miss_, point)) {
         aim_flags_ |= AimFlags::Override;
         look_at_safe_ = point;
       }
@@ -535,12 +535,18 @@ void Bot::DodGrenade () {
   // not every chance is used; a machine gunner on the bipod or the sandbags does not move and is the one the grenade is for
   dod_gren_time_ = now + 1.0f;
 
-  if (!rg.chance (dod::IsDeployedGunner (enemy_) ? 85 : 35)) {
+  // the difficulty: a noob throws less often and further off the mark (up to 120 units), an expert throws at every gunner and puts the grenade at his feet
+  const int skill = DodSkill ();
+
+  if (!rg.chance (dod::IsDeployedGunner (enemy_) ? 55 + skill * 8 : 15 + skill * 6)) {
     return;
   }
+  const float miss = static_cast<float> (4 - skill) * 30.0f;
+  dod_gren_miss_ = ystl::Vector (rg (-miss, miss), rg (-miss, miss), 0.0f);
+
   ystl::Vector point {};
 
-  if (!DodGrenadeAim (enemy_->v.origin, point)) {
+  if (!DodGrenadeAim (enemy_->v.origin + dod_gren_miss_, point)) {
     return;
   }
   SelectDodWeapon (id);
@@ -566,6 +572,9 @@ void Bot::DodAvoidGrenade () {
     edict_t *threat = nullptr;
     float threat_distance = kInfiniteDistance;
 
+    // the difficulty: a noob sees the grenade at his feet later (the fuse is 5 seconds, he notices it up to 1.6 s late), an expert at once
+    const float notice = 5.0f - static_cast<float> (4 - DodSkill ()) * 0.4f;
+
     for (const auto &grenade : game_state.GetActiveGrenades ()) {
       if (grenade.kind != GrenadeKind::Explosive || (grenade.ent->v.effects & EF_NODRAW)) {
         continue;
@@ -574,7 +583,7 @@ void Bot::DodAvoidGrenade () {
       const float distance = grenade.ent->v.origin.distance (pev->origin);
 
       // too late to run when less than 0.4 s is left, the blast reaches about 300 units
-      if (left > 0.4f && distance < 300.0f && distance < threat_distance) {
+      if (left > 0.4f && left < notice && distance < 300.0f && distance < threat_distance) {
         threat = grenade.ent;
         threat_distance = distance;
       }
@@ -1104,7 +1113,9 @@ void Bot::FireWeapons () {
       return;
     }
     pev->button |= IN_ATTACK;
-    shoot_time_ = now + held->fire_delay + rg (0.0f, 0.5f);
+
+    // the difficulty: a noob takes longer between the rockets (up to 0.8 s more), the aim at a breakable is checked before, so the shot itself is not worse
+    shoot_time_ = now + held->fire_delay + rg (0.0f, 0.5f) + static_cast<float> (4 - DodSkill ()) * 0.2f;
     dod_last_shot_ = now;
 
     // the matches of the tests tell the rockets fired at the breakables

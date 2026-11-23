@@ -234,6 +234,11 @@ private:
   void SelectDodWeapon (int id);
   int DodChooseWeapon (float distance) const;
   int DodOwnedOfRole (DodRole role) const;
+
+  // the difficulty of the bot for the tactics of day of defeat: 0 noob .. 4 expert
+  int DodSkill () const {
+    return ystl::clamp (ystl::to_underlying (difficulty_), 0, 4);
+  }
   int DodAmmoReserve (int id) const;
   bool IsDodMgDeployed () const;
   bool IsDodScoped () const;

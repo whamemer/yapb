@@ -224,7 +224,14 @@ void Bot::DodNestWatch () {
   }
 
   if (dod_nest_version_ != dod::NestVersion ()) {
-    DodNestReroute ();
+    // the difficulty: a noob often walks on into the field of fire of a new nest (40% look for another way), an expert always does
+    // (the same answer for the bot until the nests change: the reroute may wait for the planner and come back here at the next think)
+    if (static_cast<int> ((static_cast<uint32_t> (dod::NestVersion ()) * 2654435761u + static_cast<uint32_t> (game.IndexOfEntity (Ent ())) * 40503u) % 100u) >= 40 + DodSkill () * 15) {
+      dod_nest_version_ = dod::NestVersion ();
+    }
+    else {
+      DodNestReroute ();
+    }
   }
 }
 

@@ -2102,7 +2102,8 @@ int Bot::DodRoleGoal () {
       }
     }
     // what the bots learned about the spot: the enemy comes and dies there (cheaper, down to -300), or nobody comes and the bots are killed (dearer, up to +180)
-    const float cost = band + aim_cost + pev->origin.distance (spot.origin) * 0.15f + rg (0.0f, 250.0f) - (spot.kind == DodSpotKind::Sandbag ? 300.0f : 0.0f) + dod::SpotValueCost (s, side);
+    // (the difficulty: the chance of the choice grows for a noob, up to 850 units more, he takes a worse spot more often)
+    const float cost = band + aim_cost + pev->origin.distance (spot.origin) * 0.15f + rg (0.0f, 250.0f + static_cast<float> (4 - DodSkill ()) * 150.0f) - (spot.kind == DodSpotKind::Sandbag ? 300.0f : 0.0f) + dod::SpotValueCost (s, side);
 
     int at = count;
 
@@ -2463,7 +2464,7 @@ int Bot::DodFindGoal () {
     const auto &spawn = dod::SpawnCenter (side);
 
     if (!trip && flank && !spawn.empty () && pev->origin.distance (spawn) < 1200.0f && pev->origin.distance (dod::PointCenter (points[best])) > 1500.0f &&
-        rg.chance (45)) {
+        rg.chance (25 + DodSkill () * 10)) { // the difficulty: a noob goes round in a quarter of the cases, an expert in two thirds
       dod_flank_ = 1;
       dod_via_ = flank->via;
       dod_flank_point_ = best;
