@@ -18,7 +18,7 @@ The bot wraps the server library of the game, Metamod is not needed:
 ### The game
 * Day of Defeat is the only game of the fork. The code of Counter-Strike is cut out: the economy and the buy menus, the bomb, the hostages, the vip, the radio and the chatter, the game modes (csdm, zombie and so on), the weapon table, the network messages, the skins, the mode walls and the double jump.
 * The teams are the allies (the americans or the british) and the axis, numbered the way the game numbers them in the commands (`1` allies, `2` axis).
-* The class is chosen by the role the team lacks (riflemen, assault, machine gunners, snipers, launchers) within the class limits of the server, and changed after several deaths in a row.
+* The class is chosen by the role the team lacks (riflemen, assault, machine gunners, snipers, launchers) within the class limits of the server, and changed after several deaths in a row. A team that has a target to break takes a quarter of its players as launchers, two at least.
 * The start and the end of a round come from the messages of the game (`RoundState`, `TimerStatus`); the respawn comes in waves, as in the game. There are no round time cvars.
 
 ### The weapons and the movement
@@ -98,7 +98,7 @@ The levels between go evenly. The objectives (the capture, the charges, the docu
 ### Игра
 * Единственная игра форка — Day of Defeat. Код Counter-Strike вырезан: экономика и меню покупки, бомба, заложники, vip, радио и chatter, игровые режимы (csdm, zombie и прочие), таблица оружия, сетевые сообщения, скины, стены режимов и двойной прыжок.
 * Команды — союзники (американцы или британцы) и ось, с номерами, как в командах игры (`1` союзники, `2` ось).
-* Класс выбирается по роли, которой не хватает команде (стрелки, штурмовики, пулемётчики, снайперы, гранатомётчики), в пределах лимитов сервера, и меняется после нескольких смертей подряд.
+* Класс выбирается по роли, которой не хватает команде (стрелки, штурмовики, пулемётчики, снайперы, гранатомётчики), в пределах лимитов сервера, и меняется после нескольких смертей подряд. Команда, которой нужно разрушить цель, берёт гранатомётчиками четверть игроков, но не меньше двух.
 * Начало и конец раунда берутся из сообщений игры (`RoundState`, `TimerStatus`); возрождение идёт волнами, как в игре. Кваров времени раунда нет.
 
 ### Оружие и движение
