@@ -745,7 +745,21 @@ void dod::BuildObjectives () {
         destroy.point = p;
         destroy.side = relay.side;
         destroy.sonic = (brk.flags & 512) != 0;
-        destroy.group.assign (brk.group.chars ());
+
+        // the group of a charge that no object of the map carries is no group: the breakables of the tanks of dod_zalec name the group axisbomb, the map has
+        // no object of it, and the tanks are blown by the rockets and the grenades of the allies (the bots waited for a carrier that never came)
+        bool carried = false;
+
+        for (const auto &object : g_pending_objects) {
+          if (!game.IsNullEntity (object.ent) && !brk.group.empty () && strcmp (object.group.chars (), brk.group.chars ()) == 0) {
+            carried = true;
+            break;
+          }
+        }
+
+        if (carried) {
+          destroy.group.assign (brk.group.chars ());
+        }
 
         // a breakable blown by a charge is the area of the group of the charge: the carrier of the side that gets the point touches it, the
         // others fetch the charges, the whole carrying of the objects works for it

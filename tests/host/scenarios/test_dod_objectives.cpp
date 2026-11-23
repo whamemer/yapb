@@ -54,6 +54,7 @@ TEST_CASE ("unit/dod_objectives") {
   auto *breakable = engine.SpawnEntity ("func_breakable");
   feed (breakable, "func_breakable", "target", "tank_offmulti");
   feed (breakable, "func_breakable", "spawnflags", "544");
+  feed (breakable, "func_breakable", "capobj_group", "axisbomb"); // (dod_zalec: a group of a charge that no object of the map carries)
   breakable->v.solid = SOLID_BSP;
 
   // a breakable that fires something else gives no point
@@ -145,6 +146,8 @@ TEST_CASE ("unit/dod_objectives") {
   CHECK (destroys[0].point == tank);
   CHECK (destroys[0].side == 2);
   CHECK (destroys[0].sonic);
+  CHECK (destroys[0].group.empty ());
+  CHECK (points[tank].group.empty ());
   CHECK (points[tank].destroy == 0);
   CHECK (points[flag].destroy == -1);
   CHECK (points[tank].default_owner == 1);
