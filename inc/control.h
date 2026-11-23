@@ -131,7 +131,6 @@ private:
   CommandResult CmdKickBots ();
   CommandResult CmdKillBots ();
   CommandResult CmdFill ();
-  CommandResult CmdVote ();
   CommandResult CmdFun ();
   CommandResult CmdVersion ();
   CommandResult CmdDodPoints ();

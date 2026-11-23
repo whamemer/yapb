@@ -151,9 +151,6 @@ struct TasksHook {
   static ystl::CountdownTimer &NextCampTimer (Bot &bot) {
     return bot.next_camp_dir_timer_;
   }
-  static ystl::CountdownTimer &KnifeTimer (Bot &bot) {
-    return bot.knife_attack_timer_;
-  }
   static ystl::CountdownTimer &SniperStopTimer (Bot &bot) {
     return bot.sniper_stop_timer_;
   }
@@ -789,29 +786,6 @@ TEST_CASE ("unit/tasks_guard") {
   bot->pev->v_angle = ystl::Vector (0.0f, 0.0f, 0.0f);
   bot->team_ = Team::Axis;
   bot->pev->maxspeed = 270.0f;
-
-  // knife rushers slash on the move when the timer lapses (the random swings are off by default)...
-  cv_random_knife_attacks.Set (1);
-  bot->weapon_type_ = WeaponType::Melee;
-  TasksHook::SetLastEnemy (*bot, nullptr);
-  TasksHook::SetEnemy (*bot, nullptr);
-  TasksHook::KnifeTimer (*bot).invalidate ();
-  TasksHook::Rng (*bot).force_chance (true);
-  bot->ClearTasks ();
-  TasksHook::Execute (*bot);
-  CHECK (!!(bot->pev->button & IN_ATTACK));
-  bot->pev->button = 0;
-
-  // ...and stab otherwise...
-  TasksHook::Rng (*bot).force_chance (false);
-  TasksHook::KnifeTimer (*bot).invalidate ();
-  bot->ClearTasks ();
-  TasksHook::Execute (*bot);
-  CHECK (!!(bot->pev->button & IN_ATTACK2));
-  bot->pev->button = 0;
-  TasksHook::Rng (*bot).clear_forced ();
-  cv_random_knife_attacks.Revert ();
-  bot->weapon_type_ = WeaponType::Rifle;
 
   // low clips request a reload on the walk...
   bot->weapon_type_ = WeaponType::Rifle;

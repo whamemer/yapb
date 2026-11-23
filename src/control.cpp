@@ -138,26 +138,6 @@ CommandResult Control::CmdFill () {
   return CommandResult::Handled;
 }
 
-CommandResult Control::CmdVote () {
-  enum args {
-    alias = 1,
-    mapid
-  };
-
-  if (!HasArg (mapid)) {
-    return CommandResult::BadFormat;
-  }
-  const int map_id = Arg<int> (mapid);
-
-  // loop through all players
-  for (auto &bot : bots) {
-    bot.vote_map_ = map_id;
-  }
-  Msg ("All dead bots will vote for map #%d.", map_id);
-
-  return CommandResult::Handled;
-}
-
 CommandResult Control::CmdFun () {
   enum args {
     alias = 1,
@@ -3365,7 +3345,6 @@ void Control::RegisterCommands () {
   cmds_.emplace ("fill/fillserver", "fill [team] [count] [difficulty] [personality]", "Fill the server (add bots) with specified parameters.",
     &Control::CmdFill);
 
-  cmds_.emplace ("vote/votemap", "vote [map_id]", "Forces all the bots to vote for the specified map.", &Control::CmdVote);
 
 
   cmds_.emplace ("fun/funmode/omg", "fun [imsober|tronisback|itsnewyear|imhaunted|itstoodark|stonedagain|imonmars]",

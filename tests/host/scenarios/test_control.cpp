@@ -250,11 +250,6 @@ TEST_CASE ("unit/control_cmds") {
   CHECK (PrintedSince (engine, mark, "Incorrect usage"));
 
   mark = PrintMark (engine);
-  RunCmd (engine, { "yb", "vote" });
-  DrainPrints (engine);
-  CHECK (PrintedSince (engine, mark, "Incorrect usage"));
-
-  mark = PrintMark (engine);
   RunCmd (engine, { "yb", "fun" });
   DrainPrints (engine);
   CHECK (PrintedSince (engine, mark, "Incorrect usage"));
@@ -271,19 +266,6 @@ TEST_CASE ("unit/control_cmds") {
 
   RunCmd (engine, { "yb", "fill", "1" });
   HOST_REQUIRE (testhost::PumpBots (engine, 2));
-
-  mark = PrintMark (engine);
-  RunCmd (engine, { "yb", "vote", "3" });
-  DrainPrints (engine);
-  CHECK (PrintedSince (engine, mark, "vote for map #3"));
-
-  bool all_voted = true;
-
-  bots.ForEach ([&] (Bot *bot) {
-    all_voted = all_voted && bot->vote_map_ == 3;
-    return false;
-  });
-  CHECK (all_voted);
 
   // ...the fun mode applies...
   mark = PrintMark (engine);

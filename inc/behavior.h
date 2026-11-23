@@ -131,7 +131,6 @@ protected:
   ystl::CountdownTimer heavy_timer_ {}; // is it time to execute heavy-weight functions
   float prev_speed_ {}; // speed some frames before
   float previous_think_time_ {}; // time bot last thinked
-  ystl::CountdownTimer knife_attack_timer_ {}; // time to rush with knife (at the beginning of the round)
   ystl::CountdownTimer cover_search_timer_ {}; // cooldown before next seek cover attempt
   ystl::CountdownTimer sound_update_timer_ {}; // time to update the sound
   ystl::IntervalTimer heard_sound_timer_ {}; // last time noise is heard

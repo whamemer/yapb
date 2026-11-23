@@ -903,12 +903,11 @@ void Bot::Update () {
     UpdateTeamJoin (); // select team & class
   }
   else if (!is_alive_) {
-    // we got a teamkiller? vote him away
+    // a human of the team killed the bot: with yb_tkpunish 2 he is slain (day of defeat has no vote of a player by his number, the vote of the
+    // server is a menu of its own, so the bot does not vote)
     if (vote_kick_index_ != last_vote_kick_ && cv_tkpunish) {
-      IssueCommand ("vote %d", vote_kick_index_);
       last_vote_kick_ = vote_kick_index_;
 
-      // if bot tk punishment is enabled slay the tk
       if (cv_tkpunish.As<int> () != 2 || game.IsFakeClientEntity (game.EntityOfIndex (vote_kick_index_))) {
         return;
       }
@@ -918,12 +917,6 @@ void Bot::Update () {
         ++killer->v.frags;
         MDLL_ClientKill (killer);
       }
-    }
-
-    // host wants us to kick someone
-    else if (vote_map_ != 0) {
-      IssueCommand ("votemap %d", vote_map_);
-      vote_map_ = 0;
     }
   }
   else if (IsMoveAllowed () && MaxSpeed () >= 10.0f && !cv_freeze_bots && !graph.HasChanged ()) {
@@ -1694,7 +1687,8 @@ float Bot::GetShiftSpeed () {
 
     return MaxSpeed ();
   }
-  return MaxSpeed () * 0.4f;
+  // day of defeat: the steps are heard from 81 units a second (PM_UpdateStepSound), the walk stays under it
+  return ystl::min (MaxSpeed () * 0.4f, 75.0f);
 }
 
 void Bot::DecideFollowUser () {

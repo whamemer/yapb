@@ -769,9 +769,8 @@ public:
   float play_server_time_ {}; // time bot spent in the game
 
   int retry_join_ {}; // retry count for choosing team/class
-  int vote_kick_index_ {}; // index of player to vote against
-  int last_vote_kick_ {}; // last index
-  int vote_map_ {}; // number of map to vote for
+  int vote_kick_index_ {}; // the human of the team who killed the bot (yb_tkpunish)
+  int last_vote_kick_ {}; // the last one punished
   Team team_ {}; // bot team
 
   bool is_alive_ {}; // has the player been killed or has he just respawned

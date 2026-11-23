@@ -708,61 +708,6 @@ void Manager::MaintainLeaders () {
   }
 }
 
-void Manager::MaintainRoundRestart () {
-  if (!cv_first_human_restart || !game.IsDedicatedServer ()) {
-    return;
-  }
-  const int total_humans = GetHumansCount (true);
-  const int total_bots = GetBotCount ();
-
-  if (total_humans > 0 && num_previous_players_ == 0 && total_humans == 1 && total_bots > 0 && !game_state.IsResetHud ()) {
-
-    static ConVarRef sv_restartround ("sv_restartround");
-
-    if (sv_restartround.Exists ()) {
-      sv_restartround.Set ("1");
-    }
-  }
-  num_previous_players_ = total_humans;
-  game_state.SetResetHud (false);
-}
-
-void Manager::MaintainAutoKill () {
-  const float kill_delay = cv_autokill_delay.As<float> ();
-
-  if (kill_delay < 1.0f || game_state.IsRoundOver ()) {
-    return;
-  }
-
-  // check if we're reached the delay, so kill out bots
-  if (auto_kill_timer_.started () && auto_kill_timer_.elapsed ()) {
-    KillAllBots (Team::Invalid, true);
-    auto_kill_timer_.invalidate ();
-
-    return;
-  }
-  int alive_bots = 0;
-
-  const int total_humans = GetHumansCount (true); // we're ignore spectators intentionally
-
-  // if we're have no humans in teams do not bother to proceed
-  if (!total_humans) {
-    return;
-  }
-
-  for (const auto &bot : bots_) {
-    if (bot.is_alive_) {
-      ++alive_bots;
-    }
-  }
-  const int alive_humans = GetAliveHumansCount ();
-
-  // check if we're have no alive players and some alive bots, and start autokill timer
-  if (!alive_humans && alive_bots > 0 && !auto_kill_timer_.started ()) {
-    auto_kill_timer_.start (kill_delay);
-  }
-}
-
 void Manager::Reset () {
   last_chat_timer_.invalidate ();
 }
@@ -1877,7 +1822,6 @@ void Bot::NewRound () {
   last_damage_type_ = -1;
   vote_kick_index_ = 0;
   last_vote_kick_ = 0;
-  vote_map_ = 0;
   try_open_door_ = 0;
 
   aim_flags_ = AimFlags::Invalid;
@@ -1935,7 +1879,6 @@ void Bot::NewRound () {
     dod_clip_ = 0;
   }
 
-  knife_attack_timer_.start (rg (1.3f, 2.6f));
 
 
   fall_down_timer_.invalidate ();
@@ -2209,7 +2152,6 @@ void Manager::InitRound () {
 
   graph.ClearVisited ();
 
-  auto_kill_timer_.invalidate ();
   enemy_spotted_ = false;
 
   practice.Update (); // update practice data on round start

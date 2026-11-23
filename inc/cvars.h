@@ -353,7 +353,7 @@ inline ConVar cv_object_pickup_radius {
   {
     .name = "object_pickup_radius",
     .value = "450.0",
-    .info = "The radius within which the bot searches the world for new objects, items, and weapons.",
+    .info = "The radius within which the bot looks for a button to press on its way (the only object the bots of day of defeat pick up).",
     .bounded = true,
     .min = 64.0f,
     .max = 1024.0f,
@@ -460,26 +460,6 @@ inline ConVar cv_think_fps_disable {
     .min = 0.0f,
     .max = 1.0f,
     .type = Var::Xash3D,
-  }
-};
-
-inline ConVar cv_autokill_delay {
-  {
-    .name = "autokill_delay",
-    .value = "0.0",
-    .info = "Specifies the amount of time in seconds after which bots will be killed if no humans are left alive.",
-    .bounded = true,
-    .min = 0.0f,
-    .max = 90.0f,
-  }
-};
-
-inline ConVar cv_first_human_restart {
-  {
-    .name = "first_human_restart",
-    .value = "0",
-    .info = "Restart the game if the first human player joins a bot game.",
-    .bounded = true,
   }
 };
 
@@ -833,15 +813,6 @@ inline ConVar cv_camping_time_max {
     .bounded = true,
     .min = 15.0f,
     .max = 120.0f,
-  }
-};
-
-inline ConVar cv_random_knife_attacks {
-  {
-    .name = "random_knife_attacks",
-    .value = "0",
-    .info = "Allows or disallows the ability for random knife attacks when the bot is rushing and no enemy is nearby.",
-    .bounded = true,
   }
 };
 

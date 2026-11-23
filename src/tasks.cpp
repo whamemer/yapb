@@ -346,18 +346,6 @@ void Bot::TaskNormal () {
     }
   }
 
-  // bots rushing with knife, when have no enemy (thanks for idea to nicebot project)
-  if (cv_random_knife_attacks && UsesKnife () && !game.IsAliveEntity (last_enemy_) && game.IsNullEntity (enemy_) &&
-      knife_attack_timer_.elapsed () && NumFriendsNear (pev->origin, 96.0f) == 0) {
-
-    if (rg.chance (40)) {
-      pev->button |= IN_ATTACK;
-    }
-    else {
-      pev->button |= IN_ATTACK2;
-    }
-    knife_attack_timer_.start (rg (2.5f, 6.0f));
-  }
   // reached the destination (goal) node?
   if (UpdateNavigation ()) {
     CompleteTask ();

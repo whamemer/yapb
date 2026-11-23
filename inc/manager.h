@@ -61,13 +61,11 @@ public:
 
 private:
   ystl::CountdownTimer difficulty_balance_timer_ {}; // time to balance difficulties ?
-  ystl::CountdownTimer auto_kill_timer_ {}; // time to kill all the bots ?
   ystl::CountdownTimer maintain_timer_ {}; // time to maintain bot creation
   ystl::CountdownTimer quota_maintain_timer_ {}; // time to maintain bot quota
   ystl::IntervalTimer last_chat_timer_ {}; // global chat time timestamp
 
   Difficulty last_difficulty_ {}; // last bots difficulty
-  int num_previous_players_ {}; // number of players in game im previous player check
 
   bool enemy_spotted_ {}; // any bot has spotted an enemy this round ?
 
@@ -156,9 +154,7 @@ public:
   void KickFromTeam (Team team, bool remove_all = false);
   void KillAllBots (Team team = Team::Invalid, bool silent = false);
   void MaintainQuota ();
-  void MaintainAutoKill ();
   void MaintainLeaders ();
-  void MaintainRoundRestart ();
   void InitQuota ();
   void InitRound ();
   void DecrementQuota (int by = 1);

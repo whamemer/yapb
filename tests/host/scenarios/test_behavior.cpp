@@ -1509,7 +1509,7 @@ TEST_CASE ("unit/behavior_lifecycle") {
   CHECK (BehaviorHook::Move (*bot) == 0.0f);
   bot->SetMoveAllowed (true);
 
-  // ...dead boots vote team killers away...
+  // ...dead bots note the team killer, with no vote of counter-strike (day of defeat has none by the number of a player)...
   bot->pev->health = 0.0f;
   bot->pev->deadflag = DEAD_DEAD;
   clients.Update ();
@@ -1521,7 +1521,7 @@ TEST_CASE ("unit/behavior_lifecycle") {
   const int vote_base = testhost::GameCalls (gamedll, "ClientCommand");
   BehaviorHook::Update (*bot);
   CHECK (bot->last_vote_kick_ == 3);
-  CHECK (testhost::GameCalls (gamedll, "ClientCommand") - vote_base == 1);
+  CHECK (testhost::GameCalls (gamedll, "ClientCommand") == vote_base);
 
   // ...proven killers eat a frag and a slay...
   const int human_idx = game.IndexOfEntity (mate);
@@ -1532,13 +1532,6 @@ TEST_CASE ("unit/behavior_lifecycle") {
   BehaviorHook::Update (*bot);
   CHECK (mate->v.frags == frags_before + 1.0f);
   cv_tkpunish.Set (tk_keep);
-
-  // ...map votes go out on their own channel...
-  bot->vote_map_ = 7;
-  const int map_base = testhost::GameCalls (gamedll, "ClientCommand");
-  BehaviorHook::Update (*bot);
-  CHECK (bot->vote_map_ == 0);
-  CHECK (testhost::GameCalls (gamedll, "ClientCommand") - map_base == 1);
 
   // ...parade rest stares and greets...
   bot->pev->health = 100.0f;

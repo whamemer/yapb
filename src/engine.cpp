@@ -968,9 +968,6 @@ void Game::SlowFrame () {
     // ensure the server admin is confident about features he's using
     EnsureHealthyGameEnvironment ();
 
-    // maintain round restart for first human join
-    bots.MaintainRoundRestart ();
-
     // update next update time
     half_second_timer_.start (next_update * 0.25f);
   }
@@ -982,9 +979,6 @@ void Game::SlowFrame () {
 
   // update bot difficulties to newly selected from cvar
   bots.UpdateBotDifficulties ();
-
-  // check if we're need to autokill bots
-  bots.MaintainAutoKill ();
 
   // maintain leaders selection upon round start
   bots.MaintainLeaders ();
