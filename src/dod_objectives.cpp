@@ -3124,8 +3124,20 @@ bool Bot::DodDestroyStep () {
   move_speed_ = 0.0f;
   strafe_speed_ = 0.0f;
 
-  // a rocket flies straight: it is fired when the aim is on the breakable (0.96 was 16 degrees off, the low hull of a tank was missed)
-  if (util.ViewDot (Ent (), center) >= 0.995f) {
+  // a rocket flies straight: it is fired when the aim is on the breakable (0.96 was 16 degrees off, the low hull of a tank was missed), or when the line of the view
+  // runs into the breakable away from its top and bottom edges (a tank at 500 units is 15 degrees wide: the bot aimed for the center to 6 degrees and was shot meanwhile)
+  bool on_target = util.ViewDot (Ent (), center) >= 0.995f;
+
+  if (!on_target) {
+    const auto eyes = GetEyesPos ();
+    Trace::Result view {};
+
+    trace.Line (eyes, eyes + pev->v_angle.forward () * (eyes.distance (center) + 128.0f), TraceIgnore::Monsters, Ent (), &view);
+
+    on_target = view.hit == destroy.ent && view.end_pos.z > destroy.ent->v.absmin.z + 12.0f && view.end_pos.z < destroy.ent->v.absmax.z - 12.0f;
+  }
+
+  if (on_target) {
     wants_to_fire_ = true;
     shoot_time_ = game.Time ();
 
