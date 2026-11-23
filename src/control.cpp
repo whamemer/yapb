@@ -421,9 +421,9 @@ CommandResult Control::CmdDodReport () {
           break;
         }
       }
-      Msg ("   %3d x  node %d -> %d (%.0f %.0f %.0f -> %.0f %.0f %.0f), %.0f units, rise %+.0f, %s, %s, last at %.0f %.0f %.0f, goal node %d, %.0f s ago", item.count, item.from, item.to, a.x, a.y,
-        a.z, b.x, b.y, b.z, a.distance (b), b.z - a.z, kind, graph.IsWalkable (a, b) ? "a player walks it" : "a player CANNOT walk it", item.at.x, item.at.y, item.at.z, item.goal,
-        game.Time () - item.time);
+      Msg ("   %3d x  node %d -> %d (%.0f %.0f %.0f -> %.0f %.0f %.0f), %.0f units, rise %+.0f, %s, %s, last at %.0f %.0f %.0f, goal node %d, %.0f s ago (%s)", item.count, item.from, item.to, a.x,
+        a.y, a.z, b.x, b.y, b.z, a.distance (b), b.z - a.z, kind, graph.IsWalkable (a, b) ? "a player walks it" : "a player CANNOT walk it", item.at.x, item.at.y, item.at.z, item.goal,
+        game.Time () - item.time, item.state);
     }
   }
 

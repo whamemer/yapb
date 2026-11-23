@@ -900,7 +900,12 @@ void Bot::DodProne () {
 void Bot::DodSprint () {
   // the speed key of the client is the run button of the server: 330 instead of 220, and 30 stamina points go every second; the bot uses it
   // for the long ways when nobody is around (from 75 points of stamina down to 30) and to run away from a grenade
+  const float now = game.Time ();
   const float stamina = pev->fuser4;
+
+  // a sprint broken off for a moment (a duck under a beam, a step, a slow turn at a node, a prop on the way) goes on when the way is clear again: the 75 points of a new
+  // start were asked after every such moment, and with 30 points spent a second the bot did not sprint again until the stamina grew back (it sprinted on the straights only)
+  const bool running = dod_sprint_ || now < dod_sprint_grace_;
   const bool fleeing = game.Time () < dod_flee_until_;
   bool want = false;
 
@@ -911,11 +916,15 @@ void Bot::DodSprint () {
       want = stamina > 15.0f;
     }
     else if (game.IsNullEntity (enemy_) && !has_flag (states_, Sense::SeeingEnemy) && !has_flag (states_, Sense::SuspectEnemy)) {
-      want = dod_sprint_ ? stamina > 30.0f : stamina > 75.0f;
+      want = running ? stamina > 30.0f : stamina > 75.0f;
     }
     else if (dod_dash_ && !game.IsNullEntity (enemy_) && pev->origin.distance (enemy_->v.origin) > 450.0f) {
-      want = dod_sprint_ ? stamina > 20.0f : stamina > 50.0f; // the dash to a control point past the far enemies
+      want = running ? stamina > 20.0f : stamina > 50.0f; // the dash to a control point past the far enemies
     }
+  }
+
+  if (want) {
+    dod_sprint_grace_ = now + 1.5f;
   }
   dod_sprint_ = want;
 

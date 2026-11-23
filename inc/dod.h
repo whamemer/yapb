@@ -131,6 +131,7 @@ struct DodStuckLink {
   int goal { -1 };
   float time {};
   ystl::Vector at {};
+  char state[96] {}; // what the bot did at the last stand (the duck, the speed key, the stance), for the report
 };
 
 // a turn back: a bot that was on its way to a goal and got another goal in the opposite direction before it came near the first one;
@@ -307,7 +308,7 @@ bool NeedsLaunchers (int side);
 int DestroyCandidates (int destroy, int *nodes, int capacity);
 
 // the stands of the bots (bots that stood still for five seconds and more on the way): the places are counted by the link of the graph, the report lists the worst ones
-void NoteStuck (int from, int to, const ystl::Vector &at, int goal);
+void NoteStuck (int from, int to, const ystl::Vector &at, int goal, const char *state = "");
 const ystl::Array<DodStuckLink> &StuckLinks ();
 int StuckTotal ();
 

@@ -1108,7 +1108,7 @@ int dod::TripTotal () {
   return g_trip_total;
 }
 
-void dod::NoteStuck (int from, int to, const ystl::Vector &at, int goal) {
+void dod::NoteStuck (int from, int to, const ystl::Vector &at, int goal, const char *state) {
   constexpr int kKeep = 400;
 
   ++g_stuck_total;
@@ -1125,6 +1125,7 @@ void dod::NoteStuck (int from, int to, const ystl::Vector &at, int goal) {
       item.goal = goal;
       item.time = game.Time ();
       item.at = at;
+      ystl::strings.copy (item.state, state, sizeof (item.state));
 
       return;
     }
@@ -1137,6 +1138,7 @@ void dod::NoteStuck (int from, int to, const ystl::Vector &at, int goal) {
   link.goal = goal;
   link.time = game.Time ();
   link.at = at;
+  ystl::strings.copy (link.state, state, sizeof (link.state));
 
   if (g_stuck.size<int> () < kKeep) {
     g_stuck.push (link);
@@ -2800,7 +2802,13 @@ void Bot::DodTrackProgress () {
   if (dod_idle_ > 5.0f && !dod_idle_noted_) {
     dod_idle_noted_ = true;
 
-    dod::NoteStuck (previous_nodes_[0], current_node_index_, pev->origin, chosen_goal_index_);
+    // what the bot does at the stand: a link walked crouching is stood on when the bot does not duck
+    char state[96] {};
+    snprintf (state, sizeof (state), "%s, duck key %s, %s, speed %.0f, stance %d, node to %s", (pev->flags & FL_DUCKING) ? "ducked" : "standing",
+      ((pev->button | pev->oldbuttons) & IN_DUCK) ? "down" : "up", dod_sprint_ ? "sprint" : "run", static_cast<double> (move_speed_), pev->iuser3,
+      graph.Exists (current_node_index_) && has_flag (graph[current_node_index_].flags, NodeFlag::Crouch) ? "crouch" : "plain");
+
+    dod::NoteStuck (previous_nodes_[0], current_node_index_, pev->origin, chosen_goal_index_, state);
   }
 }
 
