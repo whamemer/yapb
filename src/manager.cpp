@@ -297,11 +297,52 @@ void Manager::OnClanReady (ystl::StringRef signal) {
   }
 }
 
+void Manager::OnClanWarmup () {
+  clan_warmup_time_ = game.Time ();
+}
+
 void Manager::UpdateClanReady () {
+  const float now = game.Time ();
+
+  // the clock of the engine starts anew with every map
+  if (clan_warmup_time_ > now || clan_ready_time_ > now) {
+    clan_warmup_time_ = clan_ready_time_ = 0.0f;
+  }
+
+  // the warmup of a server with bots only: the ask for the ready signal is made by the bots (mp_clan_readyrestart, what an admin types), when both teams have
+  // a bot to answer it and the bots have had the time to spawn; a human on the server decides it himself
+  if (clan_warmup_time_ > 0.0f && now - clan_warmup_time_ > 10.0f) {
+    bool human = false;
+    bool sides[2] {};
+
+    for (const auto &client : clients) {
+      if (client.IsUsed () && client.IsHuman ()) {
+        human = true;
+        break;
+      }
+    }
+
+    for (const auto &bot : bots_) {
+      if (bot.team_ == Team::Allies) {
+        sides[0] = true;
+      }
+      else if (bot.team_ == Team::Axis) {
+        sides[1] = true;
+      }
+    }
+
+    if (human || engfuncs.pfnCVarGetFloat ("mp_clan_match") <= 0.0f) {
+      clan_warmup_time_ = 0.0f;
+    }
+    else if (sides[0] && sides[1]) {
+      engfuncs.pfnCVarSetFloat ("mp_clan_readyrestart", 1.0f);
+      clan_warmup_time_ = 0.0f;
+    }
+  }
+
   if (clan_ready_time_ <= 0.0f) {
     return;
   }
-  const float now = game.Time ();
 
   // the ask is answered or forgotten after two minutes (the server asks again for the next restart)
   if (now - clan_ready_time_ > 120.0f) {

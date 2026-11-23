@@ -99,6 +99,10 @@ private:
   float clan_ready_said_[2] {}; // when a bot said it for the allies (0) and the axis (1)
   float clan_ready_delay_[2] {}; // how long the bots of a side wait first
 
+  // the warmup of the clan match (mp_clan_match turned on, at the start of the server too, or mp_clan_match_warmup): the server waits for an admin to
+  // ask for the ready signal (mp_clan_readyrestart); with no human on the server nobody would ask, so the bots ask it themselves after a while
+  float clan_warmup_time_ {}; // when the server started the warmup (the center message #clan_warmup_rules), 0 when it is not waiting
+
   // day of defeat: the voice menu a player opened last (1..3) and when: the choice in it is the next menuselect, and the server turns it into the voice command S + 9 * (menu - 1)
   int voice_menu_[kGameMaxPlayers] {};
   float voice_menu_time_[kGameMaxPlayers] {};
@@ -130,6 +134,7 @@ public:
 
   // the server asked the teams for the ready signal (the clan match of day of defeat); the bots answer for the teams that have no human
   void OnClanReady (ystl::StringRef signal);
+  void OnClanWarmup ();
   void UpdateClanReady ();
 
   // day of defeat: the voice commands of the players mean orders for the bots near them (follow, backup, hold, fall back, go), a bot that needs help calls for backup the same way

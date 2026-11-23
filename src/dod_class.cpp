@@ -321,6 +321,11 @@ void MessageDispatch::NetMsgDodTextMsg () {
     return;
   }
 
+  if (ystl::StringRef (args_[msg].chars_) == "#clan_warmup_rules") {
+    bots.OnClanWarmup ();
+    return;
+  }
+
   if (!bot_) {
     return;
   }

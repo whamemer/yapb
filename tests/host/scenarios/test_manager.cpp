@@ -376,6 +376,59 @@ TEST_CASE ("unit/manager_clan_ready") {
 
 }
 
+TEST_CASE ("unit/manager_clan_warmup") {
+  // the clan match turned on (or a server started with it) goes to the warmup and waits for an admin to ask for the ready signal; on a server with bots only
+  // the bots ask it themselves (mp_clan_readyrestart 1) once both teams have a bot, a human on the server is left to decide
+  testhost::FakeEngine engine;
+  testhost::FakeGameApi gamedll {};
+
+  BootManager (engine, gamedll);
+
+  engine.Funcs ().pfnCVarSetFloat ("mp_clan_match", 1.0f);
+  engine.Funcs ().pfnCVarSetFloat ("mp_clan_readyrestart", 0.0f);
+
+  // the warmup comes before the bots join: nothing is asked while a team has no bot
+  bots.OnClanWarmup ();
+
+  engine.AdvanceTime (12.0f);
+  bots.UpdateClanReady ();
+  CHECK (engine.Funcs ().pfnCVarGetFloat ("mp_clan_readyrestart") == 0.0f);
+
+  bots.Addbot ("WarmAllies", Difficulty::Normal, Personality::Normal, Team::Allies, true);
+  bots.Addbot ("WarmAxis", Difficulty::Normal, Personality::Normal, Team::Axis, true);
+  HOST_REQUIRE (testhost::PumpBots (engine, 2));
+
+  Bot *allies = testhost::FindBot ("WarmAllies");
+  Bot *axis = testhost::FindBot ("WarmAxis");
+  HOST_REQUIRE (allies != nullptr && axis != nullptr);
+
+  clients.Update ();
+  testhost::SetTeam (allies->Ent (), Team::Allies);
+  testhost::SetTeam (axis->Ent (), Team::Axis);
+
+  allies->team_ = Team::Allies;
+  axis->team_ = Team::Axis;
+
+  bots.UpdateClanReady ();
+  CHECK (engine.Funcs ().pfnCVarGetFloat ("mp_clan_readyrestart") == 1.0f);
+
+  // asked once: the server clears the cvar, the bots do not set it again
+  engine.Funcs ().pfnCVarSetFloat ("mp_clan_readyrestart", 0.0f);
+  engine.AdvanceTime (12.0f);
+  bots.UpdateClanReady ();
+  CHECK (engine.Funcs ().pfnCVarGetFloat ("mp_clan_readyrestart") == 0.0f);
+
+  // a warmup with a human on the server: he decides, the bots do not ask
+  edict_t *human = CreateHuman ("Admin");
+  HOST_REQUIRE (!game.IsNullEntity (human));
+  clients.Update ();
+
+  bots.OnClanWarmup ();
+  engine.AdvanceTime (12.0f);
+  bots.UpdateClanReady ();
+  CHECK (engine.Funcs ().pfnCVarGetFloat ("mp_clan_readyrestart") == 0.0f);
+}
+
 TEST_CASE ("unit/manager_voice_orders") {
   // day of defeat: the server only plays the voice commands of the players; for the bots they are orders: stick together (follow), backup, hold, fall back, and the ones that send the
   // bots on (attack, displace, gogogo); the bots within hearing take them, the ones with a post of their own do not, the voice menus give the same commands
