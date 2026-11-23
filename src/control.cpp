@@ -471,6 +471,14 @@ CommandResult Control::CmdDodReport () {
     botdebug.Summary (&bot);
   }
 
+  // the bots that stand on their way for half a minute and more: everything about them (the carriers with a launcher of dod_vicenza stood five minutes at the spawn)
+  for (auto &bot : bots) {
+    if (bot.is_alive_ && bot.dod_idle_ > 30.0f) {
+      Msg ("---- the bot %s stands for %.0f s ----", bot.pev->netname.chars (), bot.dod_idle_);
+      botdebug.Dump (&bot);
+    }
+  }
+
   capture_ = previous;
   SetRapidOutput (false);
 
