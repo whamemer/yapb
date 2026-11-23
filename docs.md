@@ -1,0 +1,155 @@
+<a id="english"></a>
+**English** | [Русский](#russian)
+
+# YaPB for Day of Defeat
+
+The branch `dod` of this repository is a fork of [YaPB](https://github.com/yapb/yapb) that plays **Day of Defeat 1.3** instead of Counter-Strike. It is made for the restored server library of the game ([ReGameDLL_DOD](https://github.com/whamemer/ReGameDLL_DOD)) on [Xash3D FWGS](https://github.com/FWGS/xash3d-fwgs) and also loads on the goldsrc server with the original library. This page tells what the fork does differently from the original project; the [readme](README.md) of the original stays as it is, and what it says about Counter-Strike, the documentation site and the graph database belongs to the original project.
+
+> **Status.** The bots play every official map of the game. The graphs of the maps and the objectives of both sides are still being debugged map by map: on some maps (dod_charlie, dod_jagd, dod_vicenza, dod_zalec) one side does not reach its objectives reliably yet.
+
+## Install
+The bot wraps the server library of the game, Metamod is not needed:
+1. Put `yapb.dll` (or `yapb.so`) into `dod/addons/yapb/bin/`.
+2. Put the folder `cfg/addons/yapb/conf` of this repository into `dod/addons/yapb/`.
+3. Set `gamedll` (`gamedll_linux`) of `dod/liblist.gam` to `addons/yapb/bin/yapb.dll` (`yapb.so`). The server library of the game stays in `dod/dlls/`.
+4. Start the server and add the bots: `yb_quota 16`, or `yb add_all` / `yb add_axi` for one side.
+
+## What is different
+### The game
+* Day of Defeat is the only game of the fork. The code of Counter-Strike is cut out: the economy and the buy menus, the bomb, the hostages, the vip, the radio and the chatter, the game modes (csdm, zombie and so on), the weapon table, the network messages, the skins, the mode walls and the double jump.
+* The teams are the allies (the americans or the british) and the axis, numbered the way the game numbers them in the commands (`1` allies, `2` axis).
+* The class is chosen by the role the team lacks (riflemen, assault, machine gunners, snipers, launchers) within the class limits of the server, and changed after several deaths in a row.
+* The start and the end of a round come from the messages of the game (`RoundState`, `TimerStatus`); the respawn comes in waves, as in the game. There are no round time cvars.
+
+### The weapons and the movement
+* The weapons of the game with their rules: the bipod of the machine guns (on the ground and on the sandbags), the scope of the sniper rifles, the launchers that fire only from the shoulder, the hand and the stick grenades thrown by the arc of the server, the knife, the spade and the bayonet, the reload of the machine guns on the bipod only.
+* The stamina and the sprint, the prone, the jump limits of the game. The keys the client of the game does not pass (a shot in a jump or in a sprint, a jump with the weapon on the sandbags) are not sent by the bots either.
+* A machine gunner sets the gun on the sandbags with the view limited the way a player sees it, and does not deploy near the own spawn when there is no fight.
+* A live grenade at the feet is run away from (the fuse of the game is 5 seconds), and the friends near are warned with the voice of the game.
+
+### The objectives
+* **Control points and capture areas.** The bots go into the area (or touch the flag where the point has no area), with as many players as the area needs, push the others to the other points, and guard the points they own. The owner of a point is read from the messages of the server (`InitObj`, `SetObj`), so the points that look the same for both owners are known too. The touch keys of a point are read the way the server reads them (`point_can_allies_touch 1` forbids the touch).
+* **Objects.** The charges (tnt, satchels) and the documents are fetched, carried to the area of their group and planted; the carrier is escorted; a dropped object of the own side is brought back by the touch.
+* **Breakables.** A target that gives a point when it breaks (a tank, a radar, a jeep) is shot by the launchers of the side that gets the point, from the places that see it; a target blown by a charge is the area of the carrier; a point taken both ways (dod_glider) is taken by hand when there is no launcher.
+* **Gates.** The walls the game takes away later (the rubble of a blown wall, a door opened by a capture) are known: the graph runs through them, and the bots do not plan a way through them while they stand.
+
+### The roles and the tactics
+* Snipers, machine gunners and launchers hold the places of the annotation of the map (`conf/ann/<map>.ann`, made from the facts in the waypoints of Sturmbot) and learn which of them are worth holding (the kills and the deaths at the spot).
+* The nests of the enemy machine guns are remembered by the whole side; the bots near a new nest look for a way round it.
+* A share of the bots goes round the shortest way from the spawn (a flank), and every bot has its own taste for the ways of the map (`yb_dod_route_spread`), so the bots do not all run one corridor.
+* The voice commands of the players are orders for the bots (follow, hold, backup, fall back), and the bots call out what they see.
+
+### The difficulty
+The difficulty (`yb_difficulty`, `0` noob .. `4` expert) sets the aim as in the original (the reaction time, the share of the head shots, the pause for the recoil, the lag of the aim behind a fast target) and also the tactics of the game:
+
+| | noob (0) | expert (4) |
+|---|---|---|
+| a grenade at a machine gunner on the bipod | 55% of the chances | 87% |
+| a grenade at another enemy | 15% | 39% |
+| the miss of a grenade | up to 120 units | at the feet |
+| a grenade at the own feet is noticed | up to 1.6 s late | at once |
+| a flank from the spawn | 25% | 65% |
+| a way round a new nest | 40% of the bots | all |
+| the pause between the rockets | up to 0.8 s longer | none added |
+| the choice of a spot of a role | often a worse one | the best one |
+
+The levels between go evenly. The objectives (the capture, the charges, the documents, the launchers at the targets) do not depend on the difficulty, so the bots of every level play the mode.
+
+### The clan match
+* After `mp_clan_readyrestart` the bots of a team with no human in it say the ready signal of the server (`mp_clan_ready_signal`), one bot a team; a team with a human is left to him.
+* A server with no human that goes to the warmup of the clan match (`mp_clan_match 1`, at the start of the server too) asks for the ready signal itself after 10 seconds, so the match of the bots starts on its own.
+
+### The graph
+* The file format is the one of YaPB. The graphs are made by the analysis of the map: `yb graph analyze` for the current map, `yb graph batch all [force]` (or a list of maps) for many maps in a row.
+* The analysis seeds its nodes from the annotation of the map, checks every link with the movement of a standing player (a link that is neither walked nor jumped is taken out, a link walked crouching marks its nodes to duck), puts back only the links that are the only way between parts of the graph and replaces them with walkable links where it finds them, and repairs the pieces the bots could not get into or out of.
+* The download and the upload urls of the graph database of the original project are empty by default: that database holds the graphs of Counter-Strike maps.
+
+## Cvars and commands
+* **New cvars:** `yb_dod_route_spread` (the taste of the bots for the ways of the map), `yb_dod_report_interval` (the report of the map every so many seconds, for the test matches), `yb_graph_analyze_flood` (`0` makes the graph of the places of the annotation only), `yb_voice_commands` (the voice of the game).
+* **Removed cvars**, the rules of Counter-Strike rounds: `yb_autokill_delay`, `yb_first_human_restart`, `yb_random_knife_attacks`, with the command `yb vote`. `yb_tkpunish` does not vote (the game has no vote of a player by his number), `yb_tkpunish 2` still slays the team killer.
+* **Changed:** `yb_walking_allowed` keeps the walk under 81 units a second, the speed from which the steps of the game are heard; `yb_object_pickup_radius` is the radius of the buttons, the only objects the bots pick up.
+* **Commands:** `yb dodreport` (the state of the map and of the bots, the stands and the turns on the way), `yb dodbot [name]` (one bot), `yb dodspots` (the spots of the annotation), `yb dodpoints` (the points with their owners and nodes).
+
+## Layout
+* `src/` and `inc/`: the bot. The files `dod*.cpp` are the code of the game (the points and the objects, the class choice, the spots of the annotation, the voice orders and the callouts, the nests of the machine guns, the values of the spots).
+* `cfg/addons/yapb/conf/`: the config files (`yapb.cfg` cvars, `difficulty.cfg`, `names.cfg`, `avatars.cfg`, `custom.cfg`, `gamedef.cfg` sound templates and sentences, `lang/` translations and the chat file `en_chat_dod.cfg`).
+* `tests/`: the test host that boots as Day of Defeat with a fake engine and a fake server library, see [tests/README.md](tests/README.md).
+
+---
+
+<a id="russian"></a>
+[English](#english) | **Русский**
+
+# YaPB для Day of Defeat
+
+Ветка `dod` этого репозитория — форк [YaPB](https://github.com/yapb/yapb), который играет в **Day of Defeat 1.3** вместо Counter-Strike. Он сделан для восстановленной серверной библиотеки игры ([ReGameDLL_DOD](https://github.com/whamemer/ReGameDLL_DOD)) на [Xash3D FWGS](https://github.com/FWGS/xash3d-fwgs) и загружается также на сервере goldsrc с оригинальной библиотекой. Здесь описано, чем форк отличается от оригинала; [readme](README.md) оригинального проекта оставлен как есть, и то, что там сказано про Counter-Strike, сайт документации и базу графов, относится к оригиналу.
+
+> **Состояние.** Боты играют на всех официальных картах игры. Графы карт и выполнение целей обеими сторонами ещё отлаживаются по картам: на некоторых (dod_charlie, dod_jagd, dod_vicenza, dod_zalec) одна из сторон пока выполняет свои цели ненадёжно.
+
+## Установка
+Бот оборачивает серверную библиотеку игры, Metamod не нужен:
+1. Положите `yapb.dll` (или `yapb.so`) в `dod/addons/yapb/bin/`.
+2. Положите папку `cfg/addons/yapb/conf` из репозитория в `dod/addons/yapb/`.
+3. В `dod/liblist.gam` укажите в `gamedll` (`gamedll_linux`) путь `addons/yapb/bin/yapb.dll` (`yapb.so`). Серверная библиотека игры остаётся в `dod/dlls/`.
+4. Запустите сервер и добавьте ботов: `yb_quota 16`, или `yb add_all` / `yb add_axi` для одной стороны.
+
+## Отличия
+### Игра
+* Единственная игра форка — Day of Defeat. Код Counter-Strike вырезан: экономика и меню покупки, бомба, заложники, vip, радио и chatter, игровые режимы (csdm, zombie и прочие), таблица оружия, сетевые сообщения, скины, стены режимов и двойной прыжок.
+* Команды — союзники (американцы или британцы) и ось, с номерами, как в командах игры (`1` союзники, `2` ось).
+* Класс выбирается по роли, которой не хватает команде (стрелки, штурмовики, пулемётчики, снайперы, гранатомётчики), в пределах лимитов сервера, и меняется после нескольких смертей подряд.
+* Начало и конец раунда берутся из сообщений игры (`RoundState`, `TimerStatus`); возрождение идёт волнами, как в игре. Кваров времени раунда нет.
+
+### Оружие и движение
+* Оружие игры с её правилами: сошки пулемётов (на земле и на мешках), прицел снайперских винтовок, гранатомёты, стреляющие только с плеча, ручные гранаты и колотушки, брошенные по дуге сервера, нож, лопата и штык, перезарядка пулемётов только на сошках.
+* Выносливость и спринт, положение лёжа, ограничения прыжка игры. Клавиши, которые клиент игры не передаёт (выстрел в прыжке или в спринте, прыжок с оружием на мешках), боты тоже не посылают.
+* Пулемётчик ставит пулемёт на мешки с обзором, ограниченным так, как его видит игрок, и не разворачивается у своего респауна, когда боя нет.
+* От живой гранаты под ногами бот убегает (фитиль в игре 5 секунд) и предупреждает товарищей рядом голосом игры.
+
+### Цели карт
+* **Контрольные точки и зоны захвата.** Боты заходят в зону (или касаются флага, если у точки нет зоны) в том количестве, какое требует зона, остальных отправляют на другие точки, свои точки охраняют. Владелец точки читается из сообщений сервера (`InitObj`, `SetObj`), поэтому известен и у точек, которые выглядят одинаково для обоих владельцев. Ключи касания читаются так же, как их читает сервер (`point_can_allies_touch 1` запрещает касание).
+* **Объекты.** Заряды (тротил, сумки) и документы боты берут, несут в зону своей группы и закладывают; носильщика сопровождают; упавший объект своей стороны возвращают касанием.
+* **Разрушаемые цели.** Цель, которая отдаёт точку при разрушении (танк, радар, джип), расстреливают гранатомётчики той стороны, которой достаётся точка, с мест, откуда она видна; цель под заряд — это зона носильщика; точку, которую можно взять обоими способами (dod_glider), берут руками, когда гранатомётчика нет.
+* **Ворота.** Стены, которые игра убирает позже (завал взорванной стены, дверь, открытая захватом), известны: граф идёт сквозь них, а путь через стоящую стену боты не строят.
+
+### Роли и тактика
+* Снайперы, пулемётчики и гранатомётчики занимают места из разметки карты (`conf/ann/<карта>.ann`, сделанной по данным вейпоинтов Sturmbot) и учатся, какие из них стоит держать (убийства и смерти на месте).
+* Гнёзда вражеских пулемётов запоминает вся сторона; боты рядом с новым гнездом ищут обход.
+* Часть ботов идёт от респауна в обход кратчайшего пути (фланг), а у каждого бота свой вкус к путям карты (`yb_dod_route_spread`), так что боты не бегут все одним коридором.
+* Голосовые команды игроков — приказы для ботов (за мной, держать, прикрыть, отступить), боты сами сообщают, что видят.
+
+### Сложность
+Сложность (`yb_difficulty`, от `0` noob до `4` expert) задаёт прицел, как в оригинале (время реакции, долю выстрелов в голову, паузу на отдачу, отставание прицела от быстрой цели), и ещё тактику игры:
+
+| | noob (0) | expert (4) |
+|---|---|---|
+| граната в пулемётчика на сошках | 55% случаев | 87% |
+| граната в другого врага | 15% | 39% |
+| промах гранаты | до 120 юнитов | под ноги |
+| граната под своими ногами замечена | до 1,6 с позже | сразу |
+| фланг от респауна | 25% | 65% |
+| обход нового гнезда | 40% ботов | все |
+| пауза между ракетами | до 0,8 с дольше | без добавки |
+| выбор места своей роли | часто хуже | лучшее |
+
+Промежуточные уровни идут ровно между ними. Цели карты (захват, заряды, документы, гранатомёты по целям) от сложности не зависят, так что боты любого уровня играют в режим.
+
+### Клан-матч
+* После `mp_clan_readyrestart` боты команды без людей говорят сигнал готовности сервера (`mp_clan_ready_signal`), один бот на команду; команду, где есть человек, оставляют ему.
+* Сервер без людей, ушедший в разминку клан-матча (`mp_clan_match 1`, в том числе при старте сервера), через 10 секунд сам запрашивает готовность, и матч ботов начинается без админа.
+
+### Граф
+* Формат файла — как у YaPB. Графы делает анализ карты: `yb graph analyze` для текущей карты, `yb graph batch all [force]` (или список карт) для многих карт подряд.
+* Анализ берёт начальные узлы из разметки карты, проверяет каждую связь движением стоящего игрока (связь, которую нельзя ни пройти, ни перепрыгнуть, убирается; связь, проходимая только пригнувшись, помечает узлы приседанием), возвращает только связи, которые служат единственным путём между частями графа, и заменяет их проходимыми, где находит, а куски графа, в которые ботам не войти или из которых не выйти, чинит.
+* Адреса скачивания и загрузки базы графов оригинального проекта по умолчанию пусты: в той базе графы карт Counter-Strike.
+
+## Квары и команды
+* **Новые квары:** `yb_dod_route_spread` (вкус ботов к путям карты), `yb_dod_report_interval` (отчёт карты каждые столько секунд, для тестовых матчей), `yb_graph_analyze_flood` (`0` строит граф только по местам разметки), `yb_voice_commands` (голос игры).
+* **Удалённые квары**, правила раундов Counter-Strike: `yb_autokill_delay`, `yb_first_human_restart`, `yb_random_knife_attacks`, вместе с командой `yb vote`. `yb_tkpunish` не голосует (в игре нет голосования против игрока по номеру), `yb_tkpunish 2` по-прежнему убивает тимкиллера.
+* **Изменённые:** `yb_walking_allowed` держит шаг ниже 81 юнита в секунду, скорости, с которой в игре слышны шаги; `yb_object_pickup_radius` — радиус поиска кнопок, единственного, что боты подбирают.
+* **Команды:** `yb dodreport` (состояние карты и ботов, остановки и развороты в пути), `yb dodbot [имя]` (один бот), `yb dodspots` (места разметки), `yb dodpoints` (точки с владельцами и узлами).
+
+## Структура
+* `src/` и `inc/`: бот. Файлы `dod*.cpp` — код игры (точки и объекты, выбор класса, места разметки, голосовые приказы и доклады, гнёзда пулемётов, ценность мест).
+* `cfg/addons/yapb/conf/`: конфиги (`yapb.cfg` квары, `difficulty.cfg`, `names.cfg`, `avatars.cfg`, `custom.cfg`, `gamedef.cfg` шаблоны звуков и фраз, `lang/` переводы и файл чата `en_chat_dod.cfg`).
+* `tests/`: тестовый хост, который загружается как Day of Defeat с поддельными движком и серверной библиотекой, см. [tests/README.md](tests/README.md).
