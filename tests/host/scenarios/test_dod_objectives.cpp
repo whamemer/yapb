@@ -165,6 +165,21 @@ TEST_CASE ("unit/dod_objectives") {
   CHECK (dod::HitsDestroy (destroys[0], smoke));
   CHECK (!dod::HitsDestroy (destroys[0], wall));
   CHECK (!dod::HitsDestroy (destroys[0], nullptr));
+
+  // the master of a point is read from the wall toggle of its name (dod_zalec: the fountain while it stands, the tanks after it is gone), a master with no wall is on
+  auto *stage = engine.SpawnEntity ("func_wall_toggle");
+  stage->v.targetname = string_t (engine.Funcs ().pfnAllocString ("spawn_state"));
+  stage->v.solid = SOLID_BSP;
+
+  CHECK (dod::MasterOn (ystl::String ("spawn_state")));
+  CHECK (!dod::MasterOn (ystl::String ("~spawn_state")));
+  CHECK (dod::MasterOn (ystl::String ("")));
+  CHECK (dod::MasterOn (ystl::String ("no_such_master")));
+
+  stage->v.solid = SOLID_NOT;
+
+  CHECK (!dod::MasterOn (ystl::String ("spawn_state")));
+  CHECK (dod::MasterOn (ystl::String ("~spawn_state")));
   CHECK (points[tank].destroy == 0);
   CHECK (points[flag].destroy == -1);
   CHECK (points[tank].default_owner == 1);

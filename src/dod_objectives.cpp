@@ -15,6 +15,7 @@ namespace {
 struct DodAreaDef {
   edict_t *ent {};
   ystl::String target {};
+  ystl::String master {};
   int time { 1 };
   int need[2] { 1, 1 };
   bool can[2] { true, true };
@@ -487,6 +488,9 @@ void dod::OnObjectiveKeyValue (edict_t *ent, const KeyValueData *kvd) {
     else if (key == "point_name") {
       def->name.assign (value);
     }
+    else if (key == "master") {
+      def->master.assign (value);
+    }
     else if (key == "targetname") {
       def->target_name.assign (value);
     }
@@ -519,6 +523,9 @@ void dod::OnObjectiveKeyValue (edict_t *ent, const KeyValueData *kvd) {
 
     if (key == "target") {
       def->target.assign (value);
+    }
+    else if (key == "master") {
+      def->master.assign (value);
     }
     else if (key == "area_time_to_cap") {
       def->time = atoi (kvd->szValue);
@@ -694,6 +701,7 @@ void dod::BuildObjectives () {
       }
       point.area = area.ent;
       point.area_time = area.time;
+      point.area_master.assign (area.master.chars ());
       point.group.assign (area.group.chars ());
 
       for (int side = 0; side < 2; ++side) {
@@ -1003,6 +1011,33 @@ void dod::TellPointOwner (int entity, int index, int owner) {
       return;
     }
   }
+}
+
+bool dod::MasterOn (const ystl::String &master) {
+  if (master.empty ()) {
+    return true;
+  }
+  const bool inverted = master.chars ()[0] == '~';
+  const char *name = inverted ? master.chars () + 1 : master.chars ();
+
+  int found = -1;
+
+  game.SearchEntities ("targetname", name, [&found] (edict_t *ent) {
+    if (strcmp (ent->v.classname.chars (), "func_wall_toggle") == 0) {
+      found = ent->v.solid != SOLID_NOT ? 1 : 0;
+      return EntitySearchResult::Break;
+    }
+    return EntitySearchResult::Continue;
+  });
+
+  if (found < 0) {
+    return true;
+  }
+  return inverted ? found == 0 : found == 1;
+}
+
+bool dod::PointActive (const DodPoint &point) {
+  return MasterOn (point.master) && MasterOn (point.area_master);
 }
 
 bool dod::PointByHand (const DodPoint &point, int side) {
@@ -2374,8 +2409,8 @@ int Bot::DodFindGoal () {
       const auto &point = points[i];
       const bool own = dod::PointHeld (point, side);
 
-      // a point out of play (its breakable is broken) is not a goal for anybody
-      if (dod::PointLocked (point)) {
+      // a point out of play (its breakable is broken, or its master is off: the tanks of dod_zalec before the fountain) is not a goal for anybody
+      if (dod::PointLocked (point) || !dod::PointActive (point)) {
         continue;
       }
 

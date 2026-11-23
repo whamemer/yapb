@@ -184,8 +184,8 @@ CommandResult Control::CmdDodPoints () {
     const auto center = dod::PointCenter (point);
     const int node = graph.Length () > 0 ? dod::PointNode (point) : kInvalidNodeIndex;
 
-    Msg ("%d. %s (point %d): owner %s, flag %.0f %.0f %.0f, area %s, needs %d allies and %d axis, %d seconds, %d nodes inside the area, goal node %d (%.0f units from the center).",
-      i + 1, point.name.chars (), point.index, kOwners[dod::PointOwner (point)], point.ent->v.origin.x, point.ent->v.origin.y, point.ent->v.origin.z,
+    Msg ("%d. %s%s (point %d): owner %s, flag %.0f %.0f %.0f, area %s, needs %d allies and %d axis, %d seconds, %d nodes inside the area, goal node %d (%.0f units from the center).",
+      i + 1, point.name.chars (), dod::PointActive (point) ? "" : " [out of play: its master is off]", point.index, kOwners[dod::PointOwner (point)], point.ent->v.origin.x, point.ent->v.origin.y, point.ent->v.origin.z,
       point.area ? "found" : "missing", point.area_need[0], point.area_need[1], point.area_time, graph.Length () > 0 ? dod::NodesInArea (point) : 0, node,
       graph.Exists (node) ? graph[node].origin.distance (center) : -1.0f);
     Msg ("   flag model now '%s' body %d, the owners: allies '%s' body %d, axis '%s' body %d.", point.ent->v.model.chars (), point.ent->v.body, point.model[0].chars (),
