@@ -132,11 +132,13 @@ int Bot::DodPickClass (int exclude) const {
 
   // the role the team lacks: the composition it should have with this bot in it, less the players that play the role. A bot that changes its class leaves a hole, and the pick
   // closes the biggest one; the roles within a third of a player of the biggest hole are drawn by their share of the composition, so the teams do not look cloned. A team with
-  // a breakable to break (the tanks of dod_jagd) lacks launchers until it has them, the others cannot hurt it: one for a small team, two for a team of three and more
+  // a breakable to break (the tanks of dod_jagd) lacks launchers until it has them, the others cannot hurt it: one for a small team, a quarter of a team of three and more
+  // and two at least (two launchers of a team of twelve did not get across dod_vicenza to the jeeps alive in ten minutes)
   constexpr int kLauncherRole = static_cast<int> (DodClassRole::Rocket);
   constexpr float kNone = -1000.0f;
 
-  const float launchers = dod::NeedsLaunchers (allies ? 1 : 2) ? (team_size >= 3 ? 2.0f : 1.0f) : 0.0f;
+  const float launchers =
+    dod::NeedsLaunchers (allies ? 1 : 2) ? (team_size >= 3 ? ystl::max (2.0f, ystl::floorf (static_cast<float> (team_size) * 0.25f + 0.5f)) : 1.0f) : 0.0f;
 
   float lack[kRoles] {};
   float most = kNone;
