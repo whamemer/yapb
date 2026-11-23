@@ -1822,8 +1822,8 @@ void GraphAnalyze::VerifyNodeLinks (int index) {
     if (link.index == kInvalidNodeIndex || !graph.Exists (link.index)) {
       continue;
     }
-    const auto from = path.origin;
-    const auto to = graph[link.index].origin;
+    ystl::Vector from = path.origin;
+    ystl::Vector to = graph[link.index].origin;
 
     // a ladder node checks only its level links to the plain nodes, the climb up and down the ladder is not a walk
     const bool level = ystl::abs (to.z - from.z) < 40.0f;
@@ -1834,6 +1834,20 @@ void GraphAnalyze::VerifyNodeLinks (int index) {
 
     // a level link from the floor to the foot or the top of a ladder is walked like the floor
     const bool into_ladder = has_flag (graph[link.index].flags, NodeFlag::Ladder) && !has_flag (graph[link.index].flags, NodeFlag::Lift | NodeFlag::Button) && level;
+
+    // the node of a ladder stands on the plane of the ladder against the wall it is on: the body of a player does not fit there, the walk is checked to a place
+    // 20 units off it towards the other end (on the side of the climb it is the floor in front of the ladder, behind the wall it is in the wall)
+    auto off_ladder = [] (const ystl::Vector &at, const ystl::Vector &towards) {
+      const auto dir = (towards - at).normalize2d ();
+      return ystl::Vector { at.x + dir.x * 20.0f, at.y + dir.y * 20.0f, at.z };
+    };
+
+    if (ladder_here) {
+      from = off_ladder (from, to);
+    }
+    else if (into_ladder) {
+      to = off_ladder (to, from);
+    }
 
     if (has_flag (graph[link.index].flags, kSpecial) && !into_ladder) {
       // a ladder is got on at its foot or at its top, at the level of the node: a link from the floor at the top of a well to the node at
