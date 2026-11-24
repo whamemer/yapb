@@ -1827,10 +1827,11 @@ void GraphAnalyze::VerifyNodeLinks (int index) {
     ystl::Vector from = path.origin;
     ystl::Vector to = graph[link.index].origin;
 
-    // a ladder node checks only its level links to the plain nodes, the climb up and down the ladder is not a walk
+    // a ladder node checks its links to the plain nodes only, the climb up and down the ladder is not a walk (the links from the top of the ladder of the
+    // well of dod_forest went 60 units down over the rim with the mark of a jump, they were never checked, and the bots stood at the top)
     const bool level = ystl::abs (to.z - from.z) < 40.0f;
 
-    if (ladder_here && (!level || has_flag (graph[link.index].flags, kSpecial))) {
+    if (ladder_here && has_flag (graph[link.index].flags, kSpecial)) {
       continue;
     }
 
@@ -2463,14 +2464,87 @@ bool GraphAnalyze::RepairConnectivity () {
     }
   }
 
+  // the pieces of the graph the main one has no way to or from (the links and the walls do not join them): a big one is a part of the map of
+  // its own, not a stray island (the east half of dod_zalec with both spawns and a point is closed off from the west by the walls of the
+  // church until they are blown, and it was erased as smaller than the west), only the small ones are erased
+  constexpr int kKeepPiece = 48;
+
+  // a pit: a small piece the bots get into from the main part (the links drop into it) and have no way out of, the bridging above found no walk
+  // out; the bots fell into the ditch of dod_forest and stood there the whole round. its nodes are erased with the links into it
+  {
+    graph.ComputeReachability (forward, backward);
+
+    ystl::Array<int> pit {};
+    ystl::Array<bool> seen {};
+
+    seen.resize (static_cast<size_t> (n));
+    ystl::fill (seen, false);
+
+    auto trapped = [&] (int x) {
+      return graph.Exists (x) && forward[x] && !backward[x];
+    };
+
+    for (int x = 0; x < n; ++x) {
+      if (!trapped (x) || seen[x]) {
+        continue;
+      }
+      ystl::Array<int> members {};
+      ystl::Array<int> stack {};
+
+      stack.push (x);
+      seen[x] = true;
+
+      // the links both ways inside the pit
+      while (!stack.empty ()) {
+        const int a = stack.pop ();
+        members.push (a);
+
+        for (const auto &link : graph[a].links) {
+          const int b = link.index;
+
+          if (b >= 0 && b < n && trapped (b) && !seen[b]) {
+            seen[b] = true;
+            stack.push (b);
+          }
+        }
+
+        for (int b = 0; b < n; ++b) {
+          if (seen[b] || !trapped (b)) {
+            continue;
+          }
+
+          for (const auto &link : graph[b].links) {
+            if (link.index == a) {
+              seen[b] = true;
+              stack.push (b);
+              break;
+            }
+          }
+        }
+      }
+
+      if (members.size<int> () < kKeepPiece) {
+        pit.extend (members);
+      }
+    }
+
+    if (!pit.empty ()) {
+      ystl::sort (pit);
+
+      // walk backwards, so erasing a node does not shift the ones below it
+      for (int i = pit.size<int> () - 1; i >= 0; --i) {
+        graph.Erase (pit[i]);
+      }
+      erased += pit.size<int> ();
+      n = graph.Length ();
+
+      ctrl.Msg ("Graph repair: %d nodes in pits the bots could not get out of are erased.", pit.size<int> ());
+    }
+  }
+
   // erase fixpoint over forward-bad only, survivors keep their paths
   for (;;) {
     graph.ComputeReachability (forward, backward);
-
-    // the pieces of the graph the main one has no way to or from (the links and the walls do not join them): a big one is a part of the map of
-    // its own, not a stray island (the east half of dod_zalec with both spawns and a point is closed off from the west by the walls of the
-    // church until they are blown, and it was erased as smaller than the west), only the small ones are erased
-    constexpr int kKeepPiece = 48;
 
     ystl::Array<int> piece {};
     ystl::Array<int> piece_size {};

@@ -2591,7 +2591,9 @@ bool Graph::IsNodeReacheableWithJump (const ystl::Vector &src, const ystl::Vecto
 
     trace.Hull (prev, pos, TraceIgnore::Monsters, head_hull, nullptr, &tr);
 
-    if (!ystl::fequal (tr.fraction, 1.0f)) {
+    // a trace from inside a solid goes through (the top of the ladder of the well of dod_forest is in the rim of the well: a leap from it over
+    // the rim passed, the bots stood at the top)
+    if (!ystl::fequal (tr.fraction, 1.0f) || tr.start_solid || tr.all_solid) {
       return false;
     }
     prev = pos;
