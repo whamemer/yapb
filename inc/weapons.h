@@ -116,6 +116,8 @@ public:
   ystl::Vector dod_gren_miss_ {}; // the miss of the throw, by the difficulty (the aim point is moved by it for the whole throw)
   bool dod_sprint_ {}; // the speed key is held: 330 instead of 220, at the cost of the stamina
   float dod_sprint_grace_ {}; // a sprint broken off until this time goes on with the stamina of a sprint, not of a new start
+  float dod_walk_decide_ {}; // the quiet walk near a heard enemy is decided again after this time (a roll every frame made it nearly certain)
+  bool dod_walk_ {}; // the last decision: the bot walks quietly
   float dod_flee_until_ {}; // the bot runs away from a live grenade until this time
   ystl::Vector dod_flee_dir_ {}; // direction of the escape
   float dod_prone_time_ {}; // the prone and the bipod change no faster than once in 1.2 s (the server holds the prone for a second)

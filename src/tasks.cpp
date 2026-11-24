@@ -445,10 +445,17 @@ void Bot::TaskNormal () {
   }
   const float shift_speed = GetShiftSpeed ();
 
-  if ((!ystl::fzero (move_speed_) && move_speed_ > shift_speed) && (cv_walking_allowed && mp_footsteps) &&
-      rg.chance (ystl::max (25, Skill ())) && (heard_sound_timer_.less_than (6.0f) || has_flag (states_, Sense::HearingEnemy)) &&
-      NumEnemiesNear (pev->origin, 1024.0f) >= 1 && !IsKnifeMode ()) {
+  // day of defeat: the quiet walk is for a bot that is not on the business of the map (a point, a carry, an order, a spot) and hears an enemy close by;
+  // the front is loud the whole map, the walk of counter-strike near every heard enemy (rolled every frame) kept the bots walking most of the match.
+  // the decision holds for a few seconds
+  if (game.Time () >= dod_walk_decide_) {
+    dod_walk_decide_ = game.Time () + 3.0f;
+    dod_walk_ = (cv_walking_allowed && mp_footsteps) && dod_point_ < 0 && dod_spot_ < 0 && !dod_carry_ && dod_order_ == DodOrder::None &&
+                (heard_sound_timer_.less_than (3.0f) || has_flag (states_, Sense::HearingEnemy)) && NumEnemiesNear (pev->origin, 512.0f) >= 1 &&
+                !IsKnifeMode () && rg.chance (10 + DodSkill () * 10);
+  }
 
+  if (dod_walk_ && !ystl::fzero (move_speed_) && move_speed_ > shift_speed) {
     move_speed_ = shift_speed;
   }
 }

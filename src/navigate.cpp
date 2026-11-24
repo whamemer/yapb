@@ -2803,11 +2803,10 @@ bool Bot::AdvanceMovement () {
         }
         else if (bots.EnemySpotted () && !IsOnLadder () && !IsInWater () && !jump_ahead && IsOnFloor ()) {
           // danger on the node is comparable with bot's aggression - duck for a while
+          // (day of defeat: no quiet walk here, the flag of a spotted enemy holds the whole round and the damage is on every place of the front:
+          // the bots walked slowly through most of the map)
           if (danger >= base_agression_level_ * 0.5f) {
             camp_buttons_ |= IN_DUCK;
-          }
-          else if (rg.chance (Skill ())) {
-            min_speed_ = GetShiftSpeed ();
           }
         }
       }
