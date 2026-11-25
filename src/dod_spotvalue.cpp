@@ -231,6 +231,10 @@ void Bot::DodSpotTick () {
       dod_spot_arrive_ = 0.0f;
       Task ()->time = now;
 
+      // the next spot of the gunner was as quiet as this one (it went from one empty place to another and set the gun up at each): it goes with
+      // the team to the point for a while
+      dod_role_pause_ = now + 60.0f;
+
       return;
     }
     dod_spot_arrive_ = now; // the team fights near: another look after a while

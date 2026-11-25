@@ -220,6 +220,7 @@ private:
   bool DodObjectStep ();
   void DodTrackObjects ();
   int DodRoleGoal ();
+  int DodFrontGoal (int side); // the place in front of the foremost point of the side, on the way of the enemy (the defence when nothing is left to take)
   void DodTrackProgress ();
   void DodTrackTurns ();
   void DodNewRouteTaste ();

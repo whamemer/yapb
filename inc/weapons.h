@@ -195,6 +195,7 @@ public:
   float dod_spot_since_ {}; // when the ten seconds of the hold of the spot of its role began (0 when the bot is not at the spot)
   float dod_spot_arrive_ {}; // when the bot came to the spot it holds (a quiet spot is given up)
   float dod_spot_contact_ {}; // when the bot saw an enemy from the spot last
+  float dod_role_pause_ {}; // a gunner that left a quiet spot goes with the team until this time, no spot of its role is taken
 
   // firing
   ystl::IntervalTimer last_fired_timer_ {}; // time to last firing

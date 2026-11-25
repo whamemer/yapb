@@ -841,7 +841,26 @@ void Bot::DodProne () {
       return;
     }
 
-    if (!deployed && in_zone && dod_gren_state_ == 0 && !reload_data_.is_reloading) {
+    // the gun goes on the sandbags when there is somebody to shoot at: the enemy in the field of the zone, a fresh contact of the team near, or an empty
+    // gun to reload; an enemy off the field of the zone is shot standing (the gun set again faced the yaw of the zone, away from him, and the bot twitched and
+    // did not shoot)
+    bool reason = dry_here;
+
+    if (has_enemy) {
+      const auto to = enemy_->v.origin - pev->origin;
+      const float off = ystl::abs (ystl::wrap_angle (ystl::rad2deg (ystl::atan2f (to.y, to.x)) - static_cast<float> (zone->yaw)));
+
+      reason = reason || off < 40.0f;
+    }
+    else {
+      edict_t *contact = nullptr;
+      ystl::Vector contact_origin {};
+
+      reason = reason || now - dod_last_shot_ < 10.0f ||
+               (bots.GetNearestTeamContact (team_, pev->origin, contact, contact_origin, 15.0f) && pev->origin.distance2d (contact_origin) <= 1500.0f);
+    }
+
+    if (!deployed && in_zone && reason && dod_gren_state_ == 0 && !reload_data_.is_reloading) {
       dod_secondary_ = true;
       pev->button |= IN_ATTACK2;
       dod_prone_time_ = now + 1.2f;

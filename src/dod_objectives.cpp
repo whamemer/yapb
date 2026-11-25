@@ -1894,6 +1894,68 @@ bool Bot::DodReachable (int node) {
   return planner.PreciseDistance (from, node) < static_cast<float> (kInfiniteDistanceLong) * 0.5f;
 }
 
+int Bot::DodFrontGoal (int side) {
+  const auto &points = dod::Points ();
+
+  // the foremost point of the side: its own point nearest to a point it does not hold (or to the spawn of the enemy), and that point of the enemy
+  int own = -1;
+  ystl::Vector toward {};
+  float nearest = kInfiniteDistance;
+
+  for (int i = 0; i < points.size<int> (); ++i) {
+    if (!dod::PointHeld (points[i], side) || dod::PointLocked (points[i]) || !dod::PointActive (points[i]) || !points[i].group.empty ()) {
+      continue;
+    }
+    const auto center = dod::PointCenter (points[i]);
+    bool found = false;
+
+    for (int k = 0; k < points.size<int> (); ++k) {
+      if (k == i || dod::PointHeld (points[k], side) || dod::PointLocked (points[k]) || !dod::PointActive (points[k])) {
+        continue;
+      }
+      const auto other = dod::PointCenter (points[k]);
+      const float distance = center.distance2d (other);
+      found = true;
+
+      if (distance < nearest) {
+        nearest = distance;
+        own = i;
+        toward = other;
+      }
+    }
+
+    if (!found) {
+      const auto &spawn = dod::SpawnCenter (side == 1 ? 2 : 1);
+
+      if (!spawn.empty () && center.distance2d (spawn) < nearest) {
+        nearest = center.distance2d (spawn);
+        own = i;
+        toward = spawn;
+      }
+    }
+  }
+
+  if (own < 0 || nearest < 300.0f) {
+    return kInvalidNodeIndex;
+  }
+  const auto center = dod::PointCenter (points[own]);
+
+  // a third of the way to the enemy, not farther than 800 units from the point; the bots spread over the nodes around the place
+  const float reach = ystl::min (nearest * 0.35f, 800.0f);
+  const auto place = center + (toward - center).normalize () * reach;
+  const auto around = graph.GetNearestInRadius (320.0f, place, 24);
+
+  for (int attempt = 0; attempt < 6 && !around.empty (); ++attempt) {
+    const int node = around[rg (0, around.size<int> () - 1)];
+
+    if (DodReachable (node)) {
+      dod_point_ = own;
+      return node;
+    }
+  }
+  return kInvalidNodeIndex;
+}
+
 int Bot::DodPointGoal (const DodPoint &point, bool spread) {
   int nodes[8] {};
   const int count = dod::PointCandidates (point, nodes, 8);
@@ -2085,12 +2147,21 @@ int Bot::DodRoleGoal () {
   const auto &enemy_spawn = dod::SpawnCenter (side == 1 ? 2 : 1);
   const auto &own_spawn = dod::SpawnCenter (side);
 
-  bool have_front = false;
+  // the points the spots cover: the ones the side can take now (a point of the enemy that is closed to the side, deep behind his lines, is no front:
+  // the gunners set up far from the fight there), else the ones it does not hold, else its own
+  auto open_point = [&] (const DodPoint &point) {
+    return !dod::PointLocked (point) && dod::PointActive (point) && !dod::PointHeld (point, side) && dod::PointCanCapture (point, side);
+  };
+  int front_kind = 2; // 0 the points the side can take, 1 the points it does not hold, 2 any
 
   for (const auto &point : points) {
-    if (!dod::PointLocked (point) && !dod::PointHeld (point, side)) {
-      have_front = true;
+    if (open_point (point)) {
+      front_kind = 0;
       break;
+    }
+
+    if (!dod::PointLocked (point) && !dod::PointHeld (point, side)) {
+      front_kind = 1;
     }
   }
 
@@ -2142,7 +2213,9 @@ int Bot::DodRoleGoal () {
     ystl::Vector covered {}; // the point the spot is nearest to
 
     for (const auto &point : points) {
-      if (!dod::PointLocked (point) && (!have_front || !dod::PointHeld (point, side))) {
+      const bool counts = front_kind == 0 ? open_point (point) : (front_kind == 1 ? !dod::PointLocked (point) && !dod::PointHeld (point, side) : !dod::PointLocked (point));
+
+      if (counts) {
         const float distance = Distance2d (spot.origin, dod::PointCenter (point));
 
         if (distance < nearest) {
@@ -2163,6 +2236,11 @@ int Bot::DodRoleGoal () {
       continue;
     }
     float band = nearest < near_limit ? near_limit - nearest : (nearest > far_limit ? nearest - far_limit : 0.0f);
+
+    // a machine gun spot far out of the range of the point it covers is no place for the gun (the bot is better with the team)
+    if (entry->role == DodClassRole::Machinegun && !fight && nearest > far_limit + 500.0f) {
+      continue;
+    }
 
     // a zone at a fight is judged by the distance to the enemy there (250..900 units is good) and faces that enemy
     if (fight) {
@@ -2254,7 +2332,9 @@ int Bot::DodRoleGoal () {
         }
         const float distance = Distance2d (spots[best[i]].origin, dod::PointCenter (point));
 
-        if (!dod::PointLocked (point) && (!have_front || !dod::PointHeld (point, side)) && distance < closest) {
+        const bool counts = front_kind == 0 ? open_point (point) : (front_kind == 1 ? !dod::PointLocked (point) && !dod::PointHeld (point, side) : !dod::PointLocked (point));
+
+        if (counts && distance < closest) {
           closest = distance;
           dod_watch_ = dod::PointCenter (point);
         }
@@ -2359,7 +2439,7 @@ int Bot::DodFindGoal () {
   }
 
   // the sniper rifles, the machine guns and the launchers (with no breakable to shoot) sit at the spots of the annotation made for them
-  if (!dod_carry_ && !(dod::NeedsLaunchers (side) && DodOwnedOfRole (DodRole::Rocket) != 0)) {
+  if (!dod_carry_ && !(dod::NeedsLaunchers (side) && DodOwnedOfRole (DodRole::Rocket) != 0) && game.Time () >= dod_role_pause_) {
     const int spot_node = DodRoleGoal ();
 
     if (spot_node != kInvalidNodeIndex) {
@@ -2525,6 +2605,17 @@ int Bot::DodFindGoal () {
   }
   dod_point_ = best;
   dod_defend_ = dod::PointHeld (points[best], side);
+
+  // nothing to take (the points of the enemy are closed to the side for now): the guards hold the points, the others meet the enemy in front of
+  // the foremost point, on his way to it, and do not stand on the flags of their own (the whole team stood in crowds on its points)
+  if (dod_defend_ && points[best].group.empty ()) {
+    const int front = DodFrontGoal (side);
+
+    if (front != kInvalidNodeIndex) {
+      dod_goal_why_ = "front";
+      return front;
+    }
+  }
 
   // the breakable the bot shoots at, the object it fetches (nobody else fetches it then)
   const bool trip = points[best].destroy >= 0 || !points[best].group.empty ();
