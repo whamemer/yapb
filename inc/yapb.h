@@ -273,6 +273,7 @@ private:
 
   // handle strafing and movement during combat
   void AttackMovement ();
+  bool DodAdvance (float distance_sq, int approach); // day of defeat: closes in on a far enemy from cover to cover, true while the bot runs to the cover
 
   // main weapon firing handler
   void FireWeapons ();

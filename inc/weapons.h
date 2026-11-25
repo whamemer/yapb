@@ -196,6 +196,9 @@ public:
   float dod_spot_arrive_ {}; // when the bot came to the spot it holds (a quiet spot is given up)
   float dod_spot_contact_ {}; // when the bot saw an enemy from the spot last
   float dod_role_pause_ {}; // a gunner that left a quiet spot goes with the team until this time, no spot of its role is taken
+  int dod_advance_node_ { -1 }; // the node in cover nearer to a far enemy the bot runs to in the fight (sturmbot advance)
+  float dod_advance_until_ {}; // the run to it is given up after this time
+  float dod_advance_next_ {}; // the next search for such a node
 
   // firing
   ystl::IntervalTimer last_fired_timer_ {}; // time to last firing

@@ -1255,4 +1255,97 @@ void Bot::FireWeapons () {
   }
 }
 
+bool Bot::DodAdvance (float distance_sq, int approach) {
+  // sturmbot "advance": against a far enemy the bot picks a node nearer to him from which he is not seen (a wall, a corner, a wreck between them), runs to it
+  // with the gun on him and fights from there; the yapb fight (strafe, stay, cover when hurt) does the rest
+  const float now = game.Time ();
+
+  auto give_up = [&] () {
+    dod_advance_node_ = -1;
+    dod_advance_until_ = 0.0f;
+  };
+
+  const auto *held = dod::FindWeapon (dod_weapon_, pev->playerclass);
+  const bool fits = held && (held->role == DodRole::Rifle || held->role == DodRole::Smg) && !reload_data_.is_reloading &&
+                    !IsDodMgDeployed () && !IsDodScoped () && !UsesKnife () && approach >= 50 && IsOnFloor () && !IsOnLadder () && !IsInWater () &&
+                    distance_sq > ystl::sqrf (900.0f) && GetTaskId () != TaskId::SeekCover && pev->iuser3 == 0;
+
+  if (!fits) {
+    give_up ();
+    return false;
+  }
+
+  if (dod_advance_node_ >= 0) {
+    if (!graph.Exists (dod_advance_node_) || now > dod_advance_until_) {
+      give_up ();
+      return false;
+    }
+    const auto &target = graph[dod_advance_node_].origin;
+
+    if (pev->origin.distance2d (target) < 24.0f) {
+      give_up ();
+      dod_advance_next_ = now + rg (3.0f, 6.0f); // the bot fights from the cover for a while
+
+      return false;
+    }
+
+    // the run with the face on the enemy: the way to the node in the axes of the view
+    ystl::Vector forward {}, right {};
+    pev->v_angle.angle_vectors (&forward, &right, nullptr);
+
+    const auto to = (target - pev->origin).normalize2d ();
+    move_speed_ = (to | forward.normalize2d ()) * MaxSpeed ();
+    strafe_speed_ = (to | right.normalize2d ()) * MaxSpeed ();
+
+    return true;
+  }
+
+  if (now < dod_advance_next_) {
+    return false;
+  }
+  dod_advance_next_ = now + 2.0f;
+
+  const auto enemy_eyes = enemy_->v.origin + enemy_->v.view_ofs;
+  const float own = pev->origin.distance2d (enemy_->v.origin);
+  const auto ahead = pev->origin + (enemy_->v.origin - pev->origin).normalize2d () * 300.0f;
+
+  int best = -1;
+  float best_distance = kInfiniteDistance;
+  int tests = 0;
+
+  for (const auto node : graph.GetNearestInRadius (350.0f, ahead, 16)) {
+    if (tests >= 6) {
+      break;
+    }
+    const auto &origin = graph[node].origin;
+    const float there = origin.distance2d (enemy_->v.origin);
+
+    // nearer to the enemy by a step worth the run, and a short run
+    if (there > own - 150.0f || pev->origin.distance2d (origin) > 450.0f || there >= best_distance) {
+      continue;
+    }
+
+    // the enemy does not see a crouching player at the node
+    Trace::Result tr {};
+    trace.Line ({ origin.x, origin.y, origin.z }, enemy_eyes, TraceIgnore::Everything, nullptr, &tr);
+
+    if (ystl::fequal (tr.fraction, 1.0f)) {
+      continue;
+    }
+    ++tests;
+
+    if (!graph.IsWalkable (pev->origin, origin)) {
+      continue;
+    }
+    best = node;
+    best_distance = there;
+  }
+
+  if (best >= 0) {
+    dod_advance_node_ = best;
+    dod_advance_until_ = now + 4.0f;
+  }
+  return false;
+}
+
 } // namespace bot

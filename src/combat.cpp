@@ -1288,6 +1288,9 @@ void Bot::AttackMovement () {
     }
   }
 
+  // day of defeat: a far enemy is closed in on from cover to cover (the bots stood in the open and shot at the enemies across the map)
+  DodAdvance (distance_sq, approach);
+
   if (reload_data_.is_reloading) {
     move_speed_ = -MaxSpeed ();
 
