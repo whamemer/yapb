@@ -1940,7 +1940,60 @@ int Bot::DodFrontGoal (int side) {
   }
   const auto center = dod::PointCenter (points[own]);
 
-  // a third of the way to the enemy, not farther than 800 units from the point; the bots spread over the nodes around the place
+  // the guard spots of the annotation near the foremost point (the places the author chose to hold it from, as sturmbot does with its guard waypoints),
+  // one bot to a spot, the spot of the guard of a point excluded; the spots on the side of the enemy first
+  const auto &spots = dod::Spots ();
+  const auto &enemy_spawn = dod::SpawnCenter (side == 1 ? 2 : 1);
+
+  int best = -1;
+  float best_cost = kInfiniteDistance;
+
+  for (int s = 0; s < spots.size<int> (); ++s) {
+    const auto &spot = spots[s];
+
+    if (spot.kind != DodSpotKind::Guard || spot.node < 0 || (spot.side != 0 && spot.side != side) || s == dod_spot_last_) {
+      continue;
+    }
+
+    if (spot.origin.distance2d (center) > 1024.0f || (!enemy_spawn.empty () && spot.origin.distance2d (enemy_spawn) < 700.0f)) {
+      continue;
+    }
+    bool taken = false;
+
+    for (const auto &other : bots) {
+      if (&other != this && other.is_alive_ && other.team_ == team_ && other.dod_spot_ == s) {
+        taken = true;
+        break;
+      }
+    }
+
+    for (int p = 0; p < points.size<int> () && !taken; ++p) {
+      if (dod::PointHeld (points[p], side) && !game.IsNullEntity (dod::GuardOf (side, p))) {
+        const auto *guard_spot = dod::FindGuardSpot (side, points[p]);
+        taken = guard_spot == &spot;
+      }
+    }
+
+    if (taken || !DodReachable (spot.node)) {
+      continue;
+    }
+    const float cost = spot.origin.distance2d (toward) + rg (0.0f, 300.0f);
+
+    if (cost < best_cost) {
+      best_cost = cost;
+      best = s;
+    }
+  }
+
+  if (best >= 0) {
+    dod_point_ = own;
+    dod_spot_ = best;
+    dod_watch_ = toward;
+
+    return spots[best].node;
+  }
+
+  // no spot: a third of the way to the enemy, not farther than 800 units from the point; the bots spread over the nodes around the place
   const float reach = ystl::min (nearest * 0.35f, 800.0f);
   const auto place = center + (toward - center).normalize () * reach;
   const auto around = graph.GetNearestInRadius (320.0f, place, 24);
@@ -2187,10 +2240,16 @@ int Bot::DodRoleGoal () {
     bool fight = false;
     ystl::Vector contact_origin {};
 
-    if (spot.kind == DodSpotKind::Sandbag) {
+    if (spot.kind == DodSpotKind::Sandbag || entry->role == DodClassRole::Machinegun) {
       edict_t *contact = nullptr;
 
       fight = bots.GetNearestTeamContact (team_, spot.origin, contact, contact_origin, 20.0f) && spot.origin.distance2d (contact_origin) <= 1200.0f;
+    }
+
+    // the machine gun takes a place the way sturmbot does: an answer to a fight near, a place within a short run (the gunner that picked a place in
+    // advance set the gun up far from any fight and stood there); with no fight the gunner goes with the team and lies down where it meets the enemy
+    if (entry->role == DodClassRole::Machinegun && (!fight || pev->origin.distance2d (spot.origin) > 900.0f)) {
+      continue;
     }
 
     // otherwise a machine gun set up on the sandbags next to the own spawn is out of the fight
