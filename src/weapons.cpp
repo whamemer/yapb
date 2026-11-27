@@ -98,6 +98,7 @@ void Bot::DoFireWeapons () {
   DodTrackTurns ();
   DodIdleWeapon ();
   DodOrderTick ();
+  DodEscortTick ();
   DodCallouts ();
   DodNestWatch ();
   DodSpotTick ();

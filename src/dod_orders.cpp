@@ -294,6 +294,13 @@ int Bot::DodOrderGoal () {
     break;
   }
 
+  // (the goal search clears the watch point, the hold sets it again)
+  dod_watch_ = dod_order_ == DodOrder::Hold ? dod_order_watch_ : ystl::Vector {};
+
+  return DodNodeNear (target, radius);
+}
+
+int Bot::DodNodeNear (const ystl::Vector &target, float radius) {
   // a node near the place that no friend goes to and the bot can walk to; several bots take different ones
   int candidates[16] {};
   int count = 0;
@@ -303,9 +310,6 @@ int Bot::DodOrderGoal () {
       candidates[count++] = node;
     }
   }
-
-  // (the goal search clears the watch point, the hold sets it again)
-  dod_watch_ = dod_order_ == DodOrder::Hold ? dod_order_watch_ : ystl::Vector {};
 
   if (count > 0) {
     return candidates[rg (0, count - 1)];

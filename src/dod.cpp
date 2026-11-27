@@ -343,7 +343,9 @@ int Bot::DodChooseWeapon (float distance) const {
   for (int i = 0; i < 6; ++i) {
     const int id = DodOwnedOfRole (order[i]);
 
-    if (id == 0) {
+    // a launcher is neither raised nor fired in the water above the waist (the server plays the empty sound): a gunner in the river of dod_vicenza
+    // held it in a fight for minutes
+    if (id == 0 || (order[i] == DodRole::Rocket && pev->waterlevel > 1)) {
       continue;
     }
 
@@ -1046,6 +1048,7 @@ void Bot::FireWeapons () {
   // friend in the line of fire: stop but do not update the shoot time
   if (IsFriendInLineOfFire (distance)) {
     fire_hurts_friend_ = true;
+    dod_fire_why_ = "friend in the line";
 
     if (game.Time () - dod_destroy_aim_ < 0.5f && cv_dod_report_interval.As<float> () > 0.0f && game.Time () > dod_destroy_log_) {
       dod_destroy_log_ = game.Time () + 4.0f;
@@ -1068,6 +1071,7 @@ void Bot::FireWeapons () {
       dod_scope_time_ = now + 1.5f;
     }
     shoot_time_ = now + 0.3f;
+    dod_fire_why_ = "dash past";
     return;
   }
   int wanted = DodChooseWeapon (distance);
@@ -1093,12 +1097,15 @@ void Bot::FireWeapons () {
       SelectDodWeapon (wanted);
     }
     shoot_time_ = game.Time () + 0.3f;
+    dod_fire_why_ = "switch";
     return;
   }
 
   if (!held) {
+    dod_fire_why_ = "no weapon";
     return;
   }
+  dod_fire_why_ = "fired";
 
   switch (held->role) {
   case DodRole::Melee:
@@ -1123,10 +1130,12 @@ void Bot::FireWeapons () {
         pev->button |= IN_RELOAD;
         shoot_time_ = now + 1.5f;
       }
+      dod_fire_why_ = "launcher empty";
       return;
     }
 
     if (!raised) {
+      dod_fire_why_ = "raise";
       if (now >= dod_rocket_time_) {
         dod_secondary_ = true;
         pev->button |= IN_ATTACK2;
@@ -1138,6 +1147,7 @@ void Bot::FireWeapons () {
 
     if (now < dod_rocket_time_) {
       shoot_time_ = now + 0.2f;
+      dod_fire_why_ = "on the shoulder soon";
       return;
     }
     pev->button |= IN_ATTACK;

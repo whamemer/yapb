@@ -262,6 +262,9 @@ private:
   void DodDropOrder ();
   void DodOrderTick ();
   int DodOrderGoal ();
+  int DodNodeNear (const ystl::Vector &target, float radius);
+  int DodEscortGoal ();
+  void DodEscortTick ();
   void DodVoice (const char *command, float gap, bool force = false);
   void DodCallouts ();
   void DodNestWatch ();

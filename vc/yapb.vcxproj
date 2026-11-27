@@ -130,6 +130,7 @@
     <ClCompile Include="..\src\dod_class.cpp" />
     <ClCompile Include="..\src\dod_nests.cpp" />
     <ClCompile Include="..\src\dod_objectives.cpp" />
+    <ClCompile Include="..\src\dod_props.cpp" />
     <ClCompile Include="..\src\dod_orders.cpp" />
     <ClCompile Include="..\src\dod_spotvalue.cpp" />
     <ClCompile Include="..\src\engine.cpp" />

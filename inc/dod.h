@@ -249,6 +249,13 @@ uint32_t SniperMask ();
 // the keys of the entity data of the map (every key of every entity while it loads), the points are collected from them
 void OnObjectiveKeyValue (edict_t *ent, const KeyValueData *kvd);
 
+// the dense client props of the map (env_model with no targetname: drawn by the client only, the traces of the server go through them), they stop the sight of the bots
+void LoadProps ();
+void AddProp (const ystl::Vector &origin, float yaw, const ystl::Vector &mins, const ystl::Vector &maxs); // the box in the axes of the model
+void ClearProps ();
+int PropCount ();
+bool PropBlocks (const ystl::Vector &from, const ystl::Vector &to);
+
 // the points of the map are made when the entities exist (the level initialization)
 void BuildObjectives ();
 const ystl::Array<DodPoint> &Points ();

@@ -640,6 +640,7 @@ void dod::BuildObjectives () {
   ResetSpotValues ();
 
   LoadSpots ();
+  LoadProps ();
 
   // the sandbag zones of the map join the spots of the annotation: a machine gun is set up on the sandbags standing inside one, facing the way of its yaw (the m_nYaw of
   // the server, the angle of the entity cut to the whole degrees and brought to -180..180)
@@ -2038,6 +2039,156 @@ int Bot::DodGoalFor (int index, bool defend, bool spread, int fetch) {
   return DodPointGoal (point, spread);
 }
 
+int Bot::DodEscortGoal () {
+  // the carrier of the side is not left alone on his way: up to two bots of the ordinary classes near him go with him, a little ahead of him, until he is at
+  // the area of his group (the bots that are not taken hold the area, the escort of the point choice); an escort fights on the way like any bot
+  dod_escort_ = nullptr;
+
+  if (dod_carry_ || dod_order_ != DodOrder::None || !GuardClass (pev->playerclass)) {
+    return kInvalidNodeIndex;
+  }
+  const int side = SideOf (team_);
+  const auto &objects = dod::Objects ();
+  const auto &points = dod::Points ();
+
+  edict_t *best = nullptr;
+  int best_point = -1;
+  float best_score = 1800.0f; // the carriers farther than that are left to the bots nearer to them
+
+  for (int k = 0; k < objects.size<int> (); ++k) {
+    const auto &item = objects[k];
+
+    if (item.owner == side || !dod::ObjectCarried (item)) {
+      continue;
+    }
+    edict_t *carrier = nullptr;
+
+    for (const auto &client : clients) {
+      if (client.IsUsedAndAlive () && client.ent != Ent () && client.IsTeammate (team_, Ent ()) && game.IndexOfEntity (client.ent) == dod::ObjectCarrier (k)) {
+        carrier = client.ent;
+        break;
+      }
+    }
+
+    if (game.IsNullEntity (carrier)) {
+      continue;
+    }
+
+    // the area of his group he goes to: the nearest one the side may take (he is at it already: no escort)
+    int point = -1;
+    float point_distance = kInfiniteDistance;
+
+    for (int p = 0; p < points.size<int> (); ++p) {
+      const auto &candidate = points[p];
+
+      if (strcmp (candidate.group.chars (), item.group.chars ()) != 0 || dod::PointLocked (candidate) || !dod::PointActive (candidate) || !dod::PointCanCapture (candidate, side)) {
+        continue;
+      }
+      const float distance = carrier->v.origin.distance (dod::PointCenter (candidate));
+
+      if (distance < point_distance) {
+        point_distance = distance;
+        point = p;
+      }
+    }
+
+    if (point < 0 || point_distance < 500.0f || dod::InPointArea (points[point], carrier->v.origin)) {
+      continue;
+    }
+    int escorts = 0;
+
+    for (const auto &other : bots) {
+      if (&other != this && other.is_alive_ && other.dod_escort_ == carrier) {
+        ++escorts;
+      }
+    }
+
+    if (escorts >= 2) {
+      continue;
+    }
+
+    // the carrier the bot went with already keeps it
+    float score = pev->origin.distance (carrier->v.origin);
+
+    if (carrier == dod_escort_last_) {
+      score -= 600.0f;
+    }
+
+    if (score < best_score) {
+      best_score = score;
+      best = carrier;
+      best_point = point;
+    }
+  }
+
+  if (game.IsNullEntity (best)) {
+    return kInvalidNodeIndex;
+  }
+
+  // a node a second ahead of him on his way
+  const int node = DodNodeNear (best->v.origin + best->v.velocity.get2d (), 220.0f);
+
+  if (node == kInvalidNodeIndex) {
+    return kInvalidNodeIndex;
+  }
+  dod_escort_ = best;
+  dod_escort_last_ = best;
+  dod_point_ = best_point;
+  dod_defend_ = false;
+  dod_flank_ = 2;
+  dod_via_ = -1;
+
+  return node;
+}
+
+void Bot::DodEscortTick () {
+  // the escort goes on with the carrier when he has moved on from the place the bot goes to, and leaves him when he is dead, has lost the object or is at his area
+  if (game.IsNullEntity (dod_escort_)) {
+    return;
+  }
+  const auto &objects = dod::Objects ();
+  const auto &points = dod::Points ();
+  const int index = game.IndexOfEntity (dod_escort_);
+
+  bool carries = false;
+
+  for (int k = 0; k < objects.size<int> (); ++k) {
+    if (dod::ObjectCarried (objects[k]) && dod::ObjectCarrier (k) == index) {
+      carries = true;
+      break;
+    }
+  }
+  const bool there = dod_point_ >= 0 && dod_point_ < points.size<int> () && dod::InPointArea (points[dod_point_], dod_escort_->v.origin);
+  const auto task = GetTaskId ();
+  const bool walk = task == TaskId::Normal || task == TaskId::MoveTo || task == TaskId::Camp;
+  const float now = game.Time ();
+
+  auto regoal = [&] () {
+    if (task == TaskId::Camp) {
+      CompleteTask ();
+    }
+    ClearSearchNodes ();
+
+    prev_goal_index_ = kInvalidNodeIndex;
+    Task ()->data = kInvalidNodeIndex;
+  };
+
+  if (!is_alive_ || !game.IsAliveEntity (dod_escort_) || !carries || there) {
+    dod_escort_ = nullptr;
+
+    if (is_alive_ && walk) {
+      regoal ();
+    }
+    return;
+  }
+  const float gap = graph.Exists (chosen_goal_index_) ? graph[chosen_goal_index_].origin.distance2d (dod_escort_->v.origin) : kInfiniteDistance;
+
+  if (gap > 300.0f && now - dod_escort_regoal_ > 1.5f && walk) {
+    dod_escort_regoal_ = now; // new goals are not chosen more often than that while the carrier walks
+    regoal ();
+  }
+}
+
 int Bot::DodRoleGoal () {
   // the sniper rifles take the sniper spots of the annotation, the machine guns the places where the author crouched or lay, the launchers the places of the bazooka: the spots
   // within reach of the point the team has to take (or of any, when it has nothing to take), not in front of the spawn of the enemy, one bot to a spot
@@ -2294,6 +2445,7 @@ int Bot::DodFindGoal () {
   dod_recover_ = false;
   dod_spot_ = -1;
   dod_watch_.clear ();
+  dod_escort_ = nullptr;
 
   if (points.empty () || graph.Length () < 1) {
     dod_goal_why_ = "none";
@@ -2354,6 +2506,16 @@ int Bot::DodFindGoal () {
       return node;
     }
     DodDropOrder (); // no way to the place: the order is dropped
+  }
+
+  // the carrier of the side near the bot is escorted
+  if (!dod_carry_ && dod_order_ == DodOrder::None) {
+    const int node = DodEscortGoal ();
+
+    if (graph.Exists (node)) {
+      dod_goal_why_ = "escort";
+      return node;
+    }
   }
 
   // sturmbot: a bot at a flag of its side (it has just taken it, or came to it) goes to a guard spot of the annotation within 1024 units of it
@@ -2550,6 +2712,27 @@ int Bot::DodFindGoal () {
     }
   }
 
+  // an object the side has nowhere to take now (the tnt of dod_vicenza is for the walls and the doors, no point of the map takes it): the bot took it by the touch
+  // at the spawn and walked at half the speed with it to the guard spots, and a launcher with it shot no breakable; it drops it (the command of the game) and goes on
+  bool taken_somewhere = false;
+
+  if (dod_carry_ && dod_object_ >= 0 && dod_object_ < objects.size<int> ()) {
+    for (const auto &point : points) {
+      if (!point.group.empty () && strcmp (point.group.chars (), objects[dod_object_].group.chars ()) == 0 && dod::PointCanCapture (point, side) && !dod::PointHeld (point, side)) {
+        taken_somewhere = true;
+        break;
+      }
+    }
+  }
+
+  if (dod_carry_ && (best < 0 || dod::PointHeld (points[best], side) || !taken_somewhere)) {
+    IssueCommand ("dropobject");
+
+    dod_carry_ = false;
+    dod_object_ = -1;
+    dod_object_pause_ = game.Time () + 30.0f;
+  }
+
   if (best < 0) {
     dod_goal_why_ = "nothing";
     return kInvalidNodeIndex;
@@ -2652,12 +2835,31 @@ void Bot::DodObjectivePriority (float &attack, float &hunt, float &pickup) {
     return;
   }
 
+  const float enemy_distance = enemy_->v.origin.distance (pev->origin);
+
+  // the carrier goes on with its object however far its area is (it walks at half the speed with it, a fight at every enemy in sight on the long way of
+  // dod_escape killed every carrier on the middle of the map); it fights the near ones only, and the one that has just hurt it from close by; so does the
+  // launcher on its way to the breakable it is to shoot, far from it still (the only launcher of the axis on dod_vicenza fought the whole round in the
+  // middle of the map and the jeeps stood)
+  const bool to_breakable = dod_destroy_ >= 0 && dod_destroy_ < dod::Destroys ().size<int> () &&
+    pev->origin.distance (dod::DestroyCenter (dod::Destroys ()[dod_destroy_])) > 1200.0f;
+
+  if (dod_carry_ || to_breakable) {
+    if (enemy_distance < 320.0f || (game.Time () - dod_hurt_time_ < 2.0f && enemy_distance < 900.0f)) {
+      return;
+    }
+    attack = 0.0f;
+    dod_dash_ = true;
+
+    return;
+  }
+
   // a hurt bot fights back or runs for cover instead
   if (pev->health < pev->max_health * 0.4f || game.Time () - dod_hurt_time_ < 2.0f) {
     return;
   }
 
-  if (enemy_->v.origin.distance (pev->origin) < 320.0f || pev->origin.distance (dod::PointCenter (point)) > 1500.0f) {
+  if (enemy_distance < 320.0f || pev->origin.distance (dod::PointCenter (point)) > 1500.0f) {
     return;
   }
   attack = 0.0f;
@@ -2712,6 +2914,11 @@ bool Bot::DodObjectiveReached () {
     const float left = ystl::max (2.0f, dod_order_until_ - game.Time ());
 
     return hold_here (dod_order_ == DodOrder::Follow ? rg (2.0f, 4.0f) : ystl::min (left, 30.0f));
+  }
+
+  // the carrier the bot goes with: it waits for him a moment, and goes on when he moves on (DodEscortTick)
+  if (!game.IsNullEntity (dod_escort_)) {
+    return hold_here (rg (1.5f, 3.0f));
   }
 
   // a spot of the annotation: the bot sits there for a while, and picks another one after it
@@ -2828,6 +3035,9 @@ ystl::String Bot::DodPurpose () {
   }
   else if (dod_carry_) {
     purpose = "carry";
+  }
+  else if (!game.IsNullEntity (dod_escort_)) {
+    purpose = "escort";
   }
   else if (dod_recover_) {
     purpose = "recover";

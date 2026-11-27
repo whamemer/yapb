@@ -203,7 +203,8 @@ void Bot::DoPlayerAvoidance (const ystl::Vector &) {
 
     // (day of defeat: not for a bot that goes to its point, spot or object, or carries one: the goal of the other bot is its own objective; a carrier
     // of dod_escape stuck in the defenders of the bridge took the goal of one of them and held the bridge with the satchel)
-    const bool own_purpose = dod_point_ >= 0 || dod_spot_ >= 0 || dod_carry_ || dod_object_ >= 0 || dod_order_ != DodOrder::None;
+    const bool own_purpose = dod_point_ >= 0 || dod_spot_ >= 0 || dod_carry_ || dod_object_ >= 0 || dod_order_ != DodOrder::None ||
+      !game.IsNullEntity (dod_escort_);
 
     if (other != nullptr && !own_purpose && !other->IsStuckState () && avoid_.goal_copy_timer.elapsed ()) {
       Task ()->data = other->Task ()->data;

@@ -326,6 +326,9 @@
     <ClCompile Include="..\src\dod_objectives.cpp">
       <Filter>src</Filter>
     </ClCompile>
+    <ClCompile Include="..\src\dod_props.cpp">
+      <Filter>src</Filter>
+    </ClCompile>
     <ClCompile Include="..\src\dod_orders.cpp">
       <Filter>src</Filter>
     </ClCompile>

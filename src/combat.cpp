@@ -171,11 +171,12 @@ bool Bot::CheckBodyPartsWithOffsets (edict_t *target) {
   const auto ignore_flags = cv_aim_trace_consider_glass ? TraceIgnore::Monsters : TraceIgnore::Everything;
 
   const auto hits_target = [&] () -> bool {
+    // (day of defeat: a dense client prop between, a bush or a barrel only the clients draw, hides the target as it hides it from a player)
     if (result.hit == target) {
-      return true;
+      return !dod::PropBlocks (eyes, result.end_pos);
     }
     if (result.fraction >= 1.0f) {
-      return trace.IsEndpointClear (result);
+      return trace.IsEndpointClear (result) && !dod::PropBlocks (eyes, result.end_pos);
     }
     return false;
   };
@@ -253,11 +254,12 @@ bool Bot::CheckBodyPartsWithHitboxes (edict_t *target) {
   const ystl::Vector eyes = GetEyesPos ();
 
   const auto hits_target = [&] () -> bool {
+    // (day of defeat: a dense client prop between, a bush or a barrel only the clients draw, hides the target as it hides it from a player)
     if (result.hit == target) {
-      return true;
+      return !dod::PropBlocks (eyes, result.end_pos);
     }
     if (result.fraction >= 1.0f) {
-      return trace.IsEndpointClear (result);
+      return trace.IsEndpointClear (result) && !dod::PropBlocks (eyes, result.end_pos);
     }
     return false;
   };

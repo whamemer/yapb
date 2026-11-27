@@ -363,4 +363,23 @@ TEST_CASE ("unit/dod_objectives") {
   CHECK (dod::SpotValueCost (0, 1) == 0.0f);
 }
 
+TEST_CASE ("unit/dod_props") {
+  // a dense client prop (a barrel 48 x 48 x 50, turned by 90 degrees) hides what lies behind it from the eyes, not what is beside it or above it,
+  // and not the one who stands inside its box (the ring of the sandbags)
+  dod::ClearProps ();
+  dod::AddProp ({ 100.0f, 0.0f, 0.0f }, 90.0f, { -24.0f, -10.0f, 0.0f }, { 24.0f, 10.0f, 50.0f });
+
+  CHECK (dod::PropCount () == 1);
+  CHECK (dod::PropBlocks ({ 0.0f, 0.0f, 30.0f }, { 200.0f, 0.0f, 30.0f }));
+  CHECK (!dod::PropBlocks ({ 0.0f, 40.0f, 30.0f }, { 200.0f, 40.0f, 30.0f }));
+  CHECK (!dod::PropBlocks ({ 0.0f, 0.0f, 80.0f }, { 200.0f, 0.0f, 80.0f }));
+
+  // turned by 90 degrees the box is 20 wide along x and 48 along y: a line 20 units off its middle along y still meets it
+  CHECK (dod::PropBlocks ({ 0.0f, 20.0f, 30.0f }, { 200.0f, 20.0f, 30.0f }));
+  CHECK (!dod::PropBlocks ({ 100.0f, 0.0f, 30.0f }, { 200.0f, 0.0f, 30.0f }));
+
+  dod::ClearProps ();
+  CHECK (!dod::PropBlocks ({ 0.0f, 0.0f, 30.0f }, { 200.0f, 0.0f, 30.0f }));
+}
+
 } // namespace bot

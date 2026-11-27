@@ -1700,6 +1700,9 @@ void Bot::NewRound () {
   dod_order_fresh_ = false;
   dod_order_regoal_ = 0.0f;
   dod_order_watch_.clear ();
+  dod_escort_ = nullptr;
+  dod_escort_regoal_ = 0.0f;
+  dod_escort_last_ = nullptr;
   dod_voice_time_ = 0.0f;
   dod_voice_said_ = nullptr;
   dod_callout_enemy_ = nullptr;

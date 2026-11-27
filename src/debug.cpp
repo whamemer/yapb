@@ -308,6 +308,16 @@ void DebugPanel::Summary (Bot *bot) {
     bot->dod_recover_ ? " recovers" : "", bot->dod_spot_, bot->dod_destroy_, bot->dod_object_, bot->dod_idle_, bot->current_node_index_, bot->chosen_goal_index_, bot->dod_goal_why_, bot->Task ()->data, bot->pev->origin.x,
     bot->pev->origin.y, bot->pev->origin.z);
 
+  // the fight: whom it fights, how far, and whether it sees him (a bot held in a fight it cannot finish)
+  if (bot->GetTaskId () == TaskId::Attack) {
+    ctrl.Msg ("      fights %s %s, %.0f units, %s%s, water level %d; weapon %d clip %d%s%s, max speed %.0f, shot in %.1f s, last shot %.0f s ago, last pull: %s, keys %s.",
+      game.IsNullEntity (bot->enemy_) ? "" : bot->enemy_->v.classname.chars (), game.IsNullEntity (bot->enemy_) ? "nobody" : bot->enemy_->v.netname.chars (),
+      game.IsNullEntity (bot->enemy_) ? 0.0f : bot->enemy_->v.origin.distance (bot->pev->origin), has_flag (bot->states_, Sense::SeeingEnemy) ? "seen" : "not seen",
+      bot->wants_to_fire_ ? ", wants to fire" : "", bot->pev->waterlevel, bot->dod_weapon_, bot->dod_clip_, bot->IsDodRocketRaised () ? ", launcher up" : "",
+      bot->fire_hurts_friend_ ? ", friend in the line" : "", bot->pev->maxspeed, bot->shoot_time_ - game.Time (), game.Time () - bot->dod_last_shot_,
+      bot->dod_fire_why_ ? bot->dod_fire_why_ : "", KeysName (bot->pev->button).chars ());
+  }
+
   // an order of a player the bot carries out
   if (bot->dod_order_ != DodOrder::None) {
     static constexpr const char *kOrders[] = { "none", "follows", "comes to the backup call of", "holds the place of", "falls back for" };

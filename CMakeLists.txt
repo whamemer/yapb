@@ -96,6 +96,7 @@ set(SRC
   "src/dod_class.cpp"
   "src/dod_nests.cpp"
   "src/dod_objectives.cpp"
+  "src/dod_props.cpp"
   "src/dod_orders.cpp"
   "src/dod_spotvalue.cpp"
   "src/engine.cpp"

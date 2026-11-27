@@ -106,6 +106,7 @@ public:
   bool dod_secondary_ {}; // the secondary fire is wanted on purpose (the strike of a rifle), it is masked out otherwise
   float dod_last_shot_ {}; // time of the last trigger pull
   float dod_rocket_time_ {}; // time when the launcher is on the shoulder and can fire
+  const char *dod_fire_why_ { "" }; // the way the last trigger pull went (the report of a fight: the weapon in the hands, the switch, the launcher not up)
   float dod_heat_ {}; // heat of the barrel of the mg42 as the server counts it: 3 a shot, 99 stops the gun
   float dod_heat_time_ {}; // time of the last change of the heat
   bool dod_overheated_ {}; // the trigger is released until the barrel has cooled down
@@ -174,9 +175,12 @@ public:
   float dod_plant_until_ {}; // the carrier walks into the breakable its charge is set at until this time (the server takes the charge by the touch)
   ystl::Vector dod_plant_at_ {}; // the place on the surface of the breakable it walks to
   float dod_zone_time_ {}; // when the bot came to the sandbag zone it holds, it gives the zone up when it is not inside after a few seconds
-  int dod_zone_flags_ {};
+  int dod_zone_flags_ {}; // what the hold of the zone has counted already: 1 the zone was taken, 2 the weapon was set on the sandbags
   ystl::Vector dod_ladder_sent_ {}; // the angles of the move the bot sent on a ladder last (the report of a stand on a ladder)
-  int dod_ladder_strafe_ {}; // and the side key // what the hold of the zone has counted already: 1 the zone was taken, 2 the weapon was set on the sandbags
+  int dod_ladder_strafe_ {}; // and the side key
+  edict_t *dod_escort_ {}; // the carrier of the side the bot goes with (near him, until he is at his area)
+  float dod_escort_regoal_ {}; // when the bot chose a new goal last because the carrier moved on
+  edict_t *dod_escort_last_ {}; // the carrier it went with last (it keeps to him)
 
   // day of defeat: the order of a player the bot carries out (a voice command of the game), and the voice of the bot itself
   DodOrder dod_order_ { DodOrder::None };
