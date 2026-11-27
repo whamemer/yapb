@@ -1093,6 +1093,19 @@ void Bot::FireWeapons () {
   }
 
   if (wanted != 0 && wanted != dod_weapon_) {
+    // a launcher on the shoulder is not put away by the server (CanHolster): it is lowered first, the switch comes after (the bot asked for the other gun for a
+    // whole fight with the launcher up and never shot)
+    if (held && held->role == DodRole::Rocket && IsDodRocketRaised ()) {
+      if (game.Time () >= dod_scope_time_) {
+        dod_secondary_ = true;
+        pev->button |= IN_ATTACK2;
+        dod_scope_time_ = game.Time () + 1.5f;
+      }
+      shoot_time_ = game.Time () + 0.3f;
+      dod_fire_why_ = "lower the launcher";
+      return;
+    }
+
     if (!last_weapon_switch_timer_.less_than (1.2f)) {
       SelectDodWeapon (wanted);
     }
