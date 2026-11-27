@@ -919,7 +919,9 @@ void Bot::Update () {
       }
     }
   }
-  else if (IsMoveAllowed () && MaxSpeed () >= 10.0f && !cv_freeze_bots && !graph.HasChanged ()) {
+  // frozen is the limit of the server (1 in the freeze of the round), not the speed of the bot: a machine gun on the bipod gives no speed at all,
+  // and the gunner stood dead still with its ai off (no fire, no getting up) until it was killed
+  else if (IsMoveAllowed () && pev->maxspeed >= 10.0f && !cv_freeze_bots && !graph.HasChanged ()) {
 
     bot_movement_ = true;
   }
@@ -928,7 +930,7 @@ void Bot::Update () {
   if (!is_stale_ && bot_movement_) {
     Logic (); // execute main code
   }
-  else if (MaxSpeed () < 10.0f) {
+  else if (pev->maxspeed < 10.0f) {
     LogicWhileFrozen ();
   }
   else if (!bot_movement_) {
