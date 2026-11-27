@@ -386,17 +386,6 @@ bool InSandbagBox (const DodSpot &zone, const ystl::Vector &origin);
 void NoteZone (DodZoneEvent event);
 int ZoneCount (DodZoneEvent event);
 
-// the guard spot of the annotation closest to the point for the side, nullptr when there is none near
-const DodSpot *FindGuardSpot (int side, const DodPoint &point);
-
-// the node a guard of the point stands on
-int GuardNode (const DodPoint &point, int side);
-
-// the guards: one bot of an ordinary class stays on every point of its team, the point it guards is kept when the bot is killed
-void UpdateGuards ();
-int GuardedPoint (int side, edict_t *ent);
-edict_t *GuardOf (int side, int point);
-
 // the middle of the spawns of the side (the allies are 1)
 const ystl::Vector &SpawnCenter (int side);
 

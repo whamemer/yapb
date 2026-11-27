@@ -220,6 +220,7 @@ private:
   bool DodObjectStep ();
   void DodTrackObjects ();
   int DodRoleGoal ();
+  int DodGuardSpot (int own, int side); // a free guard spot of the annotation within 1024 units of the own point (sturmbot), its node
   int DodFrontGoal (int side); // the place in front of the foremost point of the side, on the way of the enemy (the defence when nothing is left to take)
   void DodTrackProgress ();
   void DodTrackTurns ();

@@ -298,12 +298,8 @@ void BindZone (DodSpot &spot) {
   }
 }
 
-constexpr int kMaxGuardPoints = 32;
 
-int g_guards[2][kMaxGuardPoints] {}; // the entity index of the bot that guards the point of the side, 0 for nobody
-float g_guards_time = 0.0f;
-
-// an ordinary class with no task of its own: the snipers and the launchers are not guards
+// an ordinary class with no task of its own (the snipers and the launchers have their own): the riflemen and the assault fetch the objects
 bool GuardClass (int playerclass) {
   const auto *entry = dod::FindClass (playerclass);
 
@@ -643,12 +639,6 @@ void dod::BuildObjectives () {
   ResetNests ();
   ResetSpotValues ();
 
-  for (auto &side : g_guards) {
-    for (auto &guard : side) {
-      guard = 0;
-    }
-  }
-  g_guards_time = 0.0f;
   LoadSpots ();
 
   // the sandbag zones of the map join the spots of the annotation: a machine gun is set up on the sandbags standing inside one, facing the way of its yaw (the m_nYaw of
@@ -1592,149 +1582,6 @@ const DodSpot *dod::SandbagAt (const ystl::Vector &origin) {
   return nullptr;
 }
 
-const DodSpot *dod::FindGuardSpot (int side, const DodPoint &point) {
-  const auto center = PointCenter (point);
-
-  const DodSpot *best = nullptr;
-  float best_distance = 700.0f;
-
-  for (const auto &spot : Spots ()) {
-    if (spot.kind != DodSpotKind::Guard || spot.node < 0 || (spot.side != 0 && spot.side != side) || ystl::abs (spot.origin.z - center.z) > 200.0f) {
-      continue;
-    }
-    const float distance = Distance2d (spot.origin, center);
-
-    if (distance < best_distance) {
-      best_distance = distance;
-      best = &spot;
-    }
-  }
-  return best;
-}
-
-int dod::GuardNode (const DodPoint &point, int side) {
-  const auto *spot = FindGuardSpot (side, point);
-
-  return spot ? spot->node : PointNode (point, true);
-}
-
-void dod::UpdateGuards () {
-  const float now = game.Time ();
-
-  if (now < g_guards_time) {
-    return;
-  }
-  g_guards_time = now + 1.0f;
-
-  const int count = ystl::min (g_points.size<int> (), kMaxGuardPoints);
-
-  for (int side = 1; side <= 2; ++side) {
-    const Team team = side == 1 ? Team::Allies : Team::Axis;
-
-    int total = 0;
-
-    for (const auto &bot : bots) {
-      if (bot.team_ == team) {
-        ++total;
-      }
-    }
-    // a guard for every point, but at most half of the team: the rest has to take the points
-    const int limit = total / 2;
-    int guards = 0;
-
-    ystl::Array<int> open {};
-
-    for (int p = 0; p < count; ++p) {
-      int &slot = g_guards[side - 1][p];
-
-      // a lost point frees its guard, and so does a point out of play (its breakable is broken, nothing is left to guard)
-      if (!PointHeld (g_points[p], side) || PointLocked (g_points[p])) {
-        slot = 0;
-        continue;
-      }
-
-      if (slot != 0) {
-        const auto *bot = bots[game.EntityOfIndex (slot)];
-
-        if (!bot || bot->team_ != team || !GuardClass (bot->pev->playerclass)) {
-          slot = 0;
-        }
-      }
-
-      if (slot != 0) {
-        ++guards;
-      }
-      else {
-        open.push (p);
-      }
-    }
-
-    // the points closest to the spawn of the enemy are the first to get a guard
-    const auto &enemy = g_spawns[2 - side];
-
-    for (size_t i = 0; i < open.size (); ++i) {
-      for (size_t j = i + 1; j < open.size (); ++j) {
-        if (Distance2d (PointCenter (g_points[open[j]]), enemy) < Distance2d (PointCenter (g_points[open[i]]), enemy)) {
-          ystl::swap (open[i], open[j]);
-        }
-      }
-    }
-
-    for (const int p : open) {
-      if (guards >= limit) {
-        break;
-      }
-      const Bot *best = nullptr;
-      float best_distance = kInfiniteDistance;
-
-      for (const auto &bot : bots) {
-        if (bot.team_ != team || !bot.is_alive_ || !GuardClass (bot.pev->playerclass)) {
-          continue;
-        }
-        const int index = game.IndexOfEntity (bot.Ent ());
-        bool busy = false;
-
-        for (int q = 0; q < count; ++q) {
-          busy = busy || g_guards[side - 1][q] == index;
-        }
-
-        if (busy) {
-          continue;
-        }
-        const float distance = bot.pev->origin.distance (PointCenter (g_points[p]));
-
-        if (distance < best_distance) {
-          best_distance = distance;
-          best = &bot;
-        }
-      }
-
-      if (best) {
-        g_guards[side - 1][p] = game.IndexOfEntity (best->Ent ());
-        ++guards;
-      }
-    }
-  }
-}
-
-int dod::GuardedPoint (int side, edict_t *ent) {
-  const int index = game.IndexOfEntity (ent);
-
-  for (int p = 0; p < ystl::min (g_points.size<int> (), kMaxGuardPoints); ++p) {
-    if (g_guards[side - 1][p] == index) {
-      return p;
-    }
-  }
-  return -1;
-}
-
-edict_t *dod::GuardOf (int side, int point) {
-  if (point < 0 || point >= kMaxGuardPoints || g_guards[side - 1][point] == 0) {
-    return nullptr;
-  }
-  return game.EntityOfIndex (g_guards[side - 1][point]);
-}
-
 const ystl::Vector &dod::SpawnCenter (int side) {
   return g_spawns[side - 1];
 }
@@ -1894,6 +1741,74 @@ bool Bot::DodReachable (int node) {
   return planner.PreciseDistance (from, node) < static_cast<float> (kInfiniteDistanceLong) * 0.5f;
 }
 
+int Bot::DodGuardSpot (int own, int side) {
+  const auto &points = dod::Points ();
+  const auto center = dod::PointCenter (points[own]);
+
+  // the way the enemy comes from: the nearest point the side does not hold, else the spawn of the enemy
+  const auto &enemy_spawn = dod::SpawnCenter (side == 1 ? 2 : 1);
+  ystl::Vector toward = enemy_spawn;
+  float nearest = kInfiniteDistance;
+
+  for (int k = 0; k < points.size<int> (); ++k) {
+    if (k == own || dod::PointHeld (points[k], side) || dod::PointLocked (points[k]) || !dod::PointActive (points[k])) {
+      continue;
+    }
+    const auto other = dod::PointCenter (points[k]);
+
+    if (center.distance2d (other) < nearest) {
+      nearest = center.distance2d (other);
+      toward = other;
+    }
+  }
+
+  // the guard spots of the annotation within 1024 units of the point (the guard waypoints of sturmbot, the places the author chose to hold it from),
+  // one bot to a spot, not next to the spawn of the enemy; the spots on the side of the enemy first
+  const auto &spots = dod::Spots ();
+
+  int best = -1;
+  float best_cost = kInfiniteDistance;
+
+  for (int s = 0; s < spots.size<int> (); ++s) {
+    const auto &spot = spots[s];
+
+    if (spot.kind != DodSpotKind::Guard || spot.node < 0 || (spot.side != 0 && spot.side != side) || s == dod_spot_last_) {
+      continue;
+    }
+
+    if (spot.origin.distance2d (center) > 1024.0f || (!enemy_spawn.empty () && spot.origin.distance2d (enemy_spawn) < 700.0f)) {
+      continue;
+    }
+    bool taken = false;
+
+    for (const auto &other : bots) {
+      if (&other != this && other.is_alive_ && other.team_ == team_ && other.dod_spot_ == s) {
+        taken = true;
+        break;
+      }
+    }
+
+    if (taken || !DodReachable (spot.node)) {
+      continue;
+    }
+    const float cost = (toward.empty () ? spot.origin.distance2d (center) : spot.origin.distance2d (toward)) + rg (0.0f, 300.0f);
+
+    if (cost < best_cost) {
+      best_cost = cost;
+      best = s;
+    }
+  }
+
+  if (best < 0) {
+    return kInvalidNodeIndex;
+  }
+  dod_point_ = own;
+  dod_spot_ = best;
+  dod_watch_ = toward.empty () ? center : toward;
+
+  return spots[best].node;
+}
+
 int Bot::DodFrontGoal (int side) {
   const auto &points = dod::Points ();
 
@@ -1939,58 +1854,10 @@ int Bot::DodFrontGoal (int side) {
     return kInvalidNodeIndex;
   }
   const auto center = dod::PointCenter (points[own]);
+  const int spot_node = DodGuardSpot (own, side);
 
-  // the guard spots of the annotation near the foremost point (the places the author chose to hold it from, as sturmbot does with its guard waypoints),
-  // one bot to a spot, the spot of the guard of a point excluded; the spots on the side of the enemy first
-  const auto &spots = dod::Spots ();
-  const auto &enemy_spawn = dod::SpawnCenter (side == 1 ? 2 : 1);
-
-  int best = -1;
-  float best_cost = kInfiniteDistance;
-
-  for (int s = 0; s < spots.size<int> (); ++s) {
-    const auto &spot = spots[s];
-
-    if (spot.kind != DodSpotKind::Guard || spot.node < 0 || (spot.side != 0 && spot.side != side) || s == dod_spot_last_) {
-      continue;
-    }
-
-    if (spot.origin.distance2d (center) > 1024.0f || (!enemy_spawn.empty () && spot.origin.distance2d (enemy_spawn) < 700.0f)) {
-      continue;
-    }
-    bool taken = false;
-
-    for (const auto &other : bots) {
-      if (&other != this && other.is_alive_ && other.team_ == team_ && other.dod_spot_ == s) {
-        taken = true;
-        break;
-      }
-    }
-
-    for (int p = 0; p < points.size<int> () && !taken; ++p) {
-      if (dod::PointHeld (points[p], side) && !game.IsNullEntity (dod::GuardOf (side, p))) {
-        const auto *guard_spot = dod::FindGuardSpot (side, points[p]);
-        taken = guard_spot == &spot;
-      }
-    }
-
-    if (taken || !DodReachable (spot.node)) {
-      continue;
-    }
-    const float cost = spot.origin.distance2d (toward) + rg (0.0f, 300.0f);
-
-    if (cost < best_cost) {
-      best_cost = cost;
-      best = s;
-    }
-  }
-
-  if (best >= 0) {
-    dod_point_ = own;
-    dod_spot_ = best;
-    dod_watch_ = toward;
-
-    return spots[best].node;
+  if (spot_node != kInvalidNodeIndex) {
+    return spot_node;
   }
 
   // no spot: a third of the way to the enemy, not farther than 800 units from the point; the bots spread over the nodes around the place
@@ -2476,26 +2343,32 @@ int Bot::DodFindGoal () {
     DodDropOrder (); // no way to the place: the order is dropped
   }
 
-  // the guard of a point of the team stays on it; the same bot comes back to it after it is killed
-  dod::UpdateGuards ();
+  // sturmbot: a bot at a flag of its side (it has just taken it, or came to it) goes to a guard spot of the annotation within 1024 units of it
+  // unless its aggression sends it on (findFlag of sturmbot: rand 0..100 above the aggression); the guards are not fixed bots, nobody owns a point
+  if (!dod_carry_ && dod_order_ == DodOrder::None) {
+    for (int p = 0; p < points.size<int> (); ++p) {
+      const auto &point = points[p];
 
-  const int guarded = dod::GuardedPoint (side, Ent ());
+      if (!point.group.empty () || !dod::PointHeld (point, side) || dod::PointLocked (point) || !dod::PointActive (point)) {
+        continue;
+      }
+      const bool here = !game.IsNullEntity (point.area) ? dod::InPointArea (point, pev->origin) : pev->origin.distance (dod::PointCenter (point)) < 150.0f;
 
-  if (guarded >= 0) {
-    dod_point_ = guarded;
-    dod_defend_ = true;
-    dod_flank_ = 2;
-    dod_via_ = -1;
+      if (!here || rg.chance (static_cast<int> (ystl::clamp (agression_level_, 0.0f, 1.0f) * 100.0f))) {
+        continue;
+      }
+      const int node = DodGuardSpot (p, side);
 
-    // the guard spot of the annotation when the bot can get to it, else the point itself
-    const auto *guard_spot = dod::FindGuardSpot (side, points[guarded]);
+      if (node != kInvalidNodeIndex) {
+        dod_defend_ = true;
+        dod_flank_ = 2;
+        dod_via_ = -1;
+        dod_goal_why_ = "guard spot";
 
-    if (guard_spot && DodReachable (guard_spot->node)) {
-      dod_goal_why_ = "guard spot";
-      return guard_spot->node;
+        return node;
+      }
+      break;
     }
-    dod_goal_why_ = "guard";
-    return DodGoalFor (guarded, true, true);
   }
 
   // the sniper rifles, the machine guns and the launchers (with no breakable to shoot) sit at the spots of the annotation made for them
@@ -2671,7 +2544,7 @@ int Bot::DodFindGoal () {
   dod_point_ = best;
   dod_defend_ = dod::PointHeld (points[best], side);
 
-  // nothing to take (the points of the enemy are closed to the side for now): the guards hold the points, the others meet the enemy in front of
+  // nothing to take (the points of the enemy are closed to the side for now): the bots hold the guard spots in front of
   // the foremost point, on his way to it, and do not stand on the flags of their own (the whole team stood in crowds on its points)
   if (dod_defend_ && points[best].group.empty ()) {
     const int front = DodFrontGoal (side);

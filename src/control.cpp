@@ -457,7 +457,7 @@ CommandResult Control::CmdDodReport () {
     }
   }
 
-  // the points, the breakables and the objects, the spots of the annotation and the guards
+  // the points, the breakables and the objects, the spots of the annotation
   Msg ("---- yb dodpoints ----");
   CmdDodPoints ();
 
@@ -565,19 +565,6 @@ CommandResult Control::CmdDodSpots () {
       Msg ("learned spot #%d (%s at %.0f %.0f %.0f) for the %s: held %d x 10 s, %d contacts, %d kills, %d deaths, cost %+.0f.", s, kNames[static_cast<int> (spots[s].kind)], spots[s].origin.x,
         spots[s].origin.y, spots[s].origin.z, side == 1 ? "allies" : "axis", holds, dod::SpotCount (s, side, DodSpotEvent::Contact), dod::SpotCount (s, side, DodSpotEvent::Kill),
         dod::SpotCount (s, side, DodSpotEvent::Death), dod::SpotValueCost (s, side));
-    }
-  }
-  const auto &points = dod::Points ();
-
-  for (int side = 1; side <= 2; ++side) {
-    for (int i = 0; i < points.size<int> (); ++i) {
-      const auto *guard = dod::GuardOf (side, i);
-      const auto *spot = dod::FindGuardSpot (side, points[i]);
-
-      if (guard || spot) {
-        Msg ("%s, %s: guard %s, guard spot node %d.", side == 1 ? "allies" : "axis", points[i].name.chars (), guard ? guard->v.netname.chars () : "nobody",
-          spot ? spot->node : -1);
-      }
     }
   }
   return CommandResult::Handled;
@@ -3361,7 +3348,7 @@ void Control::RegisterCommands () {
   cmds_.emplace ("menu/botmenu", "menu [cmd]", "Opens the main bot menu, or command menu if specified.", &Control::CmdMenu);
   cmds_.emplace ("version/ver/about", "version [no arguments]", "Displays version information about bot build.", &Control::CmdVersion);
 
-  cmds_.emplace ("dodspots", "dodspots [no arguments]", "Day of Defeat: lists the spots of the annotation of the map, bound to the graph, and the guards of the points.",
+  cmds_.emplace ("dodspots", "dodspots [no arguments]", "Day of Defeat: lists the spots of the annotation of the map, bound to the graph.",
     &Control::CmdDodSpots);
 
   cmds_.emplace ("dodpoints", "dodpoints [no arguments]", "Day of Defeat: lists the control points of the map with the owners and the nodes near them.",
