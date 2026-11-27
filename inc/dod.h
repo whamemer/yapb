@@ -133,7 +133,7 @@ struct DodStuckLink {
   int goal { -1 };
   float time {};
   ystl::Vector at {};
-  char state[96] {}; // what the bot did at the last stand (the duck, the speed key, the stance), for the report
+  char state[256] {}; // what the bot did at the last stand (the duck, the speed key, the stance, on a ladder the view and the keys), for the report
 };
 
 // a turn back: a bot that was on its way to a goal and got another goal in the opposite direction before it came near the first one;

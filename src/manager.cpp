@@ -460,7 +460,27 @@ void TickManager::RunCommand (Bot *bot) {
 
   bot->TranslateInput ();
 
-  auto input_angles = [bot] () {
+  // day of defeat: on a ladder the angles of the move make the climb, the key forward goes with them
+  ystl::Vector ladder_angles {};
+  int ladder_strafe = 0;
+  const bool ladder_move = bot->DodLadderAngles (ladder_angles, ladder_strafe);
+
+  if (ladder_move) {
+    bot->pev->button = (bot->pev->button | IN_FORWARD) & ~(IN_BACK | IN_MOVELEFT | IN_MOVERIGHT);
+
+    if (ladder_strafe > 0) {
+      bot->pev->button |= IN_MOVERIGHT;
+    }
+    else if (ladder_strafe < 0) {
+      bot->pev->button |= IN_MOVELEFT;
+    }
+  }
+
+  auto input_angles = [bot, ladder_move, &ladder_angles] () {
+    if (ladder_move) {
+      return ladder_angles;
+    }
+
     if (bot->IsStuckState () || bot->GetTaskId () == TaskId::Attack || !bot->approaching_ladder_timer_.elapsed ()) {
       return bot->pev->v_angle;
     }

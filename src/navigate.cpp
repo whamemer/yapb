@@ -1520,9 +1520,10 @@ bool Bot::UpdateNavigation () {
   }
 
   // the bot has dropped off the way (off the side of the stairs, off a ledge) and stands under the node it goes for, or somewhere it cannot walk
-  // to it from: the node of its own level is taken, and the way is made again from there (once a second at most)
+  // to it from: the node of its own level is taken, and the way is made again from there (once a second at most); the node after the foot of a ladder is the top
+  // of the ladder, above the bot until it climbs (dod_charlie: the axis went from the foot to the floor and back for minutes)
   if (IsOnFloor () && !IsOnLadder () && !IsInWater () && game.Time () >= dod_level_check_ && graph.Exists (current_node_index_) &&
-      !has_flag (path_flags_, NodeFlag::Ladder | NodeFlag::Lift) && !HasJumpTravelFlag ()) {
+      !has_flag (path_flags_, NodeFlag::Ladder | NodeFlag::Lift) && !HasJumpTravelFlag () && !IsPreviousLadder ()) {
     dod_level_check_ = game.Time () + 1.0f;
 
     const float below = path_origin_.z - pev->origin.z;
@@ -1544,11 +1545,27 @@ bool Bot::UpdateNavigation () {
   }
 
   // the node is near, but on a ledge above the bot or on the floor under it: it is not reached, the bot has to get to its level first
-  const bool node_on_other_level = node_distance_sq < desired_distance_sq && IsOnFloor () && !IsOnLadder () &&
+  const bool node_on_other_level = node_distance_sq < desired_distance_sq && IsOnFloor () && !IsOnLadder () && !IsPreviousLadder () &&
                                    !has_flag (path_flags_, NodeFlag::Ladder | NodeFlag::Lift) && !HasJumpTravelFlag () &&
                                    ystl::abs (path_origin_.z - pev->origin.z) > sv_stepsize.As<float> () && !CanWalkStraightTo (path_origin_);
 
-  if (node_distance_sq < desired_distance_sq && !node_on_other_level) {
+  // the foot of a ladder is reached on the side of its face only: the node stands on the plane of the ladder against the wall it hangs on, from behind the wall
+  // it was in reach too (dod_charlie: the bots behind the wall took the top of the ladder for the next node and pushed into the wall for minutes)
+  bool ladder_behind_wall = false;
+
+  if (node_distance_sq < desired_distance_sq && !node_on_other_level && has_flag (path_flags_, NodeFlag::Ladder) && !IsOnLadder ()) {
+    Trace::Result wall {};
+    trace.Line (pev->origin, path_origin_, TraceIgnore::Monsters, Ent (), &wall);
+
+    ladder_behind_wall = wall.fraction < 1.0f;
+
+    // and the foot the climb starts at is reached on the ladder only (a bot beside it, in a niche by the wall, went for the top from there and stuck)
+    if (!ladder_behind_wall && path_walk_.HasNext () && graph.Exists (path_walk_.Next ()) && graph[path_walk_.Next ()].origin.z > path_->origin.z + 64.0f) {
+      ladder_behind_wall = true;
+    }
+  }
+
+  if (node_distance_sq < desired_distance_sq && !node_on_other_level && !ladder_behind_wall) {
     // did we reach a destination node?
     if (Task ()->data == current_node_index_) {
       if (chosen_goal_index_ != kInvalidNodeIndex) {

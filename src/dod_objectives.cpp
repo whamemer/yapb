@@ -2930,10 +2930,19 @@ void Bot::DodTrackProgress () {
     dod_idle_noted_ = true;
 
     // what the bot does at the stand: a link walked crouching is stood on when the bot does not duck
-    char state[96] {};
-    snprintf (state, sizeof (state), "%s, duck key %s, %s, speed %.0f, stance %d, node to %s", (pev->flags & FL_DUCKING) ? "ducked" : "standing",
+    char state[256] {};
+    int used = snprintf (state, sizeof (state), "%s, duck key %s, %s, speed %.0f, stance %d, node to %s", (pev->flags & FL_DUCKING) ? "ducked" : "standing",
       ((pev->button | pev->oldbuttons) & IN_DUCK) ? "down" : "up", dod_sprint_ ? "sprint" : "run", static_cast<double> (move_speed_), pev->iuser3,
       graph.Exists (current_node_index_) && has_flag (graph[current_node_index_].flags, NodeFlag::Crouch) ? "crouch" : "plain");
+
+    // on a ladder the climb is made by the keys and the angles of the move (PM_LadderMove): what the bot sent
+    if (IsOnLadder () && used > 0 && used < static_cast<int> (sizeof (state))) {
+      snprintf (state + used, sizeof (state) - static_cast<size_t> (used), "; LADDER dir %s, dest %.0f %.0f %.0f, sent %.0f %.0f side %d, view %.0f %.0f, keys %s%s%s%s, vel z %.0f, task %s",
+        ladder_dir_ == LadderDir::Up ? "up" : "down", static_cast<double> (dest_origin_.x), static_cast<double> (dest_origin_.y),
+        static_cast<double> (dest_origin_.z), static_cast<double> (dod_ladder_sent_.x), static_cast<double> (dod_ladder_sent_.y), dod_ladder_strafe_, static_cast<double> (pev->v_angle.x),
+        static_cast<double> (pev->v_angle.y), (pev->oldbuttons & IN_FORWARD) ? "F" : "", (pev->oldbuttons & IN_BACK) ? "B" : "", (pev->oldbuttons & IN_JUMP) ? "J" : "",
+        (pev->oldbuttons & IN_DUCK) ? "D" : "", static_cast<double> (pev->velocity.z), TaskName (GetTaskId ()).chars ());
+    }
 
     dod::NoteStuck (previous_nodes_[0], current_node_index_, pev->origin, chosen_goal_index_, state);
   }

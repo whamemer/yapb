@@ -174,7 +174,9 @@ public:
   float dod_plant_until_ {}; // the carrier walks into the breakable its charge is set at until this time (the server takes the charge by the touch)
   ystl::Vector dod_plant_at_ {}; // the place on the surface of the breakable it walks to
   float dod_zone_time_ {}; // when the bot came to the sandbag zone it holds, it gives the zone up when it is not inside after a few seconds
-  int dod_zone_flags_ {}; // what the hold of the zone has counted already: 1 the zone was taken, 2 the weapon was set on the sandbags
+  int dod_zone_flags_ {};
+  ystl::Vector dod_ladder_sent_ {}; // the angles of the move the bot sent on a ladder last (the report of a stand on a ladder)
+  int dod_ladder_strafe_ {}; // and the side key // what the hold of the zone has counted already: 1 the zone was taken, 2 the weapon was set on the sandbags
 
   // day of defeat: the order of a player the bot carries out (a voice command of the game), and the voice of the bot itself
   DodOrder dod_order_ { DodOrder::None };

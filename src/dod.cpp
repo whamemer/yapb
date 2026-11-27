@@ -1255,6 +1255,90 @@ void Bot::FireWeapons () {
   }
 }
 
+bool Bot::DodLadderAngles (ystl::Vector &angles, int &strafe) {
+  // the game climbs a ladder by the keys and the angles of the move (PM_LadderMove): the speed into the face of the ladder turns into the climb, up for a view
+  // level or up and down only for a view down steeper than 45 degrees; the look of the bot at its next node (some 30 degrees down on the way down) held it on
+  // the ladder. The bot on a ladder faces it square and looks up or down by the end of its way, and keeps to the middle of it with the side keys (the hole
+  // over the ladder of dod_charlie is narrower than the ladder, a bot at its edge hit a beam with its head); a node off the ladder at its own height is walked to
+  strafe = 0;
+  dod_ladder_strafe_ = 9; // (the report: the ladder move was not made in this think)
+
+  if (!IsOnLadder () || ystl::fzero (move_speed_) || GetTaskId () == TaskId::Attack) {
+    return false;
+  }
+  edict_t *ladder = nullptr;
+  float nearest = kInfiniteDistance;
+
+  // (every ladder of the map by the distance to its box: the center of a long ladder is far from the bot at its end)
+  game.SearchEntities ("classname", "func_ladder", [&] (edict_t *e) {
+    const ystl::Vector closest { ystl::clamp (pev->origin.x, e->v.absmin.x, e->v.absmax.x), ystl::clamp (pev->origin.y, e->v.absmin.y, e->v.absmax.y),
+      ystl::clamp (pev->origin.z, e->v.absmin.z, e->v.absmax.z) };
+    const float distance = pev->origin.distance_sq (closest);
+
+    if (distance < nearest) {
+      nearest = distance;
+      ladder = e;
+    }
+    return EntitySearchResult::Continue;
+  });
+
+  if (game.IsNullEntity (ladder) || nearest > ystl::sqrf (48.0f)) {
+    return false;
+  }
+  const auto center = ladder->v.absmin + ladder->v.size * 0.5f;
+
+  // the face of the ladder is across its thin side
+  float yaw = 0.0f;
+
+  if (ladder->v.size.x < ladder->v.size.y) {
+    yaw = center.x > pev->origin.x ? 0.0f : 180.0f;
+  }
+  else {
+    yaw = center.y > pev->origin.y ? 90.0f : -90.0f;
+  }
+  const float rise = dest_origin_.z - pev->origin.z;
+  const bool along = dest_origin_.distance2d (pev->origin) < 40.0f || ystl::abs (rise) > 16.0f;
+
+  if (!along) {
+    // the end of the climb: the node is off the ladder at the height of the bot, it is walked to; a node across the ladder (behind the wall it hangs on,
+    // dod_kalt) would turn the walk into the face into a climb, the bot goes along the ladder past its end first
+    auto to = dest_origin_ - pev->origin;
+    const ystl::Vector face { ystl::cosf (ystl::deg2rad (yaw)), ystl::sinf (ystl::deg2rad (yaw)), 0.0f };
+
+    if (to.normalize2d ().dot (face) > 0.2f) {
+      const bool long_y = ladder->v.size.x < ladder->v.size.y;
+      const float half = (long_y ? ladder->v.size.y : ladder->v.size.x) * 0.5f + 24.0f;
+      const float side = long_y ? (dest_origin_.y >= center.y ? 1.0f : -1.0f) : (dest_origin_.x >= center.x ? 1.0f : -1.0f);
+
+      to = long_y ? ystl::Vector { 0.0f, center.y + side * half - pev->origin.y, 0.0f } : ystl::Vector { center.x + side * half - pev->origin.x, 0.0f, 0.0f };
+    }
+    angles = { 0.0f, ystl::rad2deg (ystl::atan2f (to.y, to.x)), 0.0f };
+    dod_ladder_sent_ = angles;
+    dod_ladder_strafe_ = 0;
+
+    return true;
+  }
+  const bool up = ystl::abs (rise) > 16.0f ? rise > 0.0f : ladder_dir_ == LadderDir::Up;
+
+  // (the pitch of the engine is down for a positive value)
+  angles = { up ? -80.0f : 80.0f, yaw, 0.0f };
+
+  // the side keys move the player along the ladder (the right of the view facing the ladder)
+  const ystl::Vector right { ystl::sinf (ystl::deg2rad (yaw)), -ystl::cosf (ystl::deg2rad (yaw)), 0.0f };
+  const float off = (center - pev->origin).get2d ().dot (right);
+
+  if (off > 4.0f) {
+    strafe = 1;
+  }
+  else if (off < -4.0f) {
+    strafe = -1;
+  }
+  dod_ladder_sent_ = angles;
+  dod_ladder_strafe_ = strafe;
+
+  return true;
+}
+
 bool Bot::DodAdvance (float distance_sq, int approach) {
   // sturmbot "advance": against a far enemy the bot picks a node nearer to him from which he is not seen (a wall, a corner, a wreck between them), runs to it
   // with the gun on him and fights from there; the yapb fight (strafe, stay, cover when hurt) does the rest
