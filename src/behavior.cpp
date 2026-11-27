@@ -898,6 +898,10 @@ void Bot::Update () {
     DodClassTick ();
   }
 
+  // frozen is the limit of 1 of the server in the freeze of the round; the server gives the same 1 to a machine gun on the bipod or on the sandbags
+  // (iuser3 2) and to the change of the stance (iuser3 3), that is no freeze: the gunner stood dead still with its ai off (no fire, no getting up) until it was killed
+  const bool frozen = pev->maxspeed < 10.0f && !IsDodMgDeployed () && pev->iuser3 != 3;
+
   // if the bot hasn't selected stuff to start the game yet, go do that
   if (not_started_) {
     UpdateTeamJoin (); // select team & class
@@ -919,9 +923,7 @@ void Bot::Update () {
       }
     }
   }
-  // frozen is the limit of the server (1 in the freeze of the round), not the speed of the bot: a machine gun on the bipod gives no speed at all,
-  // and the gunner stood dead still with its ai off (no fire, no getting up) until it was killed
-  else if (IsMoveAllowed () && pev->maxspeed >= 10.0f && !cv_freeze_bots && !graph.HasChanged ()) {
+  else if (IsMoveAllowed () && !frozen && !cv_freeze_bots && !graph.HasChanged ()) {
 
     bot_movement_ = true;
   }
@@ -930,7 +932,7 @@ void Bot::Update () {
   if (!is_stale_ && bot_movement_) {
     Logic (); // execute main code
   }
-  else if (pev->maxspeed < 10.0f) {
+  else if (frozen) {
     LogicWhileFrozen ();
   }
   else if (!bot_movement_) {
