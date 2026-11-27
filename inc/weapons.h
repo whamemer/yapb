@@ -82,7 +82,6 @@ protected:
   float shoot_time_ {}; // time to shoot
 
   // weapon switching
-  bool check_knife_switch_ {}; // is time to check switch to knife
   ystl::IntervalTimer last_weapon_switch_timer_ {}; // time of last weapon switch to prevent rapid switching
 
   ystl::CountdownTimer sniper_stop_timer_ {}; // bot switched to other weapon

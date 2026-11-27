@@ -382,6 +382,9 @@ void ResetSpotValues ();
 const DodSpot *SandbagAt (const ystl::Vector &origin);
 bool InSandbagBox (const DodSpot &zone, const ystl::Vector &origin);
 
+// the node is the one of a guard spot of the annotation for the side (a place the author chose to hold from)
+bool GuardSpotAt (int node, int side);
+
 // the holds of the sandbag zones are counted since the map started (yb dodspots prints them)
 void NoteZone (DodZoneEvent event);
 int ZoneCount (DodZoneEvent event);

@@ -1582,6 +1582,19 @@ const DodSpot *dod::SandbagAt (const ystl::Vector &origin) {
   return nullptr;
 }
 
+bool dod::GuardSpotAt (int node, int side) {
+  if (node < 0) {
+    return false;
+  }
+
+  for (const auto &spot : g_spots) {
+    if (spot.kind == DodSpotKind::Guard && spot.node == node && (spot.side == 0 || spot.side == side)) {
+      return true;
+    }
+  }
+  return false;
+}
+
 const ystl::Vector &dod::SpawnCenter (int side) {
   return g_spawns[side - 1];
 }

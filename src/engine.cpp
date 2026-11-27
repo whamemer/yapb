@@ -977,9 +977,6 @@ void Game::SlowFrame () {
   // update bot difficulties to newly selected from cvar
   bots.UpdateBotDifficulties ();
 
-  // maintain leaders selection upon round start
-  bots.MaintainLeaders ();
-
   // initialize light levels
   graph.InitLightLevels ();
 

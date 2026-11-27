@@ -102,12 +102,6 @@ struct AnalyzeHook {
   static void Sanity () {
     analyzer.LogSanityBreakdown ();
   }
-  static void EnterCamps () {
-    analyzer.EnterCamps ();
-  }
-  static bool MarkCamps () {
-    return analyzer.MarkCampsSlice ();
-  }
   static int Stage () {
     return ystl::to_underlying (analyzer.finish_stage_);
   }
@@ -361,15 +355,15 @@ TEST_CASE ("unit/analyze_finish") {
 
   // ...finish flags accept numbers and names, unknown words clear...
   cv_graph_analyze_on_finish.Set ("all");
-  CHECK (AnalyzeHook::FinishFlags () == 11);
+  CHECK (AnalyzeHook::FinishFlags () == 3);
   cv_graph_analyze_on_finish.Set ("none");
   CHECK (AnalyzeHook::FinishFlags () == 0);
   cv_graph_analyze_on_finish.Set ("optimize,clean");
   CHECK (AnalyzeHook::FinishFlags () == 3);
   cv_graph_analyze_on_finish.Set ("11");
-  CHECK (AnalyzeHook::FinishFlags () == 11);
-  cv_graph_analyze_on_finish.Set ("clean | camps");
-  CHECK (AnalyzeHook::FinishFlags () == 10);
+  CHECK (AnalyzeHook::FinishFlags () == 3); // the camps bit (8) is gone
+  cv_graph_analyze_on_finish.Set ("clean | 8");
+  CHECK (AnalyzeHook::FinishFlags () == 2);
   cv_graph_analyze_on_finish.Set ("bogus-finish-name");
   CHECK (AnalyzeHook::FinishFlags () == 0);
   cv_graph_analyze_on_finish.Set ("");
@@ -566,25 +560,6 @@ TEST_CASE ("unit/analyze_finish") {
   // an empty graph repairs to a no-op without crashing
   graph.Reset ();
   CHECK (!AnalyzeHook::Fix ());
-
-  // ...camps sweep without the flag is trivially done, with the flag
-  // an empty map yields corners nowhere...
-  AnalyzeHook::EnterCamps ();
-  cv_graph_analyze_on_finish.Set ("none");
-  CHECK (AnalyzeHook::MarkCamps ());
-
-  cv_graph_analyze_on_finish.Set ("camps");
-  AnalyzeHook::EnterCamps ();
-
-  // slices are wall-clock budgeted, pump until done instead of one shot
-  bool camps_done = false;
-
-  for (int i = 0; i < 100 && !camps_done; ++i) {
-    camps_done = AnalyzeHook::MarkCamps ();
-  }
-  CHECK (camps_done);
-  CHECK (CountAnaFlag (NodeFlag::Camp) == 0);
-  cv_graph_analyze_on_finish.Set ("all");
 
   // ...analysis stays down when autostart is off...
   analyzer.Suspend ();

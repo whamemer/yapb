@@ -23,9 +23,6 @@ namespace bot {
 
 
 struct ManagerHook {
-  static bool Leader (Bot &bot) {
-    return bot.is_leader_;
-  }
   static void ExpireThink (Bot &bot) {
     bot.think_timer_.invalidate ();
     bot.command_timer_.invalidate ();
@@ -1182,14 +1179,6 @@ TEST_CASE ("unit/manager_teams") {
   CHECK (bots.GetAverageTeamKpd (true) == 8.0f / 6.0f); // (6+2+0+0+0)/(2+1+1+1+1), deaths clamp to 1
   CHECK (bots.GetAverageTeamKpd (false) == 2.0f); // (3+1+2)/3 humans
 
-  // highest frags respects team and aliveness
-  a->is_alive_ = true;
-  b->is_alive_ = true;
-  CHECK (bots.FindHighestFragBot (Team::Axis) == a);
-  CHECK (bots.FindHighestFragBot (Team::Allies) == b);
-  a->is_alive_ = false;
-  CHECK (bots.FindHighestFragBot (Team::Axis) == nullptr);
-
   // priority: humans top, carriers and tasked bots above the rest
   CHECK (bots.GetPlayerPriority (h1) == game.IndexOfEntity (h1) + 2048);
   a->StartTask (TaskId::MoveTo, TaskPri::kMoveTo, kInvalidNodeIndex, 0.0f, true);
@@ -1318,26 +1307,6 @@ TEST_CASE ("unit/manager_maintain") {
 
   // an empty fill adds nothing
   bots.ServerFill (GameTeam::Any, Personality::Normal, Difficulty::Normal, 0);
-
-  // leaders fall back to the highest fragger outside map modes...
-  a->is_alive_ = true;
-  a->pev->frags = 9.0f;
-  b->is_alive_ = true;
-  b->pev->frags = 2.0f;
-  clients.Update ();
-  testhost::SetTeam (a->Ent (), Team::Axis);
-  testhost::SetTeam (b->Ent (), Team::Allies);
-
-  bots.SelectLeaders (Team::Axis, true);
-  bots.SelectLeaders (Team::Axis, false);
-  CHECK (ManagerHook::Leader (*a));
-  CHECK (!ManagerHook::Leader (*b));
-
-  // ...and never elect twice
-  a->pev->frags = 0.0f;
-  b->pev->frags = 30.0f;
-  bots.SelectLeaders (Team::Axis, false);
-  CHECK (ManagerHook::Leader (*a));
 
   // worker without threads runs tasks inline
   CHECK (!worker.Available ());
@@ -1598,22 +1567,7 @@ TEST_CASE ("unit/manager_round") {
   cv_quota.Set (10);
 
 
-  // round start plus time passes elects leaders outside map modes
-  ystl::rg.force_chance (true);
-  game_state.RoundStart ();
-  engine.AdvanceTime (4.0f); // past the elect window
-  bots.MaintainLeaders ();
-  bool any_leader = false;
-  bots.ForEach ([&] (Bot *bot) {
-    if (ManagerHook::Leader (*bot)) {
-      any_leader = true;
-    }
-    return false;
-  });
-  CHECK (any_leader);
-  ystl::rg.clear_forced ();
-
-  // init round resets cooldowns and per-team leader state
+  // init round resets cooldowns and per-team state
   bots.InitRound ();
   CHECK (!bots.EnemySpotted ());
 
@@ -1869,7 +1823,6 @@ TEST_CASE ("unit/manager_difficulty") {
   }
   CHECK (bots.GetAverageTeamKpd (true) == 0.0f);
   CHECK (bots.GetAverageTeamKpd (false) == 0.0f);
-  CHECK (bots.FindHighestFragBot (Team::Axis) == nullptr);
 
   ystl::rg.clear_forced ();
   cv_quota.Revert ();

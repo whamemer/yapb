@@ -264,17 +264,6 @@ inline ConVar cv_debug_overlay_color {
   }
 };
 
-inline ConVar cv_user_follow_percent {
-  {
-    .name = "user_follow_percent",
-    .value = "20",
-    .info = "Specifies the percent of bots that can follow a leader at each round start.",
-    .bounded = true,
-    .min = 0.0f,
-    .max = 100.0f,
-  }
-};
-
 inline ConVar cv_voice_commands {
   {
     .name = "voice_commands",
@@ -963,7 +952,7 @@ inline ConVar cv_graph_analyze_on_finish {
   {
     .name = "graph_analyze_on_finish",
     .value = "all",
-    .info = "Finish steps as bitmask (1 optimize, 2 clean, 8 camps) or names (optimize,clean,camps,all,none).",
+    .info = "Finish steps as bitmask (1 optimize, 2 clean) or names (optimize,clean,all,none).",
   }
 };
 

@@ -43,8 +43,7 @@ YSTL_ENABLE_ENUM_FLAGS (PathFlag);
 enum class FindPathType : int32_t {
   Fast = 0,
   Optimal,
-  Safe,
-  Diversity // uses random heuristics for route variety
+  Safe
 };
 
 // defines node connection types
@@ -70,7 +69,6 @@ enum class LiftState : int32_t {
   LookingButtonOutside,
   WaitingFor,
   EnteringIn,
-  WaitingForTeammates,
   LookingButtonInside,
   TravelingBy,
   Leaving

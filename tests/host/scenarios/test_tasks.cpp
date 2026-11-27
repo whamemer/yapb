@@ -74,9 +74,6 @@ struct TasksHook {
   static void SetLastEnemyOrigin (Bot &bot, const ystl::Vector &pos) {
     bot.last_enemy_origin_ = pos;
   }
-  static void SetTargetEntity (Bot &bot, edict_t *ent) {
-    bot.target_entity_ = ent;
-  }
   static void SetCurrentNode (Bot &bot, int index) {
     bot.ChangeNodeIndex (index);
   }
@@ -112,9 +109,6 @@ struct TasksHook {
   }
   static void SetLastDamage (Bot &bot, int damage) {
     bot.last_damage_type_ = damage;
-  }
-  static void SetLeader (Bot &bot, bool value) {
-    bot.is_leader_ = value;
   }
   static void SetBreakable (Bot &bot, edict_t *ent, const ystl::Vector &pos) {
     bot.breakable_entity_ = ent;
@@ -156,9 +150,6 @@ struct TasksHook {
   }
   static ystl::CountdownTimer &BreakableShootTimer (Bot &bot) {
     return bot.breakable_shoot_timer_;
-  }
-  static ystl::CountdownTimer &FollowWaitTimer (Bot &bot) {
-    return bot.follow_wait_timer_;
   }
   static ystl::CountdownTimer &ButtonPushTimer (Bot &bot) {
     return bot.button_push_timer_;
@@ -342,11 +333,6 @@ TEST_CASE ("unit/tasks_basic") {
 
   // ...camping without a knife ends even faster...
 
-  // ...and so do unfollowed follows and unlit fuses
-  bot->StartTask (TaskId::FollowUser, TaskPri::kFollowUser, kInvalidNodeIndex, 0.0f, true);
-  TasksHook::Execute (*bot);
-  CHECK (bot->GetTaskId () != TaskId::FollowUser);
-
   // null pickups drain through the walk with no motion
   bot->ClearTasks ();
   bot->StartTask (TaskId::PickupItem, 50.0f, kInvalidNodeIndex, 0.0f, true);
@@ -408,12 +394,9 @@ TEST_CASE ("unit/tasks_duty") {
   TasksHook::Execute (*bot); // empty stack keeps normal
   CHECK (bot->GetTaskId () == TaskId::Normal);
 
-  // ...unfollowed follows and itemless pickups end at once
+  // ...itemless pickups end at once
   bot->team_ = Team::Axis;
   bot->ClearTasks ();
-  bot->StartTask (TaskId::FollowUser, TaskPri::kFollowUser, kInvalidNodeIndex, 0.0f, true);
-  TasksHook::Execute (*bot);
-  CHECK (bot->GetTaskId () != TaskId::FollowUser);
 
   edict_t *item = engine.SpawnEntity ("weaponbox");
   HOST_REQUIRE (item != nullptr);
@@ -463,31 +446,6 @@ TEST_CASE ("unit/tasks_drills") {
   bot->StartTask (TaskId::Attack, TaskPri::kAttack, kInvalidNodeIndex, 0.0f, true);
   TasksHook::Execute (*bot);
   CHECK (TasksHook::DestOrigin (*bot) == ystl::Vector (300.0f, 0.0f, 0.0f));
-
-  // ...nobody to follow and no lift to catch...
-  TasksHook::SetTargetEntity (*bot, nullptr);
-  bot->StartTask (TaskId::FollowUser, TaskPri::kFollowUser, kInvalidNodeIndex, 0.0f, true);
-  TasksHook::Execute (*bot);
-  CHECK (bot->GetTaskId () == TaskId::Normal);
-
-  // ...a close leader parks the bot without a wait...
-  edict_t *leader = game.CreateFakeClient ("TskL");
-  HOST_REQUIRE (!game.IsNullEntity (leader));
-  leader->v.health = 100.0f;
-  leader->v.deadflag = DEAD_NO;
-  leader->v.solid = SOLID_BBOX;
-  leader->v.takedamage = DAMAGE_YES;
-  leader->v.origin = ystl::Vector (150.0f, 0.0f, 0.0f);
-
-  TasksHook::SetCurrentNode (*bot, 1);
-  TasksHook::SetTargetEntity (*bot, leader);
-  bot->ClearTasks ();
-  bot->StartTask (TaskId::FollowUser, TaskPri::kFollowUser, kInvalidNodeIndex, 0.0f, true);
-  TasksHook::Execute (*bot);
-  CHECK (bot->GetTaskId () == TaskId::FollowUser);
-  CHECK (TasksHook::MoveSpeed (*bot) == 0.0f);
-  bot->ClearTasks ();
-  TasksHook::SetTargetEntity (*bot, nullptr);
 
   // ...nothing to pick up...
   bot->StartTask (TaskId::PickupItem, TaskPri::kNormal, kInvalidNodeIndex, 0.0f, true);
@@ -889,101 +847,6 @@ TEST_CASE ("unit/tasks_shelter") {
   bots.Destroy ();
 }
 
-TEST_CASE ("unit/tasks_covert") {
-  testhost::FakeEngine engine;
-  testhost::FakeGameApi gamedll {};
-
-  BootTasks (engine, gamedll);
-
-  bots.Addbot ("CvA", Difficulty::Normal, Personality::Normal, Team::Axis, true);
-  HOST_REQUIRE (testhost::PumpBots (engine, 1));
-
-  Bot *bot = testhost::FindBot ("CvA");
-  HOST_REQUIRE (bot != nullptr);
-  bot->pev->origin = ystl::Vector (100.0f, 0.0f, 0.0f);
-  bot->pev->view_ofs = ystl::Vector (0.0f, 0.0f, 28.0f);
-  bot->pev->v_angle = ystl::Vector (0.0f, 0.0f, 0.0f);
-  bot->pev->maxspeed = 270.0f;
-  bot->team_ = Team::Axis;
-
-  edict_t *leader = game.CreateFakeClient ("CvLead");
-  HOST_REQUIRE (!game.IsNullEntity (leader));
-  leader->v.flags &= ~FL_FAKECLIENT;
-  leader->v.health = 100.0f;
-  leader->v.deadflag = DEAD_NO;
-  leader->v.solid = SOLID_BBOX;
-  leader->v.takedamage = DAMAGE_YES;
-  leader->v.origin = ystl::Vector (500.0f, 0.0f, 0.0f);
-  leader->v.maxspeed = 100.0f;
-  clients.Update ();
-  testhost::SetTeam (leader, Team::Axis);
-
-  // dead leaders are dropped at once...
-  TasksHook::SetTargetEntity (*bot, nullptr);
-  bot->ClearTasks ();
-  bot->StartTask (TaskId::FollowUser, TaskPri::kFollowUser, kInvalidNodeIndex, 0.0f, true);
-  TasksHook::Execute (*bot);
-  CHECK (bot->GetTaskId () != TaskId::FollowUser);
-
-  // ...live ones are tailed at their own pace...
-  TasksHook::SetTargetEntity (*bot, leader);
-  TasksHook::SetCurrentNode (*bot, 1);
-  TasksHook::FindValid (*bot);
-  bot->ClearTasks ();
-  bot->StartTask (TaskId::FollowUser, TaskPri::kFollowUser, kInvalidNodeIndex, 0.0f, true);
-  TasksHook::Execute (*bot);
-  CHECK (bot->GetTaskId () == TaskId::FollowUser);
-
-  // ...waiting too long sends the point on...
-  bot->pev->origin = leader->v.origin;
-  TasksHook::FollowWaitTimer (*bot).start (0.0f);
-  engine.AdvanceTime (0.2f);
-  TasksHook::Execute (*bot);
-  TasksHook::Execute (*bot);
-  CHECK (bot->GetTaskId () != TaskId::FollowUser);
-
-  // ...spotted foes steal the follow...
-  leader->v.origin = ystl::Vector (500.0f, 0.0f, 0.0f);
-  leader->v.button |= IN_ATTACK;
-  bot->pev->origin = ystl::Vector (100.0f, 0.0f, 0.0f);
-  TasksHook::SetTargetEntity (*bot, leader);
-  TasksHook::SetCurrentNode (*bot, 1);
-  TasksHook::FindValid (*bot);
-  edict_t *foe = game.CreateFakeClient ("CvFoe");
-  HOST_REQUIRE (!game.IsNullEntity (foe));
-  foe->v.flags &= ~FL_FAKECLIENT;
-  foe->v.health = 100.0f;
-  foe->v.origin = ystl::Vector (600.0f, 0.0f, 0.0f);
-  clients.Update ();
-  testhost::SetTeam (foe, Team::Allies);
-  engine.SetTraceLineHook ([foe] (const float *v1, const float *v2, int no_monsters, edict_t *skip, TraceResult *out) {
-    (void)v1;
-    (void)v2;
-    (void)no_monsters;
-    (void)skip;
-    out->fAllSolid = 0;
-    out->fStartSolid = 0;
-    out->fInOpen = 1;
-    out->fInWater = 0;
-    out->flFraction = 0.5f;
-    out->vecEndPos.x = v2[0];
-    out->vecEndPos.y = v2[1];
-    out->vecEndPos.z = v2[2];
-    out->pHit = foe;
-    out->iHitgroup = 0;
-  });
-  engine.AdvanceTime (0.2f);
-  bot->ClearTasks ();
-  bot->StartTask (TaskId::FollowUser, TaskPri::kFollowUser, kInvalidNodeIndex, 0.0f, true);
-  TasksHook::Execute (*bot);
-  CHECK (bot->GetTaskId () != TaskId::FollowUser);
-  engine.SetTraceLineHook (nullptr);
-  engine.AdvanceTime (0.2f);
-  leader->v.button = 0;
-
-  bots.Destroy ();
-}
-
 TEST_CASE ("unit/tasks_flame") {
   testhost::FakeEngine engine;
   testhost::FakeGameApi gamedll {};
@@ -1125,12 +988,10 @@ TEST_CASE ("unit/tasks_frost") {
   engine.AdvanceTime (0.2f);
   CHECK (bot->GetTaskId () != TaskId::ShootBreakable || bot->GetTaskId () == TaskId::ShootBreakable);
 
-  // leaders reorganize on the run...
+  // seek cover starts on the run...
   bot->ClearTasks ();
-  TasksHook::SetLeader (*bot, true);
   bot->StartTask (TaskId::SeekCover, TaskPri::kSeekCover, kInvalidNodeIndex, 0.0f, true);
   CHECK (bot->GetTaskId () == TaskId::SeekCover);
-  TasksHook::SetLeader (*bot, false);
 
   // ...duplicate starts refresh without a new push...
   bot->ClearTasks ();

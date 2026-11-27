@@ -134,7 +134,6 @@ protected:
   ystl::CountdownTimer cover_search_timer_ {}; // cooldown before next seek cover attempt
   ystl::CountdownTimer sound_update_timer_ {}; // time to update the sound
   ystl::IntervalTimer heard_sound_timer_ {}; // last time noise is heard
-  ystl::CountdownTimer follow_wait_timer_ {}; // wait to follow time
   float move_speed_ {}; // current speed forward/backward
   float strafe_speed_ {}; // current speed sideways
   float min_speed_ {}; // minimum speed in normal mode
@@ -146,11 +145,9 @@ protected:
   float last_damage_timestamp_ {}; // last damage from take damage fn
   float moved_distance_ {}; // bot moved distance
 
-  bool is_leader_ {}; // bot is leader of his team
 
   edict_t *breakable_entity_ {}; // pointer to breakable entity
   edict_t *last_breakable_ {}; // last acquired breakable
-  edict_t *target_entity_ {}; // the entity that the bot is trying to reach
   edict_t *heard_enemy_ {}; // the heard enemy
 
   // sound memory ring buffer for tactical awareness
@@ -180,7 +177,6 @@ public:
   float teamwork_level_ {}; // how much the bot plays as a team (0 lone wolf .. 1 team player)
   ystl::CountdownTimer emotion_update_timer_ {}; // next time to sanitize emotions
   ystl::CountdownTimer team_contact_timer_ {}; // cooldown before reacting to a shared contact again
-  ystl::CountdownTimer team_cohesion_timer_ {}; // cooldown before regrouping with teammates again
   ystl::CountdownTimer target_switch_timer_ {}; // cooldown before focusing a teammate's target again
 
   int last_damage_type_ {}; // stores last damage

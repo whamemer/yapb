@@ -77,9 +77,6 @@ struct BehaviorHook {
   static bool ItemCheckTimerStarted (Bot &bot) {
     return bot.item_check_timer_.started ();
   }
-  static edict_t *TargetEntity (Bot &bot) {
-    return bot.target_entity_;
-  }
   static void CheckQueue (Bot &bot) {
     bot.CheckMsgQueue ();
   }
@@ -95,9 +92,6 @@ struct BehaviorHook {
   static void SetCampButtons (Bot &bot, int buttons) {
     bot.camp_buttons_ = buttons;
   }
-  static void SelectCamp (Bot &bot, int index) {
-    bot.SelectCampButtons (index);
-  }
   static float ShiftSpeed (Bot &bot) {
     return bot.GetShiftSpeed ();
   }
@@ -106,9 +100,6 @@ struct BehaviorHook {
   }
   static void Hearing (Bot &bot) {
     bot.UpdateHearing ();
-  }
-  static void Follow (Bot &bot) {
-    bot.DecideFollowUser ();
   }
   static void Damage (Bot &bot, edict_t *inflictor, int damage, int armor, int bits) {
     bot.TakeDamage (inflictor, damage, armor, bits);
@@ -203,9 +194,6 @@ struct BehaviorHook {
     bot.reload_data_.state = reloading ? Reload::Primary : Reload::None;
     bot.reload_data_.is_reloading = reloading;
   }
-  static void SetKnifeCheck (Bot &bot, bool value) {
-    bot.check_knife_switch_ = value;
-  }
   static void DebugTimer (Bot &bot, float time) {
     bot.debug_update_timer_.start (time);
   }
@@ -218,9 +206,6 @@ struct BehaviorHook {
   }
   static void SetChat (Bot &bot, const char *text) {
     bot.chat_buffer_.assign (text);
-  }
-  static void CheckSpawn (Bot &bot) {
-    bot.CheckSpawnConditions ();
   }
   static bool HasTask (Bot &bot, TaskId id) {
     return bot.tasks_.Find (id) != nullptr;
@@ -455,31 +440,6 @@ TEST_CASE ("unit/behavior_senses") {
   practice.SetIndex (Team::Axis, 1, 1, 2);
   CHECK (BehaviorHook::CampDirection (*bot, ystl::Vector (700.0f, 0.0f, 0.0f)) == ystl::Vector (200.0f, 0.0f, 0.0f));
 
-  // camp buttons follow fear against the visibility table
-  graph.paths_[0].vis.stand = 5;
-  graph.paths_[0].vis.crouch = 2;
-  bot->personality_ = Personality::Rusher;
-  bot->fear_level_ = 0.9f;
-  bot->agression_level_ = 0.1f;
-  bot->pev->health = 100.0f;
-  BehaviorHook::SetCampButtons (*bot, 0);
-  BehaviorHook::SelectCamp (*bot, 0);
-  CHECK (!!(BehaviorHook::CampButtons (*bot) & IN_DUCK));
-
-  bot->fear_level_ = 0.1f;
-  bot->agression_level_ = 0.9f;
-  BehaviorHook::SelectCamp (*bot, 0);
-  CHECK (!(BehaviorHook::CampButtons (*bot) & IN_DUCK));
-
-  bot->personality_ = Personality::Normal;
-  bot->pev->health = 50.0f;
-  BehaviorHook::SelectCamp (*bot, 0);
-  CHECK (!!(BehaviorHook::CampButtons (*bot) & IN_DUCK));
-
-  graph.paths_[0].vis.crouch = 7;
-  BehaviorHook::SelectCamp (*bot, 0);
-  CHECK (!(BehaviorHook::CampButtons (*bot) & IN_DUCK));
-
   // shift speed drops only when everything is quiet
   bot->num_enemies_left_ = 0;
   CHECK (BehaviorHook::ShiftSpeed (*bot) == bot->MaxSpeed ());
@@ -531,15 +491,6 @@ TEST_CASE ("unit/behavior_senses") {
   CHECK (BehaviorHook::HeardEnemy (*bot) == human2); // 12100 * 0.7 < 40000 * 0.8
 
   testhost::SetTeam (human, Team::Axis);
-
-  // follow needs a visible human teammate, otherwise nothing sticks
-  testhost::SetTeam (human, Team::Allies);
-  BehaviorHook::Follow (*bot);
-  CHECK (BehaviorHook::TargetEntity (*bot) == nullptr);
-  testhost::SetTeam (human, Team::Axis); // same team now, still seen
-  BehaviorHook::Follow (*bot);
-  CHECK (BehaviorHook::TargetEntity (*bot) == human);
-  CHECK (bot->GetTaskId () == TaskId::FollowUser);
 
   // conditions aggregate a frame: kill credit, dead-enemy forget, census
   // (a dedicated fresh bot keeps stale orders, timers and enemies out;

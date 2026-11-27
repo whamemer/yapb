@@ -197,10 +197,6 @@ void GraphAnalyze::Start () {
     // fresh staged finish state
     finish_stage_ = FinishStage::Idle;
     opt_pass_ = 0;
-    camp_cursor_ = 0;
-    camps_marked_ = 0;
-    camp_forward_.clear ();
-    camp_backward_.clear ();
 
     // set as we're analyzing
     is_analyzing_ = true;
@@ -345,9 +341,6 @@ int GraphAnalyze::FinishFlags () {
       }
       else if (token == "clean") {
         flags |= ystl::to_underlying (AnalyzeFinish::CleanPaths);
-      }
-      else if (token == "camps") {
-        flags |= ystl::to_underlying (AnalyzeFinish::MarkCamps);
       }
       else if (token == "all") {
         flags = ystl::to_underlying (AnalyzeFinish::All);
@@ -497,20 +490,16 @@ void GraphAnalyze::Suspend () {
   // drop staged finish state
   finish_stage_ = FinishStage::Idle;
   opt_pass_ = 0;
-  camp_cursor_ = 0;
-  camps_marked_ = 0;
   verify_cursor_ = 0;
   verify_removed_ = 0;
   verify_backup_.clear ();
   quiet_timer_.invalidate ();
-  camp_forward_.clear ();
-  camp_backward_.clear ();
 }
 
 void GraphAnalyze::BeginFinish () {
   // optimizer disabled means raw flood output, skip passes and cleanup
   if (!has_flag (FinishFlags (), AnalyzeFinish::OptimizeNodes)) {
-    EnterCamps ();
+    finish_stage_ = FinishStage::Finalize;
     return;
   }
   ystl::fill (optimized_nodes_, false);
@@ -518,17 +507,6 @@ void GraphAnalyze::BeginFinish () {
 
   opt_pass_ = 0;
   finish_stage_ = FinishStage::Optimize;
-}
-
-void GraphAnalyze::EnterCamps () {
-  camp_cursor_ = 0;
-  camps_marked_ = 0;
-
-  // frozen health for the sweep, flags only accumulate below
-  if (has_flag (FinishFlags (), AnalyzeFinish::MarkCamps)) {
-    graph.ComputeReachability (camp_forward_, camp_backward_);
-  }
-  finish_stage_ = FinishStage::Camps;
 }
 
 void GraphAnalyze::RunFinishSlice () {
@@ -632,17 +610,11 @@ void GraphAnalyze::RunFinishSlice () {
             verify_removed_, verify_bridged_, restored, verify_removed_ - restored, connected, verify_before_, verify_unflagged_, verify_jumped_, verify_crouch_);
         }
         verify_backup_.clear ();
-        EnterCamps ();
+        finish_stage_ = FinishStage::Finalize;
 
         break;
       }
       VerifyNodeLinks (verify_cursor_++);
-    }
-    break;
-
-  case FinishStage::Camps:
-    if (MarkCampsSlice ()) {
-      finish_stage_ = FinishStage::Finalize;
     }
     break;
 
@@ -2862,132 +2834,6 @@ void GraphAnalyze::FloodClimb (int from, const ystl::Vector &next, float range) 
 
   // the node check turns down the links of a rise, the walk is proven
   LinkNodes (from, graph.GetNearestNoBuckets (next_pos, 8.0f));
-}
-
-bool GraphAnalyze::MarkCampsSlice () {
-  if (!has_flag (FinishFlags (), AnalyzeFinish::MarkCamps)) {
-    return true;
-  }
-  slice_.start ();
-  constexpr float kCornerRange = 240.0f; // wall probe distance
-  constexpr float kSightRange = 1024.0f; // sightline probe distance
-  constexpr float kMinSight = 450.0f; // shortest acceptable sightline
-
-  constexpr int kRays = 8; // horizontal wall probes
-  constexpr float kCampSpacing = 400.0f; // min distance between camp nodes
-  constexpr int kMaxCamps = 64; // global cap
-
-  constexpr auto kProtected = NodeFlag::Goal | NodeFlag::Ladder | NodeFlag::Camp | NodeFlag::Button;
-
-  // previously accepted spots carry over via their flags
-  ystl::SmallArray<ystl::Vector> accepted {};
-  const auto n = graph.Length ();
-
-  for (int i = 0; i < n; ++i) {
-    if (graph.Exists (i) && has_flag (graph[i].flags, NodeFlag::Camp)) {
-      accepted.push (graph[i].origin);
-    }
-  }
-  Trace::Result tr {};
-
-  for (; camp_cursor_ < n && camps_marked_ < kMaxCamps && SliceLeft (); ++camp_cursor_) {
-    const int i = camp_cursor_;
-
-    if (!graph.Exists (i) || !camp_forward_[i] || !camp_backward_[i]) {
-      continue;
-    }
-    auto &path = graph[i];
-
-    if (has_flag (path.flags, kProtected) || HasJumpLink (i)) {
-      continue;
-    }
-
-    // not in a doorway: a bot that sits there blocks the swing of the door, the door goes back and the others wait at it forever
-    bool at_door = false;
-
-    game.SearchEntities (path.origin, 96.0f, [&at_door] (edict_t *ent) {
-      if (game.IsDoorEntity (ent)) {
-        at_door = true;
-        return EntitySearchResult::Break;
-      }
-      return EntitySearchResult::Continue;
-    });
-
-    if (at_door) {
-      continue;
-    }
-    const ystl::Vector eye = path.origin + ystl::Vector { 0.0f, 0.0f, 28.0f };
-    bool blocked[kRays] {};
-
-    for (int k = 0; k < kRays; ++k) {
-      const ystl::Vector dir = ystl::Vector { 0.0f, static_cast<float> (k) * 45.0f, 0.0f }.forward ();
-
-      trace.Line (eye, eye + dir * kCornerRange, TraceIgnore::Monsters, nullptr, &tr);
-      blocked[k] = !ystl::fequal (tr.fraction, 1.0f);
-    }
-
-    // longest contiguous open arc, corners only
-    int best_start = -1, best_len = 0;
-
-    for (int s = 0; s < kRays; ++s) {
-      if (blocked[s]) {
-        continue;
-      }
-      int len = 0;
-
-      while (len < kRays && !blocked[(s + len) % kRays]) {
-        ++len;
-      }
-
-      if (len > best_len) {
-        best_len = len;
-        best_start = s;
-      }
-    }
-
-    if (best_len < 1 || best_len > 6) {
-      continue;
-    }
-
-    // sightline along the arc middle, closets need not apply
-    const float mid_yaw = ystl::wrap_angle ((static_cast<float> (best_start) + static_cast<float> (best_len - 1) * 0.5f) * 45.0f);
-    const ystl::Vector mid_dir = ystl::Vector { 0.0f, mid_yaw, 0.0f }.forward ();
-
-    trace.Line (eye, eye + mid_dir * kSightRange, TraceIgnore::Monsters, nullptr, &tr);
-
-    if (tr.fraction * kSightRange < kMinSight) {
-      continue;
-    }
-
-    // keep spacing between camp nodes
-    const bool crowded = ystl::find_if (accepted, [&] (const auto &at) {
-      return path.origin.distance_sq (at) < ystl::sqrf (kCampSpacing);
-    }) != nullptr;
-
-    if (crowded) {
-      continue;
-    }
-
-    // facing sweep covers the open arc edges
-    const float yaw_a = ystl::wrap_angle ((static_cast<float> (best_start) - 0.5f) * 45.0f);
-    const float yaw_b = ystl::wrap_angle ((static_cast<float> (best_start + best_len - 1) + 0.5f) * 45.0f);
-
-    path.flags |= NodeFlag::Crossing;
-    path.flags |= NodeFlag::Camp;
-
-    path.start = ystl::Vector { 0.0f, yaw_a, 0.0f };
-    path.end = ystl::Vector { 0.0f, yaw_b, 0.0f };
-    path.radius = 0.0f;
-
-    accepted.push (path.origin);
-    ++camps_marked_;
-  }
-  const bool done = camp_cursor_ >= n || camps_marked_ >= kMaxCamps;
-
-  if (done && camps_marked_ > 0) {
-    ctrl.Msg ("Marked %d corner camp spots.", camps_marked_);
-  }
-  return done;
 }
 
 } // namespace bot

@@ -13,8 +13,6 @@ Manager::Manager () {
   // this is a bot manager class constructor
 
   for (auto &td : team_data_) {
-    td.leader_choosen = false;
-
     for (auto &topic_time : td.last_topic_time) {
       topic_time = 0.0f;
     }
@@ -696,15 +694,6 @@ void Manager::MaintainQuota () {
   quota_maintain_timer_.start (0.4f);
 }
 
-void Manager::MaintainLeaders () {
-  // select leader each team somewhere in round start
-  if (game_state.GetRoundStartTime () + ystl::rg (1.5f, 3.0f) < game.Time ()) {
-    for (auto team = Team::Axis; team < Team::Num; ++team) {
-      SelectLeaders (team, false);
-    }
-  }
-}
-
 void Manager::Reset () {
   last_chat_timer_.invalidate ();
 }
@@ -1179,18 +1168,6 @@ ystl::Twin<int, int> Manager::CountTeamPlayers () {
     }
   }
   return { axis, allies };
-}
-
-Bot *Manager::FindHighestFragBot (Team team) {
-  Bot *best = nullptr;
-
-  // search bots in this team
-  for (auto &bot : bots_) {
-    if (bot.is_alive_ && game.GetPlayerTeam (bot.Ent ()) == team && (best == nullptr || bot.pev->frags > best->pev->frags)) {
-      best = &bot;
-    }
-  }
-  return best;
 }
 
 void Manager::UpdateBotDifficulties () {
@@ -1731,7 +1708,6 @@ void Bot::NewRound () {
   states_ = Sense::Invalid;
   ClearTasks ();
 
-  is_leader_ = false;
   can_set_aim_direction_ = true;
 
   min_speed_ = 260.0f;
@@ -1830,8 +1806,6 @@ void Bot::NewRound () {
 
   SetIdealReactionTimers (true);
 
-  target_entity_ = nullptr;
-  follow_wait_timer_.invalidate ();
 
   if (cv_use_hitbox_enemy_targeting) {
     if (hitbox_enumerator_) {
@@ -1884,7 +1858,6 @@ void Bot::NewRound () {
   fight_style_ = Fight::None;
   fight_style_check_timer_.invalidate ();
 
-  check_knife_switch_ = true;
 
   spawn_timer_.start ();
   last_chat_timer_.start ();
@@ -2103,33 +2076,11 @@ void Manager::CaptureChat (ystl::StringRef cmd, ystl::StringRef arg, edict_t *en
   }
 }
 
-void Manager::SelectLeaders (Team team, bool reset) {
-  auto &leader_choosen = team_data_[team].leader_choosen;
-
-  if (reset) {
-    leader_choosen = false;
-    return;
-  }
-
-  if (leader_choosen) {
-    return;
-  }
-  auto bot = bots.FindHighestFragBot (team);
-
-  // the bot with the most frags leads the team
-  if (bot) {
-    bot->is_leader_ = true;
-    leader_choosen = true;
-  }
-}
-
 void Manager::InitRound () {
   // this is called at the start of each round
 
-  // reset the team data and choose the leaders
+  // reset the team data
   for (auto team = Team::Axis; team < Team::Num; ++team) {
-    SelectLeaders (team, true);
-
     team_data_[team].last_speech_time = 0.0f;
     team_data_[team].contacts = {}; // contacts do not survive a round
 

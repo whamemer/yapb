@@ -14,7 +14,6 @@ enum class TaskId : int32_t {
   Normal = 0,
   Pause,
   MoveTo,
-  FollowUser,
   PickupItem,
   Camp,
   Attack,
@@ -32,7 +31,6 @@ namespace TaskPri {
 constexpr auto kNormal { 35.0f };
 constexpr auto kPause { 36.0f };
 constexpr auto kCamp { 37.0f };
-constexpr auto kFollowUser { 39.0f };
 constexpr auto kMoveTo { 50.0f };
 constexpr auto kButton { 51.0f };
 constexpr auto kYield { 89.0f }; // step back to let a player pass on a ladder

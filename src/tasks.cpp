@@ -351,66 +351,8 @@ void Bot::TaskNormal () {
     CompleteTask ();
     prev_goal_index_ = kInvalidNodeIndex;
 
-    // day of defeat: the bot stands in the capture area of the point it came to
-    if (DodObjectiveReached ()) {
-      return;
-    }
-
-    // reached node is a camp node
-    if (has_flag (path_flags_, NodeFlag::Camp) && cv_camping_allowed && !IsKnifeMode ()) {
-      const bool allowed_camp_weapon = HasPrimaryWeapon () || (HasSecondaryWeapon () && num_friends_left_ > game.MaxClients () / 6);
-
-      // check if bot has got a primary weapon and hasn't camped before
-      if (allowed_camp_weapon && time_camping_ + 10.0f < game.Time () && !ShouldRushEndgameTime ()) {
-        bool camping_allowed = true;
-
-        // check if it's not allowed for this team to camp here
-        if (team_ == Team::Axis) {
-          if (has_flag (path_flags_, NodeFlag::AlliesOnly)) {
-            camping_allowed = false;
-          }
-        }
-        else {
-          if (has_flag (path_flags_, NodeFlag::AxisOnly)) {
-            camping_allowed = false;
-          }
-        }
-
-        // check if another bot is already camping here
-        if (IsOccupiedNode (current_node_index_)) {
-          camping_allowed = false;
-        }
-
-        // skip sniper node if we don't have sniper weapon
-        if (!UsesSniper () && has_flag (path_flags_, NodeFlag::Sniper)) {
-          camping_allowed = false;
-        }
-
-        if (camping_allowed) {
-          // crouched camping here?
-          if (has_flag (path_flags_, NodeFlag::Crouch)) {
-            camp_buttons_ = IN_DUCK;
-          }
-          else {
-            camp_buttons_ = 0;
-          }
-          SelectBestWeapon ();
-
-          time_camping_ = game.Time () + rg (cv_camping_time_min.As<float> (), cv_camping_time_max.As<float> ());
-          StartTask (TaskId::Camp, TaskPri::kCamp, kInvalidNodeIndex, time_camping_, true);
-
-          look_at_safe_ = path_origin_ + path_->start.forward () * 500.0f;
-          aim_flags_ |= AimFlags::Camp;
-          camp_direction_ = 0;
-
-          move_to_goal_ = false;
-          check_terrain_ = false;
-
-          move_speed_ = 0.0f;
-          strafe_speed_ = 0.0f;
-        }
-      }
-    }
+    // day of defeat: the bot stands in the capture area of the point it came to (or holds the spot it went to)
+    DodObjectiveReached ();
   }
   // no more nodes to follow - search new ones
   else if (!HasActiveGoal ()) {
@@ -551,29 +493,12 @@ void Bot::TaskSeekCover () {
     look_at_safe_ = dest;
     camp_direction_ = 0;
 
-    // chosen node is a camp node?
-    if (has_flag (path_flags_, NodeFlag::Camp)) {
-      // use the existing camp node prefs
-      if (has_flag (path_flags_, NodeFlag::Crouch)) {
-        camp_buttons_ = IN_DUCK;
-      }
-      else {
-        camp_buttons_ = 0;
-      }
+    // a crouch node is held ducked, else the stance that shows less of the bot
+    if (has_flag (path_flags_, NodeFlag::Crouch) || path_->vis.crouch <= path_->vis.stand) {
+      camp_buttons_ = IN_DUCK;
     }
     else {
-      // choose a crouch or stand pos
-      if (path_->vis.crouch <= path_->vis.stand) {
-        camp_buttons_ = IN_DUCK;
-      }
-      else {
-        camp_buttons_ = 0;
-      }
-
-      // enter look direction from previously calculated positions
-      if (!dest.empty ()) {
-        look_at_safe_ = dest;
-      }
+      camp_buttons_ = 0;
     }
 
     move_speed_ = 0.0f;
@@ -728,37 +653,6 @@ void Bot::TaskCamp () {
     if ((dod_spot_ >= 0 || dod_order_ == DodOrder::Hold) && !dod_watch_.empty () && last_enemy_origin_.empty ()) {
       look_at_safe_ = dod_watch_ + ystl::Vector { rg (-80.0f, 80.0f), rg (-80.0f, 80.0f), 0.0f };
     }
-    else if (has_flag (path_flags_, NodeFlag::Camp)) {
-      ystl::Vector dest {};
-
-      // switch from 1 direction to the other
-      if (camp_direction_ < 1) {
-        dest = path_->start;
-        camp_direction_ = 1;
-      }
-      else {
-        dest = path_->end;
-        camp_direction_ = 0;
-      }
-      dest.z = 0.0f;
-
-      // check if after the conversion camp start and camp end are broken, and bot will look into the wall
-      Trace::Result tr {};
-
-      // and use real angles to check it
-      const ystl::Vector to = path_origin_ + dest.forward () * 500.0f;
-
-      // let's check the destination
-      trace.Line (GetEyesPos (), to, TraceIgnore::Monsters, Ent (), &tr);
-
-      // we're probably facing the wall, so ignore the flags provided by graph, and use our own
-      if (tr.fraction < 0.5f) {
-        use_random_camp_dir_or_predict_enemy ();
-      }
-      else {
-        look_at_safe_ = to;
-      }
-    }
     else {
       use_random_camp_dir_or_predict_enemy ();
     }
@@ -786,9 +680,9 @@ void Bot::TaskHide () {
   move_speed_ = 0.0f;
   strafe_speed_ = 0.0f;
 
-  // if we see an enemy and aren't at a good camping point leave the spot
+  // if we see an enemy and aren't at a guard spot of the annotation (a place the author chose to hold from) leave the spot
   if (has_flag (states_, Sense::SeeingEnemy)) {
-    if (!has_flag (path_flags_, NodeFlag::Camp)) {
+    if (!dod::GuardSpotAt (current_node_index_, team_ == Team::Allies ? 1 : 2)) {
       CompleteTask ();
 
       camp_buttons_ = 0;
@@ -863,93 +757,6 @@ void Bot::TaskMoveTo () {
       FindPath (current_node_index_, dest_index, path_type_);
     }
     else {
-      CompleteTask ();
-    }
-  }
-}
-
-void Bot::TaskFollowUser () {
-  if (game.IsNullEntity (target_entity_) || !game.IsAliveEntity (target_entity_)) {
-    target_entity_ = nullptr;
-    CompleteTask ();
-
-    return;
-  }
-
-  if (target_entity_->v.button & IN_ATTACK) {
-    Trace::Result tr {};
-
-    const ystl::Vector eyes = target_entity_->v.origin + target_entity_->v.view_ofs;
-    trace.Line (eyes, eyes + target_entity_->v.v_angle.forward () * 500.0f, TraceIgnore::Everything, Ent (), &tr);
-
-    if (!game.IsNullEntity (tr.hit) && game.IsPlayerEntity (tr.hit) && game.GetPlayerTeam (tr.hit) != team_) {
-      target_entity_ = nullptr;
-      last_enemy_ = tr.hit;
-      last_enemy_origin_ = tr.hit->v.origin;
-
-      CompleteTask ();
-      return;
-    }
-  }
-
-  if (!ystl::fzero (target_entity_->v.maxspeed) && target_entity_->v.maxspeed < MaxSpeed ()) {
-    move_speed_ = target_entity_->v.maxspeed;
-
-    ResetCollision ();
-  }
-
-  if (target_entity_->v.origin.distance_sq (pev->origin) > ystl::sqrf (130.0f)) {
-    follow_wait_timer_.invalidate ();
-  }
-  else {
-    move_speed_ = 0.0f;
-
-    if (!follow_wait_timer_.started ()) {
-      follow_wait_timer_.start (3.0f);
-    }
-    else {
-      if (follow_wait_timer_.elapsed ()) {
-        // stop following if we have been waiting too long
-        target_entity_ = nullptr;
-
-        CompleteTask ();
-
-        return;
-      }
-    }
-  }
-  aim_flags_ |= AimFlags::Nav;
-
-  if (cv_walking_allowed && target_entity_->v.maxspeed < move_speed_ && !IsKnifeMode ()) {
-    move_speed_ = GetShiftSpeed ();
-  }
-
-  // reached destination?
-  if (UpdateNavigation ()) {
-    Task ()->data = kInvalidNodeIndex;
-  }
-
-  // didn't choose goal node yet?
-  if (!HasActiveGoal ()) {
-    int dest_index = graph.GetNearest (target_entity_->v.origin);
-    auto points = graph.GetNearestInRadius (200.0f, target_entity_->v.origin);
-
-    for (const auto &new_index : points) {
-      // if node not yet used, assign it as dest
-      if (new_index != current_node_index_ && !IsOccupiedNode (new_index)) {
-        dest_index = new_index;
-      }
-    }
-
-    if (graph.Exists (dest_index) && graph.Exists (current_node_index_)) {
-      prev_goal_index_ = dest_index;
-      Task ()->data = dest_index;
-
-      // always take the shortest path
-      FindPath (current_node_index_, dest_index, FindPathType::Fast);
-    }
-    else {
-      target_entity_ = nullptr;
       CompleteTask ();
     }
   }
@@ -1156,7 +963,6 @@ const ystl::Tuple<Task::Function, bool, ystl::StringRef> &Bot::TaskInfo (TaskId 
     { &Bot::TaskNormal,         true,  "Normal"         },
     { &Bot::TaskPause,          false, "Pause"          },
     { &Bot::TaskMoveTo,         true,  "MoveTo"         },
-    { &Bot::TaskFollowUser,     true,  "FollowUser"     },
     { &Bot::TaskPickupItem,     true,  "PickupItem"     },
     { &Bot::TaskCamp,           true,  "Camp"           },
     { &Bot::TaskAttack,         false, "Attack"         },

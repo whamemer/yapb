@@ -1002,11 +1002,11 @@ void Bot::MoveToGoal () {
 
   bool press_duck = false;
 
-  // crouch node: duck, except over an open camp/goal node where there is nothing to duck under
+  // crouch node: duck, except over an open goal node where there is nothing to duck under
   if (has_flag (path_flags_, NodeFlag::Crouch)) {
     press_duck = true;
 
-    if (has_flag (path_flags_, NodeFlag::Camp | NodeFlag::Goal)) {
+    if (has_flag (path_flags_, NodeFlag::Goal)) {
       Trace::Result tr {};
 
       trace.Line (
@@ -1592,7 +1592,6 @@ bool Bot::UpdateLiftHandling () {
   constexpr auto kLiftEnterTimeout = 5.0f;
   constexpr auto kLiftTravelTimeout = 14.0f;
   constexpr auto kLiftWaitingTimeout = 15.0f;
-  constexpr auto kLiftTeammateTimeout = 8.0f;
   constexpr auto kLiftButtonInsideTimeout = 10.0f;
   constexpr auto kLiftWaitDistanceNear = 22.0f;
   constexpr auto kLiftWaitDistanceFar = 64.0f;
@@ -1702,65 +1701,6 @@ bool Bot::UpdateLiftHandling () {
     if (pev->origin.distance_sq (dest_origin_) < ystl::sqrf (kLiftWaitDistanceNear)) {
       wait ();
 
-      // need to wait our following teammate ?
-      bool need_wait_for_teammate = false;
-
-      // if some bot is following a bot going into lift - he should take the same lift to go
-      for (auto &bot : bots) {
-        if (!bot.is_alive_ || bot.team_ != team_ || bot.target_entity_ != Ent () || bot.GetTaskId () != TaskId::FollowUser) {
-          continue;
-        }
-
-        // fix #7: set flag when teammate is already on lift
-        if (bot.pev->groundentity == lift_entity_ && bot.IsOnFloor ()) {
-          need_wait_for_teammate = true;
-          break;
-        }
-
-        bot.lift_entity_ = lift_entity_;
-        bot.lift_state_ = LiftState::EnteringIn;
-        bot.lift_travel_pos_ = lift_travel_pos_;
-
-        need_wait_for_teammate = true;
-      }
-
-      if (need_wait_for_teammate) {
-        lift_state_ = LiftState::WaitingForTeammates;
-        lift_usage_timer_.start (kLiftTeammateTimeout);
-      }
-      else {
-        lift_state_ = LiftState::LookingButtonInside;
-        lift_usage_timer_.start (kLiftButtonInsideTimeout);
-      }
-    }
-  }
-
-  // bot is waiting for his teammates
-  if (lift_state_ == LiftState::WaitingForTeammates) {
-    // need to wait our following teammate ?
-    bool need_wait_for_teammate = false;
-
-    for (auto &bot : bots) {
-      if (!bot.is_alive_ || bot.team_ != team_ || bot.target_entity_ != Ent () || bot.GetTaskId () != TaskId::FollowUser ||
-          bot.lift_entity_ != lift_entity_) {
-
-        continue;
-      }
-
-      if (bot.pev->groundentity == lift_entity_ || !bot.IsOnFloor ()) {
-        need_wait_for_teammate = true;
-        break;
-      }
-    }
-
-    // need to wait for teammate
-    if (need_wait_for_teammate) {
-      dest_origin_ = lift_travel_pos_;
-      check_need_to_wait ();
-    }
-
-    // else we need to look for button
-    if (!need_wait_for_teammate || lift_usage_timer_.elapsed ()) {
       lift_state_ = LiftState::LookingButtonInside;
       lift_usage_timer_.start (kLiftButtonInsideTimeout);
     }
@@ -1800,13 +1740,13 @@ bool Bot::UpdateLiftHandling () {
   }
 
   // is lift activated and bot is standing on it and lift is moving ?
-  if (lift_state_ == LiftState::LookingButtonInside || lift_state_ == LiftState::EnteringIn || lift_state_ == LiftState::WaitingForTeammates ||
+  if (lift_state_ == LiftState::LookingButtonInside || lift_state_ == LiftState::EnteringIn ||
       lift_state_ == LiftState::WaitingFor) {
 
     const auto prev_node = previous_nodes_[0];
 
     if (!game.IsNullEntity (lift_entity_) && pev->groundentity == lift_entity_ && !ystl::fzero (lift_entity_->v.velocity.z) && IsOnFloor () &&
-        ((graph.Exists (prev_node) && has_flag (graph[prev_node].flags, NodeFlag::Lift)) || !game.IsNullEntity (target_entity_))) {
+        ((graph.Exists (prev_node) && has_flag (graph[prev_node].flags, NodeFlag::Lift)))) {
 
       lift_state_ = LiftState::TravelingBy;
       lift_usage_timer_.start (kLiftTravelTimeout);
@@ -2568,6 +2508,10 @@ int Bot::FindCoverNode (float max_distance) {
     return planner.Dist (enemy_index, index); // fallback, normally unreachable
   };
 
+  const int side = team_ == Team::Allies ? 1 : 2;
+  int guard = kInvalidNodeIndex;
+  float guard_distance = max_distance;
+
   // find the best node now
   for (const auto &path : graph) {
     // exclude ladder, current node, occupied and nodes seen by the enemy
@@ -2598,6 +2542,12 @@ int Bot::FindCoverNode (float max_distance) {
       continue;
     }
 
+    // day of defeat: a guard spot of the annotation is the place to fall back to (the author chose it to hold from)
+    if (distance < guard_distance && dod::GuardSpotAt (path.number, side)) {
+      guard = path.number;
+      guard_distance = distance;
+    }
+
     // find the first node slot where this distance is smaller
     for (auto &node : nodes) {
       if (distance < node.distance) {
@@ -2605,6 +2555,16 @@ int Bot::FindCoverNode (float max_distance) {
         node.distance = distance;
         break;
       }
+    }
+  }
+  Trace::Result tr {};
+
+  // the nearest guard spot within reach that the enemy does not see
+  if (guard != kInvalidNodeIndex) {
+    trace.Line (last_enemy_origin_ + ystl::Vector (0.0f, 0.0f, 36.0f), graph[guard].origin, TraceIgnore::Everything, Ent (), &tr);
+
+    if (tr.fraction < 1.0f) {
+      return guard;
     }
   }
 
@@ -2622,8 +2582,6 @@ int Bot::FindCoverNode (float max_distance) {
   ystl::bubble_sort (nodes, kMaxNodeLinks, [] (const NodeDistance &a, const NodeDistance &b) {
     return a.distance < b.distance;
   });
-
-  Trace::Result tr {};
 
   // take the first one which isn't spotted by the enemy
   for (const auto &node : nodes) {
@@ -2684,7 +2642,7 @@ bool Bot::SelectBestNextNode () {
     }
 
     // don't use ladder/camp nodes or jump links as alternative
-    if ((has_flag (graph[link.index].flags, NodeFlag::Ladder | NodeFlag::Camp)) || has_flag (link.flags, PathFlag::Jump)) {
+    if ((has_flag (graph[link.index].flags, NodeFlag::Ladder)) || has_flag (link.flags, PathFlag::Jump)) {
       continue;
     }
 
@@ -3787,10 +3745,7 @@ void Bot::FindPath (int src_index, int dest_index, FindPathType path_type) {
   }
 
   // pick the heuristic strategy for the requested path type
-  if (path_type == FindPathType::Diversity) {
-    planner_->SetHeuristic (&plannerHeuristics::diversity);
-  }
-  else if (path_type == FindPathType::Optimal) {
+  if (path_type == FindPathType::Optimal) {
     planner_->SetHeuristic (&plannerHeuristics::optimal);
   }
   else if (path_type == FindPathType::Safe) {

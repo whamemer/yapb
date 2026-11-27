@@ -657,9 +657,8 @@ bool Bot::LookupEnemies () {
       return true;
     }
     else {
-      target_entity_ = nullptr; // stop following when we see an enemy
-
-      enemy_surprise_timer_.start (actual_reaction_time_);
+      // the notice meter has already taken the time to make the enemy out (with the skill in it), only a short start of the hand is left then
+      enemy_surprise_timer_.start (cv_notice_model ? ystl::min (actual_reaction_time_, 0.15f) : actual_reaction_time_);
 
       // zero out reaction time
       actual_reaction_time_ = 0.0f;

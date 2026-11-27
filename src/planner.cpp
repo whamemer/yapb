@@ -9,28 +9,6 @@
 
 namespace bot {
 
-float PlannerHeuristicDiversity::G (Team, [[maybe_unused]] int current_index, int parent_index, int edge_distance) const {
-  if (parent_index == kInvalidNodeIndex) {
-    return 0.0f;
-  }
-  // random weight between 0.5 and 1.5 for variety, edge distance comes straight from the caller
-  return static_cast<float> (edge_distance) * ystl::rg (0.5f, 1.5f);
-}
-
-float PlannerHeuristicDiversity::H (int index, int goal_index) const {
-  const auto &start = graph[index];
-  const auto &goal = graph[goal_index];
-
-  const float dx = start.origin.x - goal.origin.x;
-  const float dy = start.origin.y - goal.origin.y;
-  const float dz = start.origin.z - goal.origin.z;
-
-  // base euclidean distance with random weight between 0.3 and 1.0
-  const float base_dist = ystl::sqrtf (ystl::sqrf (dx) + ystl::sqrf (dy) + ystl::sqrf (dz));
-
-  return base_dist * ystl::rg (0.3f, 1.0f);
-}
-
 float PlannerHeuristicFast::G (Team, int current_index, int parent_index, int edge_distance) const {
   if (parent_index == kInvalidNodeIndex) {
     return 0.0f;

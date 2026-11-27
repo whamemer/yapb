@@ -29,7 +29,6 @@ struct TeamContact {
 
 // shared team data for bot
 struct TeamData {
-  bool leader_choosen {}; // is team leader choose thees round
   float last_speech_time {}; // last time any teammate used a team-wide shout
   float last_topic_time[ystl::to_underlying (SpeechTopic::Count)] {}; // per-topic shout stamps
   ystl::FixedArray<TeamContact, kMaxTeamContacts> contacts {}; // recent enemy contacts shared by teammates
@@ -119,7 +118,6 @@ public:
   Bot *FindBotByEntity (edict_t *ent);
 
   Bot *FindAliveBot ();
-  Bot *FindHighestFragBot (Team team);
 
   int GetHumansCount (bool ignore_spectators = false);
   int GetAliveHumansCount ();
@@ -154,11 +152,9 @@ public:
   void KickFromTeam (Team team, bool remove_all = false);
   void KillAllBots (Team team = Team::Invalid, bool silent = false);
   void MaintainQuota ();
-  void MaintainLeaders ();
   void InitQuota ();
   void InitRound ();
   void DecrementQuota (int by = 1);
-  void SelectLeaders (Team team, bool reset);
   void ListBots ();
   void UpdateBotDifficulties ();
   void BalanceBotDifficulties ();

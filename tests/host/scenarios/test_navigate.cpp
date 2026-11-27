@@ -396,9 +396,6 @@ struct NavigateHook {
   static void SetTimeCamping (Bot &bot, float value) {
     bot.time_camping_ = value;
   }
-  static void SetTargetEntity (Bot &bot, edict_t *ent) {
-    bot.target_entity_ = ent;
-  }
   static void SetHindranceEnt (Bot &bot, edict_t *ent) {
     bot.avoid_.hindrance = ent;
   }
@@ -2475,8 +2472,8 @@ TEST_CASE ("unit/navigate_crouch") {
   CHECK ((bot->pev->button & IN_DUCK) == 0);
   graph.paths_[3].flags &= ~NodeFlag::Crouch;
 
-  // an open camp crouch node stands: the probe over the node sees sky
-  graph.paths_[2].flags |= NodeFlag::Crouch | NodeFlag::Camp;
+  // an open goal crouch node stands: the probe over the node sees sky
+  graph.paths_[2].flags |= NodeFlag::Crouch | NodeFlag::Goal;
   NavigateHook::ChangeNode (*bot, 2);
   bot->pev->origin = graph[2].origin;
   bot->pev->button = 0;
@@ -2502,7 +2499,7 @@ TEST_CASE ("unit/navigate_crouch") {
   NavigateHook::MoveToGoal (*bot);
   CHECK ((bot->pev->button & IN_DUCK) != 0);
   engine.SetTraceLineHook (nullptr);
-  graph.paths_[2].flags &= ~(NodeFlag::Crouch | NodeFlag::Camp);
+  graph.paths_[2].flags &= ~(NodeFlag::Crouch | NodeFlag::Goal);
 
   // stuck at a crouch node: the probe picks duck, not a strafe into the wall
   graph.paths_[2].flags |= NodeFlag::Crouch;
@@ -3045,7 +3042,6 @@ TEST_CASE ("unit/navigate_lift2") {
   bot->pev->groundentity = plat;
   plat->v.velocity = ystl::Vector (0.0f, 0.0f, 100.0f);
   NavigateHook::SetLiftState (*bot, LiftState::TravelingBy);
-  NavigateHook::SetTargetEntity (*bot, nullptr);
   graph.paths_[2].flags |= NodeFlag::Lift;
   NavigateHook::ChangeNode (*bot, 2); // refresh cached flags with the lift bit
   CHECK (NavigateHook::LiftS (*bot));
@@ -3055,24 +3051,13 @@ TEST_CASE ("unit/navigate_lift2") {
   graph.paths_[2].flags &= ~NodeFlag::Lift;
 
   // ...every lift state runs through the handler...
-  for (int s = 0; s <= 7; ++s) {
+  for (int s = 0; s <= 6; ++s) {
     NavigateHook::SetLiftState (*bot, static_cast<LiftState> (s));
     NavigateHook::SetLiftEntity (*bot, (s == 0) ? nullptr : plat);
     NavigateHook::LiftH (*bot);
   }
   NavigateHook::SetLiftState (*bot, LiftState::None);
   NavigateHook::SetLiftEntity (*bot, nullptr);
-
-  // ...follow teammate on the lift holds the door...
-  mate->pev->groundentity = plat;
-  NavigateHook::SetLiftEntity (*mate, plat);
-  mate->StartTask (TaskId::FollowUser, TaskPri::kFollowUser, 0, 0.0f, true);
-  NavigateHook::SetTargetEntity (*mate, bot->Ent ());
-  NavigateHook::ChangeNode (*bot, 2);
-  NavigateHook::SetWalk (*bot, walk);
-  NavigateHook::LiftH (*bot);
-  mate->ClearTasks ();
-  mate->pev->groundentity = nullptr;
 
   bots.Destroy ();
   table.pfnServerDeactivate ();
@@ -3280,12 +3265,11 @@ TEST_CASE ("unit/navigate_routing") {
   bot->pev->maxspeed = 270.0f;
   NavigateHook::SetTeam (*bot, Team::Allies);
 
-  // ...heuristic matrix: fast/optimal/safe/diversity...
+  // ...heuristic matrix: fast/optimal/safe...
   // (astar may or may not find the chain; the legs still execute)
   NavigateHook::SyncPath (*bot, 0, 3, FindPathType::Fast);
   NavigateHook::SyncPath (*bot, 0, 3, FindPathType::Optimal);
   NavigateHook::SyncPath (*bot, 0, 3, FindPathType::Safe);
-  NavigateHook::SyncPath (*bot, 0, 3, FindPathType::Diversity);
 
   // ...astar needs 8+ nodes: a 10-chain drives the staging lambda...
   graph.Reset ();
@@ -3324,7 +3308,6 @@ TEST_CASE ("unit/navigate_routing") {
   planner.SetPathsCheckFailed (false);
   bot->pev->origin = ystl::Vector (0.0f, 0.0f, 0.0f);
   NavigateHook::SyncPath (*bot, 0, 9, FindPathType::Fast);
-  NavigateHook::SyncPath (*bot, 0, 9, FindPathType::Diversity);
   NavigateHook::SyncPath (*bot, 0, 9, FindPathType::Optimal);
   NavigateHook::SyncPath (*bot, 0, 9, FindPathType::Safe);
 
@@ -3336,7 +3319,6 @@ TEST_CASE ("unit/navigate_routing") {
   NavigateHook::SetTeam (*astar_bot, Team::Allies);
   planner.SetPathsCheckFailed (false);
   NavigateHook::SyncPath (*astar_bot, 0, 9, FindPathType::Fast);
-  NavigateHook::SyncPath (*astar_bot, 0, 9, FindPathType::Diversity);
   NavigateHook::SyncPath (*astar_bot, 0, 9, FindPathType::Optimal);
   NavigateHook::SyncPath (*astar_bot, 0, 9, FindPathType::Safe);
 
@@ -4535,34 +4517,12 @@ TEST_CASE ("unit/navigate_harbor") {
   engine.SetTraceLineHook (nullptr);
   engine.AdvanceTime (0.15f);
 
-  // ...entering within reach waits, followers join or hold us...
+  // ...entering within reach waits, then looks for the panel inside...
   NavigateHook::SetWalk (*bot, lift_walk);
   NavigateHook::SetLiftTravel (*bot, ystl::Vector (200.0f, 0.0f, 0.0f));
   NavigateHook::SetLiftEntity (*bot, plat);
   NavigateHook::SetLiftState (*bot, LiftState::EnteringIn);
-  mate->ClearTasks ();
-  mate->StartTask (TaskId::FollowUser, TaskPri::kFollowUser, 0, 0.0f, true);
-  NavigateHook::SetTargetEntity (*mate, bot->Ent ());
-  mate->pev->groundentity = nullptr;
-  mate->pev->flags |= FL_ONGROUND;
-  CHECK (mate->GetTaskId () == TaskId::FollowUser);
-  CHECK (NavigateHook::LiftH (*bot));
-  CHECK (NavigateHook::GetLiftState (*bot) == ystl::to_underlying (LiftState::LookingButtonInside));
-
-  mate->pev->groundentity = plat;
-  NavigateHook::SetLiftState (*bot, LiftState::EnteringIn);
-  CHECK (NavigateHook::LiftH (*bot));
-  CHECK (NavigateHook::GetLiftState (*bot) == ystl::to_underlying (LiftState::WaitingForTeammates));
-
-  // ...an airborne follower holds the wait, a settled one releases it...
-  mate->pev->groundentity = nullptr;
-  mate->pev->flags &= ~FL_ONGROUND;
-  NavigateHook::SetLiftState (*bot, LiftState::WaitingForTeammates);
-  CHECK (NavigateHook::LiftH (*bot));
-  CHECK (NavigateHook::DestOrigin (*bot) == ystl::Vector (200.0f, 0.0f, 0.0f));
-
-  mate->pev->flags |= FL_ONGROUND;
-  mate->ClearTasks ();
+  NavigateHook::SetLiftEntity (*mate, plat); // the teammate is bound for the same lift (the reservation checks below)
   CHECK (NavigateHook::LiftH (*bot));
   CHECK (NavigateHook::GetLiftState (*bot) == ystl::to_underlying (LiftState::LookingButtonInside));
 
@@ -4597,13 +4557,14 @@ TEST_CASE ("unit/navigate_harbor") {
   engine.AdvanceTime (0.15f);
 
   plat->v.velocity = ystl::Vector (0.0f, 0.0f, 100.0f);
-  NavigateHook::SetTargetEntity (*bot, mate->Ent ());
+  graph.paths_[2].flags |= NodeFlag::Lift; // the bot came from a lift node
   CHECK (NavigateHook::LiftH (*bot));
   CHECK (NavigateHook::GetLiftState (*bot) == ystl::to_underlying (LiftState::TravelingBy));
 
   // ...riding holds the destination...
   CHECK (NavigateHook::LiftH (*bot));
   CHECK (NavigateHook::DestOrigin (*bot).x == 200.0f);
+  graph.paths_[2].flags &= ~NodeFlag::Lift;
 
   // ...the outside panel verifies a recent press before searching...
   NavigateHook::SetLiftState (*bot, LiftState::LookingButtonOutside);

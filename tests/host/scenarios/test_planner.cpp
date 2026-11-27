@@ -153,14 +153,6 @@ TEST_CASE ("unit/planner_search") {
   CHECK (plannerHeuristics::optimal.G (Team::Allies, 2, 1, 0) == 1.5f);
   graph.paths_[2].flags &= ~NodeFlag::Crouch;
 
-  // ...random flavors stay inside their documented bands...
-  const float random_g = plannerHeuristics::diversity.G (Team::Allies, 1, 0, 100);
-  CHECK (random_g >= 50.0f && random_g <= 150.0f);
-  CHECK (plannerHeuristics::diversity.G (Team::Allies, 1, kInvalidNodeIndex, 0) == 0.0f);
-
-  const float random_h = plannerHeuristics::diversity.H (0, 7);
-  CHECK (random_h >= 210.0f && random_h <= 700.0f);
-
   // ...skip predicates: zero radius, height, narrow, range, jumps...
   graph.paths_[0].radius = 48.0f;
   graph.paths_[1].radius = 48.0f;

@@ -40,13 +40,6 @@ public:
   virtual float H (int index, int goal_index) const = 0;
 };
 
-// route variety, random heuristics
-class PlannerHeuristicDiversity final : public PlannerHeuristic {
-public:
-  float G (Team team, int current_index, int parent_index, int edge_distance) const override;
-  float H (int index, int goal_index) const override;
-};
-
 // shortest path
 class PlannerHeuristicFast final : public PlannerHeuristic {
 public:
@@ -70,7 +63,6 @@ public:
 
 // built-in heuristic strategy instances
 namespace plannerHeuristics {
-inline const PlannerHeuristicDiversity diversity {};
 inline const PlannerHeuristicFast fast {};
 inline const PlannerHeuristicOptimal optimal {};
 inline const PlannerHeuristicSafe safe {};

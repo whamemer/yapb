@@ -490,63 +490,6 @@ void Bot::UpdateTeamAwareness () {
   team_contact_timer_.start (rg (3.0f, 6.0f));
 }
 
-void Bot::UpdateTeamCohesion () {
-  // team players regroup with the nearest living teammate instead of wandering off alone
-
-  if (!is_alive_ || game_state.IsRoundOver () || !team_cohesion_timer_.elapsed () ||
-      !game.IsNullEntity (enemy_) || !game.IsNullEntity (last_enemy_) || GetTaskId () != TaskId::Normal) {
-
-    return;
-  }
-
-  // day of defeat: the bot on its way to a spot of its role, to the point it guards or takes, with an object or with an order does not
-  // regroup with the others (the leader may be anywhere: the bots ran to him from the middle of the map and back again)
-  if (dod_spot_ >= 0 || dod_defend_ || dod_point_ >= 0 || dod_carry_ || dod_order_ != DodOrder::None || !dod::Points ().empty ()) {
-    return;
-  }
-
-  // regroup on the leader, else the nearest mate
-  Bot *leader = nullptr;
-  Bot *nearest = nullptr;
-  float nearest_distance_sq = kInfiniteDistance;
-
-  for (auto &mate : bots) {
-    if (&mate == this || !mate.is_alive_ || mate.team_ != team_) {
-      continue;
-    }
-    const float distance_sq = pev->origin.distance_sq (mate.pev->origin);
-
-    if (mate.is_leader_ && leader == nullptr) {
-      leader = &mate;
-    }
-
-    if (distance_sq < nearest_distance_sq) {
-      nearest_distance_sq = distance_sq;
-      nearest = &mate;
-    }
-  }
-
-  Bot *anchor = leader != nullptr ? leader : nearest;
-
-  // already together with the team, nothing to do
-  if (anchor == nullptr || pev->origin.distance_sq (anchor->pev->origin) < ystl::sqrf (1200.0f)) {
-    return;
-  }
-
-  // lone wolves rarely bother to regroup
-  if (!rg.chance (static_cast<int> (teamwork_level_ * 100.0f))) {
-    team_cohesion_timer_.start (rg (3.0f, 6.0f));
-
-    return;
-  }
-
-  position_ = anchor->pev->origin;
-  ClearSearchNodes ();
-  StartTask (TaskId::MoveTo, TaskPri::kMoveTo, kInvalidNodeIndex, 0.0f, true);
-
-  team_cohesion_timer_.start (rg (4.0f, 8.0f));
-}
-
 bool Bot::IsTeammateTargetingNode (int node) {
   if (node == kInvalidNodeIndex || !graph.Exists (node)) {
     return false;
@@ -860,7 +803,6 @@ void Bot::CheckParachute () {
 }
 
 void Bot::SlowFrame () {
-  CheckSpawnConditions ();
   CheckForChat ();
   CheckBreakablesAround ();
 
@@ -1005,25 +947,6 @@ void Bot::ExecuteTasks () {
   (this->*func) ();
 }
 
-void Bot::CheckSpawnConditions () {
-  // this function is called instead of ai while freezetime is not yet left
-
-  if (!game.IsNullEntity (enemy_)) {
-    return;
-  }
-
-  // switch to knife if time to do this
-  if (check_knife_switch_ && spawn_timer_.greater_than (rg (5.0f, 7.5f))) {
-    // day of defeat: the bot goes for the control points, the following of a player will come with the squads
-    const bool has_points = !dod::Points ().empty ();
-
-    if (!has_points && rg.chance (cv_user_follow_percent.As<int> ()) && game.IsNullEntity (target_entity_) && !is_leader_ && rg.chance (50)) {
-      DecideFollowUser ();
-    }
-  }
-
-}
-
 void Bot::Logic () {
   // this function gets called each frame and is the core of all bot ai. from here all other subroutines are called
 
@@ -1079,7 +1002,6 @@ void Bot::Logic () {
     TrackEnemies ();
   }
   UpdateTeamAwareness ();
-  UpdateTeamCohesion ();
 
   check_terrain_ = true;
   move_to_goal_ = true;
@@ -1639,27 +1561,6 @@ void Bot::UpdateHearing () {
   }
 }
 
-void Bot::SelectCampButtons (int index) {
-  const auto &path = graph[index];
-
-  if (personality_ == Personality::Rusher || pev->health >= 90.0f) {
-    if (path.vis.crouch < path.vis.stand && fear_level_ > agression_level_) {
-      camp_buttons_ |= IN_DUCK;
-    }
-    else {
-      camp_buttons_ &= ~IN_DUCK;
-    }
-  }
-  else {
-    if (path.vis.crouch <= path.vis.stand) {
-      camp_buttons_ |= IN_DUCK;
-    }
-    else {
-      camp_buttons_ &= ~IN_DUCK;
-    }
-  }
-}
-
 float Bot::MaxSpeed () const {
   // the server gives only the limit (600 at full stamina, 1 while frozen, 50 with the launcher up); the client of the game sends the walk
   // of 220 less 100 plus the stamina, so the less stamina the slower; a machine gun fired from the hip on the move cuts it down to nothing,
@@ -1693,29 +1594,6 @@ float Bot::GetShiftSpeed () {
   }
   // day of defeat: the steps are heard from 81 units a second (PM_UpdateStepSound), the walk stays under it
   return ystl::min (MaxSpeed () * 0.4f, 75.0f);
-}
-
-void Bot::DecideFollowUser () {
-  // this function forces bot to follow user
-  ystl::Array<edict_t *> users {};
-
-  // search friends near us
-  for (const auto &client : clients) {
-    if (!client.IsTeammate (team_, Ent ())) {
-      continue;
-    }
-
-    if (SeesEntity (client.origin) && client.IsHuman ()) {
-      users.push (client.ent);
-    }
-  }
-
-  if (users.empty ()) {
-    return;
-  }
-  target_entity_ = users.random ();
-
-  StartTask (TaskId::FollowUser, TaskPri::kFollowUser, kInvalidNodeIndex, 0.0f, true);
 }
 
 } // namespace bot

@@ -13,8 +13,7 @@ namespace bot {
 enum class AnalyzeFinish : int32_t {
   OptimizeNodes = ystl::bit (0),
   CleanPaths = ystl::bit (1),
-  MarkCamps = ystl::bit (3),
-  All = 11 // optimize, clean and camps
+  All = 3 // optimize and clean
 };
 YSTL_ENABLE_ENUM_FLAGS (AnalyzeFinish);
 
@@ -98,7 +97,6 @@ public:
     Optimize,
     Clear,
     Verify,
-    Camps,
     Finalize
   };
 
@@ -113,7 +111,6 @@ private:
 
   FinishStage finish_stage_ { FinishStage::Idle }; // staged finish position
   int opt_pass_ {}; // optimizer iterations done
-  int camp_cursor_ {}; // camp sweep resume position
   int verify_cursor_ {}; // link check resume position
   int verify_removed_ {}; // links the check took out
   int verify_unflagged_ {}; // links that were marked for a jump and are walked
@@ -131,8 +128,6 @@ private:
   int walk_calls_ {}; // the walks of the search that bridges two pieces of the graph by a route made of steps, the budget of the repair
   int verify_before_ {}; // nodes that were connected before the check
   ystl::Array<Path> verify_backup_ {}; // the graph before the check, put back when the check breaks it
-  int camps_marked_ {}; // camp spots placed this run
-  ystl::Array<bool> camp_forward_ {}, camp_backward_ {}; // frozen health for camp sweep
 
   ystl::String report_ {}; // the lines the analysis printed (seeds, link check, bridges, repair), saved next to the graph for yb dodreport
 
@@ -192,13 +187,11 @@ private:
   void FloodClimb (int from, const ystl::Vector &next, float range);
 
   // one budgeted camp sweep chunk, true when complete
-  bool MarkCampsSlice ();
 
   // enter staged finish
   void BeginFinish ();
 
   // frozen sweep state for the camp stage
-  void EnterCamps ();
 
   // one budgeted finish chunk
   void RunFinishSlice ();

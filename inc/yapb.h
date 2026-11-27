@@ -291,7 +291,6 @@ private:
   void TrackEnemies ();
 
   // decide whether to follow human teammate
-  void DecideFollowUser ();
 
   // set reaction time based on difficulty
   void SetIdealReactionTimers (bool actual = false);
@@ -425,7 +424,6 @@ private:
   void DoPlayerAvoidance (const ystl::Vector &normal);
 
   // select camp buttons based on node properties
-  void SelectCampButtons (int index);
 
   // check terrain for walkable surface
   void CheckTerrain (const ystl::Vector &dir_normal);
@@ -596,7 +594,6 @@ private:
   void TaskMoveTo ();
 
   // follow user task handler
-  void TaskFollowUser ();
 
   // double jump task handler
 
@@ -649,7 +646,6 @@ private:
   void Update ();
 
   // check spawn conditions and zones
-  void CheckSpawnConditions ();
 
   // check and process message queue
   void CheckMsgQueue ();
@@ -694,7 +690,6 @@ private:
   void UpdateTeamAwareness ();
 
   // regroup with nearby teammates when idling alone
-  void UpdateTeamCohesion ();
 
   // update team join state machine
   void UpdateTeamJoin ();
