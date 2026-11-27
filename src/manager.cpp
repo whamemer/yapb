@@ -253,9 +253,6 @@ Bot *Manager::FindAliveBot () {
 void Manager::Frame () {
   // this function calls showframe function for all available at call moment bots
 
-  // run the fun modes stuff
-  fun_mode.Update ();
-
   for (auto &bot : bots_) {
     tickmgr.Frame (&bot);
   }

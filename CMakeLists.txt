@@ -100,7 +100,6 @@ set(SRC
   "src/dod_spotvalue.cpp"
   "src/engine.cpp"
   "src/fakeping.cpp"
-  "src/funmode.cpp"
   "src/graph.cpp"
   "src/hooks.cpp"
   "src/linkage.cpp"

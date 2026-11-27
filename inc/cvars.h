@@ -645,14 +645,6 @@ inline ConVar cv_rotate_stay_max {
   }
 };
 
-inline ConVar cv_fun_mode {
-  {
-    .name = "fun_mode",
-    .value = "imsober",
-    .info = "Enables classic podbot fun modes for everyone on the server.\nAllowed values: 'imsober', 'off', 'tronisback', 'itsnewyear', 'imhaunted', 'itstoodark', 'stonedagain', 'imonmars'.",
-  }
-};
-
 // support
 inline ConVar cv_display_welcome_text {
   {

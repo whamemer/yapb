@@ -68,7 +68,6 @@ class TickManager;
 #include "storage.h"
 #include "analyze.h"
 #include "fakeping.h"
-#include "funmode.h"
 
 namespace bot {
 

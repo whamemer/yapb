@@ -249,16 +249,6 @@ TEST_CASE ("unit/control_cmds") {
   DrainPrints (engine);
   CHECK (PrintedSince (engine, mark, "Incorrect usage"));
 
-  mark = PrintMark (engine);
-  RunCmd (engine, { "yb", "fun" });
-  DrainPrints (engine);
-  CHECK (PrintedSince (engine, mark, "Incorrect usage"));
-
-  mark = PrintMark (engine);
-  RunCmd (engine, { "yb", "fun", "nosuchmode" });
-  DrainPrints (engine);
-  CHECK (PrintedSince (engine, mark, "Incorrect usage"));
-
   // ...bots join through the command and answer roll calls...
   RunCmd (engine, { "yb", "addbot" });
   HOST_REQUIRE (testhost::PumpBots (engine, 1));
@@ -266,12 +256,6 @@ TEST_CASE ("unit/control_cmds") {
 
   RunCmd (engine, { "yb", "fill", "1" });
   HOST_REQUIRE (testhost::PumpBots (engine, 2));
-
-  // ...the fun mode applies...
-  mark = PrintMark (engine);
-  RunCmd (engine, { "yb", "fun", "tronisback" });
-  DrainPrints (engine);
-  CHECK (cv_fun_mode.As<ystl::StringRef> () == "tronisback"); // applied on the next frame
 
   // ...kicks shrink the roster, kills drop everyone...
   bots.ForEach ([&] (Bot *bot) {
@@ -781,7 +765,6 @@ TEST_CASE ("unit/control_botops") {
   BootControl (engine, gamedll);
 
   const int quota_before = cv_quota.As<int> ();
-  const ystl::String fun_before = cv_fun_mode.As<ystl::StringRef> ();
   const ystl::String pw_before = cv_password.As<ystl::StringRef> ();
   const ystl::String pwkey_before = cv_password_key.As<ystl::StringRef> ();
 
@@ -904,17 +887,6 @@ TEST_CASE ("unit/control_botops") {
   // ...fill with every arg covers the full-arg leg...
   RunCmd (engine, { "yb", "fill", "1", "1", "2", "1" });
   HOST_REQUIRE (testhost::PumpBots (engine, 4));
-
-  // ...every fun mode applies, spot-check the last keyword...
-  static constexpr const char *kFun[8] = { "imsober", "off", "tronisback", "itsnewyear", "imhaunted", "itstoodark", "stonedagain", "imonmars" };
-
-  for (int i = 0; i < 8; ++i) {
-    mark = PrintMark (engine);
-    RunCmd (engine, { "yb", "fun", kFun[i] });
-    DrainPrints (engine);
-    CHECK (!PrintedSince (engine, mark, "Incorrect usage"));
-  }
-  CHECK (cv_fun_mode.As<ystl::StringRef> () == "imonmars");
 
   // ...menu cmd variant follows liveness: alive opens commands, dead falls back...
   edict_t *cmder = game.CreateFakeClient ("Cmder");
@@ -1173,7 +1145,6 @@ TEST_CASE ("unit/control_botops") {
   engine.SetDedicatedServer (true);
 
   cv_quota.Set (quota_before);
-  cv_fun_mode.Set (fun_before.chars ());
   cv_password.Set (pw_before.chars ());
   cv_password_key.Set (pwkey_before.chars ());
   ctrl.SetDenyCommands (false);
@@ -1449,7 +1420,6 @@ TEST_CASE ("unit/control_menuflow") {
 
   const int quota_before = cv_quota.As<int> ();
   const int debug_before = cv_debug.As<int> ();
-  const ystl::String fun_before = cv_fun_mode.As<ystl::StringRef> ();
 
   auto pick = [&] (edict_t *who, const char *item) -> bool {
     ystl::Array<ystl::String> args {};
@@ -1674,25 +1644,6 @@ TEST_CASE ("unit/control_menuflow") {
   testhost::SetTeam (one, Team::Allies);
   one->v.origin = ystl::Vector (100.0f, 0.0f, 0.0f);
 
-  // ...features fun tour flips every mode, default steps back...
-  open (one);
-  CHECK (pick (one, "2"));
-  CHECK (pick (one, "4"));
-  CHECK (clients[one].MenuId == MenuId::FunModeId);
-
-  for (const char *item : { "1", "2", "3", "4", "5", "6", "7" }) {
-    CHECK (pick (one, item));
-    CHECK (clients[one].MenuId == MenuId::FunModeId);
-  }
-  CHECK (pick (one, "9"));
-  CHECK (clients[one].MenuId == MenuId::Features);
-
-  open (one);
-  CHECK (pick (one, "2"));
-  CHECK (pick (one, "4"));
-  CHECK (pick (one, "10"));
-  CHECK (clients[one].MenuId == MenuId::None);
-
   open (one);
   CHECK (pick (one, "2"));
   CHECK (pick (one, "10"));
@@ -1780,7 +1731,6 @@ TEST_CASE ("unit/control_menuflow") {
 
   cv_quota.Set (quota_before);
   cv_debug.Set (debug_before);
-  cv_fun_mode.Set (fun_before.chars ());
   ctrl.SetIssuer (nullptr);
   bots.Destroy ();
 }

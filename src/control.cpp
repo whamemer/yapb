@@ -138,27 +138,6 @@ CommandResult Control::CmdFill () {
   return CommandResult::Handled;
 }
 
-CommandResult Control::CmdFun () {
-  enum args {
-    alias = 1,
-    modeName
-  };
-
-  if (!HasArg (modeName)) {
-    return CommandResult::BadFormat;
-  }
-  const auto mode = fun_mode.ParseMode (Arg<ystl::StringRef> (modeName));
-
-  // check if selected mode exists
-  if (mode == FunModeId::Invalid) {
-    return CommandResult::BadFormat;
-  }
-  fun_mode.SetMode (mode);
-  Msg (fun_mode.MessageOf (mode).chars ());
-
-  return CommandResult::Handled;
-}
-
 CommandResult Control::CmdVersion () {
   constexpr auto &bi = product.bi;
 
@@ -2111,10 +2090,6 @@ CommandResult Control::MenuFeatures (int item) {
     ShowMenu (MenuId::Features);
     break;
 
-  case 4:
-    ShowMenu (MenuId::FunModeId);
-    break;
-
   case 10:
     CloseMenu ();
     break;
@@ -2150,36 +2125,6 @@ CommandResult Control::MenuControl (int item) {
 
   case 10:
     CloseMenu ();
-    break;
-  }
-  return CommandResult::Handled;
-}
-
-CommandResult Control::MenuFunMode (int item) {
-  CloseMenu (); // reset menu display
-
-  constexpr FunModeId modes[7] = { FunModeId::Off, FunModeId::Tron, FunModeId::NewYear, FunModeId::Haunted, FunModeId::Dark, FunModeId::Stoned,
-    FunModeId::Mars };
-
-  switch (item) {
-  case 1:
-  case 2:
-  case 3:
-  case 4:
-  case 5:
-  case 6:
-  case 7:
-    fun_mode.SetMode (modes[item - 1]);
-    Msg (fun_mode.MessageOf (modes[item - 1]).chars ());
-    ShowMenu (MenuId::FunModeId);
-    break;
-
-  case 10:
-    CloseMenu ();
-    break;
-
-  default:
-    ShowMenu (MenuId::Features);
     break;
   }
   return CommandResult::Handled;
@@ -3342,9 +3287,6 @@ void Control::RegisterCommands () {
 
 
 
-  cmds_.emplace ("fun/funmode/omg", "fun [imsober|tronisback|itsnewyear|imhaunted|itstoodark|stonedagain|imonmars]",
-    "Sets the classic fun mode for everyone to enjoy.", &Control::CmdFun);
-
   cmds_.emplace ("menu/botmenu", "menu [cmd]", "Opens the main bot menu, or command menu if specified.", &Control::CmdMenu);
   cmds_.emplace ("version/ver/about", "version [no arguments]", "Displays version information about bot build.", &Control::CmdVersion);
 
@@ -3454,12 +3396,11 @@ void Control::CreateMenus () {
     &Control::MenuMain);
 
   // bots features menu
-  menus_.emplace (MenuId::Features, keys (4),
+  menus_.emplace (MenuId::Features, keys (3),
     "\\yBots Features\\w\n\n"
     "1. Graph editor\n"
     "2. Select personality\n\n"
-    "3. Toggle debug mode\n"
-    "4. Fun mode menu\n\n"
+    "3. Toggle debug mode\n\n"
     "0. Exit",
     &Control::MenuFeatures);
 
@@ -3473,19 +3414,6 @@ void Control::CreateMenus () {
     "5. Bot removal menu\n\n"
     "0. Exit",
     &Control::MenuControl);
-
-  // fun mode select menu
-  menus_.emplace (MenuId::FunModeId, keys (7),
-    "\\yBots Fun Mode\\w\n\n"
-    "1. Im sober\n"
-    "2. Tron is back\n"
-    "3. It's new year\n"
-    "4. Im haunted\n"
-    "5. It's too dark\n"
-    "6. Stoned again\n"
-    "7. Im on mars\n\n"
-    "0. Exit",
-    &Control::MenuFunMode);
 
   // personality select menu
   menus_.emplace (MenuId::Personality, keys (4),

@@ -219,9 +219,6 @@
     <ClInclude Include="..\inc\fakeping.h">
       <Filter>inc</Filter>
     </ClInclude>
-    <ClInclude Include="..\inc\funmode.h">
-      <Filter>inc</Filter>
-    </ClInclude>
     <ClInclude Include="..\inc\graph.h">
       <Filter>inc</Filter>
     </ClInclude>
@@ -339,9 +336,6 @@
       <Filter>src</Filter>
     </ClCompile>
     <ClCompile Include="..\src\fakeping.cpp">
-      <Filter>src</Filter>
-    </ClCompile>
-    <ClCompile Include="..\src\funmode.cpp">
       <Filter>src</Filter>
     </ClCompile>
     <ClCompile Include="..\src\graph.cpp">

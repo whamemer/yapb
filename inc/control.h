@@ -40,7 +40,6 @@ enum class MenuId : int32_t {
   NodePath,
   NodeDebug,
   CampDirections,
-  FunModeId,
   Kick
 };
 
@@ -131,7 +130,6 @@ private:
   CommandResult CmdKickBots ();
   CommandResult CmdKillBots ();
   CommandResult CmdFill ();
-  CommandResult CmdFun ();
   CommandResult CmdVersion ();
   CommandResult CmdDodPoints ();
   CommandResult CmdDodBot ();
@@ -192,7 +190,6 @@ private:
   CommandResult MenuMain (int item);
   CommandResult MenuFeatures (int item);
   CommandResult MenuControl (int item);
-  CommandResult MenuFunMode (int item);
   CommandResult MenuPersonality (int item);
   CommandResult MenuDifficulty (int item);
   CommandResult MenuTeamSelect (int item);

@@ -203,9 +203,6 @@ void Game::LevelShutdown () {
   // enable lightstyle animations on level change
   illum.EnableAnimation (true);
 
-  // reset fun mode timers, game time is about to be reset
-  fun_mode.ResetTimers ();
-
   // send message on new map
   util.SetNeedForWelcome (false);
 
