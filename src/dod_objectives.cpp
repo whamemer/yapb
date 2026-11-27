@@ -2406,6 +2406,7 @@ int Bot::DodRoleGoal () {
 
 int Bot::DodFindGoal () {
   const auto &points = dod::Points ();
+  const int last_point = dod_point_; // the point of the last goal: the bot keeps to it (a fresh roll every time sent the carriers from one area to another)
 
   dod_point_ = -1;
   dod_defend_ = false;
@@ -2649,6 +2650,11 @@ int Bot::DodFindGoal () {
 
       if (!own && need > 1 && present > 0 && present < need) {
         score -= 900.0f;
+      }
+
+      // the point the bot went to already stays its goal: the carrier keeps it for sure, the others unless another one is much nearer
+      if (i == last_point) {
+        score -= dod_carry_ ? 3000.0f : 500.0f;
       }
 
       if (score < best_score) {

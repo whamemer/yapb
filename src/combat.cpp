@@ -347,11 +347,23 @@ float Bot::NoticeRate (edict_t *player) {
   else if (speed > 30.0f) {
     rate *= 1.5f;
   }
+  else if (player->v.iuser3 == kDodStanceProne || player->v.iuser3 == kDodStanceProneDeployed) {
+    rate *= 0.45f; // day of defeat: a prone player is the hardest to make out (sturmbot sees a prone one with 0.75 of the chance of a standing one)
+  }
   else if (player->v.flags & FL_DUCKING) {
     rate *= 0.6f;
   }
   else {
     rate *= 0.8f;
+  }
+
+  // the shade hides a still player that does not shoot (the darkness check drops the very dark ones at all, this is the half light before it)
+  if (cv_check_darkness && speed <= 200.0f) {
+    const int node = graph.GetNearest (player->v.origin);
+
+    if (graph.Exists (node) && graph[node].light < 80.0f) {
+      rate *= ystl::max (0.5f, graph[node].light / 80.0f);
+    }
   }
 
   // cover: how much of the body the last part check saw
