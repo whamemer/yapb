@@ -2810,6 +2810,11 @@ bool Bot::DodObjectiveReached () {
     }
   }
 
+  // a carrier holds the area of its point only (a way that ended short of it is walked again)
+  if (dod_carry_ && !dod_defend_ && dod_point_ >= 0 && !game.IsNullEntity (dod::Points ()[dod_point_].area) && !dod::InPointArea (dod::Points ()[dod_point_], pev->origin)) {
+    return false;
+  }
+
   // standing in the area is the capture (the server counts the players inside), the bot holds the place and fights from it
   return hold_here (dod_defend_ ? rg (15.0f, 30.0f) : rg (25.0f, 45.0f));
 }

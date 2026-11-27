@@ -1287,6 +1287,12 @@ bool Bot::DodLadderAngles (ystl::Vector &angles, int &strafe) {
   }
   const auto center = ladder->v.absmin + ladder->v.size * 0.5f;
 
+  // a ladder thick enough for the player to stand in (over the steep ramp of dod_saints): it has no face to stand square to, the bot walks it the way
+  // it walks the ground
+  if (pev->origin.x > ladder->v.absmin.x && pev->origin.x < ladder->v.absmax.x && pev->origin.y > ladder->v.absmin.y && pev->origin.y < ladder->v.absmax.y) {
+    return false;
+  }
+
   // the face of the ladder is across its thin side
   float yaw = 0.0f;
 
