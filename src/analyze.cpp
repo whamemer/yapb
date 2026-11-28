@@ -1824,6 +1824,40 @@ void GraphAnalyze::VerifyNodeLinks (int index) {
       to = off_ladder (to, from);
     }
 
+    // the place off the ladder is in the wall when the other end is behind it: the walk out of a solid is not stopped by it (a trace that starts in the
+    // wall goes through), and the link through the wall of the ladder of dod_vicenza (the wall is up to the roof) stayed; the axis climbed into it and stood
+    if (ladder_here || into_ladder) {
+      // a line from the node of the ladder to the other end: the wall the ladder is on stops it at once when the other end is behind it (the body of a player
+      // is not checked here, it touches the wall on a slant link to the floor in front of the ladder as well)
+      const auto &rung = ladder_here ? path.origin : graph[link.index].origin;
+      const auto &other = ladder_here ? graph[link.index].origin : path.origin;
+      const auto step = (other - rung).normalize2d () * 24.0f;
+
+      Trace::Result tr {};
+      trace.Line (rung, { rung.x + step.x, rung.y + step.y, rung.z }, TraceIgnore::Monsters, nullptr, &tr);
+
+      if (tr.fraction < 1.0f && !game.IsDoorEntity (tr.hit)) {
+        link.index = kInvalidNodeIndex;
+        link.distance = 0;
+        link.flags = 0;
+        link.velocity.clear ();
+
+        // nor is it put back as the only way between the parts of the graph later (it was, the ladder node had no other way out then)
+        const auto slot = static_cast<size_t> (&link - &path.links[0]);
+
+        if (static_cast<size_t> (index) < verify_backup_.size ()) {
+          auto &saved = verify_backup_[static_cast<size_t> (index)].links[slot];
+
+          saved.index = kInvalidNodeIndex;
+          saved.distance = 0;
+          saved.flags = 0;
+          saved.velocity.clear ();
+        }
+        ++verify_removed_;
+        continue;
+      }
+    }
+
     if (has_flag (graph[link.index].flags, kSpecial) && !into_ladder) {
       // a ladder is got on at its foot or at its top, at the level of the node: a link from the floor at the top of a well to the node at
       // its foot (the shaft of dod_forest, 470 units down) was a walk into the hole, the bots stood at the edge

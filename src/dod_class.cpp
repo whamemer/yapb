@@ -168,6 +168,15 @@ int Bot::DodPickClass (int exclude) const {
   if (most <= kNone) {
     return 0;
   }
+
+  // the launchers a team with a breakable needs are taken first and for sure, not drawn among the roles near the biggest hole: the third
+  // bazooka of the allies of dod_vicenza went to a rifle and two did not get to the tiger
+  if (launchers > static_cast<float> (in_role[kLauncherRole]) && lack[kLauncherRole] > kNone) {
+    for (int role = 0; role < kRoles; ++role) {
+      lack[role] = role == kLauncherRole ? lack[role] : kNone;
+    }
+    most = lack[kLauncherRole];
+  }
   float total = 0.0f;
 
   for (int role = 0; role < kRoles; ++role) {
