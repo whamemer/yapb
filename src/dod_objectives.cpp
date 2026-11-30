@@ -1867,6 +1867,29 @@ int Bot::DodFrontGoal (int side) {
   if (own < 0 || nearest < 300.0f) {
     return kInvalidNodeIndex;
   }
+  // one bot of an ordinary class holds the area of the foremost point itself, the others the places in front of it: an enemy that got past them took
+  // the point unseen (the fountain of dod_zalec)
+  if (!game.IsNullEntity (points[own].area) && dod::PointCanCapture (points[own], side == 1 ? 2 : 1) && GuardClass (pev->playerclass)) {
+    bool kept = false;
+
+    for (const auto &other : bots) {
+      if (&other != this && other.is_alive_ && other.team_ == team_ && other.dod_keeper_ && other.dod_point_ == own) {
+        kept = true;
+        break;
+      }
+    }
+
+    if (!kept) {
+      const int node = DodPointGoal (points[own], true);
+
+      if (graph.Exists (node)) {
+        dod_point_ = own;
+        dod_keeper_ = true;
+
+        return node;
+      }
+    }
+  }
   const auto center = dod::PointCenter (points[own]);
   const int spot_node = DodGuardSpot (own, side);
 
@@ -2189,6 +2212,82 @@ void Bot::DodEscortTick () {
   }
 }
 
+int Bot::DodThreatenedPoint () {
+  // a point of the side an enemy stands in the area of: the capture goes on, and the guard spots are in front of the point (two allies slipped between ten axis
+  // into the fountain of dod_zalec and took it, nobody turned round); the nearest one within 2000 units that fewer friends run to than the enemies inside and two more
+  const auto &points = dod::Points ();
+  const int side = SideOf (team_);
+  const auto enemy_team = team_ == Team::Allies ? Team::Axis : Team::Allies;
+
+  int best = -1;
+  float best_distance = 2000.0f;
+
+  for (int p = 0; p < points.size<int> (); ++p) {
+    const auto &point = points[p];
+
+    if (!point.group.empty () || game.IsNullEntity (point.area) || !dod::PointHeld (point, side) || dod::PointLocked (point) || !dod::PointActive (point) ||
+      !dod::PointCanCapture (point, side == 1 ? 2 : 1)) {
+      continue;
+    }
+    int enemies = 0;
+
+    for (const auto &client : clients) {
+      if (client.IsUsedAndAlive () && client.team == enemy_team && dod::InPointArea (point, client.origin)) {
+        ++enemies;
+      }
+    }
+
+    if (enemies == 0) {
+      continue;
+    }
+    int running = 0;
+
+    for (const auto &other : bots) {
+      if (&other != this && other.is_alive_ && other.team_ == team_ && other.dod_rescue_ == p) {
+        ++running;
+      }
+    }
+
+    if (running >= enemies + 2) {
+      continue;
+    }
+    const float distance = pev->origin.distance (dod::PointCenter (point));
+
+    if (distance < best_distance) {
+      best_distance = distance;
+      best = p;
+    }
+  }
+  return best;
+}
+
+void Bot::DodRescueTick () {
+  // once a second a bot of an ordinary class that walks or holds a place looks for a point of the side an enemy is taking, and runs to it
+  if (!is_alive_ || dod_carry_ || dod_order_ != DodOrder::None || !game.IsNullEntity (dod_escort_) || dod_rescue_ >= 0 || !GuardClass (pev->playerclass)) {
+    return;
+  }
+  const float now = game.Time ();
+
+  if (now < dod_rescue_check_) {
+    return;
+  }
+  dod_rescue_check_ = now + 1.0f;
+
+  const auto task = GetTaskId ();
+
+  if ((task != TaskId::Normal && task != TaskId::MoveTo && task != TaskId::Camp) || DodThreatenedPoint () < 0) {
+    return;
+  }
+
+  if (task == TaskId::Camp) {
+    CompleteTask ();
+  }
+  ClearSearchNodes ();
+
+  prev_goal_index_ = kInvalidNodeIndex;
+  Task ()->data = kInvalidNodeIndex;
+}
+
 int Bot::DodRoleGoal () {
   // the sniper rifles take the sniper spots of the annotation, the machine guns the places where the author crouched or lay, the launchers the places of the bazooka: the spots
   // within reach of the point the team has to take (or of any, when it has nothing to take), not in front of the spawn of the enemy, one bot to a spot
@@ -2446,6 +2545,10 @@ int Bot::DodFindGoal () {
   dod_spot_ = -1;
   dod_watch_.clear ();
   dod_escort_ = nullptr;
+  dod_rescue_ = -1;
+
+  const bool was_keeper = dod_keeper_; // the keeper of the area stays it (the step to a guard spot below would send it out of the area)
+  dod_keeper_ = false;
 
   if (points.empty () || graph.Length () < 1) {
     dod_goal_why_ = "none";
@@ -2508,6 +2611,26 @@ int Bot::DodFindGoal () {
     DodDropOrder (); // no way to the place: the order is dropped
   }
 
+  // a point of the side an enemy is taking: the bot runs into its area (DodRescueTick sends it here)
+  if (!dod_carry_ && dod_order_ == DodOrder::None && GuardClass (pev->playerclass)) {
+    const int threatened = DodThreatenedPoint ();
+
+    if (threatened >= 0) {
+      const int node = DodPointGoal (points[threatened], true);
+
+      if (graph.Exists (node)) {
+        dod_point_ = threatened;
+        dod_defend_ = true;
+        dod_rescue_ = threatened;
+        dod_flank_ = 2;
+        dod_via_ = -1;
+        dod_goal_why_ = "rescue";
+
+        return node;
+      }
+    }
+  }
+
   // the carrier of the side near the bot is escorted
   if (!dod_carry_ && dod_order_ == DodOrder::None) {
     const int node = DodEscortGoal ();
@@ -2520,7 +2643,7 @@ int Bot::DodFindGoal () {
 
   // sturmbot: a bot at a flag of its side (it has just taken it, or came to it) goes to a guard spot of the annotation within 1024 units of it
   // unless its aggression sends it on (findFlag of sturmbot: rand 0..100 above the aggression); the guards are not fixed bots, nobody owns a point
-  if (!dod_carry_ && dod_order_ == DodOrder::None) {
+  if (!dod_carry_ && dod_order_ == DodOrder::None && !was_keeper) {
     for (int p = 0; p < points.size<int> (); ++p) {
       const auto &point = points[p];
 
@@ -2746,7 +2869,7 @@ int Bot::DodFindGoal () {
     const int front = DodFrontGoal (side);
 
     if (front != kInvalidNodeIndex) {
-      dod_goal_why_ = "front";
+      dod_goal_why_ = dod_keeper_ ? "keeper" : "front";
       return front;
     }
   }
@@ -3047,6 +3170,12 @@ ystl::String Bot::DodPurpose () {
   }
   else if (dod_flank_ == 1) {
     purpose = "flank";
+  }
+  else if (dod_rescue_ >= 0) {
+    purpose = "rescue";
+  }
+  else if (dod_keeper_) {
+    purpose = "keep";
   }
   else if (dod_point_ >= 0) {
     purpose = dod_defend_ ? "defend" : (dod_object_ >= 0 ? "fetch" : (dod_destroy_ >= 0 ? "destroy" : "capture"));

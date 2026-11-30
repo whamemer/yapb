@@ -1703,6 +1703,9 @@ void Bot::NewRound () {
   dod_escort_ = nullptr;
   dod_escort_regoal_ = 0.0f;
   dod_escort_last_ = nullptr;
+  dod_rescue_ = -1;
+  dod_rescue_check_ = 0.0f;
+  dod_keeper_ = false;
   dod_voice_time_ = 0.0f;
   dod_voice_said_ = nullptr;
   dod_callout_enemy_ = nullptr;

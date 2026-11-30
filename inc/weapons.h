@@ -181,6 +181,9 @@ public:
   edict_t *dod_escort_ {}; // the carrier of the side the bot goes with (near him, until he is at his area)
   float dod_escort_regoal_ {}; // when the bot chose a new goal last because the carrier moved on
   edict_t *dod_escort_last_ {}; // the carrier it went with last (it keeps to him)
+  int dod_rescue_ { -1 }; // the point of the side an enemy is taking that the bot runs to
+  float dod_rescue_check_ {}; // when the bot looked for such a point last
+  bool dod_keeper_ {}; // the bot holds the area of the foremost point of the side, not a place in front of it
 
   // day of defeat: the order of a player the bot carries out (a voice command of the game), and the voice of the bot itself
   DodOrder dod_order_ { DodOrder::None };
