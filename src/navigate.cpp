@@ -825,6 +825,47 @@ void Bot::CheckTerrain (const ystl::Vector &dir_normal) {
     return;
   }
 
+  // a slope under a low ceiling: the body climbs it no more (the gap between the slope and the ceiling is too low), the jump hits the ceiling and the probes
+  // push it back into the wedge (the crouched way under the beams by the sandbags of dod_flash held bots for minutes); the bot goes along the foot of the
+  // slope toward its node and a little away from the slope, for half a second
+  if (IsOnFloor () && !IsOnLadder ()) {
+    const auto hull = (pev->flags & FL_DUCKING) ? head_hull : human_hull;
+    Trace::Result over {};
+    trace.Hull (pev->origin, pev->origin + ystl::Vector (0.0f, 0.0f, 8.0f), TraceIgnore::Monsters, hull, Ent (), &over);
+
+    if (over.fraction < 1.0f) {
+      auto to = dest_origin_ - pev->origin;
+      to.z = 0.0f;
+      to = to.normalize2d ();
+
+      Trace::Result front {};
+      trace.Hull (pev->origin, pev->origin + to * 16.0f, TraceIgnore::Monsters, hull, Ent (), &front);
+
+      if (front.fraction < 1.0f && front.plane_normal.z > 0.7f && front.plane_normal.z < 0.99f) {
+        auto away = ystl::Vector (front.plane_normal.x, front.plane_normal.y, 0.0f).normalize2d ();
+        auto along = to - away * (to | away);
+
+        if (along.length2d () < 0.1f) {
+          along = ystl::Vector (-away.y, away.x, 0.0f);
+        }
+        const auto want = (along.normalize2d () + away * 0.5f).normalize2d ();
+
+        // (the keys go by the view when the bot is stuck)
+        const float yaw = ystl::deg2rad (pev->v_angle.y);
+        const ystl::Vector forward { ystl::cosf (yaw), ystl::sinf (yaw), 0.0f };
+        const ystl::Vector right { ystl::sinf (yaw), -ystl::cosf (yaw), 0.0f };
+
+        move_speed_ = (want | forward) * MaxSpeed ();
+        strafe_speed_ = (want | right) * MaxSpeed ();
+
+        pev->button |= IN_DUCK;
+        ResetCollision ();
+
+        return;
+      }
+    }
+  }
+
   // bot is stuck - decide what to do
   if (collision_state_ == CollisionState::Undecided) {
 
@@ -889,8 +930,29 @@ void Bot::CheckTerrain (const ystl::Vector &dir_normal) {
         probe_timer_.start (kProbeTestTime);
         nav_timer_.start ();
       }
+      const float side = stuck_.side ? 1.0f : -1.0f;
+
+      // on a face too steep to stand on the way out is down the face: the back keys pushed the bot up it into the wall at its foot (the slopes by the
+      // walls of dod_saints held bots for minutes); the side of the push changes every probe time, the walls round it slide the body along
+      Trace::Result below {};
+      trace.Hull (pev->origin, pev->origin - ystl::Vector (0.0f, 0.0f, 16.0f), TraceIgnore::Monsters, (pev->flags & FL_DUCKING) ? head_hull : human_hull,
+        Ent (), &below);
+
+      if (below.fraction < 1.0f && below.plane_normal.z < 0.7f && below.plane_normal.z > 0.05f) {
+        const auto down = ystl::Vector (below.plane_normal.x, below.plane_normal.y, 0.0f).normalize2d ();
+        const auto want = (down + ystl::Vector (-down.y, down.x, 0.0f) * (0.6f * side)).normalize2d ();
+
+        const float yaw = ystl::deg2rad (pev->v_angle.y);
+        const ystl::Vector forward { ystl::cosf (yaw), ystl::sinf (yaw), 0.0f };
+        const ystl::Vector right { ystl::sinf (yaw), -ystl::cosf (yaw), 0.0f };
+
+        move_speed_ = (want | forward) * MaxSpeed ();
+        strafe_speed_ = (want | right) * MaxSpeed ();
+
+        return;
+      }
       move_speed_ = -MaxSpeed ();
-      strafe_speed_ = (stuck_.side ? 1.0f : -1.0f) * MaxSpeed ();
+      strafe_speed_ = side * MaxSpeed ();
 
       return;
     }

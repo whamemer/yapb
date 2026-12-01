@@ -3450,6 +3450,24 @@ void Bot::DodTrackProgress () {
 
   dod_idle_ = ystl::max (still, lost);
 
+  // a bot knocked off its way (by a fight, by the friends it gave way to) into a pocket the graph does not go into goes straight at its node behind the wall
+  // and stands there (the low niche and the steep rubble of dod_flash, "no link" in the report): after eight seconds, and every six more, the way is made
+  // again from the nearest node the bot really walks to
+  if (dod_idle_ > 8.0f && now >= dod_reroute_at_ && !IsOnLadder ()) {
+    dod_reroute_at_ = now + 6.0f;
+
+    const int own = FindNearestNode ();
+    const int goal = Task ()->data;
+
+    if (graph.Exists (own) && own != current_node_index_) {
+      ChangeNodeIndex (own);
+
+      if (graph.Exists (goal) && goal != own) {
+        FindPath (own, goal, path_type_);
+      }
+    }
+  }
+
   // a stand is written down once: a bot held in one place that picks the next node over and over (the node changes, the place does not) is one stand, not one for every pick
   if (dod_idle_ <= 5.0f) {
     dod_idle_noted_ = false;

@@ -192,6 +192,7 @@ public:
   bool dod_keeper_ {}; // the bot holds the area of the foremost point of the side, not a place in front of it
   int dod_assault_ { -1 }; // the object of the enemy a friend goes to fetch that the bot storms the place of with him
   float dod_assault_check_ {}; // when the bot looked last for an object of the enemy nobody goes for
+  float dod_reroute_at_ {}; // when a bot that stands on its way may make its way again from the nearest node it walks to
   ystl::Vector dod_door_hinge_ {}; // the hinge of the turning door the bot steps away from (it stands in the turn of the leaf)
   float dod_door_back_until_ {}; // until when it steps away
 

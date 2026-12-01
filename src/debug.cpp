@@ -370,6 +370,33 @@ void DebugPanel::Dump (Bot *bot) {
   ctrl.Msg ("   day of defeat: point %d%s%s, flank %d, breakable %d, object %d%s%s, spot %d (last %d), own class asked %d.", bot->dod_point_, bot->dod_defend_ ? " (guards)" : "",
     bot->dod_dash_ ? " (dash)" : "", bot->dod_flank_, bot->dod_destroy_, bot->dod_object_, bot->dod_carry_ ? " (carries)" : "", bot->dod_recover_ ? " (sends it home)" : "",
     bot->dod_spot_, bot->dod_spot_last_, bot->dod_class_);
+
+  // what the engine sees round the body: the ground under it, the solid it is in, what stops it ahead (the way of the move) and above
+  auto name_of = [] (edict_t *ent) -> ystl::String {
+    if (ent == nullptr || ent->free) {
+      return "nothing";
+    }
+    ystl::String text {};
+    text.assignf ("%s%s%s #%d", ent->v.classname.chars (), ystl::strings.is_empty (ent->v.model.chars ()) ? "" : " ", ent->v.model.chars (), game.IndexOfEntity (ent));
+    return text;
+  };
+  Trace::Result stand {}, crouch {}, ahead {}, above {}, below {};
+  trace.Hull (pev->origin, pev->origin, TraceIgnore::Monsters, human_hull, bot->Ent (), &stand);
+  trace.Hull (pev->origin, pev->origin, TraceIgnore::Monsters, head_hull, bot->Ent (), &crouch);
+
+  const auto hull = (pev->flags & FL_DUCKING) ? head_hull : human_hull;
+  auto way = bot->dest_origin_ - pev->origin;
+  way.z = 0.0f;
+  const auto step = way.normalize2d () * 24.0f;
+
+  trace.Hull (pev->origin, pev->origin + step, TraceIgnore::Monsters, hull, bot->Ent (), &ahead);
+  trace.Hull (pev->origin, pev->origin + ystl::Vector (0.0f, 0.0f, 24.0f), TraceIgnore::Monsters, hull, bot->Ent (), &above);
+  trace.Hull (pev->origin, pev->origin - ystl::Vector (0.0f, 0.0f, 64.0f), TraceIgnore::Monsters, hull, bot->Ent (), &below);
+
+  ctrl.Msg ("   engine: ground %s; in the solid standing %s crouched %s; ahead %.2f (%s, normal %.2f %.2f %.2f); above %.2f (%s); below to %.1f (%s, normal z %.2f).",
+    name_of (pev->groundentity).chars (), stand.start_solid ? "yes" : "no", crouch.start_solid ? "yes" : "no", ahead.fraction,
+    name_of (ahead.hit).chars (), ahead.plane_normal.x, ahead.plane_normal.y, ahead.plane_normal.z, above.fraction, name_of (above.hit).chars (),
+    below.end_pos.z, name_of (below.hit).chars (), below.plane_normal.z);
 }
 
 } // namespace bot
