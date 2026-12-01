@@ -3555,8 +3555,15 @@ void Graph::SeedBasicNodes () {
     ystl::Vector point = up + ystl::Vector (0.0f, 0.0f, 39.0f);
     is_on_ladder_ = true;
 
+    // only a node of a ladder stands in for a node of the ladder: a plain node by the top of a short ladder made the top be skipped, the
+    // ladder had no link up and its foot was erased as a pit (the well by the allied forest of dod_forest, the bots that fell in stood there)
+    auto has_ladder_node = [&] (const ystl::Vector &pos) {
+      const int nearest = GetNearestNoBuckets (pos, 50.0f);
+      return nearest != kInvalidNodeIndex && has_flag (paths_[nearest].flags, NodeFlag::Ladder);
+    };
+
     do {
-      if (GetNearestNoBuckets (point, 50.0f) == kInvalidNodeIndex) {
+      if (!has_ladder_node (point)) {
         Add (NodeAddFlag::Normal, point);
       }
       point.z += 160.0f;
@@ -3564,7 +3571,7 @@ void Graph::SeedBasicNodes () {
 
     point = down + ystl::Vector (0.0f, 0.0f, 38.0f);
 
-    if (GetNearestNoBuckets (point, 50.0f) == kInvalidNodeIndex) {
+    if (!has_ladder_node (point)) {
       Add (NodeAddFlag::Normal, point);
     }
     is_on_ladder_ = false;
