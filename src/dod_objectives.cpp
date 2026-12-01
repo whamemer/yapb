@@ -2212,6 +2212,101 @@ void Bot::DodEscortTick () {
   }
 }
 
+void Bot::DodAssaultTick () {
+  // twice a second: the fetcher of an object of the enemy is dead (or the object lies somewhere else now, or is carried) and nobody goes for it: the stormers choose
+  // their goals again (the nearest one fetches it, the others storm the new place or escort the carrier), and the nearest bot of an ordinary class that walks or
+  // holds a place does it too, the task is not left to the next goal it chooses
+  if (!is_alive_ || dod_carry_ || dod_object_ >= 0 || dod_order_ != DodOrder::None || !game.IsNullEntity (dod_escort_) || !GuardClass (pev->playerclass)) {
+    return;
+  }
+  const float now = game.Time ();
+
+  if (now < dod_assault_check_) {
+    return;
+  }
+  dod_assault_check_ = now + 0.5f;
+
+  const auto task = GetTaskId ();
+
+  if (task != TaskId::Normal && task != TaskId::MoveTo && task != TaskId::Camp) {
+    return;
+  }
+  const auto &objects = dod::Objects ();
+  const auto &points = dod::Points ();
+  const int side = SideOf (team_);
+  bool regoal = false;
+
+  for (int k = 0; k < objects.size<int> () && !regoal; ++k) {
+    const auto &item = objects[k];
+
+    if (item.owner == side || game.IsNullEntity (item.ent)) {
+      continue;
+    }
+    // (a point of the side takes the object)
+    bool wanted = false;
+
+    for (const auto &point : points) {
+      if (!point.group.empty () && strcmp (point.group.chars (), item.group.chars ()) == 0 && !dod::PointHeld (point, side) && !dod::PointLocked (point) &&
+        dod::PointActive (point) && dod::PointCanCapture (point, side)) {
+        wanted = true;
+        break;
+      }
+    }
+
+    if (!wanted) {
+      continue;
+    }
+    const bool carried = dod::ObjectCarried (item);
+    bool fetched = false;
+
+    for (const auto &other : bots) {
+      if (&other != this && other.is_alive_ && other.team_ == team_ && other.dod_object_ == k) {
+        fetched = true;
+        break;
+      }
+    }
+
+    if (dod_assault_ == k) {
+      const float moved = graph.Exists (chosen_goal_index_) ? graph[chosen_goal_index_].origin.distance (item.ent->v.origin) : kInfiniteDistance;
+      regoal = carried || !fetched || moved > 250.0f;
+      continue;
+    }
+
+    if (carried || fetched) {
+      continue;
+    }
+    // nobody goes for it: the nearest bot of an ordinary class that is free of the objects goes
+    const float mine = pev->origin.distance (item.ent->v.origin);
+    bool nearest = true;
+
+    for (const auto &other : bots) {
+      if (&other != this && other.is_alive_ && other.team_ == team_ && GuardClass (other.pev->playerclass) && !other.dod_carry_ && other.dod_object_ < 0 &&
+        other.pev->origin.distance (item.ent->v.origin) < mine) {
+        nearest = false;
+        break;
+      }
+    }
+    regoal = nearest && now >= dod_object_pause_;
+
+    // (a bot the new goal does not make the fetcher, a guard at its point, is not turned every half a second)
+    if (regoal) {
+      dod_assault_check_ = now + 3.0f;
+    }
+  }
+
+  if (!regoal) {
+    return;
+  }
+
+  if (task == TaskId::Camp) {
+    CompleteTask ();
+  }
+  ClearSearchNodes ();
+
+  prev_goal_index_ = kInvalidNodeIndex;
+  Task ()->data = kInvalidNodeIndex;
+}
+
 int Bot::DodThreatenedPoint () {
   // a point of the side an enemy stands in the area of: the capture goes on, and the guard spots are in front of the point (two allies slipped between ten axis
   // into the fountain of dod_zalec and took it, nobody turned round); the nearest one within 2000 units that fewer friends run to than the enemies inside and two more
@@ -2546,6 +2641,7 @@ int Bot::DodFindGoal () {
   dod_watch_.clear ();
   dod_escort_ = nullptr;
   dod_rescue_ = -1;
+  dod_assault_ = -1;
 
   const bool was_keeper = dod_keeper_; // the keeper of the area stays it (the step to a guard spot below would send it out of the area)
   dod_keeper_ = false;
@@ -2854,6 +2950,63 @@ int Bot::DodFindGoal () {
     dod_carry_ = false;
     dod_object_ = -1;
     dod_object_pause_ = game.Time () + 30.0f;
+  }
+
+  // an object of the enemy a friend goes to fetch (one fetcher for an area): nothing else to take, the bots of the ordinary classes storm the place of the object
+  // with him, three quarters of the team at most, the rest defends (the launchers of the enemy run into the stormers on their way); the one who touches it first
+  // carries it, the others escort him (the documents of dod_jagd: the fetcher
+  // went alone into the base of the axis and was killed there every time, nine allies stood at the guard spots of their tanks)
+  if (!dod_carry_ && GuardClass (pev->playerclass) && (best < 0 || dod::PointHeld (points[best], side))) {
+    int alive = 0;
+    int storming = 0;
+
+    for (const auto &other : bots) {
+      if (&other != this && other.is_alive_ && other.team_ == team_) {
+        ++alive;
+        storming += other.dod_assault_ >= 0 ? 1 : 0;
+      }
+    }
+
+    if (storming < ystl::max (1, (alive * 3 + 3) / 4)) {
+      for (int i = 0; i < points.size<int> () && dod_assault_ < 0; ++i) {
+        const auto &point = points[i];
+
+        if (point.group.empty () || dod::PointHeld (point, side) || dod::PointLocked (point) || !dod::PointActive (point) || !dod::PointCanCapture (point, side)) {
+          continue;
+        }
+
+        for (int k = 0; k < objects.size<int> (); ++k) {
+          const auto &item = objects[k];
+
+          if (item.owner == side || game.IsNullEntity (item.ent) || strcmp (item.group.chars (), point.group.chars ()) != 0 || dod::ObjectCarried (item)) {
+            continue;
+          }
+          bool fetched = false;
+
+          for (const auto &other : bots) {
+            if (&other != this && other.is_alive_ && other.team_ == team_ && other.dod_object_ == k && !other.dod_carry_) {
+              fetched = true;
+              break;
+            }
+          }
+
+          if (!fetched) {
+            continue;
+          }
+          const int node = DodObjectGoal (k, true);
+
+          if (node != kInvalidNodeIndex) {
+            dod_point_ = i;
+            dod_assault_ = k;
+            dod_flank_ = 2;
+            dod_via_ = -1;
+            dod_goal_why_ = "assault";
+
+            return node;
+          }
+        }
+      }
+    }
   }
 
   if (best < 0) {
@@ -3177,6 +3330,9 @@ ystl::String Bot::DodPurpose () {
   else if (dod_keeper_) {
     purpose = "keep";
   }
+  else if (dod_assault_ >= 0) {
+    purpose = "assault";
+  }
   else if (dod_point_ >= 0) {
     purpose = dod_defend_ ? "defend" : (dod_object_ >= 0 ? "fetch" : (dod_destroy_ >= 0 ? "destroy" : "capture"));
   }
@@ -3247,35 +3403,65 @@ void Bot::DodTrackProgress () {
   // the stand is written down against the link of the graph it was on, the report lists the worst links
   const float now = game.Time ();
 
+  // the second sign: the node the bot walks to does not change for ten seconds; a bot that cannot get to it runs into the wall, jumps at it and goes back and forth
+  // round it, more than 48 units, and the first sign never saw it
+  if (current_node_index_ != dod_node_mark_ || !is_alive_) {
+    dod_node_mark_ = current_node_index_;
+    dod_node_mark_time_ = now;
+    dod_jumped_ = false;
+  }
+
+  if ((pev->button | pev->oldbuttons) & IN_JUMP) {
+    dod_jumped_ = true;
+  }
+
   // (a machine gun on the bipod or on the sandbags holds the player still: that is no stand)
-  if (!is_alive_ || pev->maxspeed < 10.0f || IsDodMgDeployed () || pev->origin.distance (dod_mark_) > 48.0f) {
+  if (!is_alive_ || pev->maxspeed < 10.0f || IsDodMgDeployed ()) {
     dod_mark_ = pev->origin;
     dod_mark_time_ = now;
+    dod_node_mark_time_ = now;
     dod_idle_ = 0.0f;
     dod_idle_noted_ = false;
 
     return;
+  }
+  const bool moved = pev->origin.distance (dod_mark_) > 48.0f;
+
+  if (moved) {
+    dod_mark_ = pev->origin;
+    dod_mark_time_ = now;
   }
   const auto task = GetTaskId ();
   // (and the bot means to move: a bot that ducks and waits on its way out of fear is not stuck)
   const bool walking = (task == TaskId::Normal || task == TaskId::MoveTo) && !has_flag (states_, Sense::SeeingEnemy) && dod_gren_state_ == 0 &&
                        (ystl::abs (move_speed_) > 10.0f || ystl::abs (strafe_speed_) > 10.0f);
 
-  // standing on purpose (holding a place, a fight, a pause) restarts the clock
+  // standing on purpose (holding a place, a fight, a pause) restarts the clocks
   if (!walking) {
     dod_mark_time_ = now;
+    dod_node_mark_time_ = now;
     dod_idle_ = 0.0f;
 
     return;
   }
-  dod_idle_ = now - dod_mark_time_;
+  // (the clock of the node counts from its fifth second, both signs are written down at five seconds of the stand)
+  const float still = now - dod_mark_time_;
+  const float lost = now - dod_node_mark_time_ - 5.0f;
+
+  dod_idle_ = ystl::max (still, lost);
+
+  // a stand is written down once: a bot held in one place that picks the next node over and over (the node changes, the place does not) is one stand, not one for every pick
+  if (dod_idle_ <= 5.0f) {
+    dod_idle_noted_ = false;
+  }
 
   if (dod_idle_ > 5.0f && !dod_idle_noted_) {
     dod_idle_noted_ = true;
 
-    // what the bot does at the stand: a link walked crouching is stood on when the bot does not duck
-    char state[256] {};
-    int used = snprintf (state, sizeof (state), "%s, duck key %s, %s, speed %.0f, stance %d, node to %s", (pev->flags & FL_DUCKING) ? "ducked" : "standing",
+    // what the bot does at the stand: a link walked crouching is stood on when the bot does not duck; a bot that moves round the place and jumps is told apart
+    char state[320] {};
+    int used = snprintf (state, sizeof (state), "%s%s, %s%s, duck key %s, %s, speed %.0f, stance %d, node to %s", still >= lost ? "stands" : "moves round, no node reached",
+      dod_jumped_ ? " and jumps" : "", (pev->flags & FL_DUCKING) ? "ducked" : "standing", IsOnFloor () ? "" : " off the ground",
       ((pev->button | pev->oldbuttons) & IN_DUCK) ? "down" : "up", dod_sprint_ ? "sprint" : "run", static_cast<double> (move_speed_), pev->iuser3,
       graph.Exists (current_node_index_) && has_flag (graph[current_node_index_].flags, NodeFlag::Crouch) ? "crouch" : "plain");
 

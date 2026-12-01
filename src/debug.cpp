@@ -355,8 +355,9 @@ void DebugPanel::Dump (Bot *bot) {
     bot->is_alive_ ? "alive" : "dead", bot->dod_weapon_, bot->dod_clip_, bot->reload_data_.is_reloading ? ", reloading" : "");
   ctrl.Msg ("   task %s, node %d, goal %d, previous goal %d, destination %.0f %.0f %.0f, stuck %s.", bot->TaskName (bot->GetTaskId ()).chars (), bot->current_node_index_,
     bot->chosen_goal_index_, bot->prev_goal_index_, bot->dest_origin_.x, bot->dest_origin_.y, bot->dest_origin_.z, bot->IsStuckState () ? "yes" : "no");
-  ctrl.Msg ("   at %.0f %.0f %.0f, speed %.0f, commanded move %.0f strafe %.0f, keys %s.", pev->origin.x, pev->origin.y, pev->origin.z, pev->velocity.length2d (), bot->move_speed_,
-    bot->strafe_speed_, KeysName (pev->button).chars ());
+  ctrl.Msg ("   at %.0f %.0f %.0f, speed %.0f, commanded move %.0f strafe %.0f, keys %s, %s%s, collision %d probe %d.", pev->origin.x, pev->origin.y, pev->origin.z,
+    pev->velocity.length2d (), bot->move_speed_, bot->strafe_speed_, KeysName (pev->button).chars (), bot->IsOnFloor () ? "on the ground" : "off the ground",
+    (pev->flags & FL_DUCKING) ? ", ducked" : "", static_cast<int> (bot->collision_state_), bot->coll_state_index_);
   ctrl.Msg ("   view yaw %.0f pitch %.0f, wanted yaw %.0f pitch %.0f, aim flags %s, looks at %.0f %.0f %.0f (%.0f units from the eyes), safe %.0f %.0f %.0f.", pev->v_angle.y, pev->v_angle.x,
     bot->ideal_angles_.y, bot->ideal_angles_.x, AimFlagsName (bot->aim_flags_).chars (), bot->look_at_.x, bot->look_at_.y, bot->look_at_.z, bot->look_at_.distance (eyes),
     bot->look_at_safe_.x, bot->look_at_safe_.y, bot->look_at_safe_.z);

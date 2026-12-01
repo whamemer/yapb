@@ -628,6 +628,13 @@ void GraphAnalyze::RunFinishSlice () {
 
     ctrl.Msg ("Completed map analysis. Total nodes: %d.", graph.Length ());
 
+    // no node of a ladder is a crouch node, whatever step of the analysis marked it (the bot ducks to it and slips under the wall the ladder hangs on)
+    for (int i = 0; i < graph.Length (); ++i) {
+      if (graph.Exists (i) && has_flag (graph[i].flags, NodeFlag::Ladder)) {
+        graph[i].flags &= ~NodeFlag::Crouch;
+      }
+    }
+
     // auto save bots graph
     if (cv_graph_analyze_auto_save) {
       // never persist a graph that fails sanity, repair first
@@ -1931,11 +1938,13 @@ void GraphAnalyze::VerifyNodeLinks (int index) {
       const bool low_from = !fits_standing (from);
       const bool low_to = !fits_standing (to);
 
-      if (low_from || !low_to) {
+      // a node of a ladder is not marked: the bot that came to the ladder ducked, slipped under the wall the ladder hangs on (a crawl hole under the ladder
+      // of the tunnel of dod_kalt) and did not catch the ladder; the node at the other end of the low passage takes the mark
+      if ((low_from || !low_to) && !has_flag (path.flags, NodeFlag::Ladder)) {
         path.flags |= NodeFlag::Crouch;
       }
 
-      if (low_to || !low_from) {
+      if ((low_to || !low_from) && !has_flag (graph[link.index].flags, NodeFlag::Ladder)) {
         graph[link.index].flags |= NodeFlag::Crouch;
       }
       ++verify_crouch_;
@@ -2195,9 +2204,13 @@ bool GraphAnalyze::RepairConnectivity () {
       graph.AddPath (from, to, graph[from].origin.distance (graph[to].origin));
 
       if (graph.IsConnected (from, to)) {
-        graph[from].flags |= NodeFlag::Crouch;
-        graph[to].flags |= NodeFlag::Crouch;
+        if (!has_flag (graph[from].flags, NodeFlag::Ladder)) {
+          graph[from].flags |= NodeFlag::Crouch;
+        }
 
+        if (!has_flag (graph[to].flags, NodeFlag::Ladder)) {
+          graph[to].flags |= NodeFlag::Crouch;
+        }
         ++relinked;
         return true;
       }

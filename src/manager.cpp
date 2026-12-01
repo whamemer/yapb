@@ -466,7 +466,8 @@ void TickManager::RunCommand (Bot *bot) {
   const bool ladder_move = bot->DodLadderAngles (ladder_angles, ladder_strafe);
 
   if (ladder_move) {
-    bot->pev->button = (bot->pev->button | IN_FORWARD) & ~(IN_BACK | IN_MOVELEFT | IN_MOVERIGHT);
+    // (no duck on a ladder: the bot ducked on the way down into the hole of dod_kalt and stood on its rim)
+    bot->pev->button = (bot->pev->button | IN_FORWARD) & ~(IN_BACK | IN_MOVELEFT | IN_MOVERIGHT | IN_DUCK);
 
     if (ladder_strafe > 0) {
       bot->pev->button |= IN_MOVERIGHT;
@@ -474,11 +475,32 @@ void TickManager::RunCommand (Bot *bot) {
     else if (ladder_strafe < 0) {
       bot->pev->button |= IN_MOVELEFT;
     }
+
+    // (the push off the ladder under a hole off its middle, DodLadderAngles)
+    if (bot->dod_ladder_hop_) {
+      bot->pev->button |= IN_JUMP;
+    }
   }
 
-  auto input_angles = [bot, ladder_move, &ladder_angles] () {
+  // a turning door moves and the bot stands in the turn of its leaf: it steps away from the hinge, the door opens and the bot goes on
+  const bool door_back = !ladder_move && game.Time () < bot->dod_door_back_until_;
+
+  if (door_back) {
+    ystl::Vector away = bot->pev->origin - bot->dod_door_hinge_;
+    away.z = 0.0f;
+
+    bot->move_angles_ = away.angles ();
+    bot->move_speed_ = bot->pev->maxspeed;
+    bot->strafe_speed_ = 0.0f;
+  }
+
+  auto input_angles = [bot, ladder_move, door_back, &ladder_angles] () {
     if (ladder_move) {
       return ladder_angles;
+    }
+
+    if (door_back) {
+      return bot->move_angles_;
     }
 
     if (bot->IsStuckState () || bot->GetTaskId () == TaskId::Attack || !bot->approaching_ladder_timer_.elapsed ()) {
@@ -1685,6 +1707,9 @@ void Bot::NewRound () {
   dod_watch_.clear ();
   dod_mark_.clear ();
   dod_mark_time_ = 0.0f;
+  dod_node_mark_ = -1;
+  dod_node_mark_time_ = 0.0f;
+  dod_jumped_ = false;
   dod_idle_ = 0.0f;
   dod_idle_noted_ = false;
   dod_object_pause_ = 0.0f;
@@ -1706,6 +1731,12 @@ void Bot::NewRound () {
   dod_rescue_ = -1;
   dod_rescue_check_ = 0.0f;
   dod_keeper_ = false;
+  dod_assault_ = -1;
+  dod_assault_check_ = 0.0f;
+  dod_door_back_until_ = 0.0f;
+  dod_ladder_block_since_ = 0.0f;
+  dod_ladder_hop_ = false;
+  dod_ladder_lateral_ = 0.0f;
   dod_voice_time_ = 0.0f;
   dod_voice_said_ = nullptr;
   dod_callout_enemy_ = nullptr;

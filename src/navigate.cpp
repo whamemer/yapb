@@ -881,6 +881,19 @@ void Bot::CheckTerrain (const ystl::Vector &dir_normal) {
       collision_state_ = CollisionState::Probing;
       coll_state_index_ = 0;
     }
+    else {
+      // wedged off the ground (between the brushes of a pile of rubble, on a face too steep to stand on, crouched with no room to get up): no jump, no probe;
+      // the bot backs off sideways, the side changes every probe time, and the path is made again (a bot in the rubble of dod_caen and dod_switch held forward for minutes)
+      if (!probe_timer_.started () || probe_timer_.elapsed ()) {
+        stuck_.side = !stuck_.side;
+        probe_timer_.start (kProbeTestTime);
+        nav_timer_.start ();
+      }
+      move_speed_ = -MaxSpeed ();
+      strafe_speed_ = (stuck_.side ? 1.0f : -1.0f) * MaxSpeed ();
+
+      return;
+    }
   }
 
   // execute probing states
@@ -1007,8 +1020,8 @@ void Bot::MoveToGoal () {
 
   bool press_duck = false;
 
-  // crouch node: duck, except over an open goal node where there is nothing to duck under
-  if (has_flag (path_flags_, NodeFlag::Crouch)) {
+  // crouch node: duck, except over an open goal node where there is nothing to duck under; never to a node of a ladder (the graphs made before marked some)
+  if (has_flag (path_flags_, NodeFlag::Crouch) && !has_flag (path_flags_, NodeFlag::Ladder)) {
     press_duck = true;
 
     if (has_flag (path_flags_, NodeFlag::Goal)) {
@@ -1312,6 +1325,17 @@ bool Bot::UpdateNavigation () {
     trace.Line (pev->origin, path_origin_, TraceIgnore::Monsters, Ent (), &tr);
 
     if (!game.IsNullEntity (tr.hit) && lift_state_ == LiftState::None && game.IsDoorEntity (tr.hit)) {
+      // a door that turns opens to the side it was not pushed from only when it is one way; the door of a house of dod_kalt opens to the bots, the leaf hit
+      // the bot that walked into it and went back closed, and a crowd stood at it: while the door moves the bot steps out of the turn of its leaf
+      if (strcmp (tr.hit->v.classname.chars (), "func_door_rotating") == 0 && !tr.hit->v.avelocity.empty ()) {
+        const ystl::Vector hinge = tr.hit->v.origin;
+        const float leaf = ystl::max (tr.hit->v.size.x, tr.hit->v.size.y);
+
+        if (pev->origin.distance2d (hinge) < leaf + 24.0f) {
+          dod_door_hinge_ = hinge;
+          dod_door_back_until_ = game.Time () + 0.5f;
+        }
+      }
       const ystl::Vector origin = game.GetEntityOrigin (tr.hit);
       const float distance_sq = pev->origin.distance_sq (origin);
 
@@ -2874,6 +2898,21 @@ bool Bot::AdvanceMovement () {
             // if another bot uses this ladder, wait 3 secs
             if (&other != this && other.is_alive_ && other.current_node_index_ == dest_index && other.IsOnLadder ()) {
               StartTask (TaskId::Pause, TaskPri::kPause, kInvalidNodeIndex, game.Time () + 3.0f, false);
+              return true;
+            }
+          }
+
+          // any player on the same ladder (a bot that has climbed on to the node of the exit, a human, an enemy): the bot that gets on under him stands on
+          // nobody, the one above stands on his head and neither climbs (three axis stood in a column at the ladder of dod_charlie for two minutes)
+          const auto &rung = graph[dest_index].origin;
+
+          for (const auto &client : clients) {
+            if (!client.IsUsedAndAlive () || client.ent == Ent () || client.ent->v.movetype != MOVETYPE_FLY) {
+              continue;
+            }
+
+            if (client.ent->v.origin.distance2d (rung) < 64.0f && ystl::abs (client.ent->v.origin.z - rung.z) < 320.0f) {
+              StartTask (TaskId::Pause, TaskPri::kPause, kInvalidNodeIndex, game.Time () + 2.0f, false);
               return true;
             }
           }

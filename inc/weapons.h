@@ -156,6 +156,9 @@ public:
   ystl::Vector dod_watch_ {}; // the point the bot on a spot covers, it looks at it while it holds the spot
   ystl::Vector dod_mark_ {}; // where the bot was when it last made progress on the way
   float dod_mark_time_ {}; // and when
+  int dod_node_mark_ { -1 }; // the node the bot walked to when it last reached one
+  float dod_node_mark_time_ {}; // and when (a bot that runs into a wall or jumps at it moves, but reaches no node)
+  bool dod_jumped_ {}; // it pressed the jump since the mark
   float dod_idle_ {}; // how long it has stood still on a walking task
   bool dod_idle_noted_ {}; // the stand was written down already (once for a stand)
   int dod_trip_goal_ { -1 }; // the goal node of the walk the bot is on (the turns back are counted against it)
@@ -178,12 +181,19 @@ public:
   int dod_zone_flags_ {}; // what the hold of the zone has counted already: 1 the zone was taken, 2 the weapon was set on the sandbags
   ystl::Vector dod_ladder_sent_ {}; // the angles of the move the bot sent on a ladder last (the report of a stand on a ladder)
   int dod_ladder_strafe_ {}; // and the side key
+  float dod_ladder_block_since_ {}; // since when the head of the bot climbing up a ladder is against the ceiling (0: it is not)
+  bool dod_ladder_hop_ {}; // the bot pushes off the ladder with the jump key in this think (the hole over the ladder of dod_charlie)
+  float dod_ladder_lateral_ {}; // the side offset of a free column over the ladder the bot moves to, 0 for the middle of the ladder
   edict_t *dod_escort_ {}; // the carrier of the side the bot goes with (near him, until he is at his area)
   float dod_escort_regoal_ {}; // when the bot chose a new goal last because the carrier moved on
   edict_t *dod_escort_last_ {}; // the carrier it went with last (it keeps to him)
   int dod_rescue_ { -1 }; // the point of the side an enemy is taking that the bot runs to
   float dod_rescue_check_ {}; // when the bot looked for such a point last
   bool dod_keeper_ {}; // the bot holds the area of the foremost point of the side, not a place in front of it
+  int dod_assault_ { -1 }; // the object of the enemy a friend goes to fetch that the bot storms the place of with him
+  float dod_assault_check_ {}; // when the bot looked last for an object of the enemy nobody goes for
+  ystl::Vector dod_door_hinge_ {}; // the hinge of the turning door the bot steps away from (it stands in the turn of the leaf)
+  float dod_door_back_until_ {}; // until when it steps away
 
   // day of defeat: the order of a player the bot carries out (a voice command of the game), and the voice of the bot itself
   DodOrder dod_order_ { DodOrder::None };

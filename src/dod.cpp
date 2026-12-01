@@ -1285,8 +1285,12 @@ bool Bot::DodLadderAngles (ystl::Vector &angles, int &strafe) {
   // over the ladder of dod_charlie is narrower than the ladder, a bot at its edge hit a beam with its head); a node off the ladder at its own height is walked to
   strafe = 0;
   dod_ladder_strafe_ = 9; // (the report: the ladder move was not made in this think)
+  dod_ladder_hop_ = false;
 
   if (!IsOnLadder () || ystl::fzero (move_speed_) || GetTaskId () == TaskId::Attack) {
+    dod_ladder_block_since_ = 0.0f;
+    dod_ladder_lateral_ = 0.0f;
+
     return false;
   }
   edict_t *ladder = nullptr;
@@ -1354,12 +1358,60 @@ bool Bot::DodLadderAngles (ystl::Vector &angles, int &strafe) {
 
   // the side keys move the player along the ladder (the right of the view facing the ladder)
   const ystl::Vector right { ystl::sinf (ystl::deg2rad (yaw)), -ystl::cosf (ystl::deg2rad (yaw)), 0.0f };
-  const float off = (center - pev->origin).get2d ().dot (right);
+  const ystl::Vector face { ystl::cosf (ystl::deg2rad (yaw)), ystl::sinf (ystl::deg2rad (yaw)), 0.0f };
 
-  if (off > 4.0f) {
+  // the head against the ceiling on the way up: the hole the ladder goes through is narrower than the ladder and off its middle (dod_charlie: the body
+  // passes only within a few units of one side and two units off the wall, the bot pressed to the wall in the middle stood under the beam for minutes);
+  // the free column next to the bot is looked for along the ladder, two units off the wall, the bot goes there, and pushes off the ladder with the jump
+  // key once to get off the wall (a move on a ladder has no way off its face, the player that grabs it again hangs at its edge, not at the wall)
+  const float now = game.Time ();
+
+  if (up && pev->velocity.z < 5.0f) {
+    Trace::Result tr {};
+    trace.Hull (pev->origin, pev->origin + ystl::Vector (0.0f, 0.0f, 12.0f), TraceIgnore::Monsters, human_hull, Ent (), &tr);
+
+    // (the world is the null entity of the game)
+    if (tr.fraction < 1.0f && tr.hit != ladder && (game.IsNullEntity (tr.hit) || !game.IsPlayerEntity (tr.hit))) {
+      if (ystl::fzero (dod_ladder_block_since_)) {
+        dod_ladder_block_since_ = now;
+
+        // (the nearest free column along the ladder within 32 units, a few units off the wall)
+        const float base = (pev->origin - center).get2d ().dot (right);
+        float best = kInfiniteDistance;
+
+        for (float shift = -32.0f; shift <= 32.0f; shift += 2.0f) {
+          const auto pos = pev->origin + right * shift - face * 4.0f;
+          trace.Hull (pos, pos + ystl::Vector (0.0f, 0.0f, 48.0f), TraceIgnore::Monsters, human_hull, Ent (), &tr);
+
+          if (!tr.start_solid && !tr.all_solid && tr.fraction >= 1.0f && ystl::abs (shift) < ystl::abs (best)) {
+            best = shift;
+          }
+        }
+        dod_ladder_lateral_ = best < kInfiniteDistance ? base + best : 0.0f;
+      }
+      else if (now - dod_ladder_block_since_ > 0.4f && ystl::abs ((pev->origin - center).get2d ().dot (right) - dod_ladder_lateral_) <= 2.0f) {
+        dod_ladder_hop_ = true;
+        dod_ladder_block_since_ = 0.0f;
+      }
+    }
+    else if (!ystl::fzero (dod_ladder_block_since_) && now - dod_ladder_block_since_ > 2.0f) {
+      dod_ladder_block_since_ = 0.0f;
+    }
+  }
+  else if (pev->velocity.z > 20.0f) {
+    dod_ladder_block_since_ = 0.0f;
+  }
+  const float off = (center - pev->origin).get2d ().dot (right) + dod_ladder_lateral_;
+
+  // (within two units on a ladder as narrow as the body: the hole in the floor of a house of dod_kalt the ladder goes down through lets the body in only
+  // within a few units of its middle, a bot four units off stood on its rim; four on a wider one, the ramp of dod_saints stopped more bots with two and eight)
+  const float width = ladder->v.size.x < ladder->v.size.y ? ladder->v.size.y : ladder->v.size.x;
+  const float slack = width <= 40.0f ? 2.0f : 4.0f;
+
+  if (off > slack) {
     strafe = 1;
   }
-  else if (off < -4.0f) {
+  else if (off < -slack) {
     strafe = -1;
   }
   dod_ladder_sent_ = angles;
