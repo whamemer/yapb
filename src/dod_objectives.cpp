@@ -2676,6 +2676,7 @@ int Bot::DodFindGoal () {
   dod_escort_ = nullptr;
   dod_rescue_ = -1;
   dod_assault_ = -1;
+  dod_cover_ = false;
 
   const bool was_keeper = dod_keeper_; // the keeper of the area stays it (the step to a guard spot below would send it out of the area)
   dod_keeper_ = false;
@@ -2815,6 +2816,28 @@ int Bot::DodFindGoal () {
   const float now = game.Time ();
   const bool launcher = DodOwnedOfRole (DodRole::Rocket) != 0;
 
+  // the cover of the launchers: a point only a rocket takes was no goal for the other classes, they held the front and one or two launchers
+  // attacked alone (both teams of dod_vicenza stood at their own points); up to half the team (two at least) goes with the launchers of the
+  // side to the place they shoot from, while a launcher of the side lives
+  dod_cover_ = false;
+  bool cover_open = false;
+
+  if (!launcher && !dod_carry_ && GuardClass (pev->playerclass)) {
+    int alive = 0;
+    int covers = 0;
+    int launchers = 0;
+
+    for (const auto &other : bots) {
+      if (&other != this && other.is_alive_ && other.team_ == team_) {
+        ++alive;
+        covers += other.dod_cover_ ? 1 : 0;
+        launchers += other.DodOwnedOfRole (DodRole::Rocket) != 0 ? 1 : 0;
+      }
+    }
+    cover_open = launchers > 0 && covers < ystl::max (2, (alive + 1) / 2);
+  }
+  bool cover_best = false;
+
   // the nearest object of the group of the point the side may take that nobody carries and no friend goes for
   auto fetch_target = [&] (const DodPoint &point) -> int {
     int found = -1;
@@ -2860,6 +2883,7 @@ int Bot::DodFindGoal () {
       }
       int fetch = -1;
       bool shoots = false;
+      bool cover = false;
 
       if (pass == 0) {
         if (point.destroy >= 0 && dod::Destroys ()[point.destroy].group.empty ()) {
@@ -2874,7 +2898,10 @@ int Bot::DodFindGoal () {
           shoots = launcher && DodShootsAt (point) && destroy.side == side && now >= dod_destroy_pause_;
 
           if (!shoots && !dod::PointByHand (point, side)) {
-            continue;
+            if (!cover_open || destroy.side != side) {
+              continue;
+            }
+            cover = true;
           }
         }
         else if (!dod::PointCanCapture (point, side)) {
@@ -2961,6 +2988,7 @@ int Bot::DodFindGoal () {
       if (score < best_score) {
         best_score = score;
         best = i;
+        cover_best = cover;
       }
     }
   }
@@ -3049,6 +3077,7 @@ int Bot::DodFindGoal () {
   }
   dod_point_ = best;
   dod_defend_ = dod::PointHeld (points[best], side);
+  dod_cover_ = cover_best && !dod_defend_;
 
   // nothing to take (the points of the enemy are closed to the side for now): the bots hold the guard spots in front of
   // the foremost point, on his way to it, and do not stand on the flags of their own (the whole team stood in crowds on its points)
@@ -3065,7 +3094,8 @@ int Bot::DodFindGoal () {
   const bool trip = points[best].destroy >= 0 || !points[best].group.empty ();
 
   if (!dod_defend_) {
-    dod_destroy_ = points[best].destroy >= 0 && DodShootsAt (points[best]) ? dod::PointDestroyTarget (points[best]) : -1;
+    // the cover of the launchers goes to their place and does not shoot the breakable (only a rocket breaks it)
+    dod_destroy_ = points[best].destroy >= 0 && !dod_cover_ && DodShootsAt (points[best]) ? dod::PointDestroyTarget (points[best]) : -1;
 
     // a breakable blown by a charge is not shot at, it is the area of the carrier
     if (dod_destroy_ >= 0 && !dod::Destroys ()[dod_destroy_].group.empty ()) {
@@ -3092,20 +3122,34 @@ int Bot::DodFindGoal () {
 
     dod::NoteFlank (0);
 
+    // by a spawn point of the side, not by the middle of them all: the spawns of dod_zalec move forward with the points, the middle is far
+    // from every one of them and nobody went round there
+    bool near_spawn = !spawn.empty () && pev->origin.distance (spawn) < 1200.0f;
+
+    if (!near_spawn) {
+      game.SearchEntities ("classname", side == 1 ? "info_player_allies" : "info_player_axis", [&] (edict_t *ent) {
+        if (pev->origin.distance (ent->v.origin) < 600.0f) {
+          near_spawn = true;
+          return EntitySearchResult::Break;
+        }
+        return EntitySearchResult::Continue;
+      });
+    }
+
     if (errand) {
       dod::NoteFlank (1);
     }
     else if (!flank) {
       dod::NoteFlank (2);
     }
-    else if (spawn.empty () || pev->origin.distance (spawn) >= 1200.0f) {
+    else if (!near_spawn) {
       dod::NoteFlank (3);
     }
     else if (pev->origin.distance (dod::PointCenter (points[best])) <= 1500.0f) {
       dod::NoteFlank (4);
     }
 
-    if (!errand && flank && !spawn.empty () && pev->origin.distance (spawn) < 1200.0f && pev->origin.distance (dod::PointCenter (points[best])) > 1500.0f) {
+    if (!errand && flank && near_spawn && pev->origin.distance (dod::PointCenter (points[best])) > 1500.0f) {
       // the team spreads over the ways: the bot takes the way the fewest teammates going to this point are on now (the shortest way counts
       // the ones that go straight), a draw is settled at random; the straight way keeps a bonus of one for a noob, who goes round less
       int load[DodFlank::kMaxWays + 1] {};
@@ -3162,7 +3206,7 @@ int Bot::DodFindGoal () {
       return dod_via_;
     }
   }
-  dod_goal_why_ = "point";
+  dod_goal_why_ = dod_cover_ ? "cover" : "point";
   return DodGoalFor (best, dod_defend_, true, dod_object_);
 }
 

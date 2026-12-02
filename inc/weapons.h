@@ -190,6 +190,7 @@ public:
   int dod_rescue_ { -1 }; // the point of the side an enemy is taking that the bot runs to
   float dod_rescue_check_ {}; // when the bot looked for such a point last
   bool dod_keeper_ {}; // the bot holds the area of the foremost point of the side, not a place in front of it
+  bool dod_cover_ {}; // the bot goes with the launchers of its side to the place they shoot the breakable of a point from
   int dod_assault_ { -1 }; // the object of the enemy a friend goes to fetch that the bot storms the place of with him
   float dod_assault_check_ {}; // when the bot looked last for an object of the enemy nobody goes for
   float dod_reroute_at_ {}; // when a bot that stands on its way may make its way again from the nearest node it walks to

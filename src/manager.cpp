@@ -1732,6 +1732,7 @@ void Bot::NewRound () {
   dod_rescue_check_ = 0.0f;
   dod_keeper_ = false;
   dod_assault_ = -1;
+  dod_cover_ = false;
   dod_assault_check_ = 0.0f;
   dod_reroute_at_ = 0.0f;
   dod_door_back_until_ = 0.0f;
