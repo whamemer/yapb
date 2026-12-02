@@ -149,9 +149,12 @@ struct DodTurn {
 // the route round the shortest way from the spawn of a team to a control point: the node of it that is the farthest from the shortest way,
 // how much longer the route is and how far its nodes are from the shortest way on the average
 struct DodFlank {
-  int via { -1 };
-  float ratio {};
-  float spread {};
+  static constexpr int kMaxWays = 3;
+
+  int count {}; // the ways round found, each one is another corridor than the shortest way and the ways found before it
+  int via[kMaxWays] { -1, -1, -1 };
+  float ratio[kMaxWays] {};
+  float spread[kMaxWays] {};
 };
 
 // the kinds of the spots of the annotation of a map (conf/ann/<map>.ann, made from the facts in the waypoints of Sturmbot)
@@ -367,6 +370,11 @@ bool IsDeployedGunner (const edict_t *ent);
 // the flank route to the point for the side (1 allies, 2 axis), nullptr when the map has no real way round; made at the first call, when the
 // graph is there
 const DodFlank *Flank (int side, int point);
+
+// the decisions on the way round of the bots that have just come from the spawn, for the report: 0 decided, 1 an errand at the point,
+// 2 no way round to the point, 3 away from the spawn, 4 near the point, 5 the shortest way by the load, 6 a way round
+void NoteFlank (int what);
+const int *FlankNotes ();
 
 // the annotation of the map: read when the level starts, bound to the nodes of the graph when the graph is there
 void LoadSpots ();

@@ -179,14 +179,20 @@ CommandResult Control::CmdDodPoints () {
       const auto *flank = graph.Length () > 0 ? dod::Flank (side, i) : nullptr;
 
       if (flank) {
-        Msg ("   %s flank: through node %d, the way is %.0f%% of the shortest one and %.0f units away from it on the average.", side == 1 ? "allies" : "axis",
-          flank->via, flank->ratio * 100.0f, flank->spread);
+        for (int k = 0; k < flank->count; ++k) {
+          Msg ("   %s flank %d: through node %d, the way is %.0f%% of the shortest one and %.0f units away from the ways before it on the average.",
+            side == 1 ? "allies" : "axis", k + 1, flank->via[k], flank->ratio[k] * 100.0f, flank->spread[k]);
+        }
       }
       else {
         Msg ("   %s flank: none.", side == 1 ? "allies" : "axis");
       }
     }
   }
+  const int *notes = dod::FlankNotes ();
+
+  Msg ("Ways round: %d decisions from the spawn, %d with an errand at the point, %d with no way round, %d away from the spawn, %d near the point, %d the shortest way by the load, %d a way round.",
+    notes[0], notes[1], notes[2], notes[3], notes[4], notes[5], notes[6]);
 
   // the breakables that give a point and the objects that are carried to the areas
   const auto &destroys = dod::Destroys ();

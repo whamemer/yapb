@@ -45,7 +45,7 @@ The bot wraps the server library of the game, Metamod is not needed:
 * An enemy is noticed by a meter that fills faster for a near, moving or shooting one and slower for a crouched or prone one, one behind cover or in the shade; the reaction time of the difficulty is cut to 0.15 s then, the meter has taken the time to make the enemy out.
 * Snipers, machine gunners and launchers hold the places of the annotation of the map (`conf/ann/<map>.ann`, made from the facts in the waypoints of Sturmbot) and learn which of them are worth holding (the kills and the deaths at the spot).
 * The nests of the enemy machine guns are remembered by the whole side; the bots near a new nest look for a way round it.
-* A share of the bots goes round the shortest way from the spawn (a flank), and every bot has its own taste for the ways of the map (`yb_dod_route_spread`), so the bots do not all run one corridor.
+* The bots from the spawn spread over up to four ways to the point: the shortest one and up to three ways round it, each another corridor than the ways before it (one way round at most before, and the team went by one or two corridors); a bot takes the way the fewest teammates going to the point are on. Only the bot with the errand of a point with a breakable or an object (the launcher, the fetcher, the carrier) goes straight; before, the whole team of such a point did. Every bot has its own taste for the ways of the map too (`yb_dod_route_spread`). The report counts the decisions (`Ways round:`).
 * The voice commands of the players are orders for the bots (follow, hold, backup, fall back), and the bots call out what they see.
 
 ### The difficulty
@@ -57,7 +57,7 @@ The difficulty (`yb_difficulty`, `0` noob .. `4` expert) sets the aim as in the 
 | a grenade at another enemy | 15% | 39% |
 | the miss of a grenade | up to 120 units | at the feet |
 | a grenade at the own feet is noticed | up to 1.6 s late | at once |
-| a flank from the spawn | 25% | 65% |
+| the shortest way from the spawn keeps one more bot | yes | no |
 | a way round a new nest | 40% of the bots | all |
 | the pause between the rockets | up to 0.8 s longer | none added |
 | the choice of a spot of a role | often a worse one | the best one |
@@ -134,7 +134,7 @@ The levels between go evenly. The objectives (the capture, the charges, the docu
 * Врага бот замечает по шкале, которая заполняется быстрее для близкого, бегущего или стреляющего и медленнее для пригнувшегося или лежащего, прикрытого или стоящего в тени; время реакции сложности после этого урезано до 0,15 с, на распознавание врага уже ушло время шкалы.
 * Снайперы, пулемётчики и гранатомётчики занимают места из разметки карты (`conf/ann/<карта>.ann`, сделанной по данным вейпоинтов Sturmbot) и учатся, какие из них стоит держать (убийства и смерти на месте).
 * Гнёзда вражеских пулемётов запоминает вся сторона; боты рядом с новым гнездом ищут обход.
-* Часть ботов идёт от респауна в обход кратчайшего пути (фланг), а у каждого бота свой вкус к путям карты (`yb_dod_route_spread`), так что боты не бегут все одним коридором.
+* Боты от респауна расходятся по четырём путям к точке: кратчайшему и до трёх обходов, каждый своим коридором, не тем, что у путей до него (раньше обход был максимум один, и команда шла одним-двумя коридорами); бот берёт путь, на котором меньше товарищей, идущих к той же точке. Прямо идёт только бот с поручением на точке с разрушаемой целью или предметом (гранатомётчик, тот, кто идёт за предметом, и тот, кто несёт); раньше так шла вся команда такой точки. Кроме того, у каждого бота свой вкус к путям карты (`yb_dod_route_spread`). Отчёт считает решения (`Ways round:`).
 * Голосовые команды игроков — приказы для ботов (за мной, держать, прикрыть, отступить), боты сами сообщают, что видят.
 
 ### Сложность
@@ -146,7 +146,7 @@ The levels between go evenly. The objectives (the capture, the charges, the docu
 | граната в другого врага | 15% | 39% |
 | промах гранаты | до 120 юнитов | под ноги |
 | граната под своими ногами замечена | до 1,6 с позже | сразу |
-| фланг от респауна | 25% | 65% |
+| кратчайший путь от респауна берёт на одного бота больше | да | нет |
 | обход нового гнезда | 40% ботов | все |
 | пауза между ракетами | до 0,8 с дольше | без добавки |
 | выбор места своей роли | часто хуже | лучшее |

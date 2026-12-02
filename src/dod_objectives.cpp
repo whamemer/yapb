@@ -309,6 +309,7 @@ bool GuardClass (int playerclass) {
 ystl::Vector g_spawns[2] {};
 ystl::Array<DodFlank> g_flanks {};
 bool g_flanks_ready = false;
+int g_flank_notes[7] {};
 
 struct DodSearchItem {
   float cost {};
@@ -419,49 +420,68 @@ void MakeFlank (int side, int point, DodFlank &flank) {
   }
   constexpr float kRadius = 450.0f;
 
+  // the ways taken so far: the shortest one, then every way round found; the next search costs four times as much round all of them, so
+  // each way round is a corridor of its own (with one way round all the team went by one or two corridors and ran into the same guns)
+  ystl::Array<int> taken {};
   ystl::Array<float> zone {};
 
-  for (int node = 0; node < graph.Length (); ++node) {
-    float cost = 1.0f;
+  taken.extend (shortest);
 
-    for (const auto &onway : shortest) {
-      if (Distance2d (graph[node].origin, graph[onway].origin) < kRadius) {
-        cost = 4.0f;
-        break;
+  zone.resize (static_cast<size_t> (graph.Length ()));
+
+  const float base = WayLength (shortest);
+
+  for (int attempt = 0; attempt < DodFlank::kMaxWays + 2 && flank.count < DodFlank::kMaxWays; ++attempt) {
+    for (int node = 0; node < graph.Length (); ++node) {
+      float cost = 1.0f;
+
+      for (const auto &onway : taken) {
+        if (Distance2d (graph[node].origin, graph[onway].origin) < kRadius) {
+          cost = 4.0f;
+          break;
+        }
+      }
+      zone[static_cast<size_t> (node)] = cost;
+    }
+    other.clear ();
+
+    if (!ShortestWay (from, to, &zone, other) || other.empty ()) {
+      return;
+    }
+    const float ratio = WayLength (other) / ystl::max (1.0f, base);
+
+    float sum = 0.0f;
+    float farthest = 0.0f;
+    int via = -1;
+
+    for (const auto &node : other) {
+      float nearest = kInfiniteDistance;
+
+      for (const auto &onway : taken) {
+        nearest = ystl::min (nearest, Distance2d (graph[node].origin, graph[onway].origin));
+      }
+      sum += nearest;
+
+      if (nearest > farthest) {
+        farthest = nearest;
+        via = node;
       }
     }
-    zone.push (cost);
-  }
+    const float spread = sum / static_cast<float> (other.size ());
 
-  if (!ShortestWay (from, to, &zone, other)) {
-    return;
-  }
-  const float ratio = WayLength (other) / ystl::max (1.0f, WayLength (shortest));
-
-  float sum = 0.0f;
-  float farthest = 0.0f;
-  int via = -1;
-
-  for (const auto &node : other) {
-    float nearest = kInfiniteDistance;
-
-    for (const auto &onway : shortest) {
-      nearest = ystl::min (nearest, Distance2d (graph[node].origin, graph[onway].origin));
+    // the search keeps to the ways taken when nothing else is left: the next ones are no better
+    if (spread < 60.0f) {
+      return;
     }
-    sum += nearest;
+    taken.extend (other);
 
-    if (nearest > farthest) {
-      farthest = nearest;
-      via = node;
+    // a real way round: not much longer than the shortest one, and away from the ways taken, not a row of nodes aside
+    if (ratio >= 1.05f && ratio <= 1.8f && spread >= 180.0f) {
+      flank.via[flank.count] = via;
+      flank.ratio[flank.count] = ratio;
+      flank.spread[flank.count] = spread;
+      ++flank.count;
     }
-  }
-  const float spread = sum / static_cast<float> (other.size ());
-
-  // a real way round: not much longer than the shortest one, and away from it, not a row of nodes aside
-  if (ratio >= 1.05f && ratio <= 1.7f && spread >= 180.0f) {
-    flank.via = via;
-    flank.ratio = ratio;
-    flank.spread = spread;
   }
 }
 
@@ -636,6 +656,10 @@ void dod::BuildObjectives () {
   g_points.clear ();
   g_flanks.clear ();
   g_flanks_ready = false;
+
+  for (auto &note : g_flank_notes) {
+    note = 0;
+  }
   ResetNests ();
   ResetSpotValues ();
 
@@ -1600,6 +1624,16 @@ const ystl::Vector &dod::SpawnCenter (int side) {
   return g_spawns[side - 1];
 }
 
+void dod::NoteFlank (int what) {
+  if (what >= 0 && what < 7) {
+    ++g_flank_notes[what];
+  }
+}
+
+const int *dod::FlankNotes () {
+  return g_flank_notes;
+}
+
 const DodFlank *dod::Flank (int side, int point) {
   // the graph is loaded after the points are built, so the routes are made when the first bot asks
   if (!g_flanks_ready) {
@@ -1620,7 +1654,7 @@ const DodFlank *dod::Flank (int side, int point) {
   }
   const size_t at = static_cast<size_t> ((side - 1) * g_points.size<int> () + point);
 
-  return at < g_flanks.size () && g_flanks[at].via >= 0 ? &g_flanks[at] : nullptr;
+  return at < g_flanks.size () && g_flanks[at].count > 0 ? &g_flanks[at] : nullptr;
 }
 
 int dod::PointCandidates (const DodPoint &point, int *nodes, int capacity) {
@@ -3051,12 +3085,70 @@ int Bot::DodFindGoal () {
     const auto *flank = dod::Flank (side, best);
     const auto &spawn = dod::SpawnCenter (side);
 
-    if (!trip && flank && !spawn.empty () && pev->origin.distance (spawn) < 1200.0f && pev->origin.distance (dod::PointCenter (points[best])) > 1500.0f &&
-        rg.chance (25 + DodSkill () * 10)) { // the difficulty: a noob goes round in a quarter of the cases, an expert in two thirds
-      dod_flank_ = 1;
-      dod_via_ = flank->via;
-      dod_flank_point_ = best;
-      dod_flank_until_ = game.Time () + 90.0f;
+    // only the bot with the errand of the point (the launcher at the breakable, the fetcher, the carrier) goes straight: the whole team of a
+    // point with a breakable or an object went the shortest way, and the maps of these points (dod_charlie, dod_escape, dod_jagd, dod_vicenza,
+    // dod_zalec) were the ones nobody took anything on
+    const bool errand = trip && ((dod_destroy_ >= 0 && DodOwnedOfRole (DodRole::Rocket) != 0) || dod_object_ >= 0 || dod_carry_);
+
+    dod::NoteFlank (0);
+
+    if (errand) {
+      dod::NoteFlank (1);
+    }
+    else if (!flank) {
+      dod::NoteFlank (2);
+    }
+    else if (spawn.empty () || pev->origin.distance (spawn) >= 1200.0f) {
+      dod::NoteFlank (3);
+    }
+    else if (pev->origin.distance (dod::PointCenter (points[best])) <= 1500.0f) {
+      dod::NoteFlank (4);
+    }
+
+    if (!errand && flank && !spawn.empty () && pev->origin.distance (spawn) < 1200.0f && pev->origin.distance (dod::PointCenter (points[best])) > 1500.0f) {
+      // the team spreads over the ways: the bot takes the way the fewest teammates going to this point are on now (the shortest way counts
+      // the ones that go straight), a draw is settled at random; the straight way keeps a bonus of one for a noob, who goes round less
+      int load[DodFlank::kMaxWays + 1] {};
+
+      for (const auto &other : bots) {
+        if (&other == this || !other.is_alive_ || other.team_ != team_ || other.dod_point_ != best || other.dod_defend_) {
+          continue;
+        }
+        int way = 0;
+
+        if (other.dod_flank_ == 1) {
+          for (int k = 0; k < flank->count; ++k) {
+            if (other.dod_via_ == flank->via[k]) {
+              way = k + 1;
+              break;
+            }
+          }
+        }
+        ++load[way];
+      }
+      load[0] -= DodSkill () < 2 ? 1 : 0;
+
+      int pick = 0;
+      int draws = 1;
+
+      for (int way = 1; way <= flank->count; ++way) {
+        if (load[way] < load[pick]) {
+          pick = way;
+          draws = 1;
+        }
+        else if (load[way] == load[pick] && rg.chance (100 / ++draws)) {
+          pick = way;
+        }
+      }
+
+      dod::NoteFlank (pick > 0 ? 6 : 5);
+
+      if (pick > 0) {
+        dod_flank_ = 1;
+        dod_via_ = flank->via[pick - 1];
+        dod_flank_point_ = best;
+        dod_flank_until_ = game.Time () + 90.0f;
+      }
     }
   }
 
