@@ -965,7 +965,9 @@ bool dod::PointHeld (const DodPoint &point, int side) {
 
   // the area the side brings the objects of the enemy to is the side's own from the start (the area of the documents of dod_jagd is in the
   // house of the British): it is a point to take as long as an object of its group is left to bring
-  if (!point.group.empty () && point.destroy < 0 && PointCanCapture (point, side)) {
+  // only the area that is the side's own by default; a point the side took with an object is taken (the tnt of dod_charlie never runs out, the allies
+  // carried it on to the gun and the tent they had blown and did not go to the last two points)
+  if (!point.group.empty () && point.destroy < 0 && point.default_owner == side && PointCanCapture (point, side)) {
     for (const auto &item : g_objects) {
       if (item.owner != side && strcmp (item.group.chars (), point.group.chars ()) == 0) {
         return false;
