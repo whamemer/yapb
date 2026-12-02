@@ -2979,6 +2979,20 @@ int Bot::DodFindGoal () {
             if (!cover_open || destroy.side != side) {
               continue;
             }
+            // the cover goes where a launcher goes, not to any point a rocket takes (dod_zalec: five covers went to the tanks nobody shot at while the
+            // launchers were at another tank or wandered)
+            bool shot_at = false;
+
+            for (const auto &other : bots) {
+              if (&other != this && other.is_alive_ && other.team_ == team_ && other.dod_point_ == i && other.dod_destroy_ >= 0) {
+                shot_at = true;
+                break;
+              }
+            }
+
+            if (!shot_at) {
+              continue;
+            }
             cover = true;
           }
         }
