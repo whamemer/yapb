@@ -1124,6 +1124,14 @@ void Bot::MoveToGoal () {
   }
   else if (IsOnLadder ()) {
     pev->button |= IN_FORWARD;
+
+    // at the top of a ladder in a shaft the ladder ends below the lip, the bot hangs against the wall the node of the exit is over; ducked in the air its
+    // feet come up 18 units and it goes over the lip (dod_sturm: the bots hung at the top of the ladders out of the holes for minutes)
+    if (!has_flag (path_flags_, NodeFlag::Ladder) && path_origin_.z > pev->origin.z - 24.0f &&
+        path_origin_.distance_sq2d (pev->origin) < ystl::sqrf (128.0f) && pev->velocity.length_sq () < ystl::sqrf (20.0f)) {
+      pev->button |= IN_DUCK;
+      duck_timer_.start (0.5f);
+    }
   }
 }
 
