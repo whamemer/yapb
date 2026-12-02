@@ -190,6 +190,10 @@ public:
   int dod_rescue_ { -1 }; // the point of the side an enemy is taking that the bot runs to
   float dod_rescue_check_ {}; // when the bot looked for such a point last
   bool dod_keeper_ {}; // the bot holds the area of the foremost point of the side, not a place in front of it
+  float dod_last_resort_ {}; // the time a bot wedged in the map may give up its life again
+  float dod_wave_check_ {}; // the next look of the bot at the wave it waits for
+  float dod_wave_until_ {}; // the end of the wait for the wave, 0 when the bot does not wait
+  int dod_wave_point_ { -1 }; // the point the bot has waited for its wave at (once in a life)
   bool dod_cover_ {}; // the bot goes with the launchers of its side to the place they shoot the breakable of a point from
   int dod_assault_ { -1 }; // the object of the enemy a friend goes to fetch that the bot storms the place of with him
   float dod_assault_check_ {}; // when the bot looked last for an object of the enemy nobody goes for

@@ -374,6 +374,15 @@ const DodFlank *Flank (int side, int point);
 // the decisions on the way round of the bots that have just come from the spawn, for the report: 0 decided, 1 an errand at the point,
 // 2 no way round to the point, 3 away from the spawn, 4 near the point, 5 the shortest way by the load, 6 a way round
 void NoteFlank (int what);
+
+// the bots wedged in the map that gave up their lives, for the report
+void NoteLastResort (const ystl::Vector &where);
+int LastResorts ();
+
+// the waits for the wave of the attack, for the report: the ones that ended with the wave and the ones that ran out of time
+void NoteWave (bool gathered);
+const int *Waves ();
+const ystl::Array<ystl::Vector> &LastResortPlaces ();
 const int *FlankNotes ();
 
 // the annotation of the map: read when the level starts, bound to the nodes of the graph when the graph is there

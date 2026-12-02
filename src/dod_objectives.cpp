@@ -310,6 +310,9 @@ ystl::Vector g_spawns[2] {};
 ystl::Array<DodFlank> g_flanks {};
 bool g_flanks_ready = false;
 int g_flank_notes[7] {};
+int g_last_resorts = 0;
+int g_waves[2] {};
+ystl::Array<ystl::Vector> g_last_resort_places {};
 
 struct DodSearchItem {
   float cost {};
@@ -660,6 +663,9 @@ void dod::BuildObjectives () {
   for (auto &note : g_flank_notes) {
     note = 0;
   }
+  g_last_resorts = 0;
+  g_waves[0] = g_waves[1] = 0;
+  g_last_resort_places.clear ();
   ResetNests ();
   ResetSpotValues ();
 
@@ -1630,6 +1636,29 @@ void dod::NoteFlank (int what) {
   }
 }
 
+void dod::NoteLastResort (const ystl::Vector &where) {
+  if (g_last_resort_places.size () < 32) {
+    g_last_resort_places.push (where);
+  }
+  ++g_last_resorts;
+}
+
+const ystl::Array<ystl::Vector> &dod::LastResortPlaces () {
+  return g_last_resort_places;
+}
+
+void dod::NoteWave (bool gathered) {
+  ++g_waves[gathered ? 0 : 1];
+}
+
+const int *dod::Waves () {
+  return g_waves;
+}
+
+int dod::LastResorts () {
+  return g_last_resorts;
+}
+
 const int *dod::FlankNotes () {
   return g_flank_notes;
 }
@@ -2244,6 +2273,55 @@ void Bot::DodEscortTick () {
     dod_escort_regoal_ = now; // new goals are not chosen more often than that while the carrier walks
     regoal ();
   }
+}
+
+void Bot::DodWaveTick () {
+  // the attack goes in a wave: a bot on its way to a point of the enemy stops once, between 800 and 1500 units from the point, and waits up to
+  // twelve seconds there for two teammates going to the same point to come within 500 units; the attackers of dod_zalec and dod_vicenza came to
+  // the defended points one by one from a far spawn and were shot one by one (the axis of zalec lost half as many as the allies and nothing
+  // was ever taken in twelve against twelve). a fight, an errand at the point or a carried object goes on without the wait
+  const float now = game.Time ();
+
+  if (now < dod_wave_check_) {
+    return;
+  }
+  dod_wave_check_ = now + 0.5f;
+
+  const auto &points = dod::Points ();
+
+  if (!is_alive_ || dod_defend_ || dod_carry_ || dod_object_ >= 0 || dod_destroy_ >= 0 || dod_point_ < 0 || dod_point_ >= points.size<int> () ||
+      dod_wave_point_ == dod_point_ || has_flag (states_, Sense::SeeingEnemy) || GetTaskId () != TaskId::Normal) {
+    if (dod_wave_until_ > 0.0f && (dod_point_ != dod_wave_point_ || has_flag (states_, Sense::SeeingEnemy))) {
+      dod_wave_point_ = dod_point_;
+      dod_wave_until_ = 0.0f;
+    }
+    return;
+  }
+  const float distance = pev->origin.distance (dod::PointCenter (points[dod_point_]));
+
+  if (distance < 800.0f || distance > 1500.0f) {
+    return;
+  }
+
+  if (dod_wave_until_ <= 0.0f) {
+    dod_wave_until_ = now + 12.0f;
+  }
+  int beside = 0;
+
+  for (const auto &other : bots) {
+    if (&other != this && other.is_alive_ && other.team_ == team_ && other.dod_point_ == dod_point_ && pev->origin.distance (other.pev->origin) < 500.0f) {
+      ++beside;
+    }
+  }
+
+  if (beside >= 2 || now >= dod_wave_until_) {
+    dod::NoteWave (beside >= 2);
+    dod_wave_point_ = dod_point_;
+    dod_wave_until_ = 0.0f;
+
+    return;
+  }
+  StartTask (TaskId::Pause, TaskPri::kPause, kInvalidNodeIndex, now + 0.6f, false);
 }
 
 void Bot::DodAssaultTick () {
@@ -3602,6 +3680,17 @@ void Bot::DodTrackProgress () {
         FindPath (own, goal, path_type_);
       }
     }
+  }
+
+  // the last resort: a bot that has meant to walk and stood within 48 units for 45 seconds, with every way out above tried, is wedged in
+  // the map (the foot of the rubble of the allies of dod_vicenza: in the solid when it stands, for three minutes; the launcher of the axis
+  // on the truck of dod_vicenza: the axis had nobody to blow the jeeps) and gives up its life, as a player would; a carrier keeps its object
+  if (still > 45.0f && !dod_carry_ && game.Time () > dod_last_resort_) {
+    dod_last_resort_ = game.Time () + 60.0f;
+    dod::NoteLastResort (pev->origin);
+    MDLL_ClientKill (Ent ());
+
+    return;
   }
 
   // a stand is written down once: a bot held in one place that picks the next node over and over (the node changes, the place does not) is one stand, not one for every pick

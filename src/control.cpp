@@ -193,6 +193,12 @@ CommandResult Control::CmdDodPoints () {
 
   Msg ("Ways round: %d decisions from the spawn, %d with an errand at the point, %d with no way round, %d away from the spawn, %d near the point, %d the shortest way by the load, %d a way round.",
     notes[0], notes[1], notes[2], notes[3], notes[4], notes[5], notes[6]);
+  Msg ("Waves: %d attackers went on with two teammates by them, %d went on alone after the wait.", dod::Waves ()[0], dod::Waves ()[1]);
+  Msg ("Last resort: %d bots wedged in the map for 45 seconds gave up their lives.", dod::LastResorts ());
+
+  for (const auto &where : dod::LastResortPlaces ()) {
+    Msg ("   last resort at %.0f %.0f %.0f.", where.x, where.y, where.z);
+  }
 
   // the breakables that give a point and the objects that are carried to the areas
   const auto &destroys = dod::Destroys ();

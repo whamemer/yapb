@@ -1733,6 +1733,8 @@ void Bot::NewRound () {
   dod_keeper_ = false;
   dod_assault_ = -1;
   dod_cover_ = false;
+  dod_wave_point_ = -1;
+  dod_wave_until_ = 0.0f;
   dod_assault_check_ = 0.0f;
   dod_reroute_at_ = 0.0f;
   dod_door_back_until_ = 0.0f;

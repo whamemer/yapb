@@ -268,6 +268,7 @@ private:
   int DodThreatenedPoint ();
   void DodRescueTick ();
   void DodAssaultTick ();
+  void DodWaveTick ();
   void DodVoice (const char *command, float gap, bool force = false);
   void DodCallouts ();
   void DodNestWatch ();
