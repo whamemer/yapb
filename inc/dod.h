@@ -105,6 +105,8 @@ struct DodPoint {
   int told_owner { -1 }; // the owner the server told last, -1 before it told one
   ystl::String master {}; // the master of the point: it is out of play while the master is off (the tanks of dod_zalec wait for the fountain)
   ystl::String area_master {}; // the master of the capture area: the area takes nobody while it is off (the fountain of dod_zalec is the first stage)
+  edict_t *gate {}; // a breakable of the group in the area that gives no point: the charge blows it first, the area is behind it (the wall of the bunker of dod_glider)
+  edict_t *capture_area {}; // the capture area of a point with a gate, the area is the gate while it stands
 };
 
 // a breakable the team has to break to get a point: it fires a relay (through a multi_manager) that gives the point to the side of the relay (dod_relay_team)
@@ -301,6 +303,7 @@ const ystl::Array<DodObject> &Objects ();
 bool DestroyAlive (const DodDestroy &destroy);
 ystl::Vector DestroyCenter (const DodDestroy &destroy);
 bool PointLocked (const DodPoint &point);
+bool GateStands (const DodPoint &point);
 
 // the master of a point or of an area is on (UTIL_IsMasterTriggered of the server, a name with '~' is inverted): the state is read from a wall toggle of the name, which the map
 // toggles together with its env_state (the server keeps the state of an env_state to itself); a master with no such wall counts as on

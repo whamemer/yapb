@@ -855,6 +855,34 @@ void dod::BuildObjectives () {
     }
   }
 
+  // a breakable of the group of a point that lies in its area and gives no point is the gate of the area: the charge blows it first, the area is behind it
+  // (the wall of the bunker of dod_glider opens the door the allies go in by; the carriers went to the shut door and stood there)
+  for (auto &point : g_points) {
+    point.gate = nullptr;
+    point.capture_area = nullptr;
+
+    if (point.group.empty () || point.destroy >= 0 || game.IsNullEntity (point.area)) {
+      continue;
+    }
+
+    for (const auto &brk : g_pending_breaks) {
+      if (game.IsNullEntity (brk.ent) || strcmp (brk.group.chars (), point.group.chars ()) != 0 || IsObjectiveBreakable (brk.ent)) {
+        continue;
+      }
+      const auto &a1 = brk.ent->v.absmin;
+      const auto &b1 = brk.ent->v.absmax;
+      const auto &a2 = point.area->v.absmin;
+      const auto &b2 = point.area->v.absmax;
+
+      if (a1.x <= b2.x + 32.0f && a2.x <= b1.x + 32.0f && a1.y <= b2.y + 32.0f && a2.y <= b1.y + 32.0f && a1.z <= b2.z + 32.0f && a2.z <= b1.z + 32.0f) {
+        point.gate = brk.ent;
+        point.capture_area = point.area;
+        point.area = brk.ent;
+        break;
+      }
+    }
+  }
+
   // the objects with a group are carried to the areas of the group
   g_objects.clear ();
 
@@ -990,7 +1018,10 @@ int dod::PointOwner (const DodPoint &point) {
     return PointDestroyTarget (point) >= 0 ? point.default_owner : g_destroys[point.destroy].side;
   }
   // the flag has one model and one body for both owners (the empty model of the documents of dod_jagd): only the server tells the owner
-  if ((point.told_owner == 1 || point.told_owner == 2 || point.told_owner == 0) && strcmp (point.model[0].chars (), point.model[1].chars ()) == 0 && point.body[0] == point.body[1]) {
+  // and the same model with the bodies told apart is no help either when the model has no bodies (the null model of the supply room of dod_glider
+  // stays at body 0 whoever owns it, the allies took the room and stood in it to the end of the round)
+  if ((point.told_owner == 1 || point.told_owner == 2 || point.told_owner == 0) && strcmp (point.model[0].chars (), point.model[1].chars ()) == 0 &&
+      (point.body[0] == point.body[1] || strstr (point.model[0].chars (), "null") != nullptr)) {
     return point.told_owner;
   }
   const ystl::StringRef model = point.ent->v.model.chars ();
@@ -1092,6 +1123,10 @@ bool dod::DestroyAlive (const DodDestroy &destroy) {
 
 ystl::Vector dod::DestroyCenter (const DodDestroy &destroy) {
   return (destroy.ent->v.absmin + destroy.ent->v.absmax) * 0.5f;
+}
+
+bool dod::GateStands (const DodPoint &point) {
+  return !game.IsNullEntity (point.gate) && !point.gate->free && point.gate->v.solid != SOLID_NOT;
 }
 
 bool dod::PointLocked (const DodPoint &point) {
@@ -1289,6 +1324,10 @@ bool dod::ObjectDropped (const DodObject &object) {
 
 void dod::UpdateChargeAreas () {
   for (auto &point : g_points) {
+    if (!game.IsNullEntity (point.capture_area)) {
+      point.area = dod::GateStands (point) ? point.gate : point.capture_area;
+      continue;
+    }
     for (int k = 0; k < point.charge_count; ++k) {
       auto *ent = point.charge_areas[k];
 
@@ -3508,7 +3547,7 @@ bool Bot::DodObjectiveReached () {
   if (dod_carry_ && !dod_defend_ && dod_point_ >= 0) {
     const auto &point = dod::Points ()[dod_point_];
 
-    if (point.destroy >= 0 && !dod::Destroys ()[point.destroy].group.empty () && !game.IsNullEntity (point.area)) {
+    if (((point.destroy >= 0 && !dod::Destroys ()[point.destroy].group.empty ()) || dod::GateStands (point)) && !game.IsNullEntity (point.area)) {
       float best = kInfiniteDistance;
 
       for (int k = 0; k < 17; ++k) {
