@@ -319,6 +319,7 @@ bool ObjectDropped (const DodObject &object);
 // who took the objects: made from the moment the object stops being drawn (the closest living player of the side that takes it), the entity index of the carrier, 0 for nobody
 void UpdateObjects ();
 int ObjectCarrier (int object);
+void ForgetCarrier (int object);
 
 // the side has a breakable to break on the map (the team takes launchers for it)
 bool NeedsLaunchers (int side);

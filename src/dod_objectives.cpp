@@ -1344,6 +1344,12 @@ int dod::ObjectCarrier (int object) {
   return object >= 0 && object < kMaxObjects ? g_object_carrier[object] : 0;
 }
 
+void dod::ForgetCarrier (int object) {
+  if (object >= 0 && object < kMaxObjects) {
+    g_object_carrier[object] = 0;
+  }
+}
+
 bool dod::NeedsLaunchers (int side) {
   for (const auto &destroy : g_destroys) {
     // (a breakable blown by a charge needs no launcher)
@@ -3028,17 +3034,23 @@ int Bot::DodFindGoal () {
             if ((fetch < 0 && !escort) || (fetch >= 0 && (now < dod_object_pause_ || !GuardClass (pev->playerclass)))) {
               continue;
             }
-            bool busy = false;
+            // two fetchers for an area, the others go there as the escort: one fetcher for an area left the rest of the team at the points taken
+            // before (all four points of dod_charlie take tnt, four lone carriers of ten allies were shot one by one by two axis)
+            int busy = 0;
 
             for (const auto &other : bots) {
               if (!escort && &other != this && other.is_alive_ && other.team_ == team_ && other.dod_point_ == i && (other.dod_carry_ || other.dod_object_ >= 0)) {
-                busy = true;
-                break;
+                ++busy;
               }
             }
 
-            if (busy) {
-              continue;
+            // (an area of the side's own the objects are brought to needs no escort: the escort of the documents of dod_jagd sat in the house of the
+            // British, the tanks had nobody and two axis blew them)
+            if (busy >= 2) {
+              if (dod::PointOwner (point) == side) {
+                continue;
+              }
+              fetch = -1;
             }
           }
         }
@@ -3748,6 +3760,24 @@ void Bot::DodTrackObjects () {
   dod::UpdateObjects ();
 
   const int me = game.IndexOfEntity (Ent ());
+
+  // the carrier is a guess (the nearest player when the object stopped being drawn): a carrier that stands in the area of its point long past the time of
+  // the capture and the point does not change carries nothing (the tnt of dod_charlie is hidden at home after the blast, four allies stood at the gun with
+  // the tnt they had not got for minutes); the object is not its any more
+  if (dod_carry_ && dod_point_ >= 0 && dod_point_ < dod::Points ().size<int> () && dod::InPointArea (dod::Points ()[dod_point_], pev->origin) &&
+      !dod::PointHeld (dod::Points ()[dod_point_], SideOf (team_))) {
+    if (dod_carry_inside_ <= 0.0f) {
+      dod_carry_inside_ = game.Time ();
+    }
+    else if (game.Time () - dod_carry_inside_ > static_cast<float> (dod::Points ()[dod_point_].area_time) + 8.0f) {
+      dod::ForgetCarrier (dod_object_);
+      dod_carry_inside_ = 0.0f;
+      dod_object_pause_ = game.Time () + 30.0f;
+    }
+  }
+  else {
+    dod_carry_inside_ = 0.0f;
+  }
   int held = -1;
 
   for (int k = 0; k < objects.size<int> (); ++k) {

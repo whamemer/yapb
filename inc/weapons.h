@@ -167,6 +167,7 @@ public:
   int dod_trip_before_ { -1 }; // the goal before that one (a bot sent back to it is a shuttle)
   ystl::String dod_trip_before_purpose_ {};
   float dod_object_pause_ {}; // the object is left alone until this time (the touch did not take it)
+  float dod_carry_inside_ {}; // the carrier came into the area of its point at this time, 0 outside it
   float dod_jump_time_ {}; // when the last jump was let through: a player has no stamina to hop on and on, so the jumps are spaced out
   bool dod_jump_planned_ {}; // the jump button of this think comes from a link of the graph (not from the answer to a collision)
   float dod_fire_lock_ {}; // the weapon is hidden (the client of the game hides it for 1.5 s after the stance change), the fire buttons are held back until this time

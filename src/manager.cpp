@@ -1713,6 +1713,7 @@ void Bot::NewRound () {
   dod_idle_ = 0.0f;
   dod_idle_noted_ = false;
   dod_object_pause_ = 0.0f;
+  dod_carry_inside_ = 0.0f;
   dod_jump_time_ = 0.0f;
   dod_jump_planned_ = false;
   dod_fire_lock_ = 0.0f;
