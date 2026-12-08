@@ -1607,6 +1607,15 @@ bool Bot::UpdateNavigation () {
     }
   }
 
+  // a bot still on a ladder by the node off the ladder it goes to is there: the exact reach of a node with flagged links waits for a move, and the ladder
+  // holds the bot at its end without one (the foot of the ramp of dod_saints and the top of the ladder of dod_vicenza: the bots hung within ten units
+  // of the node until the last resort)
+  // (the place to climb to over the top node is above it)
+  if (IsOnLadder () && !has_flag (path_flags_, NodeFlag::Ladder) &&
+      (pev->origin.distance_sq (path_->origin) < ystl::sqrf (20.0f) || node_distance_sq < ystl::sqrf (20.0f)) && pev->velocity.length_sq () < ystl::sqrf (20.0f)) {
+    desired_distance_sq = node_distance_sq + 1.0f;
+  }
+
   // reroute when the final route node is already occupied
   if (path_walk_.HasNext ()) {
     const int32_t next_node = path_walk_.Next ();

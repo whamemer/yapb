@@ -1330,7 +1330,23 @@ bool Bot::DodLadderAngles (ystl::Vector &angles, int &strafe) {
     yaw = center.y > pev->origin.y ? 90.0f : -90.0f;
   }
   const float rise = dest_origin_.z - pev->origin.z;
-  const bool along = dest_origin_.distance2d (pev->origin) < 40.0f || ystl::abs (rise) > 16.0f;
+  const float aside = dest_origin_.distance2d (pev->origin);
+
+  // a node off to the side and a short drop below is walked to, the bot steps off the ladder and falls the rest (the ramp of dod_saints is a ladder
+  // in a solid block, the bots hung on its side fifty units over the floor and climbed down into it; the top of the ladder of dod_kraftstoff by a
+  // crouch hole forty units lower)
+  // (with a floor under the step only: the ladder of dod_kraftstoff goes down a shaft, the bot that stepped off at its top fell in)
+  bool step_off = rise < -16.0f && rise > -72.0f && aside > 48.0f;
+
+  if (step_off) {
+    const auto step = pev->origin + (dest_origin_ - pev->origin).normalize2d () * 32.0f;
+
+    Trace::Result tr {};
+    trace.Hull (step, step - ystl::Vector (0.0f, 0.0f, 96.0f), TraceIgnore::Monsters, human_hull, Ent (), &tr);
+
+    step_off = !tr.start_solid && !tr.all_solid && tr.fraction < 1.0f;
+  }
+  const bool along = !step_off && (aside < 40.0f || ystl::abs (rise) > 16.0f);
 
   if (!along) {
     // the end of the climb: the node is off the ladder at the height of the bot, it is walked to; a node across the ladder (behind the wall it hangs on,
