@@ -1607,6 +1607,13 @@ bool Bot::UpdateNavigation () {
     }
   }
 
+  // a ducked bot on the node is there: the analysis keeps a crouch node at the height of a standing player, and the center of the ducked one is 18 units under it,
+  // farther than the exact reach (the crouch nodes under the barrel of the gun of dod_charlie: the bots ducked on their last node until the last resort)
+  if (desired_distance_sq < ystl::sqrf (16.0f) && IsDucking () && pev->origin.distance2d (path_origin_) < 8.0f && path_origin_.z > pev->origin.z &&
+      path_origin_.z - pev->origin.z < 20.0f) {
+    desired_distance_sq = node_distance_sq + 1.0f;
+  }
+
   // a bot still on a ladder by the node off the ladder it goes to is there: the exact reach of a node with flagged links waits for a move, and the ladder
   // holds the bot at its end without one (the foot of the ramp of dod_saints and the top of the ladder of dod_vicenza: the bots hung within ten units
   // of the node until the last resort)

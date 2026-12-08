@@ -79,7 +79,7 @@ The levels between go evenly. The objectives do not depend on the difficulty.
 * The file format is the one of YaPB. The graphs are made by the analysis of the map: `yb graph analyze` for the current map, `yb graph batch all [force]` (or a list of maps) for many maps.
 * **The analysis:**
   * seeds the nodes from the annotation of the map;
-  * checks every link with the movement of a standing player: a link that is neither walked nor jumped is taken out, a jumped one gets the mark of a jump, one walked crouching marks its nodes to duck;
+  * checks every link with the movement of a standing player: a link that is neither walked nor jumped is taken out, a jumped one gets the mark of a jump, one walked crouching marks its nodes to duck (they keep the height of a standing player, and a ducked bot over such a node has reached it);
   * gives the foot and the top of a ladder nodes of their own and takes out a link from a ladder to a node behind its wall;
   * puts back only the links that are the only way between parts of the graph, replacing them with walkable ones where it can;
   * repairs the pieces the bots cannot get into or out of and erases the small pits with no way out;
@@ -181,7 +181,7 @@ The levels between go evenly. The objectives do not depend on the difficulty.
 * Формат файла — как у YaPB. Графы делает анализ карты: `yb graph analyze` для текущей карты, `yb graph batch all [force]` (или список карт) для многих карт.
 * **Анализ:**
   * берёт начальные узлы из разметки карты;
-  * проверяет каждую связь движением стоящего игрока: связь, которую нельзя ни пройти, ни перепрыгнуть, убирается, перепрыгиваемая получает метку прыжка, проходимая пригнувшись помечает узлы приседанием;
+  * проверяет каждую связь движением стоящего игрока: связь, которую нельзя ни пройти, ни перепрыгнуть, убирается, перепрыгиваемая получает метку прыжка, проходимая пригнувшись помечает узлы приседанием (они остаются на высоте стоящего игрока, и присевший бот над таким узлом считается дошедшим);
   * ставит низу и верху лестницы свои узлы и убирает связь с лестницы на узел за её стеной;
   * возвращает только связи, которые служат единственным путём между частями графа, заменяя их проходимыми, где может;
   * чинит куски, в которые ботам не войти или из которых не выйти, и удаляет маленькие ямы без выхода;
