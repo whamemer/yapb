@@ -175,6 +175,15 @@ CommandResult Control::CmdDodPoints () {
         point.area->v.absmax.x, point.area->v.absmax.y, point.area->v.absmax.z);
     }
 
+    if (point.gate) {
+      Msg ("   gate %s '%s', box %.0f %.0f %.0f .. %.0f %.0f %.0f, %s, group '%s'.", point.gate->v.classname.chars (), point.gate->v.targetname.chars (),
+        point.gate->v.absmin.x, point.gate->v.absmin.y, point.gate->v.absmin.z, point.gate->v.absmax.x, point.gate->v.absmax.y, point.gate->v.absmax.z,
+        dod::GateStands (point) ? "stands" : "gone", point.group.chars ());
+    }
+    else if (!point.group.empty ()) {
+      Msg ("   no gate, group '%s'.", point.group.chars ());
+    }
+
     for (int side = 1; side <= 2; ++side) {
       const auto *flank = graph.Length () > 0 ? dod::Flank (side, i) : nullptr;
 

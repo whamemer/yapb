@@ -860,13 +860,34 @@ void dod::BuildObjectives () {
   for (auto &point : g_points) {
     point.gate = nullptr;
     point.capture_area = nullptr;
+    point.gate_group.clear ();
 
-    if (point.group.empty () || point.destroy >= 0 || game.IsNullEntity (point.area)) {
+    if (point.destroy >= 0 || game.IsNullEntity (point.area)) {
       continue;
     }
 
     for (const auto &brk : g_pending_breaks) {
-      if (game.IsNullEntity (brk.ent) || strcmp (brk.group.chars (), point.group.chars ()) != 0 || IsObjectiveBreakable (brk.ent)) {
+      if (game.IsNullEntity (brk.ent) || brk.group.empty () || IsObjectiveBreakable (brk.ent)) {
+        continue;
+      }
+
+      // an area taken by standing in it has no group of its own, the gate gives it the group of its charge (the bunker of dod_glider is taken by
+      // standing in it, its door opens for the allies only after the wall is blown with a satchel)
+      if (point.group.empty ()) {
+        bool carried = false;
+
+        for (const auto &object : g_pending_objects) {
+          if (!game.IsNullEntity (object.ent) && strcmp (object.group.chars (), brk.group.chars ()) == 0) {
+            carried = true;
+            break;
+          }
+        }
+
+        if (!carried) {
+          continue;
+        }
+      }
+      else if (strcmp (brk.group.chars (), point.group.chars ()) != 0) {
         continue;
       }
       const auto &a1 = brk.ent->v.absmin;
@@ -876,6 +897,11 @@ void dod::BuildObjectives () {
 
       if (a1.x <= b2.x + 32.0f && a2.x <= b1.x + 32.0f && a1.y <= b2.y + 32.0f && a2.y <= b1.y + 32.0f && a1.z <= b2.z + 32.0f && a2.z <= b1.z + 32.0f) {
         point.gate = brk.ent;
+
+        if (point.group.empty ()) {
+          point.gate_group.assign (brk.group.chars ());
+          point.group.assign (brk.group.chars ());
+        }
         point.capture_area = point.area;
         point.area = brk.ent;
         break;
@@ -1326,6 +1352,10 @@ void dod::UpdateChargeAreas () {
   for (auto &point : g_points) {
     if (!game.IsNullEntity (point.capture_area)) {
       point.area = dod::GateStands (point) ? point.gate : point.capture_area;
+
+      if (!point.gate_group.empty ()) {
+        point.group.assign (dod::GateStands (point) ? point.gate_group.chars () : "");
+      }
       continue;
     }
     for (int k = 0; k < point.charge_count; ++k) {
@@ -1781,6 +1811,33 @@ int dod::PointCandidates (const DodPoint &point, int *nodes, int capacity) {
     }
     return links > 0 && closed == links;
   };
+
+  // the gate of the area stands: the charge is planted at the gate, so the nodes by its brush come first, out of the capture area behind it (the flag of the
+  // bunker of dod_glider is by its door, the door opens for the allies only after the wall is blown; the carriers went to the shut door and stood there)
+  if (GateStands (point) && point.area == point.gate) {
+    const auto &lo = point.gate->v.absmin;
+    const auto &hi = point.gate->v.absmax;
+
+    for (int i = 0; i < graph.Length (); ++i) {
+      const auto &at = graph[i].origin;
+
+      if (!game.IsNullEntity (point.capture_area) && at.x >= point.capture_area->v.absmin.x && at.x <= point.capture_area->v.absmax.x &&
+          at.y >= point.capture_area->v.absmin.y && at.y <= point.capture_area->v.absmax.y && at.z >= point.capture_area->v.absmin.z - 36.0f &&
+          at.z <= point.capture_area->v.absmax.z) {
+        continue;
+      }
+      const ystl::Vector closest { ystl::clamp (at.x, lo.x, hi.x), ystl::clamp (at.y, lo.y, hi.y), ystl::clamp (at.z, lo.z, hi.z) };
+      const float distance = closest.distance_sq (at);
+
+      if (distance < ystl::sqrf (160.0f) && !shut (i)) {
+        add (i, distance);
+      }
+    }
+
+    if (count > 0) {
+      return count;
+    }
+  }
 
   // the nodes inside the capture area (the shut ones after the open ones)
   for (int i = 0; i < graph.Length (); ++i) {

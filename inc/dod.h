@@ -107,6 +107,7 @@ struct DodPoint {
   ystl::String area_master {}; // the master of the capture area: the area takes nobody while it is off (the fountain of dod_zalec is the first stage)
   edict_t *gate {}; // a breakable of the group in the area that gives no point: the charge blows it first, the area is behind it (the wall of the bunker of dod_glider)
   edict_t *capture_area {}; // the capture area of a point with a gate, the area is the gate while it stands
+  ystl::String gate_group {}; // the group of the charge of the gate for a point with no group of its own, the point has it only while the gate stands (the bunker of dod_glider is taken by standing in it)
 };
 
 // a breakable the team has to break to get a point: it fires a relay (through a multi_manager) that gives the point to the side of the relay (dod_relay_team)
