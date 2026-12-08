@@ -313,6 +313,8 @@ int g_flank_notes[7] {};
 int g_last_resorts = 0;
 int g_waves[2] {};
 ystl::Array<ystl::Vector> g_last_resort_places {};
+int g_unducks = 0;
+ystl::Array<ystl::Vector> g_unduck_places {};
 
 struct DodSearchItem {
   float cost {};
@@ -666,6 +668,8 @@ void dod::BuildObjectives () {
   g_last_resorts = 0;
   g_waves[0] = g_waves[1] = 0;
   g_last_resort_places.clear ();
+  g_unducks = 0;
+  g_unduck_places.clear ();
   ResetNests ();
   ResetSpotValues ();
 
@@ -1734,6 +1738,21 @@ const int *dod::Waves () {
 
 int dod::LastResorts () {
   return g_last_resorts;
+}
+
+void dod::NoteUnduck (const ystl::Vector &where) {
+  if (g_unduck_places.size () < 32) {
+    g_unduck_places.push (where);
+  }
+  ++g_unducks;
+}
+
+int dod::Unducks () {
+  return g_unducks;
+}
+
+const ystl::Array<ystl::Vector> &dod::UnduckPlaces () {
+  return g_unduck_places;
 }
 
 const int *dod::FlankNotes () {

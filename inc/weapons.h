@@ -192,6 +192,8 @@ public:
   float dod_rescue_check_ {}; // when the bot looked for such a point last
   bool dod_keeper_ {}; // the bot holds the area of the foremost point of the side, not a place in front of it
   float dod_last_resort_ {}; // the time a bot wedged in the map may give up its life again
+  float dod_unduck_until_ {}; // the time a bot ducked into the solid lets the duck go until
+  float dod_unduck_check_ {}; // the time of the next check of the ducked body in the solid
   float dod_wave_check_ {}; // the next look of the bot at the wave it waits for
   float dod_wave_until_ {}; // the end of the wait for the wave, 0 when the bot does not wait
   int dod_wave_point_ { -1 }; // the point the bot has waited for its wave at (once in a life)

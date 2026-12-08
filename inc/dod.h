@@ -384,6 +384,11 @@ void NoteFlank (int what);
 void NoteLastResort (const ystl::Vector &where);
 int LastResorts ();
 
+// the bots ducked into the solid that stood up out of it, for the report
+void NoteUnduck (const ystl::Vector &where);
+int Unducks ();
+const ystl::Array<ystl::Vector> &UnduckPlaces ();
+
 // the waits for the wave of the attack, for the report: the ones that ended with the wave and the ones that ran out of time
 void NoteWave (bool gathered);
 const int *Waves ();
