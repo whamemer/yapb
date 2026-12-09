@@ -596,6 +596,18 @@ private:
   bool any_closed_ {};
 
   ystl::HashMap<int32_t, int32_t> links_ {}; // the link (from * kMaxNodes + to) -> the gate it goes through
+
+  // the doors of one side (the key TeamDoors of a func_door: 1 the allies, 2 the axis; CBaseDoor::DoorTouch opens it for a player of that team
+  // only, the door of the radio room of dod_glider is of the axis, the allies that carried the charges to it stood at it for minutes)
+  struct TeamDoor {
+    edict_t *ent {};
+    ystl::Vector mins {}, maxs {}; // the box of the shut door
+    int team {};
+  };
+  TeamDoor doors_[kMaxGates] {};
+  int door_count_ {};
+  ystl::HashMap<int32_t, int32_t> door_keys_ {}; // the entity index -> the team, from the keys of the level
+  ystl::HashMap<int32_t, int32_t> door_links_ {}; // the link -> the team of the door it goes through
   int bound_length_ { -1 };
   ystl::IntervalTimer check_timer_ {};
   ystl::IntervalTimer bind_timer_ {};
@@ -626,6 +638,17 @@ public:
 
   // the link goes through a gate that stands
   bool IsLinkClosed (int from, int to) const;
+
+  // the link goes through a door of the other side (its team: 1 the allies, 2 the axis, as pev->team)
+  bool IsLinkShut (int from, int to, int team) const;
+
+  // the key TeamDoors of a door as the level spawns, and the level going away
+  void OnKeyValue (edict_t *ent, const KeyValueData *kvd);
+  void ResetDoors ();
+
+  int TeamDoors () const {
+    return door_count_;
+  }
 
 private:
   bool IsStanding (const Gate &gate) const;

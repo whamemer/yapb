@@ -396,6 +396,11 @@ AStarResult AStarAlgo::Find (Team bot_team, int src_index, int dest_index, NodeA
       if (gates.IsLinkClosed (current_index, child.index)) {
         continue;
       }
+
+      // and through a door that opens for the other side only
+      if (gates.IsLinkShut (current_index, child.index, bot_team == Team::Allies ? 1 : 2)) {
+        continue;
+      }
       auto child_route = RouteAt (child.index);
 
       float edge_cost = heuristic_->G (bot_team, child.index, current_index, child.distance);

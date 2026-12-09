@@ -35,7 +35,7 @@ The bot wraps the server library of the game, Metamod is not needed:
 ## The objectives
 * **Points.** The bots go into the capture area (or touch the flag) with as many players as the area needs and send the rest to other points. The owner of a point comes from the messages of the server (`InitObj`, `SetObj`), so a flag that looks the same for both sides (one model, or a model with no bodies) is known too. The touch keys are read as the server reads them.
 * **Stages.** A point or an area with a `master` is out of play while the master is off; the state is read from the wall toggle the map switches with its `env_state`.
-* **Gates.** The walls the game removes later (a blown wall, a door opened by a capture) are known: the graph runs through them, the bots plan no way through a wall that stands.
+* **Gates.** The walls the game removes later (a blown wall, a door opened by a capture) are known: the graph runs through them, the bots plan no way through a wall that stands. A door of one side (the key `TeamDoors` of the map: the game opens it for that team only) is shut for the other side: its bots plan no way through it.
 * **Objects.** The charges and the documents are fetched, carried to the area of their group and planted.
   * Two bots fetch for one area; the other bots of the ordinary classes go to that area as the escort. An area that is the side's own by default (where the documents are brought) gets no escort.
   * The carrier keeps to its area, passes the enemies and fights only the near ones. Up to two bots near him go with him, a second ahead.
@@ -138,7 +138,7 @@ The levels between go evenly. The objectives do not depend on the difficulty.
 ## Цели карт
 * **Точки.** Боты заходят в зону захвата (или касаются флага) в том количестве, какое нужно зоне, остальных отправляют на другие точки. Владелец точки берётся из сообщений сервера (`InitObj`, `SetObj`), поэтому известен и у флага, который выглядит одинаково для обеих сторон (одна модель или модель без вариантов окраски). Ключи касания читаются так же, как их читает сервер.
 * **Этапы.** Точка или зона с `master` не в игре, пока условие выключено; состояние читается со стены-переключателя, которую карта переключает вместе со своим `env_state`.
-* **Ворота.** Стены, которые игра убирает позже (взорванная стена, дверь, открытая захватом), известны: граф идёт сквозь них, а путь через стоящую стену боты не строят.
+* **Ворота.** Стены, которые игра убирает позже (взорванная стена, дверь, открытая захватом), известны: граф идёт сквозь них, а путь через стоящую стену боты не строят. Дверь одной стороны (ключ карты `TeamDoors`: игра открывает её только этой команде) закрыта для другой стороны: её боты путь через неё не строят.
 * **Объекты.** Заряды и документы боты берут, несут в зону своей группы и закладывают.
   * За объектами для одной зоны идут двое; остальные боты обычных классов идут в эту зону сопровождением. К зоне, которая изначально принадлежит стороне (куда сдают документы), сопровождение не идёт.
   * Носитель держится своей зоны, проходит мимо врагов и дерётся только с ближними. До двух ботов рядом идут с ним, на секунду пути впереди.

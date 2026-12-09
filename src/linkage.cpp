@@ -417,6 +417,7 @@ YSTL_EXPORT int GetEntityAPI (gamefuncs_t *table, int interface_version) {
 
     bot::breakables.OnKeyValue (ent, kvd);
     bot::dod::OnObjectiveKeyValue (ent, kvd);
+    bot::gates.OnKeyValue (ent, kvd);
 
     if (bot::game.Is (bot::GameFlags::Metamod)) {
       RETURN_META (MRES_IGNORED);

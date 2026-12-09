@@ -223,6 +223,7 @@ void Game::LevelShutdown () {
 
   // drop breakable state after workers stop, edicts are going away
   breakables.Reset ();
+  gates.ResetDoors ();
 
   // reset spawn counts
   ystl::fill (spawn_count_, 0);

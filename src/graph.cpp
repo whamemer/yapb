@@ -3818,6 +3818,55 @@ void GateRegistry::Collect () {
     }
     return EntitySearchResult::Continue;
   });
+
+  // the doors of one side, shut as the level starts (the box of an open rotating door is somewhere else)
+  door_count_ = 0;
+  door_links_.clear ();
+
+  for (const auto &entry : door_keys_) {
+    auto *ent = game.EntityOfIndex (entry.first);
+
+    if (door_count_ >= kMaxGates || game.IsNullEntity (ent) || ent->free || !game.IsDoorEntity (ent)) {
+      continue;
+    }
+    auto &door = doors_[door_count_++];
+
+    door.ent = ent;
+    door.mins = ent->v.absmin;
+    door.maxs = ent->v.absmax;
+    door.team = entry.second;
+  }
+}
+
+void GateRegistry::OnKeyValue (edict_t *ent, const KeyValueData *kvd) {
+  if (game.IsNullEntity (ent) || kvd == nullptr || kvd->szKeyName == nullptr || kvd->szValue == nullptr) {
+    return;
+  }
+
+  if (ystl::StringRef (kvd->szKeyName) != "TeamDoors") {
+    return;
+  }
+  const int team = atoi (kvd->szValue);
+
+  // (the game takes 1 and 2 only, any other value is a door for both)
+  if (team == 1 || team == 2) {
+    door_keys_[game.IndexOfEntity (ent)] = team;
+  }
+}
+
+void GateRegistry::ResetDoors () {
+  door_keys_.clear ();
+  door_links_.clear ();
+  door_count_ = 0;
+}
+
+bool GateRegistry::IsLinkShut (int from, int to, int team) const {
+  if (door_count_ == 0) {
+    return false;
+  }
+  const auto *door = door_links_.find (from * kMaxNodes + to);
+
+  return door != nullptr && *door != team;
 }
 
 bool GateRegistry::IsStanding (const Gate &gate) const {
@@ -3865,7 +3914,7 @@ void GateRegistry::CloseAfterAnalysis () {
 }
 
 void GateRegistry::Frame () {
-  if (count_ == 0 || opened_) {
+  if ((count_ == 0 && door_count_ == 0) || opened_) {
     any_closed_ = false;
     return;
   }
@@ -3892,6 +3941,7 @@ void GateRegistry::BindLinks () {
   bind_timer_.reset ();
   bound_length_ = graph.Length ();
   links_.clear ();
+  door_links_.clear ();
 
   // the box of a gate is grown by the half of the body of a player
   const ystl::Vector grow { 16.0f, 16.0f, 8.0f };
@@ -3937,6 +3987,14 @@ void GateRegistry::BindLinks () {
           break;
         }
       }
+
+      // a link through the doorway of a door of one side (the box of the shut door: the leaf across the doorway)
+      for (int d = 0; d < door_count_; ++d) {
+        if (SegmentHitsBox (from, to, doors_[d].mins - ystl::Vector { 2.0f, 2.0f, 0.0f }, doors_[d].maxs + ystl::Vector { 2.0f, 2.0f, 0.0f })) {
+          door_links_[i * kMaxNodes + link.index] = doors_[d].team;
+          break;
+        }
+      }
     }
   }
 }
@@ -3962,6 +4020,20 @@ void GateRegistry::Describe (ystl::Array<ystl::String> &lines) const {
 
     line.assignf ("   gate %d: %s '%s', %.0f %.0f %.0f .. %.0f %.0f %.0f, %s, %d links through it", g, gate.ent ? gate.ent->v.classname.chars () : "?",
       gate.ent ? gate.ent->v.targetname.chars () : "", gate.mins.x, gate.mins.y, gate.mins.z, gate.maxs.x, gate.maxs.y, gate.maxs.z, IsStanding (gate) ? "stands" : "gone", links);
+    lines.push (ystl::move (line));
+  }
+
+  for (int d = 0; d < door_count_; ++d) {
+    const auto &door = doors_[d];
+    int links = 0;
+
+    for (const auto &entry : door_links_) {
+      links += entry.second == door.team ? 1 : 0;
+    }
+    ystl::String line {};
+
+    line.assignf ("   door of the %s: %s '%s', %.0f %.0f %.0f .. %.0f %.0f %.0f, %d links through the doors of that side", door.team == 1 ? "allies" : "axis",
+      door.ent->v.classname.chars (), door.ent->v.targetname.chars (), door.mins.x, door.mins.y, door.mins.z, door.maxs.x, door.maxs.y, door.maxs.z, links);
     lines.push (ystl::move (line));
   }
 }
