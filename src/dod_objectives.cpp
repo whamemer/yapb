@@ -3825,6 +3825,94 @@ void Bot::DodTrackProgress () {
     }
   }
 
+  // a still bot whose body is in the solid cannot move at all, the game holds it there: a brush model can have a clip hull of a crouching player that is solid
+  // where the one of a standing player is free (the truck of dod_vicenza, the sandbags of dod_caen), the rubble the church of dod_zalec falls into comes on
+  // the players by its wall (the top of the pile is 60 units over them); it is moved to the nearest free place, the standing body 18 units up first (as the
+  // game stands a ducked player up), then up to 64 units up and 32 aside. A ducked bot off the ground in a crevice it cannot stand up in (the game stands
+  // a player up in the air at the same height, there the standing body is in the solid: the bevel by the plate of dod_chemille, the rocks of dod_switch)
+  // is stood up 18 units higher the same way; a standing bot off the ground with no speed rests on faces too steep to stand on (a pocket in the bank of
+  // the river of dod_saints) and is moved out of it to the nearest free place toward its way, within 32 units aside and 18 up
+  if (still > 3.0f && now >= dod_solid_check_ && !IsOnLadder ()) {
+    dod_solid_check_ = now + 1.0f;
+
+    const bool ducked = (pev->flags & FL_DUCKING) != 0;
+    const auto body = ducked ? head_hull : human_hull;
+
+    const auto free_at = [&] (const ystl::Vector &at, int hull) {
+      Trace::Result tr {};
+      trace.Hull (at, at, TraceIgnore::Monsters, hull, Ent (), &tr);
+
+      return !tr.start_solid && !tr.all_solid;
+    };
+    const auto stand = pev->origin + ystl::Vector (0.0f, 0.0f, 18.0f);
+
+    const bool in_solid = !free_at (pev->origin, body);
+    const bool resting = !IsOnFloor () && !IsInWater () && pev->velocity.length_sq () < ystl::sqrf (20.0f);
+    const bool in_crevice = !in_solid && ducked && resting && !free_at (pev->origin, human_hull);
+    const bool in_pocket = !in_solid && !ducked && resting;
+
+    if (in_solid || in_crevice || in_pocket) {
+      bool found = false;
+      bool stood = false;
+      ystl::Vector to {};
+
+      if (ducked && free_at (stand, human_hull)) {
+        to = stand;
+        found = stood = true;
+      }
+
+      for (float up = 0.0f; in_solid && !found && up <= 64.0f; up += 6.0f) {
+        for (float off = 0.0f; !found && off <= 32.0f; off += 8.0f) {
+          for (int k = 0; k < (off > 0.0f ? 8 : 1) && !found; ++k) {
+            const float a = ystl::deg2rad (k * 45.0f);
+            const auto at = pev->origin + ystl::Vector (ystl::cosf (a) * off, ystl::sinf (a) * off, up);
+
+            if (free_at (at, body)) {
+              to = at;
+              found = true;
+            }
+          }
+        }
+      }
+
+      // (the directions nearest to the way first, the farthest place first: 8 units put the bot in the bank of dod_saints on the side of the bump
+      // that closes the pocket, it slid back into it over and over)
+      const float toward = ystl::rad2deg (ystl::atan2f (dest_origin_.y - pev->origin.y, dest_origin_.x - pev->origin.x));
+
+      for (float off = 32.0f; in_pocket && !found && off >= 8.0f; off -= 8.0f) {
+        for (int k = 0; k < 8 && !found; ++k) {
+          const float a = ystl::deg2rad (toward + ((k + 1) / 2) * 45.0f * (k % 2 ? 1.0f : -1.0f));
+
+          for (float up = 0.0f; !found && up <= 18.0f; up += 6.0f) {
+            const auto at = pev->origin + ystl::Vector (ystl::cosf (a) * off, ystl::sinf (a) * off, up);
+
+            if (free_at (at, human_hull)) {
+              to = at;
+              found = true;
+            }
+          }
+        }
+      }
+
+      if (found) {
+        dod::NoteUnduck (pev->origin);
+        engfuncs.pfnSetOrigin (Ent (), to);
+
+        // (the stand up of the game, PM_UnDuck: the eyes of a standing player are 22 units over the center)
+        if (stood) {
+          pev->flags &= ~FL_DUCKING;
+          pev->bInDuck = 0;
+          pev->flDuckTime = 0;
+          pev->view_ofs.z = 22.0f;
+        }
+        // (the clocks of the stand go on: a bot that comes back to the same place is still given up by the last resort)
+        pev->velocity.clear ();
+
+        return;
+      }
+    }
+  }
+
   // the last resort: a bot that has meant to walk and stood within 48 units for 45 seconds, with every way out above tried, is wedged in
   // the map (the foot of the rubble of the allies of dod_vicenza: in the solid when it stands, for three minutes; the launcher of the axis
   // on the truck of dod_vicenza: the axis had nobody to blow the jeeps) and gives up its life, as a player would; a carrier keeps its object

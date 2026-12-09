@@ -208,10 +208,10 @@ CommandResult Control::CmdDodPoints () {
   for (const auto &where : dod::LastResortPlaces ()) {
     Msg ("   last resort at %.0f %.0f %.0f.", where.x, where.y, where.z);
   }
-  Msg ("Unduck: %d times a bot ducked into the solid stood up out of it.", dod::Unducks ());
+  Msg ("Out of the solid: %d times a still bot wedged in the solid, in a crevice or in a pocket off the ground was moved out of it.", dod::Unducks ());
 
   for (const auto &where : dod::UnduckPlaces ()) {
-    Msg ("   unduck at %.0f %.0f %.0f.", where.x, where.y, where.z);
+    Msg ("   out of the solid at %.0f %.0f %.0f.", where.x, where.y, where.z);
   }
 
   // the breakables that give a point and the objects that are carried to the areas

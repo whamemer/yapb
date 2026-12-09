@@ -1346,7 +1346,10 @@ bool Bot::DodLadderAngles (ystl::Vector &angles, int &strafe) {
 
     step_off = !tr.start_solid && !tr.all_solid && tr.fraction < 1.0f;
   }
-  const bool along = !step_off && (aside < 40.0f || ystl::abs (rise) > 16.0f);
+  // a node off to the side and above, within the reach of the ladder, is climbed to its height first: the walk off the ladder below it runs into the lip
+  // of the hole (the top of the shaft of dod_kraftstoff: the bot 14 units under the node pushed into the rim of the floor until the last resort)
+  const bool to_lip = !step_off && aside >= 40.0f && rise > 2.0f && rise <= 16.0f && pev->origin.z - 36.0f < ladder->v.absmax.z;
+  const bool along = !step_off && (aside < 40.0f || ystl::abs (rise) > 16.0f || to_lip);
 
   if (!along) {
     // the end of the climb: the node is off the ladder at the height of the bot, it is walked to; a node across the ladder (behind the wall it hangs on,
@@ -1367,7 +1370,7 @@ bool Bot::DodLadderAngles (ystl::Vector &angles, int &strafe) {
 
     return true;
   }
-  const bool up = ystl::abs (rise) > 16.0f ? rise > 0.0f : ladder_dir_ == LadderDir::Up;
+  const bool up = to_lip || (ystl::abs (rise) > 16.0f ? rise > 0.0f : ladder_dir_ == LadderDir::Up);
 
   // (the pitch of the engine is down for a positive value)
   angles = { up ? -80.0f : 80.0f, yaw, 0.0f };

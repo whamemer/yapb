@@ -1167,33 +1167,6 @@ void Bot::TranslateInput () {
     }
   }
 
-  // a ducked bot whose body is in the solid does not move: a brush model can have a clip hull of a crouching player that is solid where the one of a standing
-  // player, 18 units higher, is free (the rubble of dod_vicenza: the bots ducked in it until the last resort); the duck is let go for a second, and the game
-  // stands the body up over the solid
-  if (game.Time () < dod_unduck_until_) {
-    pev->button &= ~IN_DUCK;
-  }
-  else if ((pev->flags & FL_DUCKING) && !IsOnLadder () && !IsInWater () && pev->velocity.length_sq () < ystl::sqrf (20.0f) && game.Time () >= dod_unduck_check_) {
-    dod_unduck_check_ = game.Time () + 0.5f;
-
-    Trace::Result body {};
-    trace.Hull (pev->origin, pev->origin, TraceIgnore::Monsters, head_hull, Ent (), &body);
-
-    if (body.start_solid || body.all_solid) {
-      const auto stand = pev->origin + ystl::Vector (0.0f, 0.0f, 18.0f);
-
-      Trace::Result up {};
-      trace.Hull (stand, stand, TraceIgnore::Monsters, human_hull, Ent (), &up);
-
-      if (!up.start_solid && !up.all_solid) {
-        dod_unduck_until_ = game.Time () + 1.0f;
-        pev->button &= ~IN_DUCK;
-
-        dod::NoteUnduck (pev->origin);
-      }
-    }
-  }
-
   if (!(pev->button & (IN_FORWARD | IN_BACK))) {
     if (move_speed_ > 0.0f) {
       pev->button |= IN_FORWARD;

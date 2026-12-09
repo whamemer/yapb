@@ -384,7 +384,7 @@ void NoteFlank (int what);
 void NoteLastResort (const ystl::Vector &where);
 int LastResorts ();
 
-// the bots ducked into the solid that stood up out of it, for the report
+// the still bots with the body in the solid moved out of it, for the report
 void NoteUnduck (const ystl::Vector &where);
 int Unducks ();
 const ystl::Array<ystl::Vector> &UnduckPlaces ();
