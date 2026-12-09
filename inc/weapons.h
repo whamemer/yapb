@@ -185,6 +185,8 @@ public:
   float dod_ladder_block_since_ {}; // since when the head of the bot climbing up a ladder is against the ceiling (0: it is not)
   bool dod_ladder_hop_ {}; // the bot pushes off the ladder with the jump key in this think (the hole over the ladder of dod_charlie)
   float dod_ladder_lateral_ {}; // the side offset of a free column over the ladder the bot moves to, 0 for the middle of the ladder
+  float dod_ladder_pass_ {}; // the side offset the bot passes a player on the ladder in its way at
+  float dod_ladder_pass_until_ {}; // until when it keeps to it
   edict_t *dod_escort_ {}; // the carrier of the side the bot goes with (near him, until he is at his area)
   float dod_escort_regoal_ {}; // when the bot chose a new goal last because the carrier moved on
   edict_t *dod_escort_last_ {}; // the carrier it went with last (it keeps to him)

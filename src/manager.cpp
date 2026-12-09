@@ -1742,6 +1742,7 @@ void Bot::NewRound () {
   dod_ladder_block_since_ = 0.0f;
   dod_ladder_hop_ = false;
   dod_ladder_lateral_ = 0.0f;
+  dod_ladder_pass_until_ = 0.0f;
   dod_voice_time_ = 0.0f;
   dod_voice_said_ = nullptr;
   dod_callout_enemy_ = nullptr;

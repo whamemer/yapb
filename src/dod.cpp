@@ -1448,7 +1448,46 @@ bool Bot::DodLadderAngles (ystl::Vector &angles, int &strafe) {
   else if (pev->velocity.z > 20.0f) {
     dod_ladder_block_since_ = 0.0f;
   }
-  const float off = (center - pev->origin).get2d ().dot (right) + dod_ladder_lateral_;
+  // a player on the ladder in the way of the bot that does not go its way (one coming down over the bot that climbs, one climbing or standing at the foot
+  // under the bot that comes down): the bot passes him at the side of the ladder, its body clear of his, on its own side of him or on the other when that
+  // one is in the wall (the ladder of dod_vicenza by the balcony: one bot stood on the head of the other at its foot, neither moved until the last resort)
+  const float mine = (pev->origin - center).get2d ().dot (right);
+
+  for (const auto &client : clients) {
+    if (!client.IsUsedAndAlive () || client.ent == Ent ()) {
+      continue;
+    }
+    const auto &other = client.ent->v;
+    const float dz = other.origin.z - pev->origin.z;
+
+    // (over the bot that climbs only a player on the ladder: one standing by the hole the ladder goes up through is not passed, the bot that went aside
+    // of him climbed under the rim of the hole of dod_kalt until the last resort; no pass with no room for it by the ladder)
+    if ((up ? dz : -dz) <= 0.0f || ystl::abs (dz) > 96.0f || other.origin.distance2d (pev->origin) > 40.0f ||
+        (up ? other.velocity.z > 10.0f || other.movetype != MOVETYPE_FLY : other.velocity.z < -10.0f)) {
+      continue;
+    }
+    const float theirs = (other.origin - center).get2d ().dot (right);
+    const float side = ystl::abs (mine - theirs) > 1.0f ? (mine > theirs ? 1.0f : -1.0f) : (up ? -1.0f : 1.0f);
+
+    const auto clear_at = [&] (float s) {
+      Trace::Result tr {};
+      trace.Hull (pev->origin, pev->origin + right * (theirs + s * 36.0f - mine), TraceIgnore::Monsters, human_hull, Ent (), &tr);
+
+      return !tr.start_solid && !tr.all_solid && tr.fraction >= 1.0f;
+    };
+
+    if (clear_at (side)) {
+      dod_ladder_pass_ = theirs + side * 36.0f;
+      dod_ladder_pass_until_ = now + 1.5f;
+    }
+    else if (clear_at (-side)) {
+      dod_ladder_pass_ = theirs - side * 36.0f;
+      dod_ladder_pass_until_ = now + 1.5f;
+    }
+
+    break;
+  }
+  const float off = (now < dod_ladder_pass_until_ ? dod_ladder_pass_ : dod_ladder_lateral_) - mine;
 
   // (within two units on a ladder as narrow as the body: the hole in the floor of a house of dod_kalt the ladder goes down through lets the body in only
   // within a few units of its middle, a bot four units off stood on its rim; four on a wider one, the ramp of dod_saints stopped more bots with two and eight)
