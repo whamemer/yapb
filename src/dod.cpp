@@ -1329,6 +1329,34 @@ bool Bot::DodLadderAngles (ystl::Vector &angles, int &strafe) {
   else {
     yaw = center.y > pev->origin.y ? 90.0f : -90.0f;
   }
+
+  // a ladder over a block with a sloped top (the ramp of dod_saints, too steep to walk: the ladder is the block) has the slope for its face: the bot
+  // faces the high end, the side keys bring it from the side of the block to the middle (it climbed the side of the block toward its thin side and hung
+  // there until the last resort)
+  if (ladder->v.size.x >= 24.0f && ladder->v.size.y >= 24.0f) {
+    const bool long_y = ladder->v.size.x < ladder->v.size.y;
+
+    // (the top of the block the ladder is: a brush model of the box of the ladder, not the floor of a shaft the ladder fills; no block, no slope)
+    const auto top_at = [&] (float x, float y) {
+      Trace::Result tr {};
+      trace.Line (ystl::Vector (x, y, ladder->v.absmax.z + 4.0f), ystl::Vector (x, y, ladder->v.absmin.z - 4.0f), TraceIgnore::Monsters, Ent (), &tr);
+
+      const bool block = tr.fraction < 1.0f && !game.IsNullEntity (tr.hit) && tr.hit != ladder && (tr.hit->v.absmin - ladder->v.absmin).length () < 6.0f &&
+                         (tr.hit->v.absmax - ladder->v.absmax).length () < 6.0f;
+
+      return block ? tr.end_pos.z : ladder->v.absmax.z;
+    };
+    const ystl::Vector low_end = long_y ? ystl::Vector (center.x, ladder->v.absmin.y + 8.0f, 0.0f) : ystl::Vector (ladder->v.absmin.x + 8.0f, center.y, 0.0f);
+    const ystl::Vector high_end = long_y ? ystl::Vector (center.x, ladder->v.absmax.y - 8.0f, 0.0f) : ystl::Vector (ladder->v.absmax.x - 8.0f, center.y, 0.0f);
+
+    const float z_low = top_at (low_end.x, low_end.y);
+    const float z_high = top_at (high_end.x, high_end.y);
+
+    if (ystl::abs (z_high - z_low) > 32.0f) {
+      const auto &up_end = z_high > z_low ? high_end : low_end;
+      yaw = ystl::rad2deg (ystl::atan2f (up_end.y - center.y, up_end.x - center.x));
+    }
+  }
   const float rise = dest_origin_.z - pev->origin.z;
   const float aside = dest_origin_.distance2d (pev->origin);
 
