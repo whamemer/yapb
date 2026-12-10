@@ -3434,7 +3434,7 @@ void Control::CreateMenus () {
     "1. Control bots\n"
     "2. Features\n\n"
     "3. Fill server\n"
-    "4. End round\n\n"
+    "4. Kill all bots\n\n"
     "0. Exit",
     &Control::MenuMain);
 
