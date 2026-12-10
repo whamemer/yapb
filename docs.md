@@ -12,7 +12,7 @@ The bot wraps the server library of the game, Metamod is not needed:
 1. Put `yapb.dll` (or `yapb.so`) into `dod/addons/yapb/bin/`.
 2. Put the folder `cfg/addons/yapb/conf` of this repository into `dod/addons/yapb/`.
 3. Set `gamedll` (`gamedll_linux`) of `dod/liblist.gam` to `addons/yapb/bin/yapb.dll` (`yapb.so`). The server library of the game stays in `dod/dlls/`.
-4. Start the server and add the bots: `yb_quota 16`, or `yb add_all` / `yb add_axi` for one side.
+4. Start the server: the bots come in by themselves (`yb_quota 14` by default, seven a side), or are added with `yb add_all` / `yb add_axi` for one side.
 
 ## The game
 * Day of Defeat is the only game of the fork; the code of Counter-Strike (the economy, the bomb, the hostages, the vip, the radio, the game modes and so on) is cut out.
@@ -57,7 +57,7 @@ The bot wraps the server library of the game, Metamod is not needed:
 * **Voice.** The voice commands of the players are orders for the bots (follow, hold, backup, fall back), and the bots call out what they see.
 
 ## The difficulty
-The difficulty (`yb_difficulty`, `0` noob .. `4` expert) sets the aim as in the original (the reaction time, the head shots, the recoil pause, the lag behind a fast target) and also:
+The difficulty (`yb_difficulty`, `0` noob .. `4` expert, `2` by default) sets the aim as in the original (the reaction time, the head shots, the recoil pause, the lag behind a fast target) and also:
 
 | | noob (0) | expert (4) |
 |---|---|---|
@@ -115,7 +115,7 @@ The levels between go evenly. The objectives do not depend on the difficulty.
 1. Положите `yapb.dll` (или `yapb.so`) в `dod/addons/yapb/bin/`.
 2. Положите папку `cfg/addons/yapb/conf` из репозитория в `dod/addons/yapb/`.
 3. В `dod/liblist.gam` укажите в `gamedll` (`gamedll_linux`) путь `addons/yapb/bin/yapb.dll` (`yapb.so`). Серверная библиотека игры остаётся в `dod/dlls/`.
-4. Запустите сервер и добавьте ботов: `yb_quota 16`, или `yb add_all` / `yb add_axi` для одной стороны.
+4. Запустите сервер: боты заходят сами (по умолчанию `yb_quota 14`, по семь на сторону) или добавляются `yb add_all` / `yb add_axi` для одной стороны.
 
 ## Игра
 * Единственная игра форка — Day of Defeat; код Counter-Strike (экономика, бомба, заложники, vip, радио, игровые режимы и прочее) вырезан.
@@ -160,7 +160,7 @@ The levels between go evenly. The objectives do not depend on the difficulty.
 * **Голос.** Голосовые команды игроков — приказы для ботов (за мной, держать, прикрыть, отступить), боты сами сообщают, что видят.
 
 ## Сложность
-Сложность (`yb_difficulty`, от `0` noob до `4` expert) задаёт прицел, как в оригинале (время реакции, выстрелы в голову, пауза на отдачу, отставание от быстрой цели), и ещё:
+Сложность (`yb_difficulty`, от `0` noob до `4` expert, по умолчанию `2`) задаёт прицел, как в оригинале (время реакции, выстрелы в голову, пауза на отдачу, отставание от быстрой цели), и ещё:
 
 | | noob (0) | expert (4) |
 |---|---|---|

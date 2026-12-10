@@ -402,7 +402,7 @@ inline ConVar cv_kick_after_player_connect {
 inline ConVar cv_quota {
   {
     .name = "quota",
-    .value = "9",
+    .value = "14",
     .info = "Specifies the number of bots to be added to the game.",
     .bounded = true,
     .min = 0.0f,
@@ -491,7 +491,7 @@ inline ConVar cv_name_prefix {
 inline ConVar cv_difficulty {
   {
     .name = "difficulty",
-    .value = "3",
+    .value = "2",
     .info = "All bots difficulty level. Changing at runtime will affect already created bots.",
     .bounded = true,
     .min = 0.0f,
