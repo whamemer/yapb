@@ -3134,7 +3134,7 @@ edict_t *Bot::IsBlockedForward (const ystl::Vector &normal, bool include_doors) 
   }
 
   // check if entity is a real blockage (not a door)
-  auto is_blocked = [this, include_doors] (const Trace::Result &result) -> bool {
+  auto is_blocked = [include_doors] (const Trace::Result &result) -> bool {
     return result.fraction < 1.0f && (include_doors || !(game.MapIs (MapFlags::HasDoors) && game.IsDoorEntity (result.hit)));
   };
 

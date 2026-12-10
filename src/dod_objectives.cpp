@@ -3864,7 +3864,7 @@ void Bot::DodTrackProgress () {
       for (float up = 0.0f; in_solid && !found && up <= 64.0f; up += 6.0f) {
         for (float off = 0.0f; !found && off <= 32.0f; off += 8.0f) {
           for (int k = 0; k < (off > 0.0f ? 8 : 1) && !found; ++k) {
-            const float a = ystl::deg2rad (k * 45.0f);
+            const float a = ystl::deg2rad (static_cast<float> (k) * 45.0f);
             const auto at = pev->origin + ystl::Vector (ystl::cosf (a) * off, ystl::sinf (a) * off, up);
 
             if (free_at (at, body)) {
@@ -3881,7 +3881,7 @@ void Bot::DodTrackProgress () {
 
       for (float off = 32.0f; in_pocket && !found && off >= 8.0f; off -= 8.0f) {
         for (int k = 0; k < 8 && !found; ++k) {
-          const float a = ystl::deg2rad (toward + ((k + 1) / 2) * 45.0f * (k % 2 ? 1.0f : -1.0f));
+          const float a = ystl::deg2rad (toward + static_cast<float> ((k + 1) / 2) * 45.0f * (k % 2 ? 1.0f : -1.0f));
 
           for (float up = 0.0f; !found && up <= 18.0f; up += 6.0f) {
             const auto at = pev->origin + ystl::Vector (ystl::cosf (a) * off, ystl::sinf (a) * off, up);
