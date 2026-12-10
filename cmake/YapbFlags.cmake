@@ -232,6 +232,9 @@ if(CLANG_OR_GCC AND NOT ANDROID)
 elseif(WIN32 AND MSVC)
   set(_yapb_msvc_static_crt ON)
   list(APPEND _strict_cflags /WX)
+
+  # the readers of the files of day of defeat take the numbers with sscanf, the crt calls it unsafe (C4996) and /WX stops the build
+  list(APPEND _cflags /D_CRT_SECURE_NO_WARNINGS)
   list(APPEND _ldflags /DEBUG)
 
   if(YAPB_WINXP)
