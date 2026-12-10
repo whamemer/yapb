@@ -777,8 +777,8 @@ void Game::ConstructGameBinaryName (ystl::SmallArray<ystl::String> &libs) {
     }
   }
 
-  // the server library keeps the name of the original, "dod" with the platform suffix
-  libs.push ("dod" + suffix);
+  // the server library keeps the name of the original, "dod" with the platform suffix (android loads lib<name>.so from the apk)
+  libs.push ((ystl::plat.android ? "libdod" : "dod") + suffix);
 }
 
 bool Game::LoadGameBinary () {
