@@ -339,14 +339,22 @@ AStarResult AStarAlgo::Find (Team bot_team, int src_index, int dest_index, NodeA
     // remove the first node from the open list
     int current_index = route_que_.pop ().index;
 
-    // safety guard against corrupted graphs and runaway expansion loops
-    if (!graph.Exists (current_index) || ++expanded_nodes > static_cast<size_t> (size_ * kMaxNodeLinks)) {
+    // safety guard against corrupted graphs
+    if (!graph.Exists (current_index)) {
       route_que_.clear ();
 
       // infrom pathfinder to use floyds in that case
       planner.SetPathsCheckFailed (true);
 
       return AStarResult::InternalError;
+    }
+
+    // and against runaway expansion: the costs of the nodes (the damage, zero on most of them) are far under the distance the heuristic counts, the closed nodes
+    // open again and again; this one search goes to the shortest way, the others keep the a* (the whole game went to the shortest ways, which know no doors
+    // of one side, and the bot was kicked: on dod_charlie at the start of nearly every round)
+    if (++expanded_nodes > static_cast<size_t> (size_ * kMaxNodeLinks)) {
+      route_que_.clear ();
+      return AStarResult::Failed;
     }
     auto cur_route = RouteAt (current_index);
 
