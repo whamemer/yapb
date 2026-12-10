@@ -271,7 +271,7 @@ void Manager::Frame () {
     }
     else if (game.Time () >= next_report) {
       next_report = game.Time () + interval;
-      game.ServerCommand ("%s dodreport", product.cmd_pri.chars ());
+      ctrl.WriteDodReport ();
     }
   }
 }

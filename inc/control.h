@@ -55,6 +55,7 @@ public:
     ystl::String name {}, format {}, help {};
     Handler handler = nullptr;
     bool visible = true;
+    bool debug_only = false; // a tool to test the bots (the reports, the batch of the graphs): there for yb_debug above zero only, else unknown
     ystl::Array<Cmd> subcommands {};
 
   public:
@@ -123,6 +124,12 @@ private:
 public:
   Control ();
   ~Control () = default;
+
+  // the report of the map to the server console and its file, for the timer of yb_dod_report_interval: the command dodreport is there with yb_debug above zero only
+  void WriteDodReport () {
+    SetIssuer (nullptr);
+    CmdDodReport ();
+  }
 
 private:
   CommandResult CmdAddBot ();

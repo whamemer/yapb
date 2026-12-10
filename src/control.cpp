@@ -1768,7 +1768,7 @@ CommandResult Control::DispatchSubcommand (const Cmd &parent_cmd, int arg_offset
     auto help_cmd = Arg<ystl::StringRef> (static_cast<size_t> (arg_offset + 1));
 
     for (const auto &subcmd : parent_cmd.subcommands) {
-      if (alias_match (subcmd.name, help_cmd)) {
+      if ((!subcmd.debug_only || IsDebug ()) && alias_match (subcmd.name, help_cmd)) {
         Msg ("Command: \"%s %s %s\"", args_[0], args_[1], first_alias (subcmd.name));
         Msg ("Format: %s", subcmd.format);
         Msg ("Help: %s", conf.Translate (subcmd.help));
@@ -1780,7 +1780,7 @@ CommandResult Control::DispatchSubcommand (const Cmd &parent_cmd, int arg_offset
 
   // try to find matching subcommand
   for (const auto &subcmd : parent_cmd.subcommands) {
-    if (alias_match (subcmd.name, subcommand_arg)) {
+    if ((!subcmd.debug_only || IsDebug ()) && alias_match (subcmd.name, subcommand_arg)) {
       auto status = (this->*subcmd.handler) ();
 
       if (status == CommandResult::BadFormat) {
@@ -1794,6 +1794,9 @@ CommandResult Control::DispatchSubcommand (const Cmd &parent_cmd, int arg_offset
 
   // no match found, list available subcommands
   for (const auto &subcmd : parent_cmd.subcommands) {
+    if (subcmd.debug_only && !IsDebug ()) {
+      continue;
+    }
     Msg ("   %s - %s", first_alias (subcmd.name), conf.Translate (subcmd.help));
   }
   return CommandResult::Handled;
@@ -2815,6 +2818,10 @@ bool Control::ExecuteCommands () {
     const auto has_second_arg = HasArg (2);
 
     for (auto &item : cmds_) {
+      if (item.debug_only && !IsDebug ()) {
+        continue;
+      }
+
       if (!has_second_arg) {
         cmd = first_alias (item.name);
       }
@@ -2855,7 +2862,7 @@ bool Control::ExecuteCommands () {
     Msg ("valid commands are: ");
 
     for (auto &item : cmds_) {
-      if (!item.visible) {
+      if (!item.visible || (item.debug_only && !IsDebug ())) {
         continue;
       }
       Msg ("  %-14.11s - %s", first_alias (item.name), ystl::String (conf.Translate (item.help)).lowercase ());
@@ -2865,7 +2872,7 @@ bool Control::ExecuteCommands () {
 
   // first search for a actual cmd
   for (auto &item : cmds_) {
-    if (alias_match (item.name, args_[1], cmd)) {
+    if ((!item.debug_only || IsDebug ()) && alias_match (item.name, args_[1], cmd)) {
       switch ((this->*item.handler) ()) {
       case CommandResult::Handled:
       default:
@@ -3232,6 +3239,8 @@ void Control::RegisterCommands () {
   graph_subcommands.emplace ("fileinfo", "fileinfo [noarguments]", "Shows basic information about graph file.", &Control::CmdNodeFileInfo);
   graph_subcommands.emplace ("batch", "batch [all|map ...] [force]",
     "Analyzes the maps one after another, no player needed; the maps that have a graph are skipped unless force is given.", &Control::CmdNodeBatch);
+  graph_subcommands.last ().debug_only = true;
+
   graph_subcommands.emplace (
     "export", "export [noarguments]", "Exports the graph into a text file (conf format), for version control.", &Control::CmdNodeExport);
   graph_subcommands.emplace (
@@ -3319,14 +3328,21 @@ void Control::RegisterCommands () {
 
   cmds_.emplace ("dodspots", "dodspots [no arguments]", "Day of Defeat: lists the spots of the annotation of the map, bound to the graph.",
     &Control::CmdDodSpots);
+  cmds_.last ().debug_only = true;
 
   cmds_.emplace ("dodpoints", "dodpoints [no arguments]", "Day of Defeat: lists the control points of the map with the owners and the nodes near them.",
     &Control::CmdDodPoints);
+  cmds_.last ().debug_only = true;
+
   cmds_.emplace ("dodreport", "dodreport [no arguments]",
     "Day of Defeat: one report of the map (the graph and the lines of its analysis, the bots by class, whether the spawns reach the objectives, the points, the spots, what every bot does); it is written to data/logs/dod_report_<map>.txt too.",
     &Control::CmdDodReport);
+  cmds_.last ().debug_only = true;
+
   cmds_.emplace ("dodbot", "dodbot [name]", "Day of Defeat: prints the state of a bot (the one with the name in its own, else the closest to you): the task, the aim, the senses, the firing and the goals.",
     &Control::CmdDodBot);
+  cmds_.last ().debug_only = true;
+
   cmds_.emplace ("graphmenu/wpmenu/wptmenu", "graphmenu [noarguments]", "Opens and displays bots graph editor.", &Control::CmdNodeMenu);
   cmds_.emplace ("list/listbots", "list [noarguments]", "Lists the bots currently playing on server.", &Control::CmdList);
 

@@ -77,7 +77,7 @@ The levels between go evenly. The objectives do not depend on the difficulty.
 * A server with no human in the warmup of the clan match (`mp_clan_match 1`) asks for the ready signal itself after 10 seconds.
 
 ## The graph
-* The file format is the one of YaPB. The graphs are made by the analysis of the map: `yb graph analyze` for the current map, `yb graph batch all [force]` (or a list of maps) for many maps.
+* The file format is the one of YaPB. The graphs are made by the analysis of the map: `yb graph analyze` for the current map, `yb graph batch all [force]` (or a list of maps) for many maps, with `yb_debug` above zero only.
 * **The analysis:**
   * seeds the nodes from the annotation of the map;
   * checks every link with the movement of a standing player: a link that is neither walked nor jumped is taken out, a jumped one gets the mark of a jump, one walked crouching marks its nodes to duck (they keep the height of a standing player, and a ducked bot over such a node has reached it);
@@ -92,7 +92,7 @@ The levels between go evenly. The objectives do not depend on the difficulty.
 * **New cvars:** `yb_dod_route_spread` (the taste of the bots for the ways), `yb_dod_report_interval` (the report of the map every so many seconds), `yb_graph_analyze_flood` (`0` makes the graph of the places of the annotation only), `yb_voice_commands` (the voice of the game).
 * **Removed cvars:** `yb_autokill_delay`, `yb_first_human_restart`, `yb_random_knife_attacks` (with `yb vote`), `yb_fun_mode` (with `yb fun`), `yb_user_follow_percent` (a bot follows a player only on his voice order). `yb_tkpunish` does not vote, `yb_tkpunish 2` still slays the team killer.
 * **Changed:** `yb_walking_allowed` keeps the walk under 81 units a second; `yb_object_pickup_radius` is the radius of the buttons, the only objects the bots pick up.
-* **Debug commands:** `yb dodreport` (the state of the map and of the bots), `yb dodbot [name]` (one bot), `yb dodspots` (the spots of the annotation), `yb dodpoints` (the points with their owners and nodes).
+* **Debug commands** (with `yb_debug` above zero only, else they are unknown and not listed): `yb dodreport` (the state of the map and of the bots), `yb dodbot [name]` (one bot), `yb dodspots` (the spots of the annotation), `yb dodpoints` (the points with their owners and nodes).
 
 ## Layout
 * `src/` and `inc/`: the bot. The files `dod*.cpp` are the code of the game (the points and the objects, the classes, the spots, the voice, the nests).
@@ -180,7 +180,7 @@ The levels between go evenly. The objectives do not depend on the difficulty.
 * Сервер без людей в разминке клан-матча (`mp_clan_match 1`) через 10 секунд сам запрашивает готовность.
 
 ## Граф
-* Формат файла — как у YaPB. Графы делает анализ карты: `yb graph analyze` для текущей карты, `yb graph batch all [force]` (или список карт) для многих карт.
+* Формат файла — как у YaPB. Графы делает анализ карты: `yb graph analyze` для текущей карты, `yb graph batch all [force]` (или список карт) для многих карт, только при `yb_debug` больше нуля.
 * **Анализ:**
   * берёт начальные узлы из разметки карты;
   * проверяет каждую связь движением стоящего игрока: связь, которую нельзя ни пройти, ни перепрыгнуть, убирается, перепрыгиваемая получает метку прыжка, проходимая пригнувшись помечает узлы приседанием (они остаются на высоте стоящего игрока, и присевший бот над таким узлом считается дошедшим);
@@ -195,7 +195,7 @@ The levels between go evenly. The objectives do not depend on the difficulty.
 * **Новые квары:** `yb_dod_route_spread` (вкус ботов к путям), `yb_dod_report_interval` (отчёт карты каждые столько секунд), `yb_graph_analyze_flood` (`0` строит граф только по местам разметки), `yb_voice_commands` (голос игры).
 * **Удалённые квары:** `yb_autokill_delay`, `yb_first_human_restart`, `yb_random_knife_attacks` (с `yb vote`), `yb_fun_mode` (с `yb fun`), `yb_user_follow_percent` (бот идёт за игроком только по его голосовому приказу). `yb_tkpunish` не голосует, `yb_tkpunish 2` по-прежнему убивает тимкиллера.
 * **Изменённые:** `yb_walking_allowed` держит шаг ниже 81 юнита в секунду; `yb_object_pickup_radius` — радиус кнопок, единственного, что боты подбирают.
-* **Debug-команды:** `yb dodreport` (состояние карты и ботов), `yb dodbot [имя]` (один бот), `yb dodspots` (места разметки), `yb dodpoints` (точки с владельцами и узлами).
+* **Debug-команды** (только при `yb_debug` больше нуля, иначе они неизвестны и не показываются в списке): `yb dodreport` (состояние карты и ботов), `yb dodbot [имя]` (один бот), `yb dodspots` (места разметки), `yb dodpoints` (точки с владельцами и узлами).
 
 ## Структура
 * `src/` и `inc/`: бот. Файлы `dod*.cpp` — код игры (точки и объекты, классы, места, голос, гнёзда).
