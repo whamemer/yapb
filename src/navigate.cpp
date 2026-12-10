@@ -1074,6 +1074,11 @@ float Bot::ComputeLadderDesiredDistance () {
       return ystl::sqrf (48.0f);
     }
   }
+  // the foot of a ladder at the end of the way is reached on the floor by it: the node stands in the plane of the ladder, a few units off the wall behind it,
+  // and the body of the bot at the wall is 16 units off it (dod_forest: a bot sent to the foot of the ladder by the bridge stood at the wall until the last resort)
+  if (IsOnFloor () && ystl::abs (path_origin_.z - pev->origin.z) < sv_stepsize.As<float> () && pev->origin.distance2d (path_origin_) < 20.0f) {
+    return ystl::sqrf (24.0f);
+  }
   return ystl::sqrf (15.0f);
 }
 
@@ -1659,10 +1664,13 @@ bool Bot::UpdateNavigation () {
     }
   }
 
-  // the node is near, but on a ledge above the bot or on the floor under it: it is not reached, the bot has to get to its level first
+  // the node is near, but on a ledge above the bot or on the floor under it: it is not reached, the bot has to get to its level first; the center of a ducked bot
+  // is 18 units under the one of a standing player on the same floor (the crouch nodes under the barrel of the gun of dod_charlie are a unit or two
+  // over one another: a ducked bot on such a node 19 units under it took it for a ledge above it)
+  const float own_level = pev->origin.z + (IsDucking () ? 18.0f : 0.0f);
   const bool node_on_other_level = node_distance_sq < desired_distance_sq && IsOnFloor () && !IsOnLadder () && !IsPreviousLadder () &&
                                    !has_flag (path_flags_, NodeFlag::Ladder | NodeFlag::Lift) && !HasJumpTravelFlag () &&
-                                   ystl::abs (path_origin_.z - pev->origin.z) > sv_stepsize.As<float> () && !CanWalkStraightTo (path_origin_);
+                                   ystl::abs (path_origin_.z - own_level) > sv_stepsize.As<float> () && !CanWalkStraightTo (path_origin_);
 
   // the foot of a ladder is reached on the side of its face only: the node stands on the plane of the ladder against the wall it hangs on, from behind the wall
   // it was in reach too (dod_charlie: the bots behind the wall took the top of the ladder for the next node and pushed into the wall for minutes)
